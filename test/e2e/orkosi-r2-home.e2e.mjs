@@ -118,6 +118,24 @@ test('Home dashboards: the ring of tasks, the door tiles, the month chart, the j
     await look('overview-notices');
     await paused.getByRole('button', { name: 'Open Hosting' }).click();
     await shell.locator('[data-screen="hosting"]').waitFor();
+
+    // ── Journey: the hero with the rank, the one count, the XP and the one next step ────────────────────────────
+    const journey = await run.open('g-home', 'journey');
+    const hero = journey.getByTestId('r2-journey-hero');
+    await hero.getByText('Rank 2 of 3').waitFor();
+    await hero.getByText('Swell', { exact: true }).waitFor();
+    await journey.getByTestId('r2-journey-count').getByText('3 of 7 setup steps done').waitFor();
+    await journey.getByTestId('r2-journey-xp').getByText('350 / 1,000 XP').waitFor();
+    await hero.getByText('50 XP to Breaker').waitFor();
+    const next = journey.getByTestId('r2-journey-next');
+    assert.equal(await next.getAttribute('data-key'), 'socials', 'the one next stop of the workspace');
+    await next.getByText('Connect your socials').waitFor();
+    await next.getByText('+100 XP').waitFor();
+    assert.equal(await journey.locator('.r2-ranks li[data-reached="true"]').count(), 2, 'two ranks reached');
+    assert.equal(await journey.locator('.r2-ranks li[aria-current="step"]').getAttribute('data-rank'), 'swell');
+    await look('journey-hero');
+    await next.getByRole('button', { name: /Connect a channel/ }).click();
+    await shell.locator('[data-screen="social"]').waitFor();
     run.clean();
   } catch (err) {
     await run.shot('failed');

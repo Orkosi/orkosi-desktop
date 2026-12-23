@@ -265,3 +265,52 @@ export function stepTarget(step) {
   if (step.status === 'in_progress' && Number(step.task_id) > 0) return { kind: 'task', id: Number(step.task_id) };
   return step.section ? { kind: 'section', section: step.section } : null;
 }
+
+// ── The journey's hero: the rank, the count, the XP and the one next step ────────────────────────────────────────
+
+/** "50 XP to Breaker" · the closing line at the top rank. */
+export function rankLine(journey) {
+  const next = journey?.rank?.next;
+  if (!next) return 'The top rank. The whole journey is behind you.';
+  return `${whole(next.xp_needed)} XP to ${next.title}`;
+}
+
+/** The words of a step's door: the task while one runs, the server's own call to action, else "Open". */
+export function stepCta(step) {
+  if (!step) return '';
+  if (step.status === 'done') return 'Open';
+  if (step.status === 'in_progress' && Number(step.task_id) > 0) return 'Follow the task';
+  return step.cta || 'Open';
+}
+
+/**
+ * Where the product stands, for the box that heads the Journey page: the rank (number of, title), the one setup
+ * count with its line, the XP read ("350 / 1,000 XP") and the rank line, every rank with its reach, and the one
+ * next step with its door's words. Nothing is derived beyond a ratio of two server figures.
+ * @param {object|null|undefined} journey GET …/journey
+ */
+export function journeyHero(journey) {
+  if (!journey) return null;
+  const strip = journeyStrip(journey);
+  const rank = journey.rank || {};
+  const ranks = (Array.isArray(journey.ranks) ? journey.ranks : []).map((r) => ({
+    id: r.id,
+    title: r.title,
+    xp: whole(r.xp),
+    reached: Boolean(r.reached),
+    current: r.id === rank.id,
+  }));
+  const xp = Number.isFinite(Number(journey.xp)) ? whole(journey.xp) : null;
+  const xpTotal = Number.isFinite(Number(journey.xp_total)) ? whole(journey.xp_total) : null;
+  return {
+    rank: rank.title ? { id: rank.id, title: rank.title, number: whole(rank.number), of: whole(rank.of) } : null,
+    count: strip.count,
+    countLine: countLine(strip.count),
+    complete: Boolean(strip.count?.complete),
+    xp,
+    xpTotal,
+    rankLine: rankLine(journey),
+    ranks,
+    next: strip.next ? { ...strip.next, cta: stepCta(strip.next), waiting: strip.next.status === 'in_progress' } : null,
+  };
+}

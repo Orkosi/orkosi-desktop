@@ -9,11 +9,12 @@
 import { useState } from 'react';
 import { api, itemOf, seg } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Columns, Field, Icon, Load, Meter, Modal, Page, Panel, Stats, fmt, useAct, useLoad } from '../../kit.jsx';
+import { Badge, Columns, Field, Icon, Load, Meter, Modal, Page, Panel, fmt, useAct, useLoad } from '../../kit.jsx';
 import { WithApp, useApp } from './_app.jsx';
 import { FEATURES } from './_features.js';
 import { Lines } from './_parts.jsx';
 import { pageOf } from './_words.js';
+import { JourneyHero } from './r2-home-journey.jsx';
 
 export default function Journey() {
   const app = useApp();
@@ -42,31 +43,9 @@ function Road({ base }) {
       <Load state={read}>
         {(body) => {
           const j = itemOf(body) || {};
-          const rank = j.rank || {};
           return (
             <>
-              <Stats
-                items={[
-                  { label: 'Steps done', value: `${j.done || 0} of ${j.total || 0}`, hint: `${j.percent || 0}% of the way` },
-                  {
-                    label: 'Rank',
-                    value: rank.title || 'None yet',
-                    hint: rank.next ? `${rank.next.xp_needed} points to ${rank.next.title}` : 'The highest there is',
-                  },
-                  { label: 'Points', value: `${fmt.num(j.xp || 0)} of ${fmt.num(j.xp_total || 0)}` },
-                ]}
-              />
-              {j.ranks?.length > 0 && (
-                <ol className="hm-ranks" aria-label="Ranks">
-                  {j.ranks.map((r) => (
-                    <li key={r.id} className={r.reached ? 'is-reached' : ''} aria-current={r.id === rank.id ? 'step' : undefined}>
-                      <Icon name={r.reached ? 'circle-check' : 'circle'} size={14} />
-                      <span>{r.title}</span>
-                      <span className="muted hm-small">{r.xp}</span>
-                    </li>
-                  ))}
-                </ol>
-              )}
+              <JourneyHero journey={j} />
               <div className="hm-waves">
                 {(j.waves || []).map((wave) => (
                   <section key={wave.id} className={`hm-wave is-${wave.status}`} aria-label={wave.title}>

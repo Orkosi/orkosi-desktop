@@ -210,3 +210,71 @@ test('the notices of the overview: a paused site by its kind, a late payment wit
   assert.deepEqual(siteUrls({ environments: { production: { url: 'https://a' }, dev: { url: null } } }), { live: 'https://a', test: null });
   assert.deepEqual(siteUrls(undefined), { live: null, test: null });
 });
+
+test('the journey hero: the rank, the one count, the XP read and the one next step with its door', async () => {
+  const { journeyHero, rankLine, stepCta } = await load();
+  assert.equal(journeyHero(null), null);
+  const socials = {
+    key: 'socials',
+    title: 'Connect your socials',
+    status: 'todo',
+    xp: 100,
+    section: 'marketing/social',
+    cta: 'Connect a channel',
+  };
+  const journey = {
+    waves: [
+      { id: 'idea', number: 1, title: 'Idea', status: 'done', steps: [{ key: 'name', title: 'Pick the name', status: 'done', xp: 50 }] },
+      { id: 'identity', number: 2, title: 'Identity', status: 'current', steps: [{ key: 'logo', status: 'done', xp: 100 }, socials] },
+    ],
+    done: 2,
+    total: 3,
+    percent: 67,
+    xp: 150,
+    xp_total: 1000,
+    next: 'socials',
+    rank: { id: 'swell', title: 'Swell', number: 2, of: 3, next: { id: 'breaker', title: 'Breaker', xp_needed: 250 } },
+    ranks: [
+      { id: 'ripple', title: 'Ripple', xp: 0, reached: true },
+      { id: 'swell', title: 'Swell', xp: 150, reached: true },
+      { id: 'breaker', title: 'Breaker', xp: 400, reached: false },
+    ],
+  };
+  const hero = journeyHero(journey);
+  assert.deepEqual(hero.rank, { id: 'swell', title: 'Swell', number: 2, of: 3 });
+  assert.equal(hero.countLine, '2 of 3 setup steps done');
+  assert.equal(hero.count.percent, 67);
+  assert.equal(hero.complete, false);
+  assert.equal(hero.xp, 150);
+  assert.equal(hero.xpTotal, 1000);
+  assert.equal(hero.rankLine, '250 XP to Breaker');
+  assert.deepEqual(
+    hero.ranks.map((r) => [r.id, r.reached, r.current]),
+    [
+      ['ripple', true, false],
+      ['swell', true, true],
+      ['breaker', false, false],
+    ],
+  );
+  assert.equal(hero.next.key, 'socials');
+  assert.equal(hero.next.cta, 'Connect a channel');
+  assert.equal(hero.next.waiting, false);
+  // a step a task runs: the door follows the task
+  assert.equal(stepCta({ status: 'in_progress', task_id: 12 }), 'Follow the task');
+  assert.equal(stepCta({ status: 'done', cta: 'Design the logo' }), 'Open');
+  assert.equal(stepCta({ status: 'todo' }), 'Open');
+  // the top rank, the whole road done, an XP nobody counted
+  const top = journeyHero({
+    ...journey,
+    done: 3,
+    percent: 100,
+    next: null,
+    rank: { id: 'breaker', title: 'Breaker', number: 3, of: 3 },
+    xp: undefined,
+  });
+  assert.equal(top.complete, true);
+  assert.equal(top.next, null);
+  assert.equal(top.rankLine, 'The top rank. The whole journey is behind you.');
+  assert.equal(top.xp, null);
+  assert.equal(rankLine({}), 'The top rank. The whole journey is behind you.');
+});
