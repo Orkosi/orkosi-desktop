@@ -95,6 +95,17 @@ test('Hosting read as dashboards: usage, deploys, the database', timeout, async 
     await queued.waitFor();
     assert.equal(await queued.locator('[data-step="queued"][data-state="now"]').count(), 1, 'a queued version stands at its first step');
     await look('deploys-queued');
+
+    // ── database: the rows said as counted, the size of each table beside the whole ────────────────────────────
+    await open('database');
+    await says('Every table counted');
+    await says('428');
+    assert.equal(await place.getByRole('meter').count(), 3, 'one meter per table');
+    const first = place.getByRole('table', { name: 'Tables' }).getByRole('row').nth(1);
+    await first.getByText('bookings').waitFor();
+    await first.getByText('318 rows').waitFor();
+    assert.equal(await first.getByRole('meter').getAttribute('aria-valuenow'), '100', 'the largest table fills its meter');
+    await look('database');
   } catch (err) {
     await run.shot('failed');
     throw err;
