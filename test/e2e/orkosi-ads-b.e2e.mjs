@@ -186,8 +186,13 @@ test('Paid Ads, the measuring side: budget, results, rules, comments', timeout, 
       .waitFor();
     await look('competitors-found');
     await place.getByRole('button', { name: 'Make my own version' }).first().click();
-    await says(/Under Creatives, generate with this brief/);
-    await place.getByRole('tab', { name: 'Creatives', exact: true }).first().waitFor();
+    // (the generator of Creatives opens with the brief written in; nothing is spent until it is asked and agreed)
+    await place.getByRole('tab', { name: 'Creatives', exact: true, selected: true }).waitFor();
+    const brief = modal.locator('textarea').first();
+    await brief.waitFor();
+    assert.ok((await brief.inputValue()).length > 20, 'the brief of the competitor ad is in the generator');
+    await modal.getByRole('button', { name: 'Cancel' }).click();
+    await place.getByRole('tab', { name: 'Competitors', exact: true }).first().click();
 
     // the comments: a row with its problem and the way to fix it, the guard, the look-again
     await tab('Comments', 'comments');

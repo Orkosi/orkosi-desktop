@@ -338,14 +338,9 @@ function Note({ ad, onClose, onSaved }) {
 }
 
 export default function CompetitorsTab({ show }) {
-  const { product, toast } = useOrkosi();
-  // ("Make my own version" opens the generator under Creatives with the brief in a toast: the generator takes no seed yet)
-  const make = show
-    ? (ad) => {
-        toast(`Under Creatives, generate with this brief: ${remixBrief(ad)}`, 'ok');
-        show('creatives');
-      }
-    : undefined;
+  const { product } = useOrkosi();
+  // ("Make my own version" opens the generator of Creatives with the brief written in)
+  const make = show ? (ad) => show('creatives', { brief: remixBrief(ad) }) : undefined;
   const slug = product.slug;
   const [note, setNote] = useState(null);
   const [turn, setTurn] = useState(0); // (the reading's terms change with what is kept and followed)

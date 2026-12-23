@@ -105,10 +105,10 @@ function EditCreative({ creative, rules, onClose, onSaved }) {
   );
 }
 
-function Generate({ rules, onClose, onMade }) {
+function Generate({ rules, brief = '', onClose, onMade }) {
   const { product } = useOrkosi();
   const priceOf = usePrices();
-  const [form, setForm] = useState({ count: 3, brief: '', audience: '', tone: '', pictures: true, url: '' });
+  const [form, setForm] = useState({ count: 3, brief, audience: '', tone: '', pictures: true, url: '' });
   const [confirm, asking] = useConfirm();
   const { run, busy } = useAct();
   const words = priceOf('ads.creative_copy');
@@ -175,10 +175,11 @@ function Generate({ rules, onClose, onMade }) {
   );
 }
 
-export default function CreativesTab() {
+/** `seed` is what another tab hands over to start from (`{ brief }`): the generator opens with it written in. */
+export default function CreativesTab({ seed = null, onSeedUsed }) {
   const { product } = useOrkosi();
   const priceOf = usePrices();
-  const [open, setOpen] = useState(null); // 'new' | 'generate' | a creative
+  const [open, setOpen] = useState(seed?.brief ? 'generate' : null); // 'new' | 'generate' | a creative
   const [confirm, asking] = useConfirm();
   const { run, busy } = useAct();
   const read = useLoad(() => api.get('/marketing/ads/creatives', { product: product.slug, limit: 100 }), [product.slug]);
@@ -203,7 +204,17 @@ export default function CreativesTab() {
   return (
     <div className="ok-stack">
       {asking}
-      {open === 'generate' && <Generate rules={rules.data} onClose={() => setOpen(null)} onMade={reload} />}
+      {open === 'generate' && (
+        <Generate
+          rules={rules.data}
+          brief={seed?.brief || ''}
+          onClose={() => {
+            setOpen(null);
+            onSeedUsed?.();
+          }}
+          onMade={reload}
+        />
+      )}
       {open && open !== 'generate' && (
         <EditCreative creative={open === 'new' ? null : open} rules={rules.data} onClose={() => setOpen(null)} onSaved={reload} />
       )}

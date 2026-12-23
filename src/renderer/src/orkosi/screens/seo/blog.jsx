@@ -34,7 +34,8 @@ export default function Blog() {
   const { product, params } = useOrkosi();
   const [tab, setTab] = useTab(TABS, 'articles');
   const [open, setOpen] = useState(params?.article ?? null); // an article's id, or 'new'
-  const [drafting, setDrafting] = useState(null); // null, or what the generate window opens on: { source?, id? }
+  // null, or what the generate window opens on: { source?, id? } (Keywords hands one over: `go('blog', { write })`)
+  const [drafting, setDrafting] = useState(params?.write || null);
   const [written, setWritten] = useState(0); // a draft was written: the list reads again
   const settings = useLoad(() => api.get('/marketing/blog/settings', { product_slug: product.slug }), [product.slug]);
   const config = itemOf(settings.data) || null;

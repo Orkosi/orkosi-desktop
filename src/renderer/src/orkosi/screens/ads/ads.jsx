@@ -37,6 +37,12 @@ export default function Ads() {
   const { product, params } = useOrkosi();
   const [tab, setTab] = useTab(TABS, 'campaigns');
   const [open, setOpen] = useState(params?.campaign ?? null);
+  // (what another tab hands the generator of Creatives to start from: "make more like this", "make my own version")
+  const [seed, setSeed] = useState(null);
+  const show = (id, more = null) => {
+    setSeed(more?.brief ? more : null);
+    setTab(id);
+  };
   if (open !== null) return <Campaign key={`${product.slug}-${open}`} id={open} onBack={() => setOpen(null)} onOpen={setOpen} />;
   const Tab = (TABS.find(([id]) => id === tab) || TABS[0])[2];
   return (
@@ -44,7 +50,7 @@ export default function Ads() {
       <div className="ad-tabs">
         <Tabs items={TABS.map(([id, label]) => ({ id, label }))} value={tab} onChange={setTab} label="Part of Ads" />
       </div>
-      <Tab key={product.slug} onOpen={setOpen} show={setTab} />
+      <Tab key={product.slug} onOpen={setOpen} show={show} seed={tab === 'creatives' ? seed : null} onSeedUsed={() => setSeed(null)} />
     </Page>
   );
 }

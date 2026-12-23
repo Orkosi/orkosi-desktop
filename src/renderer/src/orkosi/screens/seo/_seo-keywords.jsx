@@ -89,7 +89,7 @@ function useRefreshRun(base, onProgress) {
 }
 
 export default function KeywordsTab({ site, onChanged }) {
-  const { toast } = useOrkosi();
+  const { toast, go } = useOrkosi();
   const [open, setOpen] = useState(null); // 'add' | 'discover' | 'research' | 'ideas'
   const [chosen, setChosen] = useState(null);
   const [confirm, confirming] = useConfirm();
@@ -301,6 +301,11 @@ export default function KeywordsTab({ site, onChanged }) {
                   align: 'right',
                   render: (kw) => (
                     <>
+                      <RowButton
+                        icon="pencil"
+                        label={`Write an article on ${kw.keyword}`}
+                        onClick={() => go('blog', { write: { source: 'keyword', id: kw.id } })}
+                      />
                       <RowButton
                         icon={kw.is_tracking ? 'pause' : 'play'}
                         label={`${kw.is_tracking ? 'Stop following' : 'Follow'} ${kw.keyword}`}
