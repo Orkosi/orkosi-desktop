@@ -67,6 +67,8 @@ test('Explore as a dashboard: every tab, the marks, the legend, the tab in the a
     await page.getByRole('button', { name: /^Portugal: / }).waitFor();
     const legend = place.getByRole('list', { name: 'Share of the busiest country' });
     assert.equal(await legend.locator('li').count(), 6);
+    await legend.scrollIntoViewIfNeeded();
+    await run.shot('exp-map-legend');
     await says('vs previous 30 days');
     // the busiest country is painted in full, a quieter one in a lighter step
     const heat = await place.locator('.an-map path.is-seen').evaluateAll((els) => els.map((el) => el.style.getPropertyValue('--an-heat')));

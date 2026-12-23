@@ -7,11 +7,11 @@
  */
 import { useState } from 'react';
 import { api, itemOf } from '../../api.js';
-import { Columns, Empty, Icon, Load, Panel, Skeleton, Stats, Table, fmt, useLoad } from '../../kit.jsx';
+import { Columns, Empty, Load, Panel, Skeleton, Stats, Table, fmt, useLoad } from '../../kit.jsx';
 import { Ranked } from './_parts.jsx';
 import { Steps } from './_funnels.jsx';
 import { deviceWords, groupSources, has, plural, rangeWords, share, sourceWords, valueWords } from './_words.js';
-import { browserMarkOf, deviceIconOf, shareWords, sourceMarkOf } from './r2-exp-model.js';
+import { GROUP_ICONS, browserMarkOf, deviceIconOf, shareWords, sourceMarkOf } from './r2-exp-model.js';
 import { Marked } from './r2-exp-marks.jsx';
 
 /** One answer for four tabs: each shows its part of it, and the bones of it while the first read is under way. */
@@ -106,11 +106,8 @@ export const Sources = ({ base, range }) => (
               empty="No sources yet. Figures appear as soon as a person visits a page of your product."
               items={groupSources(referrers).map((g) => ({
                 key: g.key,
-                label: (
-                  <>
-                    <Icon name={g.icon} size={14} /> {g.label}
-                  </>
-                ),
+                // (the same glyph as the group's sources under it: a door for direct, the glass for search)
+                label: <Marked of={{ icon: GROUP_ICONS[g.key] || g.icon }}>{g.label}</Marked>,
                 sub: `${plural(g.visitors, 'visitor')}, ${plural(g.sources, 'source')}`,
                 value: g.visits,
                 words: `${fmt.num(g.visits)} (${share(g.share)})`,
