@@ -80,7 +80,7 @@ function Widgets({ base, ids, range }) {
           .map(({ id, label, Draw }) => (
             <div key={id} data-widget={id}>
               {!NEEDS_NUMBERS.has(id) ? (
-                <Draw base={base} canEdit={role !== 'viewer'} title={label} />
+                <Draw base={base} data={data} canEdit={role !== 'viewer'} title={label} />
               ) : data ? (
                 <Draw data={data} />
               ) : (

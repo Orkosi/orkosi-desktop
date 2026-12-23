@@ -619,7 +619,7 @@ const appRoutes = {
       site_url: 'https://harbor-cafe.orkosi.app',
       provisioning: { status: 'done', ready: true },
       pipeline_failure: null,
-      stats: { credit_balance_cents: 48200, health_status: 'healthy', credits_per_dollar: 100 },
+      stats: { credit_balance_cents: 48200, health_status: 'green', credits_per_dollar: 100 },
     },
   }),
   'GET /customer-apps/:id/launch-readiness': () => ({
@@ -1078,6 +1078,9 @@ const otherRoutes = {
   'GET /customer-apps/:id/insights': ({ query, state }) => {
     const days = Array.from({ length: parseInt(query.range, 10) || 30 }, (_, n, all = parseInt(query.range, 10) || 30) => day(all - 1 - n));
     const mine = state.homeTasks.filter((t) => t.product_slug === 'harbor-cafe');
+    // (the server's lib/task-counts: every status with its count, the total, the board's columns)
+    const statuses = {};
+    for (const t of mine) statuses[t.status] = (statuses[t.status] || 0) + 1;
     return {
       data: {
         range: query.range,
@@ -1085,16 +1088,20 @@ const otherRoutes = {
         credits: {
           balance_cents: 48200,
           debited_in_range_cents: 2140,
-          trend: days.map((d, n) => ({ day: d, debited_cents: (n * 37) % 160, balance_cents: 48200 })),
+          deposited_in_range_cents: 5000,
+          trend: days.map((d, n) => ({ day: d, debited_cents: (n * 37) % 160, deposited_cents: 0, balance_cents: 48200 })),
         },
-        spend: { current_month_cents: 2140, previous_month_cents: 3380 },
+        spend: { current_month_cents: 2140, previous_month_cents: 3380, monthly: [] },
         tasks: {
+          counts: { total: mine.length },
+          statuses,
           board: countsOf(mine),
           open: 4,
           activity: days.map((d, n) => ({ day: d, created: (n * 5) % 4, completed: (n * 3) % 3, failed: 0 })),
           recent: mine.map(({ id, title, status, updated_at }) => ({ id, title, status, updated_at })),
         },
-        health: { status: 'healthy', uptime_30d_pct: 99.9, checks_total: 6, checks_failing: 0, last_check_at: ago(0.2) },
+        // (lib/dashboard-insights/health-signals: green, yellow, red or unknown; the server never says "healthy")
+        health: { status: 'green', uptime_30d_pct: 99.9, checks_total: 6, checks_failing: 0, last_check_at: ago(0.2) },
         traffic: {
           visitors_7d: 412,
           pageviews_7d: 1190,
