@@ -455,6 +455,10 @@
   flex: none;
   width: 14px;
   height: 14px;
+}
+/* quiet icons, except on a filled button: there the icon takes the colour of the button's words */
+.ws-side .ws-tools .icon-btn .px-icon,
+.ws-side .ws-tools .btn:not(.btn-primary):not(.btn-danger) .px-icon {
   color: var(--muted);
 }
 .ws-side .ws-tools .icon-btn:hover,
@@ -472,7 +476,7 @@
   font-variant-numeric: tabular-nums;
 }
 .side-count.is-some {
-  color: var(--accent);
+  color: var(--ok);
 }
 .side-tabs [role='tab'] .side-count {
   margin-left: -3px;
@@ -819,7 +823,7 @@
 }
 .status-item.is-on,
 .status-you {
-  color: var(--accent);
+  color: var(--ok);
 }
 .status-you {
   font-weight: 500;
@@ -884,7 +888,7 @@
   padding: 1px 7px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--accent);
+  color: var(--ok);
   font-size: 11px;
   font-weight: 600;
 }
@@ -1026,8 +1030,8 @@
   color: var(--muted);
   font-size: 11.5px;
 }
-/* the pills over the box are quiet: none of them is the one action of the window */
-.chat-above .btn .px-icon {
+/* the pills over the box are quiet; a filled one (Hand back) keeps the colour of its words on its icon */
+.chat-above .btn:not(.btn-primary):not(.btn-danger) .px-icon {
   color: var(--muted);
 }
 /* a little more air after what the person wrote, before the tool's answer */

@@ -54,9 +54,18 @@ test('a new computer: the steps to a first task built here, each checked against
   };
 
   try {
-    // the sign-in screen says in one line what the app is for, and never speaks of anybody's subscription
+    // the sign-in screen says beside the form what the app is for, in the three reasons the website gives, names
+    // the two sign-in providers by their own marks, and never speaks of anybody's subscription
     await shell.waitForSelector('.signin');
-    assert.match(await shell.textContent('.signin-line'), /built on this computer by the coding tool you already use/);
+    assert.equal(await shell.textContent('.signin-side h2'), 'Orkosi on your computer, with the coding tool you already use.');
+    assert.deepEqual(await shell.$$eval('.signin-reasons strong', (els) => els.map((el) => el.textContent)), [
+      'Your own coding tool does the work',
+      'Your tasks beside the code',
+      'Reviewed and shipped by Orkosi',
+    ]);
+    assert.match(await shell.textContent('.signin-reasons'), /signed in as you\. Orkosi never sees that sign-in/);
+    assert.equal(await shell.textContent('.signin-line'), 'With the account you use on orkosi.com.');
+    assert.equal(await shell.locator('.signin-main .btn .signin-provider').count(), 2);
     assert.doesNotMatch(await shell.innerText('.signin'), /subscription/i);
     await shot('01-sign-in');
     await signIn();

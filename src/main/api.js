@@ -80,9 +80,15 @@ function createApi({ base, key, fetch: fetchImpl = fetch, userAgent = 'orkosi-de
      * A new task of a product, through the one door every task is created by. A refusal comes back in the door's own
      * words (a very similar task is open, the workspace has no credits, the product has no repository).
      */
-    createTask: async ({ product, title, description }) =>
+    createTask: async ({ product, title, description, code = false }) =>
       data(
-        await request('POST', '/tasks', { product_slug: String(product), title: String(title), description: String(description || '') }),
+        await request('POST', '/tasks', {
+          product_slug: String(product),
+          title: String(title),
+          description: String(description || ''),
+          // a task its writer builds with a coding tool is code by their own word: the door does not guess its kind
+          ...(code ? { output_type: 'code' } : {}),
+        }),
       ),
     /** The task's report as Orkosi wrote it: { title, status, pr_url, completed_at, markdown }. */
     report: async (taskId) => data(await request('GET', `/tasks/${id(taskId)}/report`)),

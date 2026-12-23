@@ -38,6 +38,7 @@ const { createCleanup } = require('./cleanup');
 const { createPorts } = require('./ports');
 const { createGitLab, labIssueMessage, labMergeMessage, labReviewMessage, labChecksMessage } = require('./gitlab');
 const { readKit } = require('./kit');
+const { statusOf } = require('./task-watch');
 const { createKitChange } = require('./kit-change');
 const { modeOf, modelsOf } = require('./direct-chat');
 const { parseChunk } = require('./transcript');
@@ -409,6 +410,8 @@ function registerIpc(ctx) {
       description: String(input?.description ?? '')
         .trim()
         .slice(0, 20000),
+      // written to be built on this computer (NewTask.jsx): the result is code
+      code: input?.here === true,
     });
   });
   // the tasks that wait for the person, and the person's answer to one (needs.js); the window names a task by its
@@ -450,13 +453,15 @@ function registerIpc(ctx) {
     const ws = workspaces.byId(id);
     if (!ws || ws.kind === 'folder' || !key()) return null;
     const task = await api.getTask(ws.taskId);
-    if (!task?.status) return null;
-    if (ws.state === 'handed_back' && task.status !== ws.orkosiStatus) {
-      workspaces.remember(ws.id, { orkosiStatus: String(task.status) });
-      main.send('workspace:task', { workspaceId: ws.id, status: String(task.status) });
+    // (a task Orkosi sent back to its owner reads as sent back, whatever the row is called: task-watch.js)
+    const status = statusOf(task);
+    if (!status) return null;
+    if (ws.state === 'handed_back' && status !== ws.orkosiStatus) {
+      workspaces.remember(ws.id, { orkosiStatus: status });
+      main.send('workspace:task', { workspaceId: ws.id, status });
     }
     return {
-      status: String(task.status),
+      status,
       step: typeof task.current_step === 'string' ? task.current_step.slice(0, 200) : null,
       prUrl: /^https:\/\//.test(String(task.pr_url || '')) ? String(task.pr_url) : null,
     };

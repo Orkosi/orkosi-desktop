@@ -23,7 +23,7 @@
 }
 .check-read:hover,
 .thread-answer:hover {
-  color: var(--primary);
+  color: var(--link);
 }
 .check-log {
   height: 52vh;

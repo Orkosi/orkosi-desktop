@@ -1,7 +1,7 @@
 {
   "name": "orkosi-desktop",
   "productName": "Orkosi",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "private": true,
   "description": "Orkosi for macOS, Windows and Linux: the Orkosi app, plus a workspace where your own coding tool builds your products on your computer.",
   "author": {
@@ -24,7 +24,8 @@
     "format:check": "prettier --check .",
     "icons": "electron scripts/make-icons.cjs",
     "dist": "node scripts/dist.mjs",
-    "test:e2e": "node --test --test-concurrency=1 test/e2e/*.e2e.mjs"
+    "test:e2e": "node --test --test-concurrency=1 test/e2e/*.e2e.mjs",
+    "contrast": "node scripts/contrast.mjs"
   },
   "devDependencies": {
     "@codemirror/commands": "^6.11.2",

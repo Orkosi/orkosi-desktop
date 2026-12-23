@@ -129,6 +129,12 @@ touched instead (Today, Yesterday, Last 7 days, Earlier). A line is a task's fol
 folder, or a task of the product in front that is not here: its mark says what it is doing, and "Build here" comes
 over the line of one that can be taken. Under the work stands the website's bar, unchanged.
 
+**New task** asks who builds it: Orkosi, or your own coding tool on this computer. Orkosi starts every task the
+moment it exists, so for a task you build yourself the app asks Orkosi to stop and takes the task when its builder
+lets go: usually within a minute, at most a quarter of an hour, and the task opens by itself then. The same question
+is asked when you press "Build here" on a task Orkosi already works on. Handing the task back lifts that stop, so
+the review starts at once.
+
 The window is laid out as those apps are, in Orkosi's own colours, type and icons. Over the left bar: hide or show
 the bar (Cmd+B on a Mac), go to anything, and back and forward between the places you have been (a page of Orkosi, a
 folder of the work, the settings). Over the work stands one line: its name, its conversations and terminals, a menu
@@ -254,12 +260,18 @@ What the Build place does today:
   and how it is reached, never by its arguments, environment or headers; nothing is changed from here
 - Orkosi in the menu bar (the notification area on Windows and Linux): how many coding tools wait for the person
   and how many work, the ones that wait named by their folder and opened with one press; a switch in Settings
-  takes it away
+  takes it away. On a Mac it is Orkosi's mascot in one colour, as the bar's other items are (the system draws it
+  white on a dark bar and black on a light one); on Windows and Linux the mascot in its own colours
 - the ports the programs of a folder listen on (macOS and Linux): the site a tool started is in the list by its
   port and its program, opens in the preview from there, and its program can be stopped from there
 - a task that was handed back is followed in Orkosi: its workspace says where it is (in review, shipping, shipped),
-  a system notice tells when it was shipped or sent back, and a task the review sent back is built again in the
-  same folder with the reason in its brief
+  a system notice tells when it was shipped or sent back, and a task Orkosi sent back (a check or the review) is
+  built again in the same folder with the reason and the product's own checks in its brief
+- a task handed back a second or a third time lands: Orkosi keeps its own copy of what was handed back and replays
+  a branch commit by commit, so before a branch is sent the app joins that copy in and rehearses Orkosi's landing
+  on this computer, in a folder of its own, and puts the commits in an order that replays. Your branch only moves
+  forward, except when two earlier rounds are in it: then the new work is sent as one commit on Orkosi's copy and
+  replaces the pushed branch, held to exactly the commit it stands in for
 - each tool continues the last conversation a folder had (Claude Code by the conversation's own name)
 - twenty-three more coding tools, offered when they are found on the computer (GitHub Copilot CLI, Grok, Amp,
   aider, goose, Droid, Qwen Code, Kiro, Auggie, Cline, Crush, Kilo Code, Pi, Antigravity, Qoder, Kimi, Mistral

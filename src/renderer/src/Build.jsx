@@ -20,6 +20,7 @@ import { NeedDialog, NeedsList, useNeeds } from './Needs.jsx';
 import { RemoteDialog } from './Dialogs.jsx';
 import NewTask from './NewTask.jsx';
 import OwnToolAsk from './OwnToolAsk.jsx';
+import StopAsk from './StopAsk.jsx';
 import { onBuildTaskHere, showPage } from './bus.js';
 import { PAGES } from './orkosi/nav.js';
 import Welcome from './Welcome.jsx';
@@ -27,6 +28,22 @@ import RowMarks, { useUnread } from './RowMarks.jsx';
 import { ageOf, byDay, dayOf, farStateOf, groupLineOf, groupsOf, linesOf, stepsOf, usedOf, whoOf } from './worklist.js';
 import { api, listOf } from './orkosi/api.js';
 import { Face } from './orkosi/screens/account/_face.jsx';
+
+/**
+ * How long a task Orkosi was asked to stop is waited for: its builder holds a paused task for a quarter of an hour
+ * before it lets go (the platform's task_pause_hold_seconds), and a little more for the row to settle.
+ */
+const LET_GO_MS = 17 * 60 * 1000;
+const WAITING_KEY = 'orkosi.waitingForOrkosi';
+/** The tasks that were waited for when the app was last open, while their wait still runs. */
+function waitingKept() {
+  try {
+    const kept = JSON.parse(localStorage.getItem(WAITING_KEY) || '[]');
+    return Array.isArray(kept) ? kept.filter((t) => Number.isInteger(Number(t?.id)) && Number(t.letGoBy) > Date.now()) : [];
+  } catch {
+    return [];
+  }
+}
 
 /**
  * The first screen of this place while the computer has no key: signed in, one press makes it (no code, no page);
@@ -145,6 +162,8 @@ export default function BuildTab({
   const [current, setCurrent] = useState(null);
   const unread = useUnread(active ? current : null); // the folders with something not seen yet
   const [opening, setOpening] = useState(null);
+  const openingRef = useRef(null);
+  openingRef.current = opening;
   const [step, setStep] = useState('');
   const [loadError, setLoadError] = useState('');
   const [busyTerms, setBusyTerms] = useState({}); // terminal id → { workspaceId, activity }
@@ -190,16 +209,22 @@ export default function BuildTab({
         }),
     [],
   );
+  // (an answer is kept only while its product is still the one asked for last: at the start of the app the list is
+  // asked for the first product and then for the one the person had in front, and the slower answer of the two
+  // must not be the one that stays)
+  const listedFor = useRef('');
   const loadTasks = useCallback(
-    (slug) =>
-      slug
-        ? call('orkosi:tasks', slug)
-            .then(setTasks)
-            .catch((err) => {
-              setTasks([]);
-              toast(err.message);
-            })
-        : setTasks([]),
+    (slug) => {
+      listedFor.current = slug || '';
+      if (!slug) return setTasks([]);
+      return call('orkosi:tasks', slug)
+        .then((rows) => listedFor.current === slug && setTasks(rows))
+        .catch((err) => {
+          if (listedFor.current !== slug) return;
+          setTasks([]);
+          toast(err.message);
+        });
+    },
     [toast],
   );
 
@@ -334,6 +359,17 @@ export default function BuildTab({
   const [needId, setNeedId] = useState(null);
   // a task taken on a product its owner never opened to their own coding tool: asked for here (OwnToolAsk.jsx)
   const [ownAsk, setOwnAsk] = useState(null);
+  const [stopAsk, setStopAsk] = useState(null); // a task Orkosi is building, asked to be built here
+  // tasks Orkosi was asked to stop: taken as soon as its builder let go. Kept over a restart of the app, so a task
+  // the person asked for is not left parked with nobody taking it
+  const [letGo, setLetGo] = useState(waitingKept);
+  useEffect(() => {
+    localStorage.setItem(
+      WAITING_KEY,
+      JSON.stringify(letGo.map(({ id, title, product_slug, letGoBy }) => ({ id, title, product_slug, letGoBy }))),
+    );
+  }, [letGo]);
+  const [newTaskHere, setNewTaskHere] = useState(false); // the new task is written to be built on this computer
   const need = needs.find((n) => n.id === needId) || null;
   useEffect(() => desktop.on('needs:show', ({ taskId }) => setNeedId(taskId)), []);
   const [wanted, setWanted] = useState(null); // an earlier conversation the search found, for its folder to show
@@ -386,18 +422,33 @@ export default function BuildTab({
         if (has && !has.git) throw new Error('git is not installed on this computer. Install it, then try again.');
         const installed = (has?.agents || []).filter((a) => a.installed);
         const tool = installed.find((a) => a.id === state.defaultAgent)?.id || installed[0]?.id || '';
-        const { workspace } = await call('ws:open', { taskId: task.id, agent: tool, productSlug: task.product_slug || product });
+        const opened = await call('ws:open', { taskId: task.id, agent: tool, productSlug: task.product_slug || product });
+        const { workspace } = opened;
         await loadWorkspaces();
         setCurrent(workspace.id);
         // the person's own coding tool starts on the brief right away: taking a task here is asking for that
         if (tool) setStartNow(workspace.id);
+        setLetGo((list) => list.filter((t) => Number(t.id) !== Number(task.id)));
         localStorage.setItem('orkosi.builtHere', '1');
         setBuilt(true);
         loadTasks(product);
       } catch (err) {
         // the product's owner never said yes to their own coding tool: asked for in place, then taken again
         if (err.code === 'OWN_BUILD_SWITCH_OFF') setOwnAsk(task);
-        else toast(err.message);
+        // Orkosi began on it (a new task is started the moment it exists): asked once whether to stop that work
+        else if (err.code === 'OWN_BUILD_RUNNING' && !task.letGoBy) setStopAsk(task);
+        // asked to stop already: its builder lets go when its step ends, or after the quarter hour it holds a
+        // paused task. The task waits in the list and is asked for again (the timer below)
+        else if (err.code === 'OWN_BUILD_RUNNING' && Date.now() < task.letGoBy) {
+          setLetGo((list) => (list.some((t) => Number(t.id) === Number(task.id)) ? list : [...list, task]));
+          if (!task.asked)
+            toast(
+              `Orkosi’s builder already has task #${task.id}. It lets go within 15 minutes, and the task opens here by itself then. You can go on working meanwhile.`,
+            );
+          return;
+        } else toast(err.message || 'The task could not be taken just now. Try again in a moment.');
+        setLetGo((list) => list.filter((t) => Number(t.id) !== Number(task.id)));
+        return;
       } finally {
         setOpening(null);
         setStep('');
@@ -406,8 +457,47 @@ export default function BuildTab({
     [product, tools, toast, loadWorkspaces, loadTasks, state.connected, state.defaultAgent],
   );
 
+  /**
+   * Orkosi's own builder has the task: it is paused (the same pause as on the task's page), then taken. The builder
+   * stops within about a minute, so the take is asked again for a while.
+   */
+  const stopAndBuild = useCallback(
+    async (task) => {
+      setStopAsk(null);
+      setOpening(task.id);
+      setStep('Stopping Orkosi’s work on it');
+      try {
+        await api.post(`/customer/tasks/${Number(task.id)}/pause`);
+      } catch (err) {
+        setOpening(null);
+        setStep('');
+        toast(err.message || 'The task could not be paused. Pause it on its page, then take it.');
+        return;
+      }
+      await build({ ...task, letGoBy: Date.now() + LET_GO_MS });
+    },
+    [build, toast],
+  );
+  // the tasks Orkosi was asked to stop, asked for again every few seconds until their builder let go
+  useEffect(() => {
+    if (!letGo.length) return undefined;
+    const timer = setInterval(() => {
+      if (openingRef.current !== null) return;
+      const next = letGo[0];
+      if (Date.now() < next.letGoBy) return build({ ...next, asked: true });
+      setLetGo((list) => list.filter((t) => t !== next));
+      toast(`Orkosi did not let go of task #${next.id}. Its page says what it is doing.`);
+      return undefined;
+    }, 8000);
+    return () => clearInterval(timer);
+  }, [letGo, build, toast]);
+
   // a screen of Orkosi asked to build a task here (the Tasks page: "Build it on this computer")
-  useEffect(() => onBuildTaskHere(({ taskId }) => build({ id: taskId })), [build]);
+  // (the page names the task by its number; its words are read from the list, for the questions that name it)
+  useEffect(
+    () => onBuildTaskHere(({ taskId }) => build((tasks || []).find((t) => Number(t.id) === Number(taskId)) || { id: taskId })),
+    [build, tasks],
+  );
 
   const here = (taskId) => workspaces.find((w) => w.taskId === Number(taskId)) || null;
   /** What a folder of work is, in a few words under its name. */
@@ -449,7 +539,7 @@ export default function BuildTab({
   );
   const stepsDone = steps.filter((s) => s.done).length;
   const toolName = agents.find((a) => a.id === agent)?.name || 'your coding tool';
-  const newTask = () => (call('app:set-tab', 'build').catch(() => {}), setOver('new-task'));
+  const newTask = (here = false) => (call('app:set-tab', 'build').catch(() => {}), setNewTaskHere(here === true), setOver('new-task'));
   const welcome = () => (setCurrent(null), call('app:set-tab', 'build').catch(() => {}));
   const open = useCallback(
     (id) => {
@@ -513,9 +603,14 @@ export default function BuildTab({
     const t = line.task;
     const far = farStateOf(t);
     const withYou = t.built_by?.state === 'with_you';
-    const words = withYou ? 'With you, on another computer' : STATUS_WORDS[t.status] || t.status;
+    const coming = letGo.some((w) => Number(w.id) === Number(t.id));
+    const words = coming
+      ? 'Opens here when Orkosi lets go of it'
+      : withYou
+        ? 'With you, on another computer'
+        : STATUS_WORDS[t.status] || t.status;
     return (
-      <li key={line.key} className="task-line" data-task={t.id} data-takeable={far === 'ready'}>
+      <li key={line.key} className="task-line" data-task={t.id} data-takeable={far === 'ready'} data-coming={coming || undefined}>
         <button
           type="button"
           className="ws-row"
@@ -523,7 +618,9 @@ export default function BuildTab({
           onClick={() => (state.signedIn ? showPage('tasks', { task: t.id }) : far === 'ready' && build(t))}
         >
           <span className="ws-state">
-            {far === 'working' && !withYou ? (
+            {coming ? (
+              <Icon name="loader-circle" className="spin" size={12} label="Opens here when Orkosi lets go of it" />
+            ) : far === 'working' && !withYou ? (
               <span className="pulse pulse-far" title="Orkosi is at work on it" />
             ) : far === 'asks' ? (
               <span className="dot dot-wait" title="Waits for you" />
@@ -957,6 +1054,14 @@ export default function BuildTab({
             }}
           />
         )}
+        {stopAsk && (
+          <StopAsk
+            task={stopAsk}
+            toolName={agents.find((a) => a.id === state.defaultAgent)?.name || agents[0]?.name}
+            onCancel={() => setStopAsk(null)}
+            onYes={() => stopAndBuild(stopAsk)}
+          />
+        )}
         {need && active && (
           <NeedDialog
             key={need.id}
@@ -985,9 +1090,18 @@ export default function BuildTab({
             product={product}
             toast={toast}
             onClose={() => setOver(null)}
-            onMade={(task) => {
+            here={newTaskHere}
+            canBuildHere={state.connected && agents.length > 0}
+            toolName={agents.find((a) => a.id === state.defaultAgent)?.name || agents[0]?.name}
+            onMade={(task, how) => {
               setOver(null);
               loadTasks(task.product_slug || product);
+              // written to be built here: Orkosi's start on it is stopped, then it is taken (no second question).
+              // (A task the door did not create as code cannot be taken: it is left to Orkosi, and the person is told)
+              if (!how?.here) return;
+              if (task.output_type && task.output_type !== 'code')
+                toast(`Orkosi reads task #${task.id} as work that is not code, so it cannot be built here. Orkosi does it.`);
+              else stopAndBuild(task);
             }}
           />
         )}

@@ -45,10 +45,29 @@ const lines = (items) =>
     .join('\n');
 
 /**
+ * The checks a product's repository declares for Orkosi's builds: `orkosi.ciMirror` in the package.json at its root,
+ * each entry `<directory>:<script>` (a dot is the root). Read so that the brief can name every command.
+ * @param {string} dir the folder of the repository
+ * @returns {{ dir: string, script: string }[]}
+ */
+function declaredChecks(dir) {
+  try {
+    const declared = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))?.orkosi?.ciMirror;
+    return list(declared)
+      .map((entry) => /^([\w.@/-]+):([\w:.-]+)$/.exec(typeof entry === 'string' ? entry.trim() : ''))
+      .filter((m) => m && !m[1].includes('..'))
+      .slice(0, 20)
+      .map((m) => ({ dir: m[1], script: m[2] }));
+  } catch {
+    return [];
+  }
+}
+
+/**
  * The brief the coding tool reads: Orkosi's own words of the take answer, in one file.
  * @param {any} taken the answer of POST /tasks/:id/take
  */
-function briefOf(taken) {
+function briefOf(taken, declared = []) {
   const task = taken.task || {};
   const b = taken.branches || {};
   const part = (title, body) => (body && String(body).trim() ? `## ${title}\n\n${String(body).trim()}\n` : '');
@@ -76,8 +95,31 @@ function briefOf(taken) {
     part('Rules of this repository', lines(taken.rules)),
     part(
       'Checks Orkosi runs after the hand back',
-      checks
-        ? `${checks.words || 'Run these before you say the work is done:'}\n\n${lines(checks.commands || checks.run || checks.list)}`
+      checks || declared.length
+        ? [
+            'Orkosi runs these on your work and sends the task back when one of them is red. Run each of them before you say the work is done, and fix what it says in the files you changed:',
+            '',
+            // the commands themselves, read from the repository's own list, so no check is left to be found
+            lines(declared.map((c) => `\`npm run ${c.script}\` ${c.dir === '.' ? 'at the root of the repository' : `in \`${c.dir}\``}`)),
+            '',
+            // and Orkosi's own words about them (where the list is, what to do without one, a red that is not yours)
+            lines(
+              (checks
+                ? [
+                    checks.declared_in && `The list is in ${checks.declared_in}.`,
+                    checks.entry,
+                    !declared.length && checks.without_a_list,
+                    checks.a_red_that_is_not_yours,
+                  ]
+                : []
+              ).filter(Boolean),
+            ),
+            declared.length
+              ? '- A check that cannot run on this computer (it needs a database or a browser that is not here): say which one in what you tell the person.'
+              : '',
+          ]
+            .filter((line, i) => line || i === 1)
+            .join('\n')
         : '',
     ),
     part(
@@ -142,7 +184,7 @@ function createWorkspaces({ api, git, store, envId }) {
   }
 
   function writeBrief(ws, taken) {
-    writeNote(ws.repoDir, path.join(ws.dir, BRIEF_FILE), briefOf(taken));
+    writeNote(ws.repoDir, path.join(ws.dir, BRIEF_FILE), briefOf(taken, declaredChecks(ws.dir)));
   }
 
   /**
@@ -229,6 +271,8 @@ function createWorkspaces({ api, git, store, envId }) {
       const from = pushed ? `origin/${ws.branch}` : `origin/${ws.startFrom}`;
       await git.run(['worktree', 'add', '-B', ws.branch, ws.dir, from], { cwd: ws.repoDir, timeout: 300000 });
     }
+    // taken again after Orkosi sent it back: the tool goes on from what Orkosi kept of the first hand-back
+    if (taken.again) await holdOrkosisCopy(ws, { quiet: true });
     writeBrief(ws, taken);
     return { workspace: save(ws), again: Boolean(taken.again) };
   }
@@ -293,6 +337,198 @@ function createWorkspaces({ api, git, store, envId }) {
   }
 
   /**
+   * Would Orkosi's landing take this commit? The landing replays the commits of a task's branch onto the product's
+   * dev one at a time (a plain rebase, `git rebase --committer-date-is-author-date dev`). It is rehearsed here, with
+   * the same command, in a folder of its own that is removed again; nothing of the person's folder is touched.
+   * @returns {Promise<boolean|null>} true: it replays and ends with the files the branch means (dev plus the work);
+   *   false: it does not; null: the rehearsal could not be made on this computer (nothing is concluded from it)
+   */
+  async function lands(ws, commit) {
+    const dev = `origin/${ws.startFrom || 'dev'}`;
+    const repo = ws.repoDir;
+    let meant;
+    try {
+      meant = (await git.run(['merge-tree', '--write-tree', dev, commit], { cwd: repo })).trim().split('\n')[0];
+    } catch {
+      return false; // (dev and the work changed the same lines)
+    }
+    const at = fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-landing-'));
+    try {
+      try {
+        await git.run(['worktree', 'add', '--detach', at, commit], { cwd: repo, timeout: 300000 });
+      } catch {
+        return null;
+      }
+      try {
+        await git.run([...(await identityArgs(at)), 'rebase', '--committer-date-is-author-date', dev], { cwd: at, timeout: 300000 });
+      } catch {
+        await git.run(['rebase', '--abort'], { cwd: at, allowFail: true });
+        return false;
+      }
+      return (await git.run(['rev-parse', 'HEAD^{tree}'], { cwd: at, allowFail: true })).trim() === meant;
+    } finally {
+      await git.run(['worktree', 'remove', '--force', at], { cwd: repo, allowFail: true });
+      fs.rmSync(at, { recursive: true, force: true });
+      await git.run(['worktree', 'prune'], { cwd: repo, allowFail: true });
+    }
+  }
+
+  /**
+   * A branch that holds Orkosi's copy and still would not land: it merged the copy the way the refusal of a
+   * hand-back asks for ("Merge task/N into it"), so the landing replays the copy after the fix made on top of it.
+   * The same commits replay cleanly when the copy comes first: an empty commit on one side of that merge, then the
+   * branch merged into it, puts that side in front. Each side is tried and rehearsed; the first that lands is taken.
+   * The branch only moves forward (the new commit holds everything it held), so nothing is replaced on the
+   * repository. When none lands the branch is left as it is and Orkosi is the judge of it.
+   * @returns {Promise<boolean>} true when the branch was put in an order that lands
+   */
+  async function inLandingOrder(ws, { onStep = () => {} } = {}) {
+    const cwd = ws.dir;
+    const dev = `origin/${ws.startFrom || 'dev'}`;
+    if (!(await git.hasRef(cwd, `refs/remotes/origin/task/${ws.taskId}`))) return false; // (a first hand-back)
+    if ((await git.run(['status', '--porcelain'], { cwd, allowFail: true })).trim()) return false;
+    const head = (await git.run(['rev-parse', 'HEAD'], { cwd, allowFail: true })).trim();
+    if (!head || (await lands(ws, head)) !== false) return false;
+    onStep('Putting the work in the order Orkosi lands it');
+    const sides = [
+      ...new Set(
+        (await git.run(['rev-list', '--merges', '--parents', '-n', '20', `${dev}..HEAD`], { cwd, allowFail: true }))
+          .split('\n')
+          .flatMap((line) => line.trim().split(' ').slice(1))
+          .filter(Boolean),
+      ),
+    ].slice(0, 8);
+    const who = await identityArgs(cwd);
+    const tree = async (commit) => (await git.run(['rev-parse', `${commit}^{tree}`], { cwd })).trim();
+    for (const side of sides) {
+      try {
+        const first = (
+          await git.run([...who, 'commit-tree', await tree(side), '-p', side, '-m', `task ${ws.taskId}: what Orkosi kept comes first`], {
+            cwd,
+          })
+        ).trim();
+        const joined = (
+          await git.run(
+            [...who, 'commit-tree', await tree(head), '-p', first, '-p', head, '-m', `task ${ws.taskId}: in the order Orkosi lands it`],
+            { cwd },
+          )
+        ).trim();
+        if ((await lands(ws, joined)) === true) {
+          await git.run(['merge', '--ff-only', joined], { cwd, timeout: 300000 });
+          return true;
+        }
+      } catch {
+        /* this side cannot be put in front: the next one */
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Orkosi's own copy of a task that was handed back before lives on the branch task/<id> of the repository: the
+   * landing replays the person's commits onto the product's dev, so that copy is a commit of its own (the same
+   * work, another name). A later hand-back is only taken when the person's branch holds that copy, and it only
+   * lands when the copy is replayed FIRST: a branch that merged the copy the usual way has it replayed last, over
+   * the fix, where it conflicts with the very lines the fix changed (met on 23 December 2026).
+   *
+   * So the app joins the two itself, before the branch is sent, and rehearses the landing (`lands`) on what it made:
+   *   1. a commit whose first parent is Orkosi's copy and whose second is the person's own head, holding the copy
+   *      plus everything the person did since the last hand-back. The person's branch only moves forward;
+   *   2. when that still does not replay (a third round: the branch carries the commits of two earlier rounds),
+   *      the person's new work as ONE commit on Orkosi's copy. The branch is then another line than the one that
+   *      was pushed, so the hand-back replaces the pushed one (`replaced`, sent with a lease on exactly that commit).
+   * Nothing happens for a task handed back for the first time, or when the branch holds the copy already.
+   * `quiet`: a join that cannot be made is left alone (uncommitted work, lines changed on both sides) instead of
+   * refused; the hand-back comes back to it.
+   * @returns {Promise<boolean>} true when Orkosi's copy was joined in
+   */
+  async function holdOrkosisCopy(ws, { quiet = false, onStep = () => {} } = {}) {
+    const theirs = `task/${ws.taskId}`;
+    const cwd = ws.dir;
+    const start = ws.startFrom || 'dev';
+    await git.run(
+      ['fetch', 'origin', `+refs/heads/${theirs}:refs/remotes/origin/${theirs}`, `+refs/heads/${start}:refs/remotes/origin/${start}`],
+      {
+        cwd,
+        allowFail: true,
+        timeout: 300000,
+      },
+    );
+    if (!(await git.hasRef(cwd, `refs/remotes/origin/${theirs}`))) return false;
+    const missing = (await git.run(['rev-list', '--count', `HEAD..origin/${theirs}`], { cwd, allowFail: true })).trim();
+    if (!missing || missing === '0') return false;
+    const refuse = (words) => {
+      if (quiet) return false;
+      throw Object.assign(
+        new Error(
+          words ||
+            `Orkosi's copy of this task (the branch ${theirs}) and your branch changed the same lines. Ask your coding tool to bring origin/${theirs} and this branch together, then hand the task back.`,
+        ),
+        { code: 'TASK_BRANCH_CONFLICT' },
+      );
+    };
+    if ((await git.run(['status', '--porcelain'], { cwd, allowFail: true })).trim()) return refuse(); // (the hand-back commits first)
+    onStep('Bringing in what Orkosi kept');
+    const sha = async (ref) => (await git.run(['rev-parse', '--verify', '--quiet', ref], { cwd, allowFail: true })).trim();
+    const [copy, head] = [await sha(`origin/${theirs}`), await sha('HEAD')];
+    // where the person's new work begins: the commit of this branch with exactly the files of the copy (the copy is
+    // the last hand-back as it was), or the commit that was handed back last, or where the two part
+    const inHistory = async (commit) =>
+      Boolean(commit) && (await git.run(['rev-list', '--count', `HEAD..${commit}`], { cwd, allowFail: true })).trim() === '0';
+    const copyTree = await sha(`${copy}^{tree}`);
+    const same = (await git.run(['log', '--format=%H %T', '-n', '500', 'HEAD'], { cwd, allowFail: true }))
+      .split('\n')
+      .map((line) => line.trim().split(' '))
+      .find(([, tree]) => tree === copyTree);
+    const handed = ws.commit && (await sha(`${ws.commit}^{commit}`)) && (await inHistory(ws.commit)) ? ws.commit : null;
+    const from = (same && same[0]) || handed || (await git.run(['merge-base', copy, head], { cwd, allowFail: true })).trim();
+    if (!copy || !head || !from) return refuse();
+    // the files of the join: Orkosi's copy with what the person did since `from`. A change of the same lines on
+    // both sides is the person's to settle
+    let tree;
+    try {
+      tree = (await git.run(['merge-tree', '--write-tree', `--merge-base=${from}`, copy, head], { cwd })).trim().split('\n')[0];
+    } catch {
+      return refuse();
+    }
+    if (!/^[0-9a-f]{40,64}$/.test(tree)) return refuse();
+    const who = await identityArgs(cwd);
+    const commitOf = async (parents, message) =>
+      (await git.run([...who, 'commit-tree', tree, ...parents.flatMap((p) => ['-p', p]), '-m', message], { cwd })).trim();
+
+    const joined = await commitOf([copy, head], `task ${ws.taskId}: goes on from what Orkosi kept of the last hand-back`);
+    const forward = async () => {
+      await git.run(['merge', '--ff-only', joined], { cwd, timeout: 300000 });
+      return true;
+    };
+    const first = await lands(ws, joined);
+    if (first !== false) return forward(); // (lands, or no rehearsal on this computer: the branch only moves forward)
+    // the person's new work as one commit on Orkosi's copy, under the words of the commits it is made of
+    const subjects = (await git.run(['log', '--no-merges', '--format=%s', `${from}..${head}`], { cwd, allowFail: true }))
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const message = [
+      subjects[0] || `task ${ws.taskId}: what was asked`,
+      ...(subjects.length > 1 ? ['', ...subjects.slice(1).map((s) => `- ${s}`)] : []),
+    ].join('\n');
+    const linear = await commitOf([copy], message);
+    if ((await lands(ws, linear)) !== true) {
+      const withDev = await git.run(['merge-tree', '--write-tree', `origin/${start}`, joined], { cwd }).then(
+        () => true,
+        () => false,
+      );
+      if (withDev) return forward(); // (no order found here that replays: Orkosi is the judge of it)
+      return refuse(
+        `What landed on the product since you started and your work on this task changed the same lines. Ask your coding tool to bring origin/${start} and this branch together, then hand the task back.`,
+      );
+    }
+    await git.run(['reset', '--hard', linear], { cwd, timeout: 300000 });
+    save({ ...byId(ws.id), replaced: head });
+    return true;
+  }
+
+  /**
    * Commits what is left, pushes the branch and hands the task back to Orkosi's checks and review.
    * @param {{ id: string, notes?: string, message?: string, onStep?: (words: string) => void }} a
    */
@@ -307,10 +543,29 @@ function createWorkspaces({ api, git, store, envId }) {
       const subject = String(message || '').trim() || `task ${ws.taskId}: ${ws.title}`.slice(0, 200);
       await git.run([...(await identityArgs(ws.dir)), 'commit', '-m', subject], { cwd: ws.dir });
     }
+    // a task that was handed back before: what Orkosi kept of it is merged in first (holdOrkosisCopy)
+    await holdOrkosisCopy(ws, { onStep });
+    // a branch that holds the copy in an order the landing cannot replay is put in one it can (inLandingOrder)
+    await inLandingOrder(ws, { onStep });
     const after = await status(id);
     if (after.ahead === 0) throw new Error('There is nothing to hand back yet: this folder holds no change.');
     onStep('Sending the branch');
-    await git.run(['push', '-u', 'origin', `HEAD:refs/heads/${ws.branch}`], { cwd: ws.dir, timeout: 300000 });
+    // a branch the app made into another line (holdOrkosisCopy) replaces the one that was pushed, and only that one:
+    // the lease names the commit it stands in for, so anything pushed meanwhile is never overwritten
+    const replaced = byId(id)?.replaced || null;
+    const pushed = (
+      await git.run(['ls-remote', 'origin', `refs/heads/${ws.branch}`], { cwd: ws.dir, allowFail: true, timeout: 120000 })
+    ).split(/\s/)[0];
+    let lease = [];
+    if (replaced && pushed) {
+      // (what is on the repository is part of what the new line was made from: nothing of it is lost)
+      const held = await git.run(['merge-base', '--is-ancestor', pushed, replaced], { cwd: ws.dir }).then(
+        () => true,
+        () => false,
+      );
+      if (held) lease = [`--force-with-lease=${ws.branch}:${pushed}`];
+    }
+    await git.run(['push', ...lease, '-u', 'origin', `HEAD:refs/heads/${ws.branch}`], { cwd: ws.dir, timeout: 300000 });
     onStep('Handing the task back');
     const answer = await api.handBack(
       ws.taskId,
@@ -318,7 +573,7 @@ function createWorkspaces({ api, git, store, envId }) {
         .trim()
         .slice(0, 4000) || undefined,
     );
-    save({ ...ws, state: 'handed_back', handedBackAt: new Date().toISOString(), commit: answer?.commit || null });
+    save({ ...byId(id), state: 'handed_back', handedBackAt: new Date().toISOString(), commit: answer?.commit || null, replaced: null });
     return answer;
   }
 
@@ -691,4 +946,4 @@ function createWorkspaces({ api, git, store, envId }) {
   };
 }
 
-module.exports = { createWorkspaces, briefOf, safeName, defaultRoot };
+module.exports = { createWorkspaces, briefOf, declaredChecks, safeName, defaultRoot };

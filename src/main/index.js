@@ -64,7 +64,7 @@ const { createAwake } = require('./awake');
 const { createMachine } = require('./machine');
 const { createUpdates, FEED } = require('./updates');
 const { createDirectChats } = require('./direct-chat');
-const { createTray } = require('./tray');
+const { createTray, trayPictureOf } = require('./tray');
 const { createKeys } = require('./keys');
 const { createNotices, createUnread } = require('./notices');
 const { createTerminals } = require('./terminals');
@@ -410,8 +410,9 @@ function start() {
     tray = createTray({
       make: () => {
         // (its picture is beside this file, in two sizes; without it there would be an item nobody can see)
-        const picture = nativeImage.createFromPath(path.join(__dirname, 'tray-icon.png'));
+        const picture = nativeImage.createFromPath(path.join(__dirname, trayPictureOf()));
         if (picture.isEmpty()) throw new Error('The picture of the menu bar item is missing.');
+        if (process.platform === 'darwin') picture.setTemplateImage(true);
         return new Tray(picture);
       },
       menu: (template) => Menu.buildFromTemplate(template),

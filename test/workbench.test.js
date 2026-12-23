@@ -18,7 +18,7 @@ const { createTerminals } = require('../src/main/terminals');
 const { createFiles } = require('../src/main/files');
 const { createGit } = require('../src/main/git');
 const { createPullRequests, summaryOf, reviewOf, openThreads, reviewMessage, checksMessage } = require('../src/main/pull-request');
-const { createTaskWatch } = require('../src/main/task-watch');
+const { createTaskWatch, statusOf } = require('../src/main/task-watch');
 
 const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-desktop-test-')));
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -355,15 +355,21 @@ test('tasks handed back are followed in Orkosi: a new state is noted once, and s
   // nothing new: nothing said
   await watch.look();
   assert.equal(changes.length, 1);
-  // sent back and shipped are news, said once each
-  answers[501] = { status: 'fix_needed' };
+  // sent back and shipped are news, said once each. A task its owner builds comes back to its owner as a row on
+  // hold (Orkosi never rebuilds it): that is read as sent back, while a hold of any other kind is not news
+  answers[501] = { status: 'on_hold', built_by: { state: 'sent_back' } };
   answers[503] = { status: 'merged' };
   await watch.look();
   await watch.look();
+  const sentBack = 'was sent back by Orkosi: its checks or its review ask for changes';
   assert.deepEqual(changes.slice(1), [
-    [501, 'fix_needed', 'was sent back by the review'],
+    [501, 'fix_needed', sentBack],
     [503, 'merged', 'was shipped'],
   ]);
+  assert.deepEqual(
+    [{ status: 'fix_needed' }, { status: 'on_hold', built_by: { state: 'with_you' } }, { status: 'on_hold' }, {}, null].map(statusOf),
+    ['fix_needed', 'on_hold', 'on_hold', null, null],
+  );
   // Orkosi cannot be reached for one task: the others are still read
   delete answers[501];
   answers[503] = { status: 'done' };

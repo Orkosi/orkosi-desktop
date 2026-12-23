@@ -107,7 +107,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--primary);
+  color: var(--link);
   font-size: inherit;
 }
 .cm-msg-foot button:hover,
@@ -258,7 +258,7 @@
   background: var(--bg);
 }
 .cm-day.is-today .cm-day-name {
-  color: var(--primary);
+  color: var(--link);
   font-weight: 600;
 }
 .cm-day-head {

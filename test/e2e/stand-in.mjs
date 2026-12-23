@@ -276,6 +276,32 @@ export async function startStandIn({ dir, role = 'owner' }) {
       if (!sessions.has(bearer)) return json(401, { error: 'Token expired' });
       if (req.headers['x-view-mode'] !== 'user') return refuse(400, 'VIEW_MODE', 'The app asks as the customer workspace.');
       if (route === 'GET /api/auth/me') return json(200, { data: me() });
+      // the person pauses one of this run's own tasks that Orkosi began on: it is parked in the backlog, as the real
+      // server does for its creator's pause (the other tasks of the pages are paused by api/home.mjs)
+      const paused = /^\/customer\/tasks\/(\d+)\/pause$/.exec(rest);
+      const running = paused && req.method === 'POST' && tasks.find((t) => t.id === paused[1] && t.status === 'in_progress');
+      // (the pause stays on the task until its owner resumes it, through a take and a hand-back too; the real
+      // review does not start on a paused task)
+      const own = /^\/customer\/tasks\/(\d+)\/(control|resume)$/.exec(rest);
+      const mine = own && tasks.find((t) => t.id === own[1] && t.pausedByOwner !== undefined);
+      if (mine && req.method === 'GET' && own[2] === 'control')
+        return json(200, { data: { paused: mine.pausedByOwner, holding: mine.pausedByOwner, status: mine.status } });
+      if (mine && req.method === 'POST' && own[2] === 'resume') {
+        mine.pausedByOwner = false;
+        return json(200, { data: { id: mine.id, status: mine.status } });
+      }
+      if (running) {
+        running.pausedByOwner = true;
+        // (a builder that already holds the task keeps it for a while before it parks it: a run about that says for
+        // how many more takes in `heldTakes`)
+        if (api.state.heldTakes > 0) {
+          running.heldTakes = api.state.heldTakes;
+          api.state.heldTakes = 0;
+          return json(200, { data: { paused: true, holding: true } });
+        }
+        running.status = 'backlog';
+        return json(200, { data: { paused: true, holding: false } });
+      }
       if (route === 'POST /api/auth/logout') {
         sessions.delete(bearer);
         return json(200, { success: true });
@@ -350,10 +376,12 @@ export async function startStandIn({ dir, role = 'owner' }) {
         id: String(Math.max(...tasks.map((t) => Number(t.id))) + 1),
         title,
         description: String(body?.description || ''),
-        status: 'todo',
+        // (the real server hands a new task to its own builder at once: a run about that sets `startsAtOnce`)
+        status: api.state.startsAtOnce ? 'in_progress' : 'todo',
         product_slug: 'harbor-cafe',
         priority: 'medium',
         type: 'feature',
+        output_type: body?.output_type || 'code',
         own: null,
         updated_at: new Date().toISOString(),
       };
@@ -419,6 +447,16 @@ export async function startStandIn({ dir, role = 'owner' }) {
           'OWN_BUILD_SWITCH_OFF',
           'Turn on “Build with my own coding tool” for this product first, on its Code page. Then take the task again.',
         );
+      // (a task Orkosi's builder claims in the moment before its owner asks: a run names it in `claimedFirst`)
+      if (api.state.claimedFirst === task.id && task.status === 'todo') {
+        api.state.claimedFirst = null;
+        task.status = 'in_progress';
+      }
+      if (task.heldTakes > 0) {
+        task.heldTakes -= 1;
+        if (!task.heldTakes) setTimeout(() => (task.status = 'backlog'), 200); // the builder lets go: parked
+        return refuse(409, 'OWN_BUILD_RUNNING', 'Orkosi is working on this task now. Pause it first, then take it.');
+      }
       if (task.status === 'in_progress')
         return refuse(409, 'OWN_BUILD_RUNNING', 'Orkosi is working on this task now. Pause it first, then take it.');
       if (!['backlog', 'todo', 'fix_needed', 'on_hold'].includes(task.status))
@@ -460,6 +498,36 @@ export async function startStandIn({ dir, role = 'owner' }) {
       }
       const ahead = Number(git(bare, 'rev-list', '--count', `dev..${branch}`));
       if (!ahead) return refuse(409, 'OWN_BUILD_NOTHING_NEW', `Your branch ${branch} changes nothing compared with dev.`);
+      // Orkosi keeps a copy of what was handed back on the task's own branch (a commit of its own, the same
+      // files), and a later hand-back is only taken when the person's branch holds that copy
+      const kept = `task/${task.id}`;
+      const keptAt = (() => {
+        try {
+          return git(bare, 'rev-parse', '--verify', '--quiet', `refs/heads/${kept}`);
+        } catch {
+          return '';
+        }
+      })();
+      if (keptAt && Number(git(bare, 'rev-list', '--count', `${branch}..${kept}`)) > 0)
+        return refuse(
+          409,
+          'OWN_BUILD_BEHIND_TASK_BRANCH',
+          `Your branch ${branch} does not hold the work already on ${kept}. Merge ${kept} into it, push, then hand the task back.`,
+        );
+      const copy = git(
+        bare,
+        '-c',
+        'user.name=Orkosi',
+        '-c',
+        'user.email=orkosi@example.test',
+        'commit-tree',
+        `${branch}^{tree}`,
+        '-p',
+        keptAt || git(bare, 'rev-parse', 'refs/heads/dev'),
+        '-m',
+        `task ${task.id}: the copy Orkosi reviews`,
+      );
+      git(bare, 'update-ref', `refs/heads/${kept}`, copy);
       task.status = 'review';
       task.own = { ...task.own, state: 'handed_back', notes: body.notes || null };
       return json(200, {

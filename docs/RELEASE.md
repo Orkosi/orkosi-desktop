@@ -55,6 +55,16 @@ Settings turns it off) and, when that release is newer, offers its download. It 
 draft and not a pre-release, and only follows an address under this repository's releases. With a Developer ID, add
 electron-updater with `publish: github` in `electron-builder.yml`.
 
+## Before a version: every screen can be read
+
+`npm run contrast` runs the whole real-app suite once in the light look and once in the dark one, and reads every
+screen it visits (`test/e2e/contrast.mjs`): words under 4.5 to 1 against what is behind them, large words and
+icons under 3 to 1, and an icon on a filled button that is harder to read than the words beside it. It lists each
+place with its two colours and fails when there is one. A colour is corrected at its token in
+`src/renderer/src/styles.css` (the words `--ok`, `--warn`, `--danger`, `--muted` are held to every ground of the
+app), not at the place that showed it. A logo in its maker's own colours and a drawing in several colours (a face)
+are not judged.
+
 ## Publishing a version
 
 1. Raise `version` in `package.json`, commit, tag `v<version>`, push the tag.

@@ -17,7 +17,7 @@
   font-variant-numeric: tabular-nums;
 }
 .se-score.is-ok strong {
-  color: var(--accent);
+  color: var(--ok);
 }
 .se-score.is-warn strong {
   color: var(--warn);
@@ -260,7 +260,7 @@
   overflow-wrap: anywhere;
 }
 .se-snippet strong {
-  color: var(--primary);
+  color: var(--link);
   font-size: 15px;
   font-weight: 500;
 }
@@ -305,7 +305,7 @@
   color: var(--muted);
 }
 .se-day.is-today > span:first-child {
-  color: var(--primary);
+  color: var(--link);
   font-weight: 600;
 }
 .se-day button {
@@ -373,7 +373,7 @@
   color: var(--muted);
 }
 .se-signals li.is-ok .px-icon {
-  color: var(--accent);
+  color: var(--ok);
 }
 .se-signals li.is-warn .px-icon {
   color: var(--warn);

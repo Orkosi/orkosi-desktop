@@ -49,14 +49,16 @@ export const hasToolIcon = (id) => id === 'claude' || id === 'codex' || Boolean(
 
 /**
  * @param {{ tool: string|null|undefined, name?: string, size?: number, className?: string, plain?: boolean }} props
- * `plain`: in the colour of the text around it (a finished or sleeping row), not in the mark's own colour.
+ * `plain`: in the colour of the text around it (a finished or sleeping row, a filled button), not in the mark's
+ * own colour. On a filled button every mark is drawn in the button's own text colour, plain or not (styles.css).
  */
 export function ToolIcon({ tool, name = '', size = 14, className = '', plain = false }) {
   const label = name || undefined;
   if (tool === 'claude')
     return (
       <svg
-        className={`tool-icon ${className}`}
+        className={`tool-icon is-claude ${plain ? 'is-plain' : ''} ${className}`}
+        data-mark={plain ? undefined : 'own'}
         width={size}
         height={size}
         viewBox="0 0 24 24"
@@ -64,13 +66,13 @@ export function ToolIcon({ tool, name = '', size = 14, className = '', plain = f
         aria-label={label}
         aria-hidden={label ? undefined : true}
       >
-        <path d={CLAUDE} fill={plain ? 'currentColor' : '#D97757'} fillRule="nonzero" />
+        <path d={CLAUDE} fillRule="nonzero" />
       </svg>
     );
   if (tool === 'codex')
     return (
       <svg
-        className={`tool-icon ${className}`}
+        className={`tool-icon ${plain ? 'is-plain' : ''} ${className}`}
         width={size}
         height={size}
         viewBox="0 0 24 24"

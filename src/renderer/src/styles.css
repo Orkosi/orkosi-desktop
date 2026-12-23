@@ -7,28 +7,37 @@
   --primary-hover: #0041cc;
   --on-primary: #ffffff;
   --accent: #10b981;
-  --danger: #dc2626;
-  --warn: #b45309;
+  /* the colours of words and icons: each reads at 4.5 to 1 or more on every ground of the app, the pressed row of
+     the left bar and its own tint (a badge) included; `npm run contrast` holds them to it. --accent stays the
+     green of a fill or a dot; green words are --ok */
+  --ok: #065f46;
+  --link: #0052ff; /* blue words: the primary colour where it reads, a lighter blue in the dark look */
+  --on-accent: #04281c; /* a tick or a word on the green of --accent */
+  --on-danger: #ffffff; /* the words of a button filled with --danger */
+  --danger: #a81b1b;
+  --warn: #87390b;
   --bg: #f7f6f3;
   --card: #ffffff;
   --rail: #efede8;
   --text: #1a1a1a;
-  --muted: #6b6a66;
+  --muted: #5a5955;
   --border: #e4e2dc;
   --hover: rgba(0, 0, 0, 0.05);
   --active: rgba(0, 82, 255, 0.1);
   --term-bg: #ffffff;
   --term-fg: #1a1a1a;
   --term-selection: rgba(0, 82, 255, 0.25);
-  --code-keyword: #7c3aed;
-  --code-string: #0f766e;
-  --code-number: #b45309;
-  --code-name: #0052ff;
-  --code-tag: #be123c;
+  /* code: every colour reads at 4.5:1 on a plain line, on an added or a removed one and on the words changed in it */
+  --code-keyword: #6630c2;
+  --code-string: #0c5e58;
+  --code-number: #893f07;
+  --code-name: #0043d1;
+  --code-tag: #a71035;
+  --code-comment: #555450;
   --code-added: rgba(16, 185, 129, 0.12);
-  --code-added-strong: rgba(16, 185, 129, 0.3);
+  --code-added-strong: rgba(16, 185, 129, 0.18);
   --code-removed: rgba(220, 38, 38, 0.09);
-  --code-removed-strong: rgba(220, 38, 38, 0.25);
+  --code-removed-strong: rgba(220, 38, 38, 0.18);
   --radius: 6px;
   --font: 'Onest Variable', 'Onest', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'JetBrains Mono Variable', 'JetBrains Mono', Menlo, Consolas, monospace;
@@ -40,13 +49,16 @@
     --primary: #3d7bff;
     --primary-hover: #5c90ff;
     --on-primary: #0b0b0c;
+    --ok: #34d399;
+    --link: #8ab0ff;
+    --on-danger: #1c0707;
     --danger: #f87171;
     --warn: #fbbf24;
     --bg: #121214;
     --card: #1c1c1f;
     --rail: #0c0c0e;
     --text: #f2f2f0;
-    --muted: #9a9a98;
+    --muted: #aaaaa8;
     --border: #2a2a2e;
     --hover: rgba(255, 255, 255, 0.07);
     --active: rgba(61, 123, 255, 0.18);
@@ -56,12 +68,13 @@
     --code-keyword: #c4b5fd;
     --code-string: #5eead4;
     --code-number: #fbbf24;
-    --code-name: #8ab0ff;
+    --code-name: #96b8ff;
     --code-tag: #fda4af;
+    --code-comment: #b9b9b8;
     --code-added: rgba(16, 185, 129, 0.16);
-    --code-added-strong: rgba(16, 185, 129, 0.36);
+    --code-added-strong: rgba(16, 185, 129, 0.18);
     --code-removed: rgba(248, 113, 113, 0.13);
-    --code-removed-strong: rgba(248, 113, 113, 0.32);
+    --code-removed-strong: rgba(248, 113, 113, 0.18);
   }
 }
 
@@ -70,6 +83,12 @@
 }
 [hidden] {
   display: none !important;
+}
+/* the words a field shows while it is empty: the muted colour of the look, which reads on every ground (the
+   browser's own grey does not in the dark look) */
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 html,
 body,
@@ -125,7 +144,7 @@ button:disabled {
   color: var(--warn);
 }
 .ok {
-  color: var(--accent);
+  color: var(--ok);
 }
 .center {
   text-align: center;
@@ -221,7 +240,7 @@ button:disabled {
 }
 .rail-btn.is-active {
   background: var(--active);
-  color: var(--primary);
+  color: var(--link);
 }
 .content {
   flex: 1;
@@ -370,7 +389,7 @@ textarea.input {
   white-space: nowrap;
 }
 .chip-ok {
-  color: var(--accent);
+  color: var(--ok);
   border-color: color-mix(in srgb, var(--accent) 45%, transparent);
 }
 .chip-warn {
@@ -670,7 +689,7 @@ textarea.input {
   color: var(--warn);
 }
 .st-A {
-  color: var(--accent);
+  color: var(--ok);
 }
 .st-D {
   color: var(--danger);
@@ -872,7 +891,7 @@ textarea.input {
   text-align: left;
 }
 .pull-title:hover {
-  color: var(--primary);
+  color: var(--link);
 }
 .pull-line {
   display: flex;
@@ -882,7 +901,7 @@ textarea.input {
   margin: 6px 0 0;
 }
 .pull-checks.is-ok {
-  color: var(--accent);
+  color: var(--ok);
 }
 .pull-checks.is-bad {
   color: var(--danger);
@@ -1115,7 +1134,7 @@ textarea.input {
 
 .icon-btn.is-on {
   background: var(--active);
-  color: var(--primary);
+  color: var(--link);
 }
 /* the buttons stay in view at the right edge; with many tabs the tabs scroll under them */
 .tabs-actions {
@@ -1167,7 +1186,7 @@ textarea.input {
   line-height: 1.5;
 }
 .chat-msg.is-pending .chat-bubble {
-  opacity: 0.6;
+  opacity: 0.72; /* still read while it waits: under 0.7 its words fall below 4.5 to 1 */
 }
 .chat-msg.is-assistant {
   font-size: 13.5px;
@@ -1204,7 +1223,7 @@ textarea.input {
   background: var(--hover);
 }
 .chat-rich a {
-  color: var(--primary);
+  color: var(--link);
 }
 .chat-code {
   margin: 0 0 8px;
@@ -1575,7 +1594,7 @@ textarea.chat-input {
   border: 0;
   padding: 0;
   background: none;
-  color: var(--primary);
+  color: var(--link);
   font-size: 11.5px;
   text-align: left;
   cursor: pointer;
@@ -1989,7 +2008,7 @@ textarea.chat-input {
 .need-options .btn.is-on {
   background: var(--active);
   border-color: var(--primary);
-  color: var(--primary);
+  color: var(--link);
 }
 .need-row .ws-text {
   flex: 1;
@@ -2083,7 +2102,7 @@ textarea.chat-input {
 }
 .shortcut-keys.is-on {
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--ok);
 }
 
 /* a port that listens on the other computer, with the press that brings it here */
@@ -2865,7 +2884,7 @@ textarea.chat-input::placeholder {
 .start-step.is-done .start-mark {
   border-color: var(--accent);
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 .start-step.is-now .start-mark {
   border-color: var(--primary);
@@ -2976,6 +2995,62 @@ textarea.chat-input::placeholder {
 .start-task-words .muted {
   font-size: 12px;
 }
+/* nothing waits to be built: the way to a first task of one's own */
+.start-none {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.start-none p {
+  margin: 0;
+}
+/* the new task's "who builds it": two rows, each a choice with its consequence under it */
+.who-builds {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  gap: 8px;
+}
+.who-builds legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+.who-builds-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
+  cursor: default;
+}
+.who-builds-row:has(input:checked) {
+  border-color: var(--primary);
+  background: var(--active);
+}
+.who-builds-row[data-disabled='true'] {
+  opacity: 0.6;
+}
+.who-builds-row input {
+  flex: none;
+  margin: 2px 0 0;
+  accent-color: var(--primary);
+}
+.who-builds-row > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.who-builds-row strong {
+  font-size: 13px;
+  font-weight: 600;
+}
 .start-note {
   margin: 10px 0 0;
   font-size: 12.5px;
@@ -3011,6 +3086,36 @@ img.tool-icon.is-plain {
 }
 svg.tool-icon {
   color: var(--text);
+}
+/* Claude's mark in its own colour; plain, a mark takes the colour of the words beside it */
+svg.tool-icon.is-claude {
+  fill: #d97757;
+}
+svg.tool-icon.is-plain {
+  color: inherit;
+  fill: currentColor;
+}
+/* on a filled button a mark is read against the button, never against the page: the button's own text colour
+   (a dark mark on the blue of "Start Claude Code" could not be read), and a mark that is a picture stands on a
+   white chip in its own colours */
+.btn-primary svg.tool-icon,
+.btn-danger svg.tool-icon {
+  color: inherit;
+  fill: currentColor;
+}
+/* the same for the app's own drawn icons, whatever bar the button stands in: a rule that quiets "the icons of
+   this bar" never reaches the icon of a filled button (grey on the blue of Hand back could not be read). The one
+   place of the app that overrules other rules: it is the guarantee, so it is not left to their order */
+.btn-primary .px-icon,
+.btn-danger .px-icon {
+  color: inherit !important;
+}
+.btn-primary img.tool-icon,
+.btn-danger img.tool-icon {
+  filter: none;
+  opacity: 1;
+  background: #fff;
+  padding: 1px;
 }
 .tool-letter {
   display: inline-flex;

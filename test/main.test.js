@@ -17,7 +17,7 @@ const { createApi, ApiError } = require('../src/main/api');
 const { createDeviceAuth, deviceName } = require('../src/main/device-auth');
 const { newAttempt, readCallback, createBrowserSignIn } = require('../src/main/browser-sign-in');
 const { launchOf, FIRST_MESSAGE, AGENTS } = require('../src/main/agents');
-const { briefOf, safeName, createWorkspaces } = require('../src/main/workspaces');
+const { briefOf, declaredChecks, safeName, createWorkspaces } = require('../src/main/workspaces');
 const { explain, createGit } = require('../src/main/git');
 const { createTerminals } = require('../src/main/terminals');
 const { projectOf, setupScriptOf, issueCommandOf, includedPaths, copyIncluded, writeSetupRunner } = require('../src/main/setup');
@@ -325,8 +325,37 @@ test('the brief says what to build, where, and what never to push', () => {
     },
     branches: { start_from: 'dev', push_to: 'own/task-12', never_push_to: ['dev', 'main'] },
     rules: ['Never put a key in a commit.'],
-    checks: { words: 'Run these first:', commands: ['frontend:lint', 'backend:test'] },
+    // the checks as Orkosi's take answers them: where the list is and how an entry is read
+    checks: {
+      declared_in: 'package.json at the root of the repository, under orkosi.ciMirror',
+      entry: 'Each entry reads <directory>:<script>: run "npm run <script>" in that directory (a dot is the root).',
+      without_a_list: 'A repository with no such list: run the lint, typecheck and test scripts.',
+      a_red_that_is_not_yours: 'A check that fails only in files your branch did not change was red before your work.',
+    },
   });
+  // without the repository's own list the tool is told where to look and what to run instead
+  assert.match(
+    brief,
+    /## Checks Orkosi runs after the hand back\n\nOrkosi runs these on your work and sends the task back when one of them is red\./,
+  );
+  assert.match(brief, /- The list is in package\.json at the root of the repository, under orkosi\.ciMirror\./);
+  assert.match(brief, /- A repository with no such list: run the lint, typecheck and test scripts\./);
+  // with it, every command is named: a check nobody ran is what sends a task back
+  const repoDir = tmp();
+  fs.writeFileSync(
+    path.join(repoDir, 'package.json'),
+    JSON.stringify({ orkosi: { ciMirror: ['.:lint', '.:typecheck', 'server:test', '../escape:x', 'no-colon', 7] } }),
+  );
+  assert.deepEqual(declaredChecks(repoDir), [
+    { dir: '.', script: 'lint' },
+    { dir: '.', script: 'typecheck' },
+    { dir: 'server', script: 'test' },
+  ]);
+  assert.deepEqual(declaredChecks(path.join(repoDir, 'none')), []);
+  const named = briefOf({ task: { id: 1, title: 'T' }, branches: {}, checks: { without_a_list: 'Run lint.' } }, declaredChecks(repoDir));
+  assert.match(named, /- `npm run typecheck` at the root of the repository\n- `npm run test` in `server`/);
+  assert.ok(!named.includes('Run lint.'), 'the words for a repository without a list are left out when it has one');
+  assert.match(named, /A check that cannot run on this computer/);
   for (const part of [
     '# Task 12: Add a pricing page',
     'Three plans.',
@@ -335,7 +364,6 @@ test('the brief says what to build, where, and what never to push', () => {
     '`own/task-12`',
     'Never push to: dev, main',
     '- Never put a key in a commit.',
-    '- frontend:lint',
   ]) {
     assert.ok(brief.includes(part), `the brief has: ${part}`);
   }

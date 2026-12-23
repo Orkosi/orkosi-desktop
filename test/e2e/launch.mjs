@@ -2,6 +2,7 @@
 import { _electron as electron } from 'playwright-core';
 import fs from 'node:fs';
 import path from 'node:path';
+import { watchContrast } from './contrast.mjs';
 
 export const root = path.resolve(import.meta.dirname, '..', '..');
 
@@ -48,6 +49,12 @@ export async function launch({ userData, stage = 'dev', env = {}, opens = 'termi
     await shell.waitForSelector('.rail, .signin');
     // SCHEME=dark: the pictures of a run are taken in the dark look (the test driver shows pages in the light one)
     if (process.env.SCHEME) await shell.emulateMedia({ colorScheme: process.env.SCHEME === 'dark' ? 'dark' : 'light' });
+    // CONTRAST=<file>: every screen this run visits is read for text and icons that cannot be read (contrast.mjs)
+    if (process.env.CONTRAST)
+      await watchContrast(app, process.env.CONTRAST, {
+        look: process.env.SCHEME === 'dark' ? 'dark' : 'light',
+        run: path.basename(process.argv[1] || ''),
+      });
   } catch (err) {
     await close(app);
     throw err;

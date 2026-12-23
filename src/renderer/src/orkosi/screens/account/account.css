@@ -21,7 +21,7 @@
   color: var(--muted);
 }
 .ac-tone-ok {
-  color: var(--accent);
+  color: var(--ok);
 }
 .ac-tone-bad {
   color: var(--danger);
@@ -30,7 +30,7 @@
   color: var(--warn);
 }
 .ac-tone-info {
-  color: var(--primary);
+  color: var(--link);
 }
 .ac-line-words {
   flex: 1;
@@ -53,7 +53,7 @@
   text-align: left;
 }
 .ac-line-open:hover {
-  color: var(--primary);
+  color: var(--link);
 }
 .ac-line-title {
   font-weight: 500;
@@ -268,7 +268,7 @@
   height: 32px;
   border-radius: 8px;
   background: var(--active);
-  color: var(--primary);
+  color: var(--link);
   font-weight: 600;
 }
 .ac-checks {
@@ -339,7 +339,7 @@
   background: var(--hover);
 }
 .ac-door .px-icon {
-  color: var(--primary);
+  color: var(--link);
 }
 .ac-pages {
   max-height: 300px;
@@ -381,7 +381,7 @@
 }
 .ac-bar .btn[aria-pressed='true'] {
   border-color: var(--primary);
-  color: var(--primary);
+  color: var(--link);
 }
 
 .ac-stack > .btn {

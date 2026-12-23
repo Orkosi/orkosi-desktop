@@ -1,9 +1,11 @@
 /**
  * NewTask.jsx — a new task of an Orkosi product, written here. It is created through the same public door the
- * person's key opens (POST /tasks), and Orkosi builds it as any task. It is not offered "to build here": the server
- * hands a new task to its own builder the moment it exists, so a take right after would lose that race and the
- * person would be charged for a build they meant to do themselves. That waits for a create that reserves the task
- * for its owner (the monorepo's open entry own-build-new-task-claimed-before-its-owner-can-take-it).
+ * person's key opens (POST /tasks). Who builds it is the person's choice: Orkosi (as any task), or the coding tool
+ * on this computer. The server hands a new task to its own builder the moment it exists and has no way yet to
+ * create one reserved for its owner (the monorepo's open entry
+ * own-build-new-task-claimed-before-its-owner-can-take-it), so "on this computer" is two steps the app does in a
+ * row: the task is created, then Orkosi's start on it is stopped and it is taken (Build.jsx stopAndBuild). The
+ * words under the choice say so, and that a start Orkosi already made is charged.
  */
 import { useState } from 'react';
 import { Icon } from './icons.jsx';
@@ -11,10 +13,13 @@ import { call } from './desktop.js';
 import { Dialog } from './Dialogs.jsx';
 
 /**
- * @param {{ products: any[], product: string, onClose: () => void, onMade: (task: any) => void,
+ * @param {{ products: any[], product: string, here?: boolean, canBuildHere?: boolean, toolName?: string,
+ *   onClose: () => void, onMade: (task: any, how?: { here: boolean }) => void,
  *   toast: (words: string, tone?: string) => void }} props
+ * `here`: opened to write a task for this computer. `canBuildHere`: the computer is connected and has a coding tool.
  */
-export default function NewTask({ products, product, onClose, onMade, toast }) {
+export default function NewTask({ products, product, here = false, canBuildHere = false, toolName, onClose, onMade, toast }) {
+  const [who, setWho] = useState(here && canBuildHere ? 'here' : 'orkosi');
   const [of, setOf] = useState(product || products[0]?.slug || '');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -27,9 +32,10 @@ export default function NewTask({ products, product, onClose, onMade, toast }) {
     setBusy(true);
     setRefused('');
     try {
-      const task = await call('orkosi:new-task', { product: of, title, description });
-      toast(`Task #${task.id} was created. Orkosi builds it.`, 'ok');
-      onMade({ ...task, product_slug: task.product_slug || of });
+      const mine = who === 'here' && canBuildHere;
+      const task = await call('orkosi:new-task', { product: of, title, description, here: mine });
+      toast(mine ? `Task #${task.id} was created. It opens on this computer.` : `Task #${task.id} was created. Orkosi builds it.`, 'ok');
+      onMade({ ...task, title: task.title || title.trim(), product_slug: task.product_slug || of }, { here: mine });
     } catch (err) {
       // the door's own words: a very similar task exists, the workspace has no credits, the product has no repository
       setRefused(err.message);
@@ -74,10 +80,34 @@ export default function NewTask({ products, product, onClose, onMade, toast }) {
           onChange={(e) => setDescription(e.target.value)}
         />
       </label>
-      <p className="muted">
-        Orkosi starts on a new task as soon as it exists, as on any task of the product (charged to the workspace as usual). To build a task
-        on this computer instead, take one that waits from the list: one in the backlog, or one that was sent back.
-      </p>
+      <fieldset className="field who-builds">
+        <legend>Who builds it</legend>
+        <label className="who-builds-row">
+          <input type="radio" name="who-builds" value="orkosi" checked={who === 'orkosi'} onChange={() => setWho('orkosi')} />
+          <span>
+            <strong>Orkosi</strong>
+            <span className="muted">It starts as soon as the task exists, charged to the workspace as usual.</span>
+          </span>
+        </label>
+        <label className="who-builds-row" data-disabled={!canBuildHere}>
+          <input
+            type="radio"
+            name="who-builds"
+            value="here"
+            checked={who === 'here'}
+            disabled={!canBuildHere}
+            onChange={() => setWho('here')}
+          />
+          <span>
+            <strong>{toolName || 'My coding tool'}, on this computer</strong>
+            <span className="muted">
+              {canBuildHere
+                ? 'The task opens here and your tool starts on it. The build is not charged; Orkosi checks, reviews and ships what you hand back. Orkosi’s own builder picks a new task up at once: the app stops it, and the task opens here when the builder lets go, which can take up to a quarter of an hour.'
+                : 'Connect this computer and install a coding tool first.'}
+            </span>
+          </span>
+        </label>
+      </fieldset>
       {refused && (
         <p className="warn" role="alert">
           {refused}
@@ -88,7 +118,8 @@ export default function NewTask({ products, product, onClose, onMade, toast }) {
           Cancel
         </button>
         <button type="submit" className="btn btn-primary" disabled={busy || !title.trim() || !of}>
-          <Icon name={busy ? 'loader-circle' : 'plus'} className={busy ? 'spin' : ''} /> {busy ? 'Creating' : 'Create the task'}
+          <Icon name={busy ? 'loader-circle' : 'plus'} className={busy ? 'spin' : ''} />{' '}
+          {busy ? 'Creating' : who === 'here' && canBuildHere ? 'Create and build here' : 'Create the task'}
         </button>
       </div>
     </Dialog>

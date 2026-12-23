@@ -11,6 +11,13 @@ const MOST = 8; // the tools that ask for the person, listed; more are counted
 
 const many = (n, one, more) => `${n} ${n === 1 ? one : more}`;
 
+/**
+ * The file of the item's picture (beside this one, each also at twice the size). macOS: the mark in one colour,
+ * a template the system paints white on a dark bar and black on a light one, as the bar's other items are.
+ * Windows and Linux: the mark in its own colours.
+ */
+const trayPictureOf = (platform = process.platform) => (platform === 'darwin' ? 'tray-iconTemplate.png' : 'tray-icon.png');
+
 /** What a tool that waits is waiting for, in words. */
 const wordsOf = (why) => (why === 'done' ? 'has finished' : why === 'asks' ? 'asks for you' : 'is waiting for you');
 
@@ -112,4 +119,4 @@ function createTray({ make, menu, wanted, sessions, titleOf, on, platform = proc
   };
 }
 
-module.exports = { createTray, trayOf, trayMenuOf };
+module.exports = { createTray, trayOf, trayMenuOf, trayPictureOf };

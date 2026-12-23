@@ -15,6 +15,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { launch, close, hostGone } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
+import { lowContrast, said as unreadable } from './contrast.mjs';
 
 const FAKE_TOOL = `#!/bin/sh
 # a stand-in coding tool that keeps its conversation in a file and reports its moments, the way Claude Code does
@@ -98,7 +99,23 @@ test(
       await shell.click('button[aria-label="Build"]');
       await shell.click('text=Open a folder without connecting');
       await shell.waitForSelector('.ws');
-      await shell.click('button:has-text("Start Claude Code")');
+      // the tool's mark on the filled button is drawn in the button's own text colour, never in the page's
+      // (a dark mark on the blue could not be read), and nothing of this screen is hard to read
+      const start = shell.locator('button:has-text("Start Claude Code")');
+      assert.deepEqual(
+        await start.evaluate((button) => {
+          const mark = button.querySelector('svg.tool-icon path');
+          return [
+            getComputedStyle(mark).fill,
+            getComputedStyle(button).backgroundColor !== getComputedStyle(document.body).backgroundColor,
+          ];
+        }),
+        [await start.evaluate((button) => getComputedStyle(button).color), true],
+        'the mark has the colour of the words beside it',
+      );
+      assert.equal(unreadable(await lowContrast(shell)), '', 'every word and icon of the screen can be read');
+      await shot('00-start-button');
+      await start.click();
       await shell.waitForFunction(() => window.orkosiScreens().some((text) => text.includes('STAND-IN CHAT TOOL ready')), null, {
         timeout: 20000,
       });

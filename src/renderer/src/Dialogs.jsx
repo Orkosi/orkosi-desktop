@@ -7,6 +7,32 @@ import { useEffect, useState } from 'react';
 import { Icon } from './icons.jsx';
 import { call, desktop } from './desktop.js';
 import DraftButton from './DraftButton.jsx';
+import { api, itemOf } from './orkosi/api.js';
+
+/**
+ * A pause the task still carries when it is handed back: the one that took it from Orkosi's own builder (a new task
+ * is started the moment it exists) or its owner's own. Orkosi's review never starts on a paused task, so the branch
+ * would wait for ever. It is lifted here, and only now: while the task was with its owner, lifting it would have
+ * given the task back to Orkosi's builder. Answers whether the task is free of a pause.
+ * @param {number|string} taskId
+ */
+async function liftPause(taskId) {
+  const path = `/customer/tasks/${Number(taskId)}`;
+  let control;
+  try {
+    control = itemOf(await api.get(`${path}/control`));
+  } catch {
+    return true; // (a computer connected with a key only cannot read it: nothing is known, nothing is said)
+  }
+  if (!control?.paused) return true;
+  if (control.status !== 'review') return false;
+  try {
+    await api.post(`${path}/resume`, {});
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function Dialog({ label, wide, onClose, onSubmit, children }) {
   useEffect(() => {
@@ -63,7 +89,10 @@ export function HandBack({ workspace, status, onDone, onCancel, toast }) {
     event.preventDefault();
     setBusy(true);
     try {
-      onDone(await call('ws:hand-back', { id: workspace.id, notes }));
+      const out = await call('ws:hand-back', { id: workspace.id, notes });
+      if (!(await liftPause(workspace.taskId)))
+        toast('Handed back, but the task is still paused. Press Resume on its page, and Orkosi’s review starts.');
+      onDone(out);
     } catch (err) {
       toast(err.message);
       setBusy(false);

@@ -59,7 +59,7 @@
   color: var(--danger);
 }
 .in-note.is-ok > .px-icon {
-  color: var(--accent);
+  color: var(--ok);
 }
 
 /* one of a few choices */
@@ -166,7 +166,7 @@ button.in-card:hover {
   color: var(--muted);
 }
 .in-check.is-done > .px-icon {
-  color: var(--accent);
+  color: var(--ok);
 }
 .in-split {
   display: flex;

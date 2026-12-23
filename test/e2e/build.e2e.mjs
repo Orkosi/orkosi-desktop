@@ -193,6 +193,13 @@ test('a task is taken, built in its own folder and handed back', { timeout: 1800
     await shell.click('.file-pane [aria-label="Close the file"]');
 
     // hand it back: the branch is pushed and Orkosi reads it from the repository
+    // the one filled button of the bar: its icon is drawn in the colour of its words, never in the bar's quiet grey
+    const inks = await shell.evaluate(() => {
+      const button = [...document.querySelectorAll('.ws .ws-actions .btn-primary')].find((b) => /Hand back/.test(b.textContent));
+      const icon = button?.querySelector('.px-icon');
+      return icon ? [getComputedStyle(icon).color, getComputedStyle(button).color] : null;
+    });
+    if (inks) assert.equal(inks[0], inks[1], 'the icon of Hand back reads like its words');
     await shell.click('.ws .ws-actions >> text=Hand back');
     await shell.fill('.dialog textarea', 'Added the opening hours section.');
     await shot('07-hand-back');
@@ -221,8 +228,11 @@ test('a task is taken, built in its own folder and handed back', { timeout: 1800
     await shell.click('[aria-label="Report of the task"] >> text=Close');
     await shell.waitForSelector('[role=dialog]', { state: 'detached' });
 
-    // the review sends it back: the workspace says so, and the task is built again in the same folder
-    handed.status = 'fix_needed';
+    // Orkosi sends it back: a task its owner builds is never rebuilt by Orkosi, so it comes back to its owner and
+    // waits (on hold, `built_by.state` sent_back). The workspace says so, and the task is built again in the same
+    // folder
+    handed.status = 'on_hold';
+    handed.own.state = 'sent_back';
     handed.sentBack = 'The hours do not show on a phone.';
     await shell.click('.ws-side [aria-label="Refresh changes"]');
     await shell.waitForSelector('.sent-back');
@@ -240,6 +250,31 @@ test('a task is taken, built in its own folder and handed back', { timeout: 1800
     assert.equal(handed.own.state, 'with_you', 'the task is with its owner again');
     assert.equal(await shell.isVisible('.ws .ws-actions .chip'), false, 'being built here again: no mark of a hand back');
 
+    // the fix is handed back: Orkosi kept a copy of the first hand-back on the task's own branch and only takes a
+    // branch that holds it, so the app merges that copy in by itself; the person is never told to merge by hand
+    const keptCopy = execFileSync('git', ['rev-parse', 'refs/heads/task/501'], { cwd: standIn.bare, encoding: 'utf8' }).trim();
+    assert.equal(
+      execFileSync('git', ['rev-list', '--count', `HEAD..${keptCopy}`], { cwd: folder, encoding: 'utf8' }).trim(),
+      '0',
+      'taken again: what Orkosi kept is in the folder already',
+    );
+    fs.appendFileSync(path.join(folder, 'hours.md'), '\nOn a phone the hours stand under each other.\n');
+    await shell.click('.ws-side [aria-label="Refresh changes"]');
+    await shell.click('.ws .ws-actions >> text=Hand back');
+    await shell.fill('.dialog textarea', 'The hours now show on a phone.');
+    await shell.click('.dialog >> text=Hand back');
+    await shell.waitForSelector('.ws .chip-ok', { timeout: 30000 });
+    assert.equal(handed.own.state, 'handed_back', 'the second hand-back was taken');
+    assert.equal(
+      execFileSync('git', ['rev-list', '--count', `refs/heads/own/task-501..${keptCopy}`], { cwd: standIn.bare, encoding: 'utf8' }).trim(),
+      '0',
+      'the branch that was sent holds what Orkosi kept',
+    );
+    assert.match(
+      execFileSync('git', ['show', 'refs/heads/task/501:hours.md'], { cwd: standIn.bare, encoding: 'utf8' }),
+      /On a phone the hours stand/,
+    );
+
     // a new task, written here: refused in the door's own words when one like it is open, then created for Orkosi
     await shell.click('.rail .nav-actions >> text=New task');
     await shell.fill('[aria-label="New task"] [aria-label="Title of the task"]', 'Menu page with prices');
@@ -247,9 +282,9 @@ test('a task is taken, built in its own folder and handed back', { timeout: 1800
     await shell.waitForSelector('[aria-label="New task"] [role=alert]:has-text("A very similar open task already exists")');
     await shell.fill('[aria-label="New task"] [aria-label="Title of the task"]', 'A map on the contact page');
     await shell.fill('[aria-label="New task"] [aria-label="Details of the task"]', 'Under the address, with the harbor marked.');
-    // it does not offer to build the new task here: the server starts on it the moment it exists
-    assert.match(await shell.innerText('[aria-label="New task"]'), /Orkosi starts on a new task as soon as it exists/);
-    assert.equal(await shell.locator('[aria-label="New task"] input[type=radio]').count(), 0);
+    // who builds it is asked, and Orkosi is the choice it opens with: the task is created and left to Orkosi
+    assert.equal(await shell.isChecked('[aria-label="New task"] input[type=radio][value=orkosi]'), true);
+    assert.match(await shell.innerText('[aria-label="New task"] .who-builds'), /Orkosi\s*It starts as soon as the task exists/);
     await shot('10-new-task');
     await shell.click('[aria-label="New task"] button:has-text("Create the task")');
     await shell.waitForSelector('[aria-label="New task"]', { state: 'detached' });
@@ -258,6 +293,89 @@ test('a task is taken, built in its own folder and handed back', { timeout: 1800
     assert.equal(made.description, 'Under the address, with the harbor marked.');
     assert.equal(made.own, null, 'nobody took it: it is Orkosi’s to build');
     assert.ok(!standIn.calls.some((c) => c.path === `/tasks/${made.id}/take`), 'and the app did not try to');
+
+    // a new task written to be built here. The server starts on a new task the moment it exists, so the app stops
+    // that start and takes the task, in one press of the person
+    standIn.api.state.startsAtOnce = true;
+    await shell.click('.rail .nav-actions >> text=New task');
+    await shell.fill('[aria-label="New task"] [aria-label="Title of the task"]', 'A gallery of the terrace');
+    await shell.check('[aria-label="New task"] input[type=radio][value=here]');
+    assert.match(
+      await shell.innerText('[aria-label="New task"] .who-builds'),
+      /Claude Code, on this computer\s*The task opens here and your tool starts on it\. The build is not charged/,
+    );
+    await shot('11-new-task-built-here');
+    await shell.click('[aria-label="New task"] button:has-text("Create and build here")');
+    await shell.waitForSelector('[aria-label="New task"]', { state: 'detached' });
+    await shell.waitForSelector('.rail .ws-row.is-active:has-text("A gallery of the terrace")', { timeout: 60000 });
+    const mine = standIn.tasks.find((t) => t.title === 'A gallery of the terrace');
+    assert.equal(mine.own.state, 'with_you', 'the new task is with its owner');
+    assert.equal(
+      standIn.calls.find((c) => c.method === 'POST' && c.path === '/tasks' && c.body.title === mine.title).body.output_type,
+      'code',
+      'its writer builds it with a coding tool: the door is told the result is code',
+    );
+    assert.equal(
+      standIn.calls.find((c) => c.method === 'POST' && c.path === '/tasks' && c.body.title === made.title).body.output_type,
+      undefined,
+    );
+    assert.equal(mine.status, 'on_hold');
+    assert.ok(standIn.asked.includes(`POST /customer/tasks/${mine.id}/pause`), 'Orkosi’s start on it was stopped first');
+    assert.equal(await shell.locator('[role=dialog]').count(), 0, 'chosen in the dialog: not asked a second time');
+    // handed back: the pause that took it from Orkosi's builder is lifted, or Orkosi's review would never start
+    assert.equal(mine.pausedByOwner, true, 'the pause is still on the task while its owner builds it');
+    await shell.waitForFunction(() => window.orkosiScreens().some((text) => text.includes('WORK COMMITTED')), null, { timeout: 30000 });
+    await shell.click('.ws .ws-actions >> text=Hand back');
+    await shell.click('.dialog >> text=Hand back');
+    await shell.waitForSelector('.ws .chip-ok', { timeout: 30000 });
+    assert.equal(mine.status, 'review');
+    assert.equal(mine.pausedByOwner, false, 'lifted with the hand-back');
+    const order = standIn.asked.filter((a) => a.includes(`/customer/tasks/${mine.id}/`));
+    assert.deepEqual(order.slice(0, 1), [`POST /customer/tasks/${mine.id}/pause`]);
+    assert.equal(order.at(-1), `POST /customer/tasks/${mine.id}/resume`);
+
+    // "Build here" on a task Orkosi's builder claimed a moment before: asked once, then stopped and taken
+    standIn.api.state.startsAtOnce = false;
+    await shell.click('.rail .nav-actions >> text=New task');
+    await shell.fill('[aria-label="New task"] [aria-label="Title of the task"]', 'A page for the daily specials');
+    await shell.click('[aria-label="New task"] button:has-text("Create the task")');
+    await shell.waitForSelector('[aria-label="New task"]', { state: 'detached' });
+    const raced = standIn.tasks.find((t) => t.title === 'A page for the daily specials');
+    standIn.api.state.claimedFirst = raced.id;
+    const line = `.rail .task-line[data-task="${raced.id}"]`;
+    await shell.waitForSelector(line);
+    await shell.hover(line);
+    await shell.click(`${line} .task-take`);
+    const stop = '[role=dialog][aria-label="Build this task here instead"]';
+    await shell.waitForSelector(stop);
+    assert.match(
+      await shell.innerText(stop),
+      /Orkosi has started on this task[\s\S]*A page for the daily specials is being built by Orkosi now/,
+    );
+    assert.equal(raced.status, 'in_progress', 'nothing is stopped before the yes');
+    await shot('12-orkosi-has-started');
+    // (its builder holds a paused task for a while before it lets go: the person is told, the line says that the
+    // task opens here, nothing else is held up, and the app takes it by itself once it is let go)
+    standIn.api.state.heldTakes = 1;
+    await shell.click(`${stop} button:has-text("Stop it and build here")`);
+    await shell.waitForSelector(stop, { state: 'detached' });
+    await shell.waitForSelector('.toast:has-text("It lets go within 15 minutes, and the task opens here by itself then")');
+    await shell.waitForSelector(`${line}[data-coming]`);
+    assert.match(await shell.getAttribute(`${line} .ws-row`, 'title'), /Opens here when Orkosi lets go of it/);
+    assert.equal(raced.own, null, 'still with Orkosi’s builder');
+    // the wait is kept where the app keeps what it must not forget: closed and opened again, it goes on waiting
+    assert.deepEqual(
+      await shell.evaluate(() =>
+        JSON.parse(localStorage.getItem('orkosi.waitingForOrkosi')).map((t) => [Number(t.id), t.letGoBy > Date.now()]),
+      ),
+      [[Number(raced.id), true]],
+    );
+    assert.equal(await shell.isEnabled('.rail .nav-actions >> text=New task'), true);
+    await shot('13-opens-here-when-let-go');
+    await shell.waitForSelector('.rail .ws-row.is-active:has-text("A page for the daily specials")', { timeout: 60000 });
+    assert.equal(raced.own.state, 'with_you');
+    assert.equal(standIn.calls.filter((c) => c.path === `/tasks/${raced.id}/take`).length, 3, 'refused, refused while held, then taken');
+    assert.equal(await shell.evaluate(() => localStorage.getItem('orkosi.waitingForOrkosi')), '[]', 'taken: no longer waited for');
     assert.deepEqual(errors, []);
   } catch (err) {
     await shot('failed').catch(() => {});

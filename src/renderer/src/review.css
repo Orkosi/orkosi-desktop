@@ -216,7 +216,7 @@ button.note-open:hover {
   font-size: 11.5px;
 }
 .change-counts .is-added {
-  color: var(--accent);
+  color: var(--ok);
 }
 .change-counts .is-removed {
   color: var(--danger);

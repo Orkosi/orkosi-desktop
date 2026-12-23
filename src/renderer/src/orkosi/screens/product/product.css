@@ -71,7 +71,7 @@
 }
 .pd-tree-row.is-current {
   background: var(--active);
-  color: var(--primary);
+  color: var(--link);
 }
 .pd-tree-row .px-icon {
   flex: none;
@@ -128,7 +128,7 @@
   border: 0;
   border-radius: 4px;
   background: none;
-  color: var(--primary);
+  color: var(--link);
 }
 .pd-crumbs button:hover {
   background: var(--hover);
@@ -281,7 +281,7 @@
   color: var(--muted);
 }
 .pd-choice.is-on > .px-icon {
-  color: var(--primary);
+  color: var(--link);
 }
 .pd-choice span {
   display: flex;

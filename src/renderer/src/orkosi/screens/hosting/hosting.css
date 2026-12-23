@@ -11,7 +11,7 @@
 .ho-note > .px-icon {
   flex: none;
   margin-top: 2px;
-  color: var(--primary);
+  color: var(--link);
 }
 .ho-note.is-warn > .px-icon {
   color: var(--warn);
@@ -68,7 +68,7 @@
   color: var(--muted);
 }
 .ho-line.is-cmd span {
-  color: var(--primary);
+  color: var(--link);
 }
 
 .ho-pager {
@@ -139,7 +139,7 @@
   gap: 6px;
 }
 .ho-steps .is-done {
-  color: var(--accent);
+  color: var(--ok);
 }
 .ho-steps .is-now {
   color: var(--text);

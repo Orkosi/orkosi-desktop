@@ -256,7 +256,9 @@ export default function Welcome({
               now={next === 'task'}
               title="Build a task here"
               detail={
-                next === 'task' ? `Take one below: ${tool?.name || 'your coding tool'} starts on it with the brief of the task.` : null
+                next === 'task'
+                  ? `Take one below, or write a new one: ${tool?.name || 'your coding tool'} starts on it with the brief of the task.`
+                  : null
               }
             />
           </ol>
@@ -268,10 +270,15 @@ export default function Welcome({
             {tasks === null ? (
               <p className="muted">Loading the tasks…</p>
             ) : takeable.length === 0 && mine.length === 0 ? (
-              <p className="muted">
-                No task of {product?.name || 'this product'} waits to be built right now. Orkosi starts on a new task itself as soon as it
-                is written; one it parks or sends back can be taken here.
-              </p>
+              <div className="start-none">
+                <p className="muted">
+                  No task of {product?.name || 'this product'} waits to be built right now. Write one, and it opens here with your coding
+                  tool at work on it.
+                </p>
+                <button type="button" className="btn btn-primary" onClick={() => onNewTask(true)}>
+                  <Icon name="hammer" /> Write a task and build it here
+                </button>
+              </div>
             ) : (
               <ul className="start-tasks">
                 {mine.slice(0, 3).map((t) => (

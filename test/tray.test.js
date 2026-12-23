@@ -8,7 +8,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { createTray, trayOf, trayMenuOf } = require('../src/main/tray');
+const { createTray, trayOf, trayMenuOf, trayPictureOf } = require('../src/main/tray');
 
 const tool = (id, activity, more = {}) => ({
   id,
@@ -127,4 +127,72 @@ test('the item is there while wanted, follows the terminals, and each line does 
   });
   none.look();
   assert.equal(none.state().shown, false);
+});
+
+test('the picture: one colour in the macOS menu bar, the mark in its colours elsewhere, each in two sizes', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const zlib = require('node:zlib');
+  assert.equal(trayPictureOf('darwin'), 'tray-iconTemplate.png');
+  assert.equal(trayPictureOf('win32'), 'tray-icon.png');
+  assert.equal(trayPictureOf('linux'), 'tray-icon.png');
+  /** The pixels of a PNG the icon script wrote (8 bits a channel, with transparency, not interlaced). */
+  const pixelsOf = (file) => {
+    const png = fs.readFileSync(path.join(__dirname, '..', 'src', 'main', file));
+    const width = png.readUInt32BE(16);
+    const height = png.readUInt32BE(20);
+    assert.deepEqual([png[24], png[25], png[28]], [8, 6, 0], `${file}: 8-bit RGBA, not interlaced`);
+    const parts = [];
+    for (let at = 8; at < png.length;) {
+      const size = png.readUInt32BE(at);
+      if (png.toString('latin1', at + 4, at + 8) === 'IDAT') parts.push(png.subarray(at + 8, at + 8 + size));
+      at += 12 + size;
+    }
+    const raw = zlib.inflateSync(Buffer.concat(parts));
+    const row = width * 4;
+    const out = Buffer.alloc(row * height);
+    for (let y = 0; y < height; y += 1) {
+      const kind = raw[y * (row + 1)];
+      for (let x = 0; x < row; x += 1) {
+        const left = x >= 4 ? out[y * row + x - 4] : 0;
+        const up = y ? out[(y - 1) * row + x] : 0;
+        const corner = y && x >= 4 ? out[(y - 1) * row + x - 4] : 0;
+        const guess = left + up - corner;
+        const nearest = [left, up, corner].reduce((best, v) => (Math.abs(guess - v) < Math.abs(guess - best) ? v : best));
+        const add = [0, left, up, (left + up) >> 1, nearest][kind];
+        out[y * row + x] = (raw[y * (row + 1) + 1 + x] + add) & 255;
+      }
+    }
+    return { width, height, at: (x, y) => [...out.subarray(y * row + x * 4, y * row + x * 4 + 4)] };
+  };
+  for (const [file, side] of [
+    ['tray-iconTemplate.png', 18],
+    ['tray-iconTemplate@2x.png', 36],
+  ]) {
+    const p = pixelsOf(file);
+    assert.deepEqual([p.width, p.height], [side, side], file);
+    const cell = side / 18;
+    let filled = 0;
+    for (let y = 0; y < side; y += 1)
+      for (let x = 0; x < side; x += 1) {
+        const [r, g, b, a] = p.at(x, y);
+        assert.ok(a === 0 || (a === 255 && r + g + b === 0), `${file}: black or nothing at ${x},${y}`);
+        if (a) filled += 1;
+      }
+    assert.ok(filled > 120 * cell * cell, `${file}: the mark fills the picture`);
+    // the whites of the eyes are open, a pupil is filled, the corner is air
+    assert.equal(p.at(Math.round(5.5 * cell), Math.round(6.5 * cell))[3], 0, `${file}: an eye is open`);
+    assert.equal(p.at(Math.round(7.5 * cell), Math.round(8.5 * cell))[3], 255, `${file}: its pupil is there`);
+    assert.equal(p.at(0, 0)[3], 0, `${file}: air around the mark`);
+  }
+  for (const [file, side] of [
+    ['tray-icon.png', 16],
+    ['tray-icon@2x.png', 32],
+  ]) {
+    const p = pixelsOf(file);
+    assert.deepEqual([p.width, p.height], [side, side], file);
+    const cell = side / 16;
+    assert.deepEqual(p.at(Math.round(8.5 * cell), Math.round(3.5 * cell)), [0, 0x51, 0xff, 255], `${file}: Orkosi's blue`);
+    assert.equal(p.at(side - 1, 0)[3], 0, `${file}: nothing behind the mark`);
+  }
 });

@@ -74,7 +74,7 @@ const colours = HighlightStyle.define([
   { tag: [t.keyword, t.modifier, t.operatorKeyword, t.controlKeyword], color: 'var(--code-keyword)' },
   { tag: [t.string, t.special(t.string), t.regexp], color: 'var(--code-string)' },
   { tag: [t.number, t.bool, t.null, t.atom], color: 'var(--code-number)' },
-  { tag: [t.comment, t.meta], color: 'var(--muted)', fontStyle: 'italic' },
+  { tag: [t.comment, t.meta], color: 'var(--code-comment)', fontStyle: 'italic' },
   { tag: [t.function(t.variableName), t.function(t.propertyName), t.className, t.typeName], color: 'var(--code-name)' },
   { tag: [t.tagName, t.attributeName, t.propertyName], color: 'var(--code-tag)' },
   { tag: [t.heading, t.strong], fontWeight: '700' },

@@ -1,7 +1,8 @@
 /**
  * TaskState.jsx — what Orkosi says about a task now, in the task's own workspace: after a hand back the workspace
- * follows the task through Orkosi's checks, review and shipping, and when the review sends it back, the person can
- * build it again in the same folder.
+ * follows the task through Orkosi's checks, review and shipping, and when the checks or the review send it back
+ * (the main process reads that as `fix_needed`: task-watch.js statusOf), the person can build it again in the
+ * same folder.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Icon } from './icons.jsx';
@@ -53,7 +54,10 @@ export function SentBack({ workspace, task, busy, onAgain }) {
   return (
     <div className="notice notice-warn sent-back" role="status">
       <Icon name="circle-alert" />
-      <span>Orkosi&apos;s review sent this task back. The reason is written into the task&apos;s brief when you take it again.</span>
+      <span>
+        Orkosi sent this task back: its checks or its review ask for changes. What was asked is written into the task&apos;s brief when you
+        take it again; Orkosi never rebuilds a task you build yourself.
+      </span>
       <button type="button" className="btn btn-sm" onClick={onAgain} disabled={busy}>
         <Icon name={busy ? 'loader-circle' : 'rotate-cw'} className={busy ? 'spin' : ''} /> Build it again here
       </button>

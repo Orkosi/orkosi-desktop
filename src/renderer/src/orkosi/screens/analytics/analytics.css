@@ -299,7 +299,7 @@ button.an-ranked-row:focus-visible {
   height: 26px;
   border-radius: 50%;
   background: color-mix(in srgb, var(--primary) 14%, transparent);
-  color: var(--primary);
+  color: var(--link);
   font-weight: 600;
   font-size: 12px;
 }

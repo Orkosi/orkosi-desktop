@@ -34,7 +34,7 @@
   font-weight: 600;
 }
 .hm-go {
-  color: var(--primary);
+  color: var(--link);
 }
 .hm-clamp {
   display: -webkit-box;
@@ -52,7 +52,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--primary);
+  color: var(--link);
   text-align: left;
 }
 .hm-link:hover {
@@ -175,7 +175,7 @@
   text-align: left;
 }
 .hm-title:hover {
-  color: var(--primary);
+  color: var(--link);
 }
 .hm-line-right {
   display: flex;
@@ -244,7 +244,7 @@
 }
 .hm-ranks .is-reached .px-icon,
 .hm-step.is-done > .px-icon {
-  color: var(--accent);
+  color: var(--ok);
 }
 .hm-ranks [aria-current] {
   border-color: var(--primary);

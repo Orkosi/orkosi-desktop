@@ -84,7 +84,7 @@
 .bl-plan li svg {
   flex: none;
   margin-top: 3px;
-  color: var(--accent);
+  color: var(--ok);
 }
 .bl-choices {
   display: flex;
@@ -164,7 +164,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--primary);
+  color: var(--link);
   font: inherit;
   text-align: left;
   cursor: pointer;
