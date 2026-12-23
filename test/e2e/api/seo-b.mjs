@@ -11,13 +11,62 @@
  * `{ status, total, done, started_at }`; POST …/run in seo-ads.mjs starts it, a test moves it on or ends it.
  *
  *   GET  /ai/sites/:id/run             → { data: { running } }
+ *   POST /sites/:id/gsc/sync           → { source, checked, updated, skipped, rows, charged_cents, gsc, top_queries }
+ *   GET  /sites/:id/performance/articles → { data: { linked, total, items } }
+ *
+ * A test connects Search Console by setting `state.saSites[0].gsc_connected = true` and `.gsc = { connected: true,
+ * property, email, last_sync_at }` (what GET /sites answers through publicConnection), then reads the website again.
  */
+
+import { refuse } from './index.mjs';
 
 const S = '/marketing/seo/sites/:id';
 
 export const seed = () => ({ saRun: null, saAiRun: null });
 
 export const routes = {
+  [`POST ${S}/gsc/sync`]: ({ state }) => {
+    const site = state.saSites[0];
+    if (!site.gsc?.connected) throw refuse(409, 'GSC_NOT_CONNECTED', 'Search Console is not connected for this site');
+    site.gsc.last_sync_at = new Date().toISOString();
+    for (const k of state.saKeywords) if (k.is_tracking !== false && k.search_volume) k.current_position = k.current_position ?? 9;
+    return {
+      source: 'gsc',
+      checked: 3,
+      updated: 2,
+      skipped: 1,
+      rows: 40,
+      charged_cents: 0,
+      gsc: { ...site.gsc },
+      top_queries: [
+        { query: 'harbor cafe', clicks: 72, impressions: 610, ctr: 0.118, position: 1.4 },
+        { query: 'brunch by the harbor', clicks: 11, impressions: 320, ctr: 0.034, position: 6.2 },
+        { query: 'cafe with a terrace', clicks: 4, impressions: 150, ctr: 0.027, position: 12.8 },
+      ],
+    };
+  },
+  [`GET ${S}/performance/articles`]: () => ({
+    data: {
+      linked: true,
+      total: 1,
+      limit: 20,
+      offset: 0,
+      items: [
+        {
+          id: '301',
+          title: 'Ten breakfasts by the water',
+          slug: 'ten-breakfasts',
+          published_at: new Date(Date.now() - 20 * 86400000).toISOString(),
+          primary_keyword: 'harbor breakfast',
+          clicks: 14,
+          impressions: 420,
+          ctr: 0.033,
+          position: 7.8,
+          previous_clicks: null,
+        },
+      ],
+    },
+  }),
   'GET /marketing/seo/ai/sites/:id/run': ({ state }) => ({ data: { running: state.saAiRun || null } }),
   [`POST ${S}/keywords/metrics`]: ({ state }) => {
     const tracked = state.saKeywords.filter((k) => k.is_tracking !== false);

@@ -151,3 +151,84 @@
   margin: 6px 0 0;
   font-size: 12px;
 }
+
+/* the Search Console connection: the mark, the state and its line, the badge */
+.se-connection {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-size: 13px;
+}
+.se-connection > .se-two {
+  flex: 1;
+  min-width: 0;
+}
+.se-connection-note {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+}
+.se-connection-note .btn {
+  margin-left: 6px;
+}
+.ok-panel.is-flush .se-connection {
+  margin: 0 16px;
+}
+.ok-panel.is-flush .se-connection-note {
+  margin: 10px 16px 12px;
+}
+
+/* a list of rows with words on the left and a figure and a badge on the right */
+.se-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.se-list-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.se-list-row:first-child {
+  border-top: 0;
+}
+.se-list-row > .se-two {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.se-list-side {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
+.se-gain {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 11.5px;
+  line-height: 1.3;
+}
+.se-gain strong {
+  font-size: 14px;
+  color: var(--ok);
+  font-variant-numeric: tabular-nums;
+}
+.se-loss {
+  color: var(--danger);
+  font-variant-numeric: tabular-nums;
+}
+
+/* the name over a chart */
+.se-chart-name {
+  margin: 0 0 4px;
+  font-size: 12px;
+}

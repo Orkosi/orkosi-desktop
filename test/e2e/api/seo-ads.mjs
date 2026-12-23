@@ -724,41 +724,118 @@ const seo = {
       history: [],
     },
   }),
-  [`GET ${S}/quick-wins`]: () =>
-    list([{ keyword: 'harbor brunch menu', position: 11.4, impressions: 640, clicks: 9, potential_clicks: 38, action: 'move_up' }]),
-  [`GET ${S}/content-decay`]: () =>
-    list([{ key: 'https://harborcafe.test/menu', previous_clicks: 90, clicks: 51, change: -39, position: 8.2, severity: 'medium' }]),
+  [`GET ${S}/quick-wins`]: ({ state }) => {
+    const items = [
+      {
+        keyword: 'harbor brunch menu',
+        position: 11.4,
+        impressions: 640,
+        clicks: 9,
+        ctr: 0.014,
+        expected_ctr: 0.021,
+        potential_clicks: 38,
+        action: 'move_up',
+      },
+      {
+        keyword: 'brunch by the harbor',
+        position: 6,
+        impressions: 320,
+        clicks: 4,
+        ctr: 0.0125,
+        expected_ctr: 0.05,
+        potential_clicks: 20,
+        action: 'improve_snippet',
+      },
+    ];
+    return { data: { source: state.saSites[0].gsc?.connected ? 'gsc' : 'tracked', total: items.length, items } };
+  },
+  [`GET ${S}/content-decay`]: ({ query }) => {
+    const key = query.dimension === 'query' ? 'harbor cafe menu' : 'https://harborcafe.test/menu';
+    const items = [
+      {
+        key,
+        clicks: 51,
+        previous_clicks: 90,
+        change: -39,
+        change_pct: -0.433,
+        impressions: 900,
+        previous_impressions: 1100,
+        position: 8.2,
+        previous_position: 6.1,
+        severity: 'medium',
+      },
+    ];
+    return { data: { total: items.length, items } };
+  },
   [`GET ${S}/share-of-voice`]: () => ({
     data: {
+      keywords: 3,
+      counted: 2,
+      visibility_pct: 21,
+      average_position: 7.5,
+      positions: { top_3: 0, top_10: 1, top_20: 0, beyond: 0, not_ranking: 1 },
+      not_checked: 1,
+      has_results: true,
       domains: [
-        { domain: 'pier-kitchen.test', share_pct: 38, keywords: 3, own: false, competitor: true },
+        { domain: 'pier-kitchen.test', share_pct: 38, keywords: 2, own: false, competitor: true },
         { domain: 'harborcafe.test', share_pct: 21, keywords: 1, own: true, competitor: false },
       ],
     },
   }),
-  [`GET ${S}/performance`]: () => ({
-    data: {
-      connected: true,
-      days: 28,
-      synced_at: ago(5),
-      points: lastDays(28, (d, i) => ({ date: day(d), clicks: 3 + (i % 7) })),
-      totals: { current: { clicks: 168, impressions: 4210, ctr: 0.04, position: 9.6 } },
-    },
-  }),
-  [`GET ${S}/performance/rows`]: ({ query }) =>
-    list([
-      {
-        key: query.dimension === 'page' ? 'https://harborcafe.test/menu' : 'harbor cafe',
-        clicks: 72,
-        impressions: 610,
-        ctr: 0.118,
-        position: 1.4,
-        previous: null,
+  [`GET ${S}/performance`]: ({ query, state }) => {
+    const days = Number(query.days) || 28;
+    return {
+      data: {
+        connected: Boolean(state.saSites[0].gsc?.connected),
+        days,
+        synced_at: state.saSites[0].gsc?.last_sync_at || null,
+        points: lastDays(days, (d, i) => ({
+          date: day(d),
+          clicks: 3 + (i % 7),
+          impressions: 90 + ((i * 13) % 60),
+          ctr: 0.04,
+          position: 9.6,
+        })),
+        totals: {
+          current: { clicks: 168, impressions: 4210, ctr: 0.04, position: 9.6 },
+          previous: { clicks: 150, impressions: 4600, ctr: 0.033, position: 11 },
+          change: { clicks: 0.12, impressions: -0.085, ctr: 0.21, position: -1.4 },
+        },
       },
-    ]),
-  [`POST ${S}/performance/sync`]: () => ({ data: { synced: true } }),
+    };
+  },
+  [`GET ${S}/performance/rows`]: ({ query }) => {
+    const page = query.dimension === 'page';
+    const rows = Array.from({ length: 30 }, (_v, i) => ({
+      key: page
+        ? `https://harborcafe.test/${['', 'menu', 'brunch', 'about', 'book'][i % 5]}${i > 4 ? `-${i}` : ''}`
+        : `harbor cafe ${['', 'menu', 'brunch', 'hours', 'booking'][i % 5]}`.trim(),
+      clicks: 72 - i * 2,
+      impressions: 610 - i * 12,
+      ctr: 0.118 - i * 0.002,
+      position: 1.4 + i * 0.6,
+      previous: i % 3 ? { clicks: 70 - i * 2, impressions: 600 - i * 12, position: 1.6 + i * 0.6 } : null,
+    }));
+    if (query.sort === 'position') rows.sort((a, b) => a.position - b.position);
+    if (query.sort === 'change')
+      rows.sort((a, b) => a.clicks - (a.previous?.clicks ?? a.clicks) - (b.clicks - (b.previous?.clicks ?? b.clicks)));
+    const offset = Number(query.offset) || 0;
+    const limit = Number(query.limit) || 25;
+    return {
+      data: rows.slice(offset, offset + limit),
+      page: { limit, offset, total: rows.length, has_more: offset + limit < rows.length },
+    };
+  },
+  [`POST ${S}/performance/sync`]: ({ state }) => {
+    if (!state.saSites[0].gsc?.connected) throw refuse(409, 'GSC_NOT_CONNECTED', 'Search Console is not connected for this site');
+    state.saSites[0].gsc.last_sync_at = ago(0);
+    return { data: { days: 90, queries: 40, pages: 12, synced_at: ago(0) } };
+  },
   [`GET ${S}/gsc/connect`]: () => ({ url: 'https://consent.search.test/start' }),
-  [`DELETE ${S}/gsc`]: ({ state }) => ((state.saSites[0].gsc = { connected: false, property: null }), { ok: true }),
+  [`DELETE ${S}/gsc`]: ({ state }) => (
+    Object.assign(state.saSites[0], { gsc_connected: false, gsc: { connected: false, property: null } }),
+    { data: { id: state.saSites[0].id, gsc_connected: false } }
+  ),
   [`GET ${S}/competitors`]: ({ state }) => ({
     data: state.saRivals,
     meta: { max: 10, suggestions: [{ domain: 'dock-bakery.test', name: 'Dock Bakery' }] },

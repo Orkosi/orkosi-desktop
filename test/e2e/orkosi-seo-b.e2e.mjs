@@ -269,3 +269,105 @@ test(
     }
   },
 );
+
+test(
+  'Organic SEO, Opportunities and Search Console: what is within reach, who loses people, the connection card, the history',
+  timeout,
+  async () => {
+    const run = await signedIn({ name: 'seo-b-console' });
+    try {
+      const { shell, place, modal, press, says, look, tab, agree, quiet } = hands(run);
+      const state = run.standIn.api.state;
+      await run.open('g-seo', 'seo');
+
+      // Opportunities: a quick win with its advice and figures, followed with one press; the loss of a page with its badge; the shares
+      await tab('Opportunities', 'opps');
+      const opps = await place.innerText();
+      assert.match(opps, /harbor brunch menu/);
+      assert.match(opps, /Position 11\.4 · 640 searches a month · 1\.4% pressed \(2\.1% is usual\)/);
+      assert.match(opps, /\+38\s+clicks in the top 3/);
+      assert.equal(await place.locator('[data-status="followed"]').count(), 1, 'brunch by the harbor is followed already');
+      assert.match(opps, /90 clicks before, 51 now · position 6\.1 to 8\.2/);
+      assert.match(opps, /-43%/);
+      assert.equal(await place.locator('[data-status="medium"]').count(), 1);
+      assert.match(opps, /own share is 21%/);
+      assert.match(opps, /Keywords in the top 10/);
+      run.asked();
+      await press('Follow harbor brunch menu');
+      await says('"harbor brunch menu" is now followed.');
+      assert.equal(await place.locator('[data-status="followed"]').count(), 2);
+      await place.getByRole('tab', { name: 'Searches', exact: true }).click();
+      await says('harbor cafe menu');
+      const sent = run.asked();
+      assert.ok(sent.includes('POST /marketing/seo/sites/7/keywords'), sent.join(', '));
+      assert.ok(
+        sent.some((r) => r.endsWith('/content-decay')),
+        `the searches losing people are asked: ${sent.join(', ')}`,
+      );
+      await run.shot('opps-searches');
+
+      // Search Console, not connected: the card says what to do, the button opens Google, the history is not asked
+      await tab('Search Console', 'sc-off');
+      assert.equal(await place.locator('[data-state="disconnected"]').count(), 1);
+      assert.match(await place.innerText(), /Sign in with the Google account that owns this property/);
+      assert.deepEqual(
+        run.asked().filter((r) => /performance/.test(r)),
+        [],
+        'nothing about the history is asked while it is not connected',
+      );
+
+      // connected (the person agreed at Google and came back): the card with the property, the account and the last read; the history
+      Object.assign(state.saSites[0], {
+        gsc_connected: true,
+        gsc_property: 'sc-domain:harborcafe.test',
+        gsc: { connected: true, mode: 'oauth', property: 'sc-domain:harborcafe.test', email: 'ana@harborcafe.test', last_sync_at: null },
+      });
+      await press('Look again');
+      await place.locator('[data-state="connected"]').waitFor();
+      await look('sc-on');
+      const on = await place.innerText();
+      assert.match(on, /sc-domain:harborcafe\.test · ana@harborcafe\.test · not read yet/);
+      assert.match(on, /Up 12% on the 28 days before/);
+      assert.match(on, /Down 1\.4 places on the 28 days before/);
+      assert.match(on, /Times shown by day/);
+      assert.match(on, /1 to 25 of 30/);
+      assert.match(on, /Ten breakfasts by the water/);
+      run.asked();
+
+      // the next page of the rows, then the searches sorted by their loss
+      await press('Next');
+      await says('26 to 30 of 30');
+      await place.getByRole('tab', { name: 'Searches', exact: true }).click();
+      await place.getByLabel('Sort').selectOption('change');
+      await shell.waitForTimeout(300);
+      const rows = run.asked().filter((r) => r.endsWith('/performance/rows'));
+      assert.equal(rows.length, 3, `the rows are asked for the next page, for the searches and sorted: ${rows.length}`);
+      await run.shot('sc-rows');
+
+      // Sync now reads Google, says what it read, and lists the top searches: each followed with one press
+      await press('Sync now');
+      await says('Read from Search Console · 2 keywords updated · 3 checked, 1 skipped · nothing charged.');
+      await says('cafe with a terrace');
+      assert.equal(await place.locator('[data-status="followed"]').count(), 1, 'brunch by the harbor is followed already');
+      await look('sc-synced');
+      await press('Follow cafe with a terrace');
+      await says('"cafe with a terrace" is now followed.');
+      assert.equal(await place.locator('[data-status="followed"]').count(), 2);
+      assert.match(await place.innerText(), /last read (just now|a moment ago|\d+ seconds? ago)/);
+
+      // Disconnect asks first; "no" changes nothing
+      run.asked();
+      await press('Disconnect');
+      await modal.getByText(/The keywords you follow are kept/).waitFor();
+      await agree('Cancel');
+      quiet();
+      await press('Disconnect');
+      await agree('Disconnect');
+      await place.locator('[data-state="disconnected"]').waitFor();
+      await look('sc-disconnected');
+      run.clean();
+    } finally {
+      await run.done();
+    }
+  },
+);
