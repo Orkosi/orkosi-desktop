@@ -85,12 +85,12 @@ test('Organic SEO: the website, its articles and what is said about it', timeout
     run.asked();
 
     // a check of the positions spends: "no" asks nothing, "yes" is refused in the server's words
-    await press(/^Check now \(9 credits\)/);
-    await modal.getByText('It costs 9 credits. You have 900.').waitFor();
+    await press(/^Check positions · 9 credits/);
+    await modal.getByText('You have 900 credits.').waitFor();
     await run.shot('seo-ask');
     await agree('Cancel');
     quiet();
-    await press(/^Check now/);
+    await press(/^Check positions/);
     await modal.locator('button[type="submit"]').click();
     await says('Insufficient credits to check the positions');
     asked('POST /marketing/seo/sites/7/keywords/refresh');

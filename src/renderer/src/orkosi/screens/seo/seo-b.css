@@ -1,0 +1,124 @@
+/* seo-b.css — what the research tabs of Organic SEO (Keywords, Opportunities, Backlinks, Competitors, AI visibility,
+   Meta tags, Sitemap and site files, Search Console) add to the kit and to seo.css. Tokens only. */
+
+/* a figure of a table, digits of one width */
+.se-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* how a position moved since the check before: up is better, said in green; down in the danger colour */
+.se-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.se-delta.is-up {
+  color: var(--ok);
+}
+.se-delta.is-down {
+  color: var(--danger);
+}
+
+/* a position check under way: a sentence, a bar, a note */
+.se-run {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 16px 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-size: 13px;
+}
+.se-run p {
+  margin: 0;
+}
+.se-run .muted {
+  font-size: 12px;
+}
+.ok-panel:not(.is-flush) .se-run {
+  margin: 0 0 12px;
+}
+
+/* how the last check ended */
+.se-run-end {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0 16px 12px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.se-run-end .px-icon {
+  flex: none;
+  margin-top: 1px;
+}
+.se-run-end .is-ok {
+  color: var(--ok);
+}
+.se-run-end.is-bad {
+  color: var(--danger);
+}
+.ok-panel:not(.is-flush) .se-run-end {
+  margin: 0 0 12px;
+}
+
+/* the sentence under the title of the keywords, above the table of a flush panel */
+.se-lead {
+  margin: 0 16px 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* a row picked or not: the box, then the words */
+.se-pick {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.se-pick input {
+  margin: 0;
+}
+.se-dim {
+  opacity: 0.6;
+}
+
+/* the words that explain a paid press before it is pressed, in a dialog */
+.se-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-size: 13px;
+}
+.se-ask p {
+  margin: 0;
+}
+
+/* a strip of one choice among two or three, before a field */
+.se-modes {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+}
+.se-modes .ok-field {
+  flex: 1 1 200px;
+}
+.se-modes .is-short {
+  flex: 0 0 96px;
+}
+
+/* a list inside a dialog that may be long */
+.se-scroll {
+  max-height: 360px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
