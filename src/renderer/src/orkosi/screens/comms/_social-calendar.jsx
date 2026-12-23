@@ -11,8 +11,8 @@
  * neither. Coloured tags (GET /tags, GET /post-tags): every chip shows the dots of its post's tags, and the Tags
  * button shows only the posts that carry one of the picked tags.
  *
- * `onNew(day)` is called with the yyyy-mm-dd of a "New post" press (the composer takes a day; the hour chosen on
- * the grid is not carried yet), `onOpen(post)` with the post pressed.
+ * `onNew(when)` is called with the `yyyy-mm-ddThh:mm` of a "New post" press (the day, and the hour pressed on the
+ * hour grid), `onOpen(post)` with the post pressed.
  */
 import { useCallback, useMemo, useState } from 'react';
 import { api, itemOf } from '../../api.js';
@@ -129,7 +129,7 @@ export function Calendar({ onOpen, onNew }) {
     moveBusy,
     extraFor: (post) => <TagDots tags={tagging.tagsOf(post.id)} loading={tagging.isPending(post.id)} />,
   };
-  const onNewPost = onNew ? (when) => onNew(when.slice(0, 10)) : null;
+  const onNewPost = onNew ? (when) => onNew(when) : null;
   const shared = { byDay, today, now, chip, loading: state.loading, onNewPost };
   const openDay = (key) => {
     setView('day');

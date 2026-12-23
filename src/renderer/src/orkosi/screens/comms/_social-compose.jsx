@@ -92,7 +92,8 @@ function startOf(post, day) {
       when: post.scheduled_at ? localInput(post.scheduled_at) : '',
     };
   }
-  if (day) return { ...EMPTY, timing: TIMING.SCHEDULE, when: `${day}T10:00` };
+  // (the calendar gives a day, or a day with the hour pressed on its hour grid: `yyyy-mm-dd` or `yyyy-mm-ddThh:mm`)
+  if (day) return { ...EMPTY, timing: TIMING.SCHEDULE, when: day.length > 10 ? day.slice(0, 16) : `${day}T10:00` };
   return EMPTY;
 }
 
