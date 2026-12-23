@@ -316,3 +316,49 @@ export function writingLine(jobs) {
   if (!asked) return `Orkosi is writing ${gift} for you`;
   return `${count(asked, 'One article you asked for is', 'articles you asked for are')} being written, and Orkosi is writing ${gift} for you`;
 }
+
+// ── asking for the article, also when the answer was lost on the way ──────────────────────────────────────────────
+
+const PAUSE_MS = 1500;
+const TRIES = 5;
+
+/**
+ * Whether a failed request was cut on the way (no answer at all, or a gateway's 502/503/504 page without the
+ * API's own code) rather than refused by the API.
+ * @param {{ status?: number, code?: string }} err as api.js rejects
+ */
+export function cutOnTheWay(err) {
+  if (!err?.status) return true;
+  return [502, 503, 504].includes(Number(err.status)) && !err.code;
+}
+
+/**
+ * The article is written in the background, so the request answers at once with the run. When the answer does not
+ * arrive the server may still have queued and charged the article: the run of the retry key is then asked for
+ * (GET /api/marketing/blog/generate/:key) a few times before the request is said not to have arrived. Asking again
+ * with the same key never queues, or charges for, a second article.
+ * @param {{ post: () => Promise<{ job: object }>, lookup: () => Promise<{ job?: object|null }>, tries?: number,
+ *   pauseMs?: number, sleep?: (ms: number) => Promise<void> }} a
+ * @returns {Promise<object>} the run
+ */
+export async function startRun({ post, lookup, tries = TRIES, pauseMs = PAUSE_MS, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+  try {
+    const answer = await post();
+    return answer.job;
+  } catch (err) {
+    if (!cutOnTheWay(err)) throw err;
+    for (let i = 0; i < tries; i += 1) {
+      try {
+        const found = await lookup();
+        if (found?.job) return found.job;
+      } catch {
+        /* the lookup was cut too: ask again */
+      }
+      if (i < tries - 1) await sleep(pauseMs);
+    }
+    throw Object.assign(new Error('The request did not arrive, so no article is being written. Try again.'), {
+      status: 504,
+      code: 'RUN_NOT_QUEUED',
+    });
+  }
+}

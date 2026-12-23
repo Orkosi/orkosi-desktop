@@ -110,3 +110,45 @@ test('the shape, the price and the run', async () => {
   );
   assert.equal(m.writingLine([{ status: 'done' }]), '');
 });
+
+test('a lost answer is looked up by its key before the ask is said not to have arrived', async () => {
+  const m = await model();
+  const sleep = async () => {};
+  assert.equal(m.cutOnTheWay({}), true, 'no answer at all');
+  assert.equal(m.cutOnTheWay({ status: 503 }), true, "a gateway's page");
+  assert.equal(m.cutOnTheWay({ status: 503, code: 'BUSY' }), false, 'the API itself');
+  assert.equal(m.cutOnTheWay({ status: 402, code: 'NO_CREDITS' }), false);
+  const job = { id: 5, status: 'queued' };
+  assert.deepEqual(await m.startRun({ post: async () => ({ job }), lookup: async () => null, sleep }), job);
+  let asked = 0;
+  const found = await m.startRun({
+    post: async () => {
+      throw Object.assign(new Error('cut'), { status: 504 });
+    },
+    lookup: async () => (++asked < 3 ? { job: null } : { job }),
+    sleep,
+  });
+  assert.deepEqual(found, job);
+  assert.equal(asked, 3);
+  await assert.rejects(
+    m.startRun({
+      post: async () => {
+        throw new Error('cut');
+      },
+      lookup: async () => ({ job: null }),
+      tries: 2,
+      sleep,
+    }),
+    { code: 'RUN_NOT_QUEUED' },
+  );
+  await assert.rejects(
+    m.startRun({
+      post: async () => {
+        throw Object.assign(new Error('Not enough credits.'), { status: 402, code: 'NO_CREDITS' });
+      },
+      lookup: async () => ({ job }),
+      sleep,
+    }),
+    { code: 'NO_CREDITS' },
+  );
+});

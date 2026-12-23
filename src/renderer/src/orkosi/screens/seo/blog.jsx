@@ -70,11 +70,6 @@ export default function Blog() {
           settings={config}
           preset={drafting}
           onClose={() => setDrafting(null)}
-          onStarted={() => {
-            setDrafting(null);
-            setWritten((n) => n + 1);
-            setTab('articles');
-          }}
           onQueued={() => {
             setWritten((n) => n + 1);
             setTab('articles');

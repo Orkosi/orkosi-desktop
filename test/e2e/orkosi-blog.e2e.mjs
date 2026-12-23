@@ -139,3 +139,53 @@ test('Blog: the article editor scores, formats and says where the article is', t
     await run.done();
   }
 });
+
+test('Blog: an article drafted by Orkosi is a run with stages, priced before it starts', timeout, async () => {
+  const run = await signedIn({ name: 'blog-generate' });
+  try {
+    const { shell, place, modal, press, look, asked, quiet } = hands(run);
+    await run.open('g-seo', 'blog');
+    await look('blog-list');
+    await press('Draft it for me');
+    await modal.getByRole('tab', { name: 'Your own words' }).click();
+    await modal.getByLabel('What is the article about?').fill('A table for two by the harbor window');
+    await modal.getByText(/Written as "How they are written" says: medium length/).waitFor();
+    await modal.getByText(/Costs 20 credits for the article, 25 credits for its cover/).waitFor();
+    const button = modal.getByRole('button', { name: /Write the article/ });
+    await button.waitFor();
+    assert.equal(await button.getAttribute('data-price-state'), 'priced', 'the price is on the button');
+    await shell.waitForTimeout(80);
+    await run.shot('blog-generate-form');
+
+    // the press asks first, with the price and the balance; "no" asks the server nothing
+    run.asked();
+    await button.click();
+    const ask = shell.getByRole('dialog').last();
+    await ask.getByText('Write this article?').waitFor();
+    await ask.getByText('About 127 credits').waitFor();
+    await ask.getByText(/You have 48,200 credits/).waitFor();
+    await run.shot('blog-generate-ask');
+    quiet();
+    await ask.getByRole('button', { name: 'Cancel' }).click();
+    await button.click();
+    await shell.getByRole('dialog').last().getByRole('button', { name: 'Write it' }).click();
+
+    // the run: queued, then each phase as the server says it, then the article
+    const stage = shell.locator('.bl-stage[data-run]');
+    await stage.waitFor();
+    asked('POST /marketing/blog/generate');
+    await shell.getByText('Writing your article').waitFor();
+    await run.shot('blog-generate-run');
+    await shell.getByText('The article is written').waitFor({ timeout: 30000 });
+    assert.equal(await stage.getAttribute('data-run'), 'done');
+    await run.shot('blog-generate-done');
+    await shell.getByRole('button', { name: 'Read the article' }).click();
+    await place.getByRole('heading', { name: 'A table for two by the harbor window' }).waitFor();
+    await look('blog-generate-article');
+    await press('Articles');
+    await place.getByText('A table for two by the harbor window').first().waitFor();
+    await look('blog-list-after-run');
+  } finally {
+    await run.done();
+  }
+});

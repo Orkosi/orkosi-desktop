@@ -437,16 +437,27 @@
 .bl-stage .bl-run-bar {
   width: 100%;
 }
-.bl-info {
-  margin: 0;
+.bl-info-box {
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--bg);
+  font-size: 13px;
+}
+.bl-info-box > strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.bl-info {
+  margin: 6px 0 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
   font-size: 13px;
+}
+.bl-generate-note {
+  margin: 0;
+  font-size: 12.5px;
 }
 .bl-info > div {
   display: flex;
