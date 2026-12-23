@@ -11,9 +11,10 @@ import { useEffect, useState } from 'react';
 import { call } from '../../../desktop.js';
 import { api, itemOf, listOf, seg } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Icon, Load, Out, Page, Panel, Table, Toggle, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { Badge, Icon, Load, Out, Page, Panel, Skeleton, Table, Toggle, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { Note, Snippet } from './_app.jsx';
 import { Automations } from './_automations.jsx';
+import { ApiCatalogue } from './_r2-integ-api-catalogue.jsx';
 import { NewKey } from './_key-form.jsx';
 import { isAppKey, managedOf, managedTitle, scopesOf, spendWords } from './_key-words.js';
 import './integrations.css';
@@ -173,7 +174,9 @@ function Keys({ org }) {
           </button>
         }
       >
-        <Load state={state}>{() => <Table label="Your keys" rows={own} cols={cols(false)} empty="No API keys configured yet." />}</Load>
+        <Load state={state} skeleton={<Skeleton rows={3} cols={4} />}>
+          {() => <Table label="Your keys" rows={own} cols={cols(false)} empty="No API keys configured yet." />}
+        </Load>
       </Panel>
       {managed.length > 0 && (
         <Panel
@@ -210,13 +213,14 @@ export default function ApiKeysPage() {
       >
         Using Claude or ChatGPT? Connect it with one sign-in instead of pasting a key.
       </Note>
-      <Load state={orgs}>
+      <Load state={orgs} skeleton={<Skeleton rows={3} cols={4} />}>
         {(body) => {
           const all = listOf(body, 'organizations');
           const org = all.find((o) => o.id === itemOf(me)?.active_tenant_id) || all[0];
           return org ? <Keys org={org.id} /> : <Note tone="warn">No workspace found. API keys belong to a workspace.</Note>;
         }}
       </Load>
+      <ApiCatalogue />
       <Automations />
     </Page>
   );
