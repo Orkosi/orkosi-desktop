@@ -105,8 +105,8 @@ export function AddressCard({ form, put, limits, blogUrl, published, problem }) 
         />
       </Counted>
       <p className="bl-crumb muted">
-        {address ? breadcrumbUrl(address) : 'Made from the title when left empty.'}
-        {address && published ? ' Changing it breaks links already shared.' : ''}
+        <span>{address ? breadcrumbUrl(address) : 'Made from the title when left empty.'}</span>
+        {address && published && <span>Changing it breaks links already shared.</span>}
       </p>
     </Panel>
   );

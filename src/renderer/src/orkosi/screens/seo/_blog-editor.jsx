@@ -221,7 +221,14 @@ function Editor({ article, settings, onBack, onCreated, onChanged, onPublishing 
                   hint={limits.title ? `${form.title.trim().length} of ${limits.title}.` : undefined}
                   error={shown.title}
                 >
-                  <input className="input" maxLength={limits.title} value={form.title} autoFocus={!article} onChange={put('title')} />
+                  <input
+                    className="input"
+                    aria-label="Title"
+                    maxLength={limits.title}
+                    value={form.title}
+                    autoFocus={!article}
+                    onChange={put('title')}
+                  />
                 </Field>
                 <Field label="Text">
                   <Toolbar box={box} value={form.content} onChange={(content) => setForm({ ...form, content })} disabled={busy} />

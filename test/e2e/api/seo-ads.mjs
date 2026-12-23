@@ -902,7 +902,8 @@ const act =
   ({ params, body, state }) => {
     const one = find(state.saArticles, params.id, 'Article');
     Object.assign(one, { status, updated_at: ago(0) }, typeof more === 'function' ? more(body) : more);
-    return { data: { ...one, site: { live: status === 'published', reason: null, message: null } } };
+    // (the real route answers the row with `on_site` and what the site said of it)
+    return { data: { ...one, on_site: status === 'published', site: { live: status === 'published', reason: null, message: null } } };
   };
 const OPTIONS = {
   article_lengths: [
@@ -982,9 +983,10 @@ const blog = {
     const one = find(state.saArticles, params.id, 'Article');
     return { data: { ...one, on_site: one.on_site ?? one.status === 'published' } };
   },
-  'PATCH /marketing/blog/:id': ({ params, body, state }) => ({
-    data: Object.assign(find(state.saArticles, params.id, 'Article'), body, { updated_at: ago(0) }),
-  }),
+  'PATCH /marketing/blog/:id': ({ params, body, state }) => {
+    const one = Object.assign(find(state.saArticles, params.id, 'Article'), body, { updated_at: ago(0) });
+    return { data: { ...one, on_site: one.on_site ?? one.status === 'published' } };
+  },
   'DELETE /marketing/blog/:id': ({ params, state }) => (drop(state.saArticles, params.id), { data: { deleted: true } }),
   'POST /marketing/blog/:id/publish': act('published', () => ({ published_at: ago(0), scheduled_at: null })),
   'POST /marketing/blog/:id/schedule': act('scheduled', (body) => ({ scheduled_at: body.scheduled_at })),
