@@ -74,7 +74,8 @@ None of this exists yet; until it does every system warns once on first open.
   `mac.identity: '-'` and `hardenedRuntime: false`, set `mac.notarize: true`, and give the build `CSC_LINK`,
   `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`. `scripts/dist.mjs` seals the
   app with a local signature in its stage 2; with a certificate, let electron-builder sign instead (drop
-  `-c.mac.identity=null` there). Without a Developer ID the app opens with right-click, Open.
+  `-c.mac.identity=null` there). Without a Developer ID a downloaded app opens
+  after Open Anyway in System Settings, Privacy and Security (macOS 15 and later no longer offer right-click, Open).
 - **Windows**: a code-signing certificate (OV or EV, or Azure Trusted Signing). Set `win.signAndEditExecutable`
   back only if the build runs on Windows; otherwise sign the `.exe` after `after-pack.cjs` has written it.
 - **Linux**: nothing to sign. The `.deb` installs the sandbox helper with the rights it needs; an unpacked
