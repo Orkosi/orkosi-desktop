@@ -7,18 +7,11 @@
 import { useState } from 'react';
 import { api, itemOf, listOf, seg } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Columns, Facts, Icon, Load, Page, Panel, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { Badge, Columns, Facts, Icon, Load, Page, Panel, Skeleton, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { DnsTable, Note, Pick, Text } from './_parts.jsx';
+import { ManagedDns } from './_r2-send-dns.jsx';
+import { checkWords, groupBadge, groupsOf, senderState } from './_r2-send-model.js';
 
-const STATES = {
-  requested: ['Requested', 'warn'],
-  records_shown: ['Waiting for DNS', 'warn'],
-  verifying: ['Checking', 'warn'],
-  verified: ['Verified', 'ok'],
-  expired: ['Expired', 'bad'],
-  pending: ['Not verified yet', 'warn'],
-  failed: ['Not verified', 'bad'],
-};
 const LEVELS = { required: 'required', recommended: 'recommended' };
 
 /** What happens next with an address that is not verified yet. */
@@ -39,7 +32,7 @@ function nextLine(identity) {
 }
 
 export default function EmailSender() {
-  const { product, role } = useOrkosi();
+  const { product, role, toast } = useOrkosi();
   const { run, busy } = useAct();
   const [confirm, asking] = useConfirm();
   const scope = { product_slug: product?.slug };
@@ -54,10 +47,12 @@ export default function EmailSender() {
     else if (out) sender.reload(true);
     return out;
   };
-  const remove = async () => {
+  const remove = async (managed) => {
     const yes = await confirm({
       title: 'Remove this sender?',
-      body: 'Your e-mails leave from an Orkosi address with your name on them until you set another.',
+      body: `Your e-mails leave from an Orkosi address with your name on them until you set another.${
+        managed ? ' The DNS records we published for it are removed from the domain too.' : ''
+      }`,
       yes: 'Remove sender',
       danger: true,
     });
@@ -67,11 +62,22 @@ export default function EmailSender() {
   return (
     <Page>
       {asking}
-      <Load state={sender}>
+      <Load
+        state={sender}
+        skeleton={
+          <div className="ok-stack">
+            <Columns wide>
+              <Skeleton card height={260} />
+              <Skeleton card height={260} />
+            </Columns>
+            <Skeleton rows={3} cols={4} />
+          </div>
+        }
+      >
         {(body) => {
           const data = itemOf(body) || {};
           const identity = data.identity;
-          const [words, tone] = STATES[identity?.verify_state || identity?.status] || ['Not set', 'muted'];
+          const [words, tone] = senderState(identity);
           return (
             <div className="ok-stack">
               {!mayChange && <Note tone="info">Only an owner or an admin of the workspace can change the sender.</Note>}
@@ -93,11 +99,19 @@ export default function EmailSender() {
                           type="button"
                           className="btn btn-sm"
                           disabled={busy}
-                          onClick={() => act(() => api.post('/email-marketing/sender/check', {}, scope), 'Checked.')}
+                          onClick={async () => {
+                            const out = await act(() => api.post('/email-marketing/sender/check', {}, scope));
+                            if (out) toast(checkWords(itemOf(out)?.identity), 'ok');
+                          }}
                         >
                           <Icon name="rotate-cw" /> {identity.verify_state === 'expired' ? 'Request again' : 'Check again'}
                         </button>
-                        <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={remove}>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-danger"
+                          disabled={busy}
+                          onClick={() => remove(identity.dns_managed)}
+                        >
                           Remove
                         </button>
                       </>
@@ -131,7 +145,14 @@ export default function EmailSender() {
                   {identity && nextLine(identity) && <p className="muted">{nextLine(identity)}</p>}
                   {identity?.free_mail && (
                     <Note tone="warn">
-                      An address of a free mail service cannot be verified. Use an address of your own domain to send as yourself.
+                      An address of a free mail service cannot be verified, so your campaigns go out on your behalf as {data.sends_as}. Use
+                      an address of your own domain to send as yourself.
+                    </Note>
+                  )}
+                  {identity?.last_error_code === 'SENDER_DOMAIN_TAKEN' && (
+                    <Note tone="warn">
+                      Another workspace holds this domain, so your campaigns go out on your behalf as {data.sends_as} until it lets go of
+                      it.
                     </Note>
                   )}
                   {identity?.last_error && <Note tone="bad">{identity.last_error}</Note>}
@@ -247,34 +268,24 @@ function Address({ data, mayChange, busy, onSave }) {
   );
 }
 
+/**
+ * The DNS records: of a domain bought here, the ones we published and why one was left alone; otherwise the groups
+ * to publish, each with how many were found. A group with nothing to publish shows only its note; an expired request
+ * shows no stale record.
+ */
 function Records({ identity }) {
-  const groups = identity.dns_groups?.length
-    ? identity.dns_groups
-    : identity.dns_records?.length
-      ? [{ key: 'signature', title: 'Signature', level: 'required', records: identity.dns_records }]
-      : [];
-  if (identity.dns_managed)
-    return (
-      <Panel title={identity.dns_complete ? 'We published the records for you' : 'Some records are not in place yet'}>
-        <p className="em-sentence">
-          {identity.dns_complete
-            ? 'The domain was bought here, so its DNS records for e-mail are already in place. There is nothing to copy.'
-            : 'We left your own records as they are. What is still missing is listed below.'}
-        </p>
-        <DnsTable records={identity.managed_dns || []} />
-      </Panel>
-    );
-  return groups.map((group) => {
-    const found = group.records.filter((r) => r.found === true).length;
+  if (identity.dns_managed) return <ManagedDns identity={identity} />;
+  return groupsOf(identity).map((group) => {
+    const badge = groupBadge(group);
     return (
       <Panel
         key={group.key}
         flush
         title={`${group.title} (${LEVELS[group.level] || 'recommended'})`}
         hint={group.summary}
-        actions={<Badge tone={found === group.records.length ? 'ok' : 'warn'}>{`${found} of ${group.records.length} found`}</Badge>}
+        actions={badge && <Badge tone={badge.tone}>{badge.words}</Badge>}
       >
-        <DnsTable records={group.records} />
+        {group.records?.length > 0 && <DnsTable records={group.records} />}
         {group.note && <p className="ok-none muted">{group.note}</p>}
       </Panel>
     );
