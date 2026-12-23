@@ -1,0 +1,99 @@
+/**
+ * orkosi-r2-acct.e2e.mjs — Billing › Credits as a dashboard, in the real app against the local stand-in: the figures
+ * of the period and its two charts, where the month is heading, the credits by kind of work, product, teammate and
+ * model, and the AI usage with the model calls and where every credit went.
+ *
+ *   node --test --test-concurrency=1 test/e2e/orkosi-r2-acct.e2e.mjs      SHOTS=<dir> keeps pictures, SCHEME=dark the dark look
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { signedIn } from './orkosi-helper.mjs';
+
+/** A picture of the whole page, what is under the fold too. */
+async function look(run, name, at = null) {
+  if (!process.env.SHOTS) return;
+  if (at) await at.scrollIntoViewIfNeeded();
+  else await run.shell.evaluate(() => document.querySelector('.ok-page')?.scrollTo(0, 0));
+  await run.shot(name);
+  const tall = await run.shell.evaluate(() => {
+    const page = document.querySelector('.ok-page');
+    if (!page || page.scrollHeight <= page.clientHeight + 40) return false;
+    page.scrollTo(0, page.scrollHeight);
+    return true;
+  });
+  if (tall) await run.shot(`${name}-below`);
+}
+
+/** The route is asked within a moment of a press (a read again keeps what is shown: there is no loading state to wait on). */
+async function askedSoon(run, route) {
+  const seen = [];
+  for (let n = 0; n < 50; n += 1) {
+    seen.push(...run.asked());
+    if (seen.some((r) => route.test(r))) return;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  assert.fail(`${route} was asked: ${seen.join(', ')}`);
+}
+
+test('credits: the period, where the month is heading, the breakdowns and the AI usage', { timeout: 240000 }, async () => {
+  const run = await signedIn({ name: 'r2-acct' });
+  const { shell } = run;
+  const says = (words) => shell.getByText(words).first().waitFor({ timeout: 15000 });
+  const settled = () =>
+    shell.waitForFunction(() => !document.querySelector('.ok-place .ok-state, .ok-place [data-state="loading"]'), null, { timeout: 15000 });
+  try {
+    const page = await run.open('g-billing', 'credits');
+
+    // the period: its four figures, the two charts, the days switch asks the server again
+    const usage = page.getByTestId('credits-usage');
+    await usage.getByText('Credits spent').waitFor();
+    await usage.getByText('1,840', { exact: true }).first().waitFor();
+    await usage.getByRole('img', { name: 'Credits used per day' }).waitFor();
+    await usage.getByRole('img', { name: 'Charges per day' }).waitFor();
+    assert.ok((await usage.getByText(/days? with usage/).count()) >= 1, 'the active days are said');
+    assert.equal(await usage.getByText('Per active day').count(), 1);
+
+    // where the month is heading: the balance, the pace and the days it lasts, from the meter
+    const heading = page.getByTestId('credits-heading');
+    await heading.getByText('Balance lasts', { exact: true }).waitFor();
+    await heading.getByText(/^\d[\d,]* days$/).waitFor();
+    await heading.getByText('AI tokens').waitFor();
+    assert.ok(/GET \/billing\/meter\/debits/.test(run.asked().join(' ')), 'the meter was read');
+
+    // the breakdowns: shares by kind, "returned" for a refund, the teammate view, the share column
+    await usage.getByText('Agent tasks').waitFor();
+    await says('60 returned');
+    await usage.getByText('bruno@harbor.test').waitFor();
+    await usage.getByText('Not tied to one product').waitFor();
+    await usage.getByText('81.5%').first().waitFor();
+    await look(run, 'credits-usage');
+
+    // seven days: the server is asked with the new window and the page settles again
+    await shell.getByRole('tab', { name: '7 days', exact: true }).first().click();
+    await askedSoon(run, /GET \/credits\/usage-breakdown/);
+    await settled();
+    await usage.getByText('Credits spent').waitFor();
+
+    // the AI usage: the four tiles, usage by model with its shares, the refunds line, the latest calls
+    await shell.getByRole('tab', { name: 'AI usage', exact: true }).click();
+    await settled();
+    const ai = page.getByTestId('credits-ai');
+    await ai.getByText('Average charge a call').waitFor();
+    await ai.getByText('8.22').waitFor();
+    await ai.getByText('after refunds', { exact: true }).waitFor();
+    await ai.getByText('DeepSeek V4 Pro').first().waitFor();
+    await ai.getByText('68.2%').first().waitFor();
+    await ai.getByText(/60 credits given back in 2 refunds/).waitFor();
+    await ai.getByRole('img', { name: 'AI credits used per day' }).waitFor();
+    await ai.getByText('Model call: DeepSeek V4 Pro').waitFor();
+    // where every credit went: two views that add up, the refunds line with "returned", the share of what was charged
+    await ai.getByText(/^By model and service, last 30 days$/).waitFor();
+    await ai.getByText('Image API').first().waitFor();
+    assert.ok((await ai.getByText('2 refunds').count()) >= 2, 'the refunds line is in both views');
+    await ai.getByText('63.2%').first().waitFor();
+    await look(run, 'credits-ai', ai);
+    run.clean();
+  } finally {
+    await run.done();
+  }
+});

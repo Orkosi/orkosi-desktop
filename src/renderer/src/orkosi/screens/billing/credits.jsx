@@ -8,20 +8,23 @@
 import { useState } from 'react';
 import { api, itemOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Icon, Load, Page, Panel, Rows, Stats, Tabs, fmt, useLoad } from '../../kit.jsx';
+import { Icon, Load, Page, Panel, Rows, Skeleton, Stats, Tabs, fmt, useLoad } from '../../kit.jsx';
 import { Buy } from './_buy.jsx';
-import { History, PerTask, Transactions, Usage } from './_credit-lists.jsx';
+import { History, PerTask, Transactions } from './_credit-lists.jsx';
 import { Note, usePayPage } from './_parts.jsx';
 import { Refill } from './_refill.jsx';
 import { count, creditsOf, usd, usedWords } from './_words.js';
+import { AiUsage } from './r2-acct-ai.jsx';
+import { Usage } from './r2-acct-usage.jsx';
 
 const TABS = [
   { id: 'usage', label: 'Usage' },
+  { id: 'ai', label: 'AI usage' },
   { id: 'history', label: 'Credit history' },
   { id: 'transactions', label: 'Transactions' },
   { id: 'tasks', label: 'Per task' },
 ];
-const LISTS = { usage: Usage, history: History, transactions: Transactions, tasks: PerTask };
+const LISTS = { usage: Usage, ai: AiUsage, history: History, transactions: Transactions, tasks: PerTask };
 
 async function read() {
   const [balance, buckets, sub] = await Promise.all([
@@ -56,7 +59,7 @@ export default function Credits() {
       }
     >
       {pay.waiting}
-      <Load state={state}>
+      <Load state={state} skeleton={<Skeleton tiles={4} />}>
         {(data) => (
           <>
             <Balance {...data} />
