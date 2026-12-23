@@ -676,6 +676,8 @@ export const routes = {
       warn_count: 1,
       total: 7,
       ran_count: 6,
+      source: 'auto',
+      timing: { seconds: 34, bytes: 812000 },
       url: 'https://harbor-cafe.orkosi.app',
       site_online: true,
       paused: null,
@@ -700,7 +702,18 @@ export const routes = {
       seo_signals: {
         checked_at: ago(9),
         pagespeed: { status: 'ok', performance_score: 91, lcp_ms: 1900, cls: 0.02, inp_ms: 120 },
-        search_console: { status: 'ok', days: 28, clicks: 84, impressions: 2310, ctr: 0.036, position: 11.2 },
+        search_console: {
+          status: 'ok',
+          days: 28,
+          clicks: 84,
+          impressions: 2310,
+          ctr: 0.036,
+          position: 11.2,
+          top_queries: [
+            { query: 'harbor cafe', clicks: 41, impressions: 300 },
+            { query: 'cafe by the harbor', clicks: 12, impressions: 410 },
+          ],
+        },
       },
       trend: [0, 1, 2, 3].map((i) => ({
         id: 70 - i,

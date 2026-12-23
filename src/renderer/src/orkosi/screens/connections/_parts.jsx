@@ -5,14 +5,22 @@
 import { useState } from 'react';
 import { call } from '../../../desktop.js';
 import { Badge, Field, Icon, Modal, Picture } from '../../kit.jsx';
+import { NetworkMark } from '../../NetworkMark.jsx';
 import './connections.css';
 
 export const openOut = (url) => call('open:external', url).catch(() => {});
 
-/** One row: its mark, its name, its state and the one thing to do. */
+/** One row: its mark (the service's own, `row.mark`, or its picture), its name, its state and the one thing to do. */
 export function Row({ row }) {
   const mark = row.picture ? (
-    <Picture src={row.picture} size={30} fallback={<Icon name={row.icon} />} fit="contain" />
+    <Picture
+      src={row.picture}
+      size={30}
+      fallback={row.mark ? <NetworkMark id={row.mark} size={18} /> : <Icon name={row.icon} />}
+      fit="contain"
+    />
+  ) : row.mark ? (
+    <NetworkMark id={row.mark} tile size={18} label={row.title} />
   ) : (
     <span className="cn-mark">
       <Icon name={row.icon} />
