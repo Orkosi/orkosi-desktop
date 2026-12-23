@@ -182,7 +182,8 @@
 .r2-frame-bar {
   justify-content: flex-start;
 }
-.r2-frame-bar .select {
+.r2-frame-bar .input.select {
   width: auto;
+  min-width: 160px;
   flex: none;
 }
