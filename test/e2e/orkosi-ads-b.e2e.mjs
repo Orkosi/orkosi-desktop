@@ -68,7 +68,7 @@ function hands(run) {
 test('Paid Ads, the measuring side: budget, results, rules, comments', timeout, async () => {
   const run = await signedIn({ name: 'ads-b' });
   try {
-    const { shell, place, modal, press, field, says, look, tab, agree, asked, quiet } = hands(run);
+    const { place, modal, press, field, says, look, tab, agree, asked, quiet } = hands(run);
     await run.open('g-ads', 'ads');
 
     // the budget: the figures of the period, a card per campaign with its bars, the chart, what happened, the allowance
@@ -132,7 +132,10 @@ test('Paid Ads, the measuring side: budget, results, rules, comments', timeout, 
     asked('POST /marketing/ads/rules/601/enable');
     await place.getByText('Has not triggered yet.').first().waitFor();
     await press('Check now Stop what costs too much');
-    await modal.getByText(/Would do nothing/).first().waitFor();
+    await modal
+      .getByText(/Would do nothing/)
+      .first()
+      .waitFor();
     await modal.getByText(/no result yet/).waitFor(); // (a draft is never said to cost nothing)
     await run.shot('rule-check');
     await agree('Close');
@@ -162,7 +165,7 @@ test('Paid Ads, the measuring side: budget, results, rules, comments', timeout, 
 
     // the comments: a row with its problem and the way to fix it, the guard, the look-again
     await tab('Comments', 'comments');
-    await place.getByText('Comment guard').waitFor();
+    await place.getByText('Comment guard', { exact: true }).first().waitFor();
     await place.getByText('2 waiting for an answer').waitFor();
     await place.getByText(/Connect this Page under Social/).waitFor();
     await place.getByRole('button', { name: 'Open in the inbox' }).first().waitFor();

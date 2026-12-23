@@ -508,3 +508,16 @@
 .adb-segments {
   margin-bottom: 4px;
 }
+
+/* the tracking health: the score and its sentence beside the two shares */
+.adb-health {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) 1fr;
+  gap: 24px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .adb-health {
+    grid-template-columns: 1fr;
+  }
+}

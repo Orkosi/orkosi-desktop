@@ -7,17 +7,21 @@
 import { useState } from 'react';
 import { api, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Icon, Load, Page, Panel, useLoad } from '../../kit.jsx';
+import { Badge, Icon, Load, Page, Panel, Skeleton, useLoad } from '../../kit.jsx';
+import { NetworkMark } from '../../NetworkMark.jsx';
 import './ads.css';
+import './ads-b.css';
 
 const minutes = (n) => (n >= 60 ? `${Math.floor(n / 60)} h${n % 60 ? ` ${n % 60} min` : ''}` : `${n} min`);
 const KIND = { ads: 'Ads', tracking: 'Pixels and tracking', social: 'Social', email: 'Email', seo: 'Search' };
+/** The network a guide is about, for its mark: `meta_pixel` → meta, `google_ads` → google. */
+const networkOf = (guide) => guide.network || guide.provider || String(guide.id || '').replace(/_(ads|pixel|tag)$/, '');
 
 /** Where a guide stands for this product, as a badge. */
 function State({ guide }) {
   const s = guide.status || {};
   if (!guide.available) return <Badge>Not available yet</Badge>;
-  if (s.connected > 0) return <Badge tone="ok">Connected</Badge>;
+  if (s.connected > 0) return <Badge tone="ok">Connected ({s.connected})</Badge>;
   return (
     <Badge tone={s.provider_configured === false ? 'muted' : 'warn'}>
       {s.provider_configured === false ? 'Waiting for Orkosi' : 'Not connected yet'}
@@ -30,7 +34,12 @@ function Guide({ guide, onBack }) {
   const works = guide.status?.connected > 0;
   return (
     <Page
-      title={guide.label}
+      title={
+        <span className="ad-inline">
+          <NetworkMark id={networkOf(guide)} size={18} tile label={guide.label} />
+          {guide.label}
+        </span>
+      }
       hint={guide.summary}
       back={{ label: 'All guides', onClick: onBack }}
       actions={
@@ -117,7 +126,7 @@ export default function AdsGuides() {
   const kinds = [...new Set(rows.map((g) => g.kind))];
   return (
     <Page hint="Each network and pixel, from nothing to working.">
-      <Load state={read}>
+      <Load state={read} skeleton={<Skeleton tiles={6} />}>
         {() =>
           kinds.map((kind) => (
             <section key={kind} className="ad-kind">
@@ -128,7 +137,10 @@ export default function AdsGuides() {
                   .map((g) => (
                     <button key={g.id} type="button" className="ad-card" onClick={() => setOpen(g.id)}>
                       <span className="ad-card-head">
-                        <strong>{g.short || g.label}</strong>
+                        <span className="ad-inline">
+                          <NetworkMark id={networkOf(g)} size={16} tile label={g.label} />
+                          <strong>{g.short || g.label}</strong>
+                        </span>
                         <State guide={g} />
                       </span>
                       <span className="muted">{g.summary}</span>

@@ -1787,6 +1787,7 @@ const ads = {
     };
   },
   'GET /marketing/ads/rules/:id/runs': () => list([]),
+  // (the shape of services/marketing/ad-comments.js summary(): the rows, the totals, the ad accounts looked at, the guard)
   'GET /marketing/ads/comments/summary': ({ query }) => {
     const rows = here(query)
       ? [
@@ -1796,24 +1797,42 @@ const ads = {
             campaign_name: 'Spring brunch',
             network: 'instagram',
             permalink: 'https://social.test/p/1',
+            own_account: true,
             connected: true,
+            social_account: { id: '41', name: 'harborcafe' },
+            thread_id: '3001',
             comments: 12,
             unanswered: 2,
             hidden: 1,
             last_comment_at: ago(4),
+          },
+          {
+            id: '2',
+            ad_name: 'A quiet table',
+            campaign_name: 'Spring brunch',
+            network: 'facebook',
+            permalink: 'https://social.test/p/2',
+            own_account: true,
+            connected: false,
+            social_account: null,
+            thread_id: null,
+            comments: 0,
+            unanswered: 0,
+            hidden: 0,
+            last_comment_at: null,
           },
         ]
       : [];
     const sum = (key) => rows.reduce((n, r) => n + r[key], 0);
     return list(rows, {
       meta: {
-        totals: { comments: sum('comments'), unanswered: sum('unanswered'), hidden: sum('hidden') },
-        accounts: rows.length,
-        guard: { enabled: true },
+        totals: { ads: rows.length, posts: rows.length, not_connected: rows.filter((r) => !r.connected).length, comments: sum('comments'), unanswered: sum('unanswered'), hidden: sum('hidden') }, // prettier-ignore
+        accounts: here(query) ? [{ id: '301', name: 'Harbor Cafe', own: true, page_id: '7001', page_name: 'Harbor Cafe', looked_at: ago(1), look_failed: false }] : [], // prettier-ignore
+        guard: { available: true, enabled: true, scope: 'ads', ai_enabled: true, days: 7, hidden: 1, judged: 14 },
       },
     });
   },
-  'POST /marketing/ads/comments/refresh': () => ({ data: { refreshed: 1 } }),
+  'POST /marketing/ads/comments/refresh': () => ({ data: { skipped: false, accounts: [{ id: '301', name: 'Harbor Cafe' }], running: 2, connected: 1, failed: 0 } }), // prettier-ignore
   'GET /marketing/ads/accounts/:id/remote-campaigns': () => list([{ id: 'r1', name: 'Autumn menu', imported: false }]),
   'POST /marketing/ads/accounts/:id/campaigns/import': ({ body, state }) => {
     state.saCampaigns.push(...body.campaign_ids.map((id) => campaign(next(state), `Autumn menu`, 'paused', { external_id: id })));
