@@ -32,14 +32,20 @@ function hands(run) {
     const wide = await place.evaluate((el) => el.scrollWidth - el.clientWidth);
     assert.ok(wide <= 1, `${name}: wider than the window by ${wide}`);
     await run.shot(name);
-    const more = await place.evaluate((el) => {
-      const box = el.closest('main') ?? el.parentElement;
+    // (what is under the fold is looked at too)
+    const scroller = (el) =>
+      [el, ...el.querySelectorAll('*')].find(
+        (e) => e.scrollHeight > e.clientHeight + 200 && /auto|scroll/.test(getComputedStyle(e).overflowY),
+      ) ||
+      (el.closest('main') ?? el.parentElement);
+    const more = await place.evaluate((el, find) => {
+      const box = eval(find)(el);
       const left = box.scrollHeight > box.clientHeight + 200;
       box.scrollTop = box.scrollHeight;
       return left;
-    });
+    }, scroller.toString());
     if (more) await run.shot(`${name}-end`);
-    await place.evaluate((el) => ((el.closest('main') ?? el.parentElement).scrollTop = 0));
+    await place.evaluate((el, find) => (eval(find)(el).scrollTop = 0), scroller.toString());
     return text;
   };
   const asked = (route) => {
