@@ -1,0 +1,401 @@
+/*
+ * r2-crm.css — the agenda grid of Bookings (r2-crm-agenda.jsx), the statistics dashboard (r2-crm-stats.jsx) and
+ * the board figures of the CRM (r2-crm-board.jsx). Tokens of styles.css only; positions in the grid are computed
+ * from the time of day and set on the element, as the kit's Meter does.
+ */
+
+/* ── the agenda grid ───────────────────────────────────────────────────────────────────────────────────────────── */
+.bk-grid {
+  max-height: calc(100vh - 260px);
+  min-height: 260px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  user-select: none;
+}
+.bk-grid-in {
+  display: flex;
+  min-width: 100%;
+}
+.bk-axis {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  width: 52px;
+  flex: 0 0 52px;
+  background: var(--card);
+}
+.bk-axis-head,
+.bk-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 40px;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+}
+.bk-axis-body,
+.bk-body {
+  height: var(--bk-height);
+  overflow: hidden;
+}
+.bk-axis-row {
+  height: var(--bk-row);
+  padding: 2px 8px 0 0;
+  text-align: right;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.bk-col {
+  flex: 1 1 0;
+  min-width: 140px;
+  border-left: 1px solid var(--border);
+}
+.bk-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 0 8px;
+  border-top: 0;
+  border-left: 0;
+  border-right: 0;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.bk-head:hover {
+  background: var(--hover);
+}
+.bk-col.is-today .bk-head {
+  color: var(--link);
+}
+.bk-body {
+  position: relative;
+}
+.bk-slot {
+  display: block;
+  width: 100%;
+  height: var(--bk-row);
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  cursor: pointer;
+}
+.bk-slot:not(.is-hour) {
+  border-top-color: color-mix(in srgb, var(--border) 45%, transparent);
+}
+.bk-slot:hover {
+  background: var(--active);
+}
+.bk-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.bk-band.is-closed {
+  background: var(--hover);
+}
+.bk-band.is-off {
+  z-index: 1;
+  padding: 3px 8px;
+  border-top: 1px dashed var(--border);
+  border-bottom: 1px dashed var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.bk-event {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 2px 6px;
+  border: 1px solid var(--primary);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--primary) 14%, var(--card));
+  color: var(--text);
+  font: inherit;
+  font-size: 11.5px;
+  line-height: 1.3;
+  text-align: left;
+  overflow: hidden;
+  cursor: pointer;
+}
+.bk-event:hover {
+  background: color-mix(in srgb, var(--primary) 24%, var(--card));
+}
+.bk-event.is-completed {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--card));
+}
+.bk-event.is-no_show {
+  border-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, var(--card));
+}
+.bk-event.is-cancelled {
+  border-color: var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.bk-event.is-completed,
+.bk-event.is-no_show {
+  opacity: 0.8;
+}
+.bk-event-line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bk-event-line strong {
+  font-variant-numeric: tabular-nums;
+}
+.bk-event-line .icon {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+.bk-event-sub {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bk-now {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  height: 2px;
+  background: var(--danger);
+  pointer-events: none;
+}
+.bk-now::before {
+  content: '';
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+.bk-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bk-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+/* the week of a person in the team list */
+.bk-week {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+}
+.bk-week-days {
+  display: inline-flex;
+  gap: 2px;
+}
+.bk-week-day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+.bk-week-day.is-on {
+  background: var(--active);
+  color: var(--link);
+}
+
+/* ── statistics ────────────────────────────────────────────────────────────────────────────────────────────────── */
+.bk-donut {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.bk-donut svg {
+  flex: 0 0 auto;
+  width: 132px;
+  height: 132px;
+}
+.bk-donut-ring {
+  fill: none;
+  stroke: var(--hover);
+  stroke-width: 16;
+}
+.bk-donut-arc {
+  fill: none;
+  stroke-width: 16;
+  stroke: var(--primary);
+}
+.bk-donut-arc.is-1 {
+  stroke: var(--accent);
+}
+.bk-donut-arc.is-2 {
+  stroke: var(--warn);
+}
+.bk-donut-arc.is-3 {
+  stroke: var(--muted);
+}
+.bk-donut-arc.is-4 {
+  stroke: var(--danger);
+}
+.bk-donut-total {
+  fill: var(--text);
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.bk-donut-word {
+  fill: var(--muted);
+  font-size: 7.5px;
+}
+.bk-donut ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+}
+.bk-donut li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bk-donut li .num {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.bk-key {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--primary);
+}
+.bk-key.is-1 {
+  background: var(--accent);
+}
+.bk-key.is-2 {
+  background: var(--warn);
+}
+.bk-key.is-3 {
+  background: var(--muted);
+}
+.bk-key.is-4 {
+  background: var(--danger);
+}
+.bk-rank {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bk-rank li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bk-rank-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+.bk-rank-line span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bk-rank-line .muted {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+.bk-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+@media (max-width: 900px) {
+  .bk-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ── the CRM board ─────────────────────────────────────────────────────────────────────────────────────────────── */
+.cb-stages {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+.cb-stage {
+  display: grid;
+  grid-template-columns: minmax(90px, 160px) 1fr auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.cb-stage .ok-meter {
+  height: 10px;
+  border-radius: 4px;
+}
+.cb-stage .num {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.cb-card-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 4px;
+}
+.cb-card-foot .icon-btn {
+  width: 26px;
+  height: 24px;
+}
+.cb-add {
+  align-self: flex-start;
+}
+.cb-moving {
+  opacity: 0.55;
+}
