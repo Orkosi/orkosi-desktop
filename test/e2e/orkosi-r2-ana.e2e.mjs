@@ -94,7 +94,7 @@ test('number pages: changes, devices, sign-up sources, money moves', { timeout: 
     await says(page, 'Lost when the paid period ends');
     await says(page, 'Churn and lifetime value (LTV) are not shown');
     await run.shot('r2-ana-revenue');
-    await page.getByText('Latest payments').scrollIntoViewIfNeeded();
+    await page.getByText('Churn and lifetime value (LTV) are not shown').scrollIntoViewIfNeeded();
     await run.shot('r2-ana-revenue-moves');
     run.clean();
   } finally {
