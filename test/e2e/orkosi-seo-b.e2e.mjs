@@ -202,15 +202,38 @@ test(
       assert.equal(await place.getByRole('button', { name: /^Read again · 4 credits/ }).count(), 1);
       assert.equal(await place.locator('[data-state="empty"]').count(), 1, 'the list below is still not read');
 
-      // Competitors: Compare states two look-ups for each competitor, asks, then the keywords they have come with a Follow
+      // Competitors: the gate, the country, the kept competitors with a suggestion, the overview bought with its price
       await tab('Competitors', 'rivals');
+      const rivals = await place.innerText();
+      assert.match(rivals, /Search results in/);
+      assert.match(rivals, /dock-bakery\.test/, 'a suggested competitor is offered');
+      assert.match(rivals, /From your setup|Ranks for your keywords|From your competitor report|Suggested/);
+      assert.match(rivals, /Pick a competitor above first/);
+      assert.equal(await place.getByLabel('Country of the search results').inputValue(), 'pt');
       run.asked();
+      await press(/^Read it · 4 credits/);
+      await agree(/^Read it/);
+      await says('Where your keywords rank');
+      const overview = await place.innerText();
+      assert.match(overview, /Visits a month\s+420/);
+      assert.match(overview, /7 of 23 keywords are on the first page, which is 30%/);
+      assert.match(overview, /The largest group sits in positions 21 to 100/);
+      await look('rivals-overview');
+
+      // one press puts a competitor in the comparison; Compare states two look-ups for each, asks, then the gap with picks
+      await place.getByRole('button', { name: 'Compare', exact: true }).first().click();
+      await says('In the comparison');
       await press(/^Compare · 8 credits/);
       await modal.getByText(/Two look-ups for each competitor/).waitFor();
       await run.shot('rivals-ask');
       await agree(/^Compare/);
       await says('pier brunch');
       asked('POST /marketing/seo/explorer/gap');
+      assert.match(await place.innerText(), /48 keywords you are not found for, 14 you both are/);
+      await place.getByLabel('Pick pier brunch').check();
+      await says('1 keyword picked.');
+      await press('Follow the picked keywords');
+      await place.locator('[data-status="followed"]').first().waitFor();
       await look('rivals-gap');
 
       // AI visibility: the score is a share; Ask now re-reads the price, states the answers, and the run is followed only while it asks

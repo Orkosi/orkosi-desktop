@@ -11,6 +11,8 @@
  * `{ status, total, done, started_at }`; POST …/run in seo-ads.mjs starts it, a test moves it on or ends it.
  *
  *   GET  /ai/sites/:id/run             → { data: { running } }
+ *   GET  /explorer/options?site_id=    → { data: { configured, countries, cache_hours, max_competitors, site } }
+ *   GET  /explorer/organic/overview    → { data: { traffic, keywords, positions, movement, …, fetched_at } } (a kept report)
  *   POST /sites/:id/gsc/sync           → { source, checked, updated, skipped, rows, charged_cents, gsc, top_queries }
  *   GET  /sites/:id/performance/articles → { data: { linked, total, items } }
  *
@@ -25,6 +27,37 @@ const S = '/marketing/seo/sites/:id';
 export const seed = () => ({ saRun: null, saAiRun: null });
 
 export const routes = {
+  'GET /marketing/seo/explorer/options': ({ query, state }) => {
+    const site = state.saSites.find((x) => x.id === query.site_id) || state.saSites[0];
+    return {
+      data: {
+        configured: true,
+        countries: ['us', 'gb', 'pt', 'es', 'fr', 'de'],
+        cache_hours: 168,
+        max_competitors: 3,
+        site: { id: site.id, domain: site.url.replace(/^https?:\/\//, ''), country: 'pt', language: 'en' },
+      },
+    };
+  },
+  'GET /marketing/seo/explorer/organic/overview': ({ query, state }) => {
+    if (query.fetch || query.refresh) state.saReports.overview = new Date().toISOString();
+    const at = state.saReports.overview;
+    if (!at) return { data: { missing: true } };
+    return {
+      data: {
+        target: 'harborcafe.test',
+        traffic: 420,
+        keywords: 23,
+        positions: { top_3: 2, top_10: 5, top_20: 6, top_100: 10 },
+        movement: { new: 3, up: 4, down: 2, lost: 1 },
+        country: query.country || 'pt',
+        language: 'en',
+        fetched_at: at,
+        cached: true,
+        stale: false,
+      },
+    };
+  },
   [`POST ${S}/gsc/sync`]: ({ state }) => {
     const site = state.saSites[0];
     if (!site.gsc?.connected) throw refuse(409, 'GSC_NOT_CONNECTED', 'Search Console is not connected for this site');

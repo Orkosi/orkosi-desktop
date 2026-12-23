@@ -880,7 +880,11 @@ const seo = {
   ]),
   'POST /marketing/seo/explorer/gap': ({ body }) => ({
     data: {
-      competitors: body.competitors,
+      competitors: body.competitors.map((domain) => ({ domain, missing_total: 48, shared_total: 14 })),
+      limit: 100,
+      fetched_at: ago(0),
+      cached: false,
+      stale: false,
       missing: [
         {
           keyword: 'pier brunch',
