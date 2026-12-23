@@ -915,6 +915,52 @@ const OPTIONS = {
   content: [{ key: 'include_faq', label: 'Questions and answers', hint: 'A few at the end of each article.' }],
 };
 
+/** The settings as the real route answers them (routes/marketing/blog.js settingsAnswer). */
+const blogSettings = (state) => ({
+  product_slug: 'harbor-cafe',
+  auto_share_account_ids: [],
+  blog_page_url: null,
+  ...state.saBlog,
+  options: OPTIONS,
+  external: false,
+  publishing_connections: null,
+  site_env: 'prod',
+  test_copy_separate: false,
+  site: { available: true, reason: null, message: null, action: null },
+  blog_on_site: true,
+  default_blog_title: 'Harbor Cafe blog',
+  site_name: 'Harbor Cafe',
+  blog_url: 'https://harbor-cafe.orkosi.app/blog',
+  feed_url: 'https://harbor-cafe.orkosi.app/blog/feed.xml',
+  limits: {
+    tone_instructions: 500,
+    fact_sheet: 4000,
+    image_style_instructions: 300,
+    title: 200,
+    slug: 120,
+    excerpt: 300,
+    content: 200000,
+    url: 2000,
+    tags: 10,
+    tag: 40,
+    author_name: 120,
+    meta_title: 70,
+    meta_title_ideal: 60,
+    meta_description: 160,
+    primary_keyword: 80,
+    blog_title: 120,
+    blog_description: 300,
+    topic: 300,
+    share_accounts: 20,
+  },
+  draft_price_cents: 20,
+  draft_writing_cents: 32,
+  cover_price_cents: 25,
+  picture_price_cents: 25,
+  article_pictures: 2,
+  draft_wait_ms: 240000,
+});
+
 const blog = {
   'GET /marketing/blog': ({ query, state }) => {
     const mine = query.product_slug === 'harbor-cafe' ? state.saArticles : [];
@@ -923,14 +969,19 @@ const blog = {
     );
     const counts = {};
     for (const a of mine) counts[a.status] = (counts[a.status] || 0) + 1;
-    return list(rows, { meta: { counts, blog_url: `https://${query.product_slug}.orkosi.app/blog`, total: rows.length } });
+    // (`on_site` as the real route adds it: a published row the product's site holds)
+    const shaped = rows.map((a) => ({ ...a, on_site: a.on_site ?? a.status === 'published' }));
+    return list(shaped, { meta: { counts, blog_url: `https://${query.product_slug}.orkosi.app/blog`, total: rows.length } });
   },
   'POST /marketing/blog': ({ body, state }) => {
     const made = article(next(state), body.title, 'draft', { ...body, tags: body.tags || [], updated_at: ago(0) });
     state.saArticles.unshift(made);
     return [201, { data: made }];
   },
-  'GET /marketing/blog/:id': ({ params, state }) => ({ data: find(state.saArticles, params.id, 'Article') }),
+  'GET /marketing/blog/:id': ({ params, state }) => {
+    const one = find(state.saArticles, params.id, 'Article');
+    return { data: { ...one, on_site: one.on_site ?? one.status === 'published' } };
+  },
   'PATCH /marketing/blog/:id': ({ params, body, state }) => ({
     data: Object.assign(find(state.saArticles, params.id, 'Article'), body, { updated_at: ago(0) }),
   }),
@@ -939,9 +990,19 @@ const blog = {
   'POST /marketing/blog/:id/schedule': act('scheduled', (body) => ({ scheduled_at: body.scheduled_at })),
   'POST /marketing/blog/:id/unpublish': act('draft', { published_at: null, scheduled_at: null }),
   'POST /marketing/blog/:id/archive': act('archived'),
+  // (the real route answers what came of it: the drafts made and the accounts skipped, with the reason)
   'POST /marketing/blog/:id/share': ({ body }) => [
     201,
-    { data: { posts: body.account_ids.map((id) => ({ account_id: id, status: 'draft' })) } },
+    {
+      data: {
+        created: body.account_ids
+          .filter((id) => String(id) !== '2')
+          .map((id) => ({ account_id: id, post_id: 700 + Number(id), status: 'draft' })),
+        skipped: body.account_ids
+          .filter((id) => String(id) === '2')
+          .map((id) => ({ account_id: id, reason: 'This account cannot post links.' })),
+      },
+    },
   ],
   'GET /marketing/blog/jobs': ({ state }) => ({ data: { jobs: state.saJobs } }),
   'GET /marketing/blog/generate/options': ({ state }) => ({
@@ -958,32 +1019,47 @@ const blog = {
       prices: { draft_cents: 20, cover_cents: 25, picture_cents: 25, writing_cents: 32 },
     },
   }),
+  // (the real route: 202 `{ job, replayed, cost }`; the same retry key answers the run already queued, charged once)
   'POST /marketing/blog/generate': ({ body, state }) => {
+    const before = state.saJobs.find((j) => j.generation_key === body.idempotency_key);
+    if (before) return [202, { data: { job: before, replayed: true } }];
+    const source = { keyword: state.saKeywords, prompt: state.saPrompts, competitor: state.saRivals }[body.source];
+    const row = source?.find((r) => String(r.id) === String(body[`${body.source}_id`]));
     const job = {
-      id: next(state),
-      status: 'running',
-      phase: 'writing',
-      phase_description: 'Writing the first part',
-      progress: 30,
-      title: body.topic || null,
+      id: Number(next(state)),
+      product_slug: body.product_slug,
+      status: 'queued',
+      source: body.source,
+      phase: null,
+      phase_description: null,
+      progress: 0,
+      done: 0,
+      total: 9,
+      title: body.topic || row?.keyword || row?.prompt || (row && `About ${row.name || row.domain}`) || null,
+      keyword: body.keyword || row?.keyword || null,
+      free_from_orkosi: false,
       post_id: null,
       error: null,
+      error_code: null,
+      cost: null,
+      cover: null,
+      pictures: null,
+      created_at: ago(0),
+      started_at: null,
+      finished_at: null,
+      generation_key: body.idempotency_key,
     };
     state.saJobs.push(job);
-    return [202, { data: job }];
+    return [202, { data: { job, replayed: false, cost: { amount_cents: 97, waived: false, balance_cents: 89903 } } }];
   },
-  'GET /marketing/blog/settings': ({ state }) => ({
-    data: {
-      ...state.saBlog,
-      options: OPTIONS,
-      limits: { tone_instructions: 500, fact_sheet: 4000, image_style_instructions: 300 },
-      default_blog_title: 'Harbor Cafe blog',
-      feed_url: 'https://harbor-cafe.orkosi.app/blog/feed.xml',
-    },
-  }),
+  // (the real answer of the settings: the limits of an article, where published articles appear, the prices)
+  'GET /marketing/blog/settings': ({ state }) => ({ data: blogSettings(state) }),
   'PUT /marketing/blog/settings': ({ body, state }) => {
     const form = without(body, 'product_slug');
-    return { data: Object.assign(state.saBlog, form, { updated_at: ago(0) }) };
+    if (form.auto_share === true && !(form.auto_share_account_ids || state.saBlog.auto_share_account_ids || []).length)
+      throw refuse(400, 'BLOG_VALIDATION', 'Choose at least one account to share new articles to.');
+    Object.assign(state.saBlog, form, { updated_at: ago(0) });
+    return { data: blogSettings(state) };
   },
   'GET /marketing/blog/publishing': ({ state }) => ({
     data: {
