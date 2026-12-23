@@ -7,6 +7,9 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { signedIn } from './orkosi-helper.mjs';
 
 const timeout = { timeout: 240000 };
@@ -179,7 +182,10 @@ test(
   'Organic SEO, the other research tabs: reports bought with a stated price, a comparison, the assistants asked, meta tags, site files',
   timeout,
   async () => {
-    const run = await signedIn({ name: 'seo-b-tabs' });
+    // (the files the Backlinks tab keeps go to a folder of this test's own)
+    const kept = fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-seo-b-'));
+    process.env.ORKOSI_DESKTOP_SAVE_DIR = kept;
+    const run = await signedIn({ name: 'seo-b-tabs' }).finally(() => delete process.env.ORKOSI_DESKTOP_SAVE_DIR);
     try {
       const { shell, place, modal, press, says, look, tab, agree, asked, quiet } = hands(run);
       const state = run.standIn.api.state;
@@ -187,7 +193,7 @@ test(
 
       // Backlinks: nothing is read until "Read it", which states its price; the kept report says when it was read
       await tab('Backlinks', 'links-unread');
-      assert.equal(await place.locator('[data-state="empty"]').count(), 2, 'the summary and the first list are not read yet');
+      assert.equal(await place.locator('[data-state="empty"]').count(), 3, 'the summary, the history and the first list are not read yet');
       run.asked();
       await press(/^Read it · 4 credits/);
       await modal.getByText('You have 900 credits.').waitFor();
@@ -200,7 +206,51 @@ test(
       await look('links-summary');
       assert.match(await place.innerText(), /Read (just now|a moment ago|\d+ seconds? ago)/);
       assert.equal(await place.getByRole('button', { name: /^Read again · 4 credits/ }).count(), 1);
-      assert.equal(await place.locator('[data-state="empty"]').count(), 1, 'the list below is still not read');
+      assert.equal(await place.locator('[data-state="empty"]').count(), 2, 'the history and the list below are still not read');
+
+      // the disavow file: asked with its price, then kept where the person says; the history bought and drawn as two lines
+      run.asked();
+      await press(/^Disavow file · 4 credits/);
+      await modal.getByText(/up to 1,000 rows/).waitFor();
+      await agree('Cancel');
+      quiet();
+      await press(/^Disavow file · 4 credits/);
+      await agree('Keep the file');
+      await says('Saved on this computer.');
+      const saved = fs.readdirSync(kept);
+      assert.equal(saved.filter((f) => f.startsWith('disavow-') && f.endsWith('.txt')).length, 1, saved.join(', '));
+      assert.match(fs.readFileSync(path.join(kept, saved[0]), 'utf8'), /^domain:site-\d+\.test$/m);
+      await place
+        .getByRole('button', { name: /^Read it · 4 credits/ })
+        .first()
+        .click();
+      await agree(/^Read it/);
+      await says(/new and \d+ lost links in the last 6 months/);
+      await place.getByRole('tab', { name: '12 months', exact: true }).click();
+      await says(/lost links in the last 12 months/);
+      await look('links-history');
+
+      // the websites that link here: bought once, sorted and paged by the server; the links filtered by their state
+      await place
+        .getByRole('button', { name: /^Read it · 4 credits/ })
+        .first()
+        .click();
+      await agree(/^Read it/);
+      await says('1 to 25 of 30');
+      assert.match(await place.innerText(), /morning\.test/);
+      run.asked();
+      await place.getByLabel('Sort').last().selectOption('spam');
+      await shell.waitForTimeout(300);
+      await press('Next');
+      await says('26 to 30 of 30');
+      const lists = run.asked().filter((r) => r.endsWith('/referring-domains'));
+      assert.equal(lists.length, 2, 'sorted, then the next page, each one read of what is kept');
+      await look('links-domains');
+      await place.getByRole('tab', { name: 'Links', exact: true }).click();
+      await place.getByRole('tab', { name: 'Lost', exact: true }).waitFor();
+      assert.equal(await place.getByLabel('Sort').count(), 1, 'the sort of a list not read yet is still offered');
+      await place.getByRole('tab', { name: 'Lost', exact: true }).click();
+      assert.equal(await place.getByLabel('Sort').count(), 0, 'lost links have no sort order');
 
       // Competitors: the gate, the country, the kept competitors with a suggestion, the overview bought with its price
       await tab('Competitors', 'rivals');
@@ -289,6 +339,7 @@ test(
       run.clean();
     } finally {
       await run.done();
+      fs.rmSync(kept, { recursive: true, force: true });
     }
   },
 );

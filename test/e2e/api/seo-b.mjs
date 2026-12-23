@@ -11,6 +11,8 @@
  * `{ status, total, done, started_at }`; POST …/run in seo-ads.mjs starts it, a test moves it on or ends it.
  *
  *   GET  /ai/sites/:id/run             → { data: { running } }
+ *   GET  /explorer/backlinks/history?months= → { data: { points, totals, fetched_at } } (a kept report)
+ *   GET  /explorer/backlinks/export?kind&format&min_spam_score → a file
  *   GET  /explorer/options?site_id=    → { data: { configured, countries, cache_hours, max_competitors, site } }
  *   GET  /explorer/organic/overview    → { data: { traffic, keywords, positions, movement, …, fetched_at } } (a kept report)
  *   POST /sites/:id/gsc/sync           → { source, checked, updated, skipped, rows, charged_cents, gsc, top_queries }
@@ -20,13 +22,42 @@
  * property, email, last_sync_at }` (what GET /sites answers through publicConnection), then reads the website again.
  */
 
-import { refuse } from './index.mjs';
+import { file, refuse } from './index.mjs';
 
 const S = '/marketing/seo/sites/:id';
 
 export const seed = () => ({ saRun: null, saAiRun: null });
 
 export const routes = {
+  'GET /marketing/seo/explorer/backlinks/history': ({ query, state }) => {
+    if (query.fetch || query.refresh) state.saReports.history = new Date().toISOString();
+    const at = state.saReports.history;
+    if (!at) return { data: { missing: true } };
+    const months = Number(query.months) || 6;
+    const points = Array.from({ length: months }, (_v, i) => {
+      const d = new Date();
+      d.setMonth(d.getMonth() - (months - 1 - i), 1);
+      return { date: d.toISOString().slice(0, 10), new_backlinks: 2 + ((i * 3) % 7), lost_backlinks: (i * 2) % 4 };
+    });
+    const totals = points.reduce((t, p) => ({ new: t.new + p.new_backlinks, lost: t.lost + p.lost_backlinks }), { new: 0, lost: 0 });
+    return { data: { points, totals, months, fetched_at: at, cached: true, stale: false } };
+  },
+  'GET /marketing/seo/explorer/backlinks/export': ({ query }) => {
+    const day = new Date().toISOString().slice(0, 10);
+    if (query.format === 'disavow') {
+      const floor = Number(query.min_spam_score) || 60;
+      const rows = Array.from({ length: 30 }, (_v, i) => ({ domain: i ? `site-${i}.test` : 'morning.test', spam: (i * 7) % 90 })).filter(
+        (r) => r.spam >= floor,
+      );
+      const text = `# Disavow file for harborcafe.test, spam score ${floor} or more\n${rows.map((r) => `domain:${r.domain}`).join('\n')}\n`;
+      return file('text/plain; charset=utf-8', `disavow-harborcafe.test-${day}.txt`, text);
+    }
+    const links = query.kind === 'links';
+    const text = links
+      ? 'source_url,anchor,dofollow,first_seen\nhttps://morning.test/91,Harbor Cafe,true,2026-10-01\n'
+      : 'domain,authority,spam_score,backlinks,first_seen\nmorning.test,44,1,3,2026-10-01\n';
+    return file('text/csv; charset=utf-8', `${links ? 'backlinks' : 'referring-domains'}-harborcafe.test-${day}.csv`, text);
+  },
   'GET /marketing/seo/explorer/options': ({ query, state }) => {
     const site = state.saSites.find((x) => x.id === query.site_id) || state.saSites[0];
     return {

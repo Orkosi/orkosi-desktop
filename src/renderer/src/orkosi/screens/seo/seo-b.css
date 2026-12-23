@@ -361,3 +361,13 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* the backlink lists as files: a row of buttons under the tiles */
+.se-export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 13px;
+}

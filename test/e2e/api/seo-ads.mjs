@@ -495,7 +495,22 @@ const report =
   ({ query, state }) => {
     if (query.fetch || query.refresh) state.saReports[key] = ago(0);
     const at = state.saReports[key];
-    if (Array.isArray(data)) return { ...list(at ? data : []), meta: at ? { fetched_at: at } : { missing: true } };
+    if (Array.isArray(data)) {
+      if (!at) return { ...list([]), meta: { missing: true } };
+      let rows = data;
+      if (query.status === 'new') rows = rows.filter((r) => r.is_new);
+      if (query.status === 'lost') rows = rows.filter((r) => r.is_lost);
+      const by = { authority: 'authority', backlinks: 'backlinks', spam: 'spam_score', referring_domains: 'referring_domains' }[query.sort];
+      if (by) rows = [...rows].sort((a, b) => Number(b[by] ?? b.source_authority ?? 0) - Number(a[by] ?? a.source_authority ?? 0));
+      if (query.sort === 'newest') rows = [...rows].sort((a, b) => String(b.first_seen).localeCompare(String(a.first_seen)));
+      const limit = Number(query.limit) || 100;
+      const offset = Number(query.offset) || 0;
+      return {
+        data: rows.slice(offset, offset + limit),
+        page: { limit, offset, total: rows.length, has_more: offset + limit < rows.length },
+        meta: { fetched_at: at, total: rows.length, limit, offset },
+      };
+    }
     return { data: at ? { ...data, fetched_at: at } : { missing: true } };
   };
 
@@ -650,14 +665,19 @@ const seo = {
   [`GET ${S}/keywords`]: ({ state }) => items(state.saKeywords),
   // (as the real route: a keyword kept already, a suggestion not followed, is followed from now on, not added twice)
   [`POST ${S}/keywords`]: ({ body, state }) => {
+    let existing = 0;
     const made = body.keywords.map((k) => {
       const have = state.saKeywords.find((row) => row.keyword === k);
-      if (have) return Object.assign(have, { is_tracking: true });
+      if (have) {
+        existing += 1;
+        return Object.assign(have, { is_tracking: true });
+      }
       const fresh = keyword(next(state), k);
       state.saKeywords.push(fresh);
       return fresh;
     });
-    return [201, items(made)];
+    // (as services/marketing/seo-keyword-add.js answers: the rows, how many are new, how many were there)
+    return [201, { items: made, added: made.length - existing, existing, total: state.saKeywords.length }];
   },
   // (as the real route: the suggestions are kept as keywords not followed, `recommended` ones first; nothing is followed by itself)
   [`POST ${S}/keywords/discover`]: ({ state }) => {
@@ -853,9 +873,16 @@ const seo = {
     broken_backlinks: 1,
     spam_score: 3,
   }),
-  'GET /marketing/seo/explorer/backlinks/referring-domains': report('domains', [
-    { domain: 'morning.test', authority: 44, spam_score: 1, backlinks: 3, first_seen: ago(2000) },
-  ]),
+  'GET /marketing/seo/explorer/backlinks/referring-domains': report(
+    'domains',
+    Array.from({ length: 30 }, (_v, i) => ({
+      domain: i ? `site-${i}.test` : 'morning.test',
+      authority: 44 - i,
+      spam_score: (i * 7) % 90,
+      backlinks: 3 + ((i * 5) % 20),
+      first_seen: ago(2000 - i * 40),
+    })),
+  ),
   'GET /marketing/seo/explorer/backlinks/links': report('links', [
     {
       source_url: 'https://morning.test/91',
