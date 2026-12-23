@@ -181,9 +181,11 @@ export default function Workspace({
     window.addEventListener('blur', off);
     return () => (window.removeEventListener('focus', on), window.removeEventListener('blur', off));
   }, []);
+  // (why it waits is asked too: a tool that was answered and finished at once goes from "asks" to "finished"
+  // without ever being drawn as working, and its mark would stay on the folder the person is looking at)
   useEffect(() => {
     if (active && focused && front?.activity === 'waiting') desktop.send('term:seen', front.id);
-  }, [active, focused, front?.id, front?.activity]);
+  }, [active, focused, front?.id, front?.activity, front?.why]);
   useEffect(() => {
     if (showTerminal) setShown(showTerminal);
   }, [showTerminal]);

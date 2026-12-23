@@ -255,3 +255,23 @@ button.note-open:hover {
 .file-pane > .file-bar > .seg button {
   white-space: nowrap;
 }
+/* ...down to a floor: in a narrower pane (a window of 1280 with both side lists open) the name was squeezed to
+   nothing. Past the floor the two worded buttons give way instead, their words cut with an ellipsis (each says
+   them whole in its title). */
+.file-pane > .file-bar > .file-name {
+  flex: 0 1 auto;
+  min-width: 56px;
+}
+.file-pane > .file-bar > .btn {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.file-pane > .file-bar > .btn > svg {
+  flex: none;
+}
+.file-pane > .file-bar > .btn > .bar-words {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

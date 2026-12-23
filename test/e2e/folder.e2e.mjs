@@ -521,6 +521,12 @@ test('any folder: a branch in its own folder, a tool that waits is shown, the wo
       });
     await menu('New terminal');
     await shell.waitForSelector('.tab.is-active:has-text("Terminal")');
+    // the new terminal takes the keys one frame after it is shown: a key typed before that is typed nowhere (seen on
+    // Linux, where the first character of the line was lost one run in eight)
+    await shell.waitForFunction(() => {
+      const at = document.activeElement;
+      return !!at && at.classList.contains('xterm-helper-textarea') && at.closest('.term-pane')?.hidden === false;
+    });
     await shell.keyboard.type('"$ORKOSI_DESKTOP_CLI" start part-one Write the footer of the site\n');
     await screenHas('Started Claude Code on part-one in');
     await shell.waitForSelector('.rail .ws-row:has-text("my-site · part-one")');

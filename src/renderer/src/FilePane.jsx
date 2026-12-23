@@ -242,12 +242,18 @@ export default function FilePane({ workspaceId, file, tick, tool = null, review 
             title={`Write to ${tool.name} about the lines the cursor is on`}
             onClick={() => (asking ? setAsking(null) : startAsking())}
           >
-            <Icon name="message-square" /> Ask {tool.name}
+            <Icon name="message-square" /> <span className="bar-words">Ask {tool.name}</span>
           </button>
         )}
         {info?.uncommitted && (
-          <button type="button" className="btn btn-sm" onClick={discard} disabled={busy}>
-            <Icon name="undo-2" /> {isNew ? 'Remove the file' : 'Take the changes back'}
+          <button
+            type="button"
+            className="btn btn-sm"
+            title={isNew ? 'Remove the file' : 'Take the changes back'}
+            onClick={discard}
+            disabled={busy}
+          >
+            <Icon name="undo-2" /> <span className="bar-words">{isNew ? 'Remove the file' : 'Take the changes back'}</span>
           </button>
         )}
         {shown && !removed && (

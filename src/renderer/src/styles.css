@@ -641,6 +641,9 @@ textarea.input {
   min-height: 0;
   display: flex;
   background: var(--term-bg);
+  /* a terminal keeps its own layers to itself: its typing helper (z-index 5 in xterm's own sheet) lay over a file
+     opened above the terminals and took the click meant for a button of the file's bar (seen on Linux) */
+  isolation: isolate;
 }
 .term-pane {
   flex: 1;
