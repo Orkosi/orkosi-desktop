@@ -43,11 +43,19 @@ the visitor's computer and sends each button through an address of the website),
 scripts use: **a release without these files breaks all three**, so `release:assets` refuses a `release/` folder
 that misses one of the six installers.
 
-The install scripts ask the release for `SHA256SUMS.txt` and install nothing that does not match it. As released
-with 0.13.2: `install.sh` was run for real on an Apple silicon Mac (the published one-liner, into an empty folder:
-the app in place, whole, the right version) and, acting as Linux, by `test/install.test.js` against a local
-release. It was not run on a real Linux computer, and `install.ps1` was not run at all: no Windows computer and no
-PowerShell were at hand. `docs/ci/ci.yml` runs all three on GitHub's runners once it is switched on.
+The install scripts ask the release for `SHA256SUMS.txt` and install nothing that does not match it. What was run
+where:
+
+- `install.sh` on an Apple silicon Mac, for real (the published one-liner into an empty folder: the app in place,
+  whole, the right version), with 0.13.2.
+- `install.sh` on a real Linux computer, for real: Ubuntu 24.04 on ARM (a virtual machine), the published
+  one-liner as an ordinary person, with 0.13.2 and 0.13.3. The app was in place with its command and its menu
+  entry, started on a virtual screen, and the whole of `docs/ci/ci.yml`'s Linux job (lint, format, the tests, the
+  end-to-end runs) passed there with 0.13.3. That run is what found the sandbox stop, a lock file a clean computer
+  refused, and four Linux faults of the app, all solved in 0.13.3.
+- Linux on Intel or AMD: by `test/install.test.js` acting as that system only.
+- `install.ps1` was not run at all: no Windows computer and no PowerShell were at hand. `docs/ci/ci.yml` runs it on
+  GitHub's Windows runner once it is switched on.
 
 ## The builds GitHub can make
 
@@ -70,16 +78,31 @@ git commit -m "ci: check every pull request, build the installers on a version t
 
 None of this exists yet; until it does every system warns once on first open.
 
-- **macOS**: an Apple Developer ID Application certificate and notarization. In `electron-builder.yml` remove
-  `mac.identity: '-'` and `hardenedRuntime: false`, set `mac.notarize: true`, and give the build `CSC_LINK`,
-  `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`. `scripts/dist.mjs` seals the
-  app with a local signature in its stage 2; with a certificate, let electron-builder sign instead (drop
-  `-c.mac.identity=null` there). Without a Developer ID a downloaded app opens
-  after Open Anyway in System Settings, Privacy and Security (macOS 15 and later no longer offer right-click, Open).
+- **macOS**: an Apple Developer ID Application certificate and Apple's check of the app (notarization). Without
+  them a downloaded copy is refused on its first open ("Apple could not verify Orkosi is free of malware") and
+  opens only after Open Anyway in System Settings, Privacy and Security (macOS 15 and later no longer offer
+  right-click, Open). The build does both by itself once the two things below are on the Mac that builds
+  (`scripts/mac-signing.mjs` asks the keychain; `npm run dist -- mac` says in its first line which of the three
+  cases it is). Nothing in `electron-builder.yml` has to change. This path was written without a certificate at
+  hand: the first build with one is its first real run.
+  1. The certificate. Join the Apple Developer Program with the company's Apple account
+     (developer.apple.com/programs, 99 USD a year). Then in Xcode: Settings, Accounts, add that account, Manage
+     Certificates, the plus button, "Developer ID Application". `security find-identity -v -p codesigning` lists it.
+  2. The sign-in for Apple's notary, stored in the keychain under the name `orkosi-notary`. Make an app-specific
+     password at account.apple.com (Sign-In and Security, App-Specific Passwords), then run
+     `xcrun notarytool store-credentials orkosi-notary --apple-id <the Apple account> --team-id <the ten characters in the certificate's name>`
+     and paste the password when it asks. It is kept by the keychain and never written to a file of this repository.
+  3. `npm run dist -- mac`: the app is signed with the hardened runtime, sent to the notary, and Apple's answer is
+     stapled to the app and to the `.dmg`, so both open without a refusal and without a network.
+     `spctl --assess --type open --context context:primary-signature -v release/Orkosi-<version>-arm64.dmg`
+     answers "accepted, source=Notarized Developer ID".
 - **Windows**: a code-signing certificate (OV or EV, or Azure Trusted Signing). Set `win.signAndEditExecutable`
   back only if the build runs on Windows; otherwise sign the `.exe` after `after-pack.cjs` has written it.
-- **Linux**: nothing to sign. The `.deb` installs the sandbox helper with the rights it needs; an unpacked
-  `.tar.gz` on a system that restricts user namespaces (Ubuntu 24.04 and later) may need `./orkosi --no-sandbox`.
+- **Linux**: nothing to sign. The `.deb` installs the sandbox helper with the rights it needs. An unpacked
+  `.tar.gz` on a system that does not let such a program build its sandbox (Ubuntu 24.04 and later) stopped before
+  it showed anything, up to 0.13.2. From 0.13.3 `orkosi` is a small launcher (`build/linux-launcher.sh`, put in
+  place by `scripts/after-pack.cjs`; the program is `orkosi-bin`) that starts the app the way the system allows and
+  prints the one command that turns the sandbox on.
 
 ## Updates
 

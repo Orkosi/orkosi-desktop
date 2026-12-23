@@ -136,15 +136,18 @@ The builds carry no publisher certificate yet, so a downloaded file makes each s
 - **Mac**: open the `.dmg` and drag Orkosi to Applications. Open it, close the message that macOS cannot check the
   app, then press Open Anyway in System Settings, Privacy and Security.
 - **Windows**: unpack the `.zip`, run `Orkosi.exe`, choose "More info", then "Run anyway".
-- **Linux**: unpack the `.tar.gz` and run `./orkosi` in the folder. On Ubuntu 24.04 and later it may need
-  `./orkosi --no-sandbox`.
+- **Linux**: unpack the `.tar.gz` and run `./orkosi` in the folder. On a system that does not let an unpacked
+  program build its sandbox (Ubuntu 24.04 and later) the app starts without it and prints the one command that
+  turns it on.
 
 Every release also has each file under its name with the version, and a `SHA256SUMS.txt` to check any of them
 against, on the [releases page](https://github.com/Orkosi/orkosi-desktop/releases/latest).
 
 Each release is run end to end as an installed app on a Mac with Apple silicon, and `install.sh` is run for real
-there. The Intel Mac, Windows and Linux files are built from the same source and checked file by file, and are not
-run on their systems before a release; `install.ps1` has not been run on Windows yet.
+there. From 0.13.3 the same is done on Linux (Ubuntu 24.04 on ARM): the one-command install for real, the app
+started, and the tests and end-to-end runs. The Intel Mac and Windows files are built from the same source and
+checked file by file, and are not run on their systems before a release; `install.ps1` has not been run on Windows
+yet.
 [docs/RELEASE.md](docs/RELEASE.md) says what was run where.
 
 ## Use Orkosi from your agent
