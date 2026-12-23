@@ -3,10 +3,11 @@
  * read of the page (GET /api/customer-apps/:appId/insights). Those with a route of their own: _widgets-own.jsx.
  */
 import { useOrkosi } from '../../context.js';
-import { Badge, Chart, Empty, Icon, Out, Panel, Rows, Stats, fmt, toneOf } from '../../kit.jsx';
+import { Badge, Chart, Empty, Icon, Out, Panel, Stats, fmt, toneOf } from '../../kit.jsx';
 import { NextSteps, NextTasks } from './_next.jsx';
 import { Lines } from './_parts.jsx';
 import { Checklist, Money, Site } from './_widgets-own.jsx';
+import { TrafficGrowth } from './r2-home-growth.jsx';
 import { HealthTiles, KeyNumbers, TasksRing, VisitorsSales } from './r2-home-widgets.jsx';
 
 const Doing = ({ data }) => {
@@ -32,15 +33,6 @@ const Doing = ({ data }) => {
     </Panel>
   );
 };
-
-const Traffic = ({ data }) => (
-  <Panel title="Traffic & growth" hint="The pages people see most" flush>
-    <Rows
-      items={(data.traffic?.top_pages || []).map((p) => ({ id: p.path, title: p.path, right: `${fmt.num(p.views)} views` }))}
-      empty="No page was seen in this period yet."
-    />
-  </Panel>
-);
 
 const Environments = ({ data }) => (
   <Panel title="Environments" flush>
@@ -106,7 +98,7 @@ export const WIDGETS = [
   ['tasks', 'Tasks', 'Five states that sum to the work on this product', TasksRing, true],
   ['health', 'App health', 'Live status, uptime, last deploy and failing checks', HealthTiles, true],
   ['improve', 'Improve your product', 'What to build next', NextTasks, true],
-  ['traffic-growth', 'Traffic & growth', 'The pages people see most', Traffic, true],
+  ['traffic-growth', 'Traffic & growth', 'Visitors, pageviews, sign-ups and active users', TrafficGrowth, true],
   ['environments', 'Environments', 'The live site and the test copy', Environments, true],
   ['link-tasks', 'Tasks board', 'Every task and its state', page('tasks', 'list-todo'), false],
   ['link-editor', 'Editor & preview', 'Change text, images and pages', page('editor', 'braces'), true],
@@ -120,7 +112,7 @@ export const WIDGETS = [
 ].map(([id, label, hint, Draw, on]) => ({ id, label, hint, Draw, on, link: id.startsWith('link-') }));
 
 /** The numbers of the page could not be read: only the widgets that need them say so. */
-export const NEEDS_NUMBERS = new Set(['overview-stats', 'task-figures', 'tasks', 'health', 'traffic-growth', 'environments']);
+export const NEEDS_NUMBERS = new Set(['overview-stats', 'task-figures', 'tasks', 'health', 'environments']);
 export const NoWidgets = ({ onPick }) => (
   <Empty
     icon="presentation"

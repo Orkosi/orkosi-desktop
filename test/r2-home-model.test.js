@@ -347,3 +347,34 @@ test('the mission: its pace, its limits with the one that holds it, and what it 
   assert.deepEqual(atWork({ ...view, mission: { ...m, state: 'stopped' } }), { asks: null, now: null });
   assert.deepEqual(atWork({ mission: m }), { asks: null, now: null });
 });
+
+test('traffic and growth: counted or not, and the sign-ups a product reports', async () => {
+  const { visitorCounting, hostedOnOrkosi, trafficEmptyWords, trafficFacts, growthFacts } = await load();
+  const hosted = { environments: { production: { hosting: { type: 'orkosi' } } } };
+  assert.equal(visitorCounting(null), 'unknown');
+  assert.equal(visitorCounting({ traffic: { tracking_installed: true } }), 'counting');
+  assert.equal(visitorCounting({ ...hosted, traffic: { tracking_installed: false } }), 'built_in');
+  assert.equal(visitorCounting({ traffic: { tracking_installed: false } }), 'needs_tag');
+  assert.equal(hostedOnOrkosi({ environments: { production: { hosting: { type: 'none' } } } }), false);
+  assert.equal(trafficEmptyWords({ ...hosted, traffic: {} }).cta, 'See visitors');
+  assert.equal(trafficEmptyWords({ traffic: {} }).cta, 'Connect analytics');
+  // a figure nobody counted is null, never 0
+  const none = trafficFacts({ traffic: { tracking_installed: false, visitors_7d: 0 } });
+  assert.equal(none.visitors7d, null);
+  const some = trafficFacts({
+    traffic: {
+      tracking_installed: true,
+      visitors_7d: 412,
+      pageviews_7d: 1190,
+      daily: [{ day: '2026-12-20T00:00:00Z', visitors: 40, pageviews: '120' }],
+      top_pages: [{ path: '/', views: 640 }],
+    },
+  });
+  assert.equal(some.visitors7d, 412);
+  assert.deepEqual(some.daily, [{ day: '2026-12-20', visitors: 40, pageviews: 120 }]);
+  assert.deepEqual(some.topPages, [{ path: '/', views: 640 }]);
+  assert.deepEqual(growthFacts(hosted, undefined), { reporting: null, signups30d: null, activeUsers: null });
+  assert.deepEqual(growthFacts(hosted, { total: 0, totals: { users: { d30: 0 } } }), { reporting: true, signups30d: 0, activeUsers: 0 });
+  assert.deepEqual(growthFacts({}, { total: 0, totals: null }), { reporting: false, signups30d: 0, activeUsers: 0 });
+  assert.equal(growthFacts({}, { total: 3, totals: { users: { d30: 1 } } }).reporting, true);
+});

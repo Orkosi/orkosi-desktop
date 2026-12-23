@@ -68,7 +68,17 @@ test('Home dashboards: the ring of tasks, the door tiles, the month chart, the j
       run.asked().some((r) => /^GET \/customer-apps\/[^/]+\/insights\/revenue$/.test(r)),
       'the income was asked',
     );
+    // Traffic & growth: the seven days of visits, the thirty days of sign-ups and users (never a 0 nobody measured)
+    const growth = widgets.locator('[data-widget="traffic-growth"]');
+    await growth.getByTestId('r2-traffic').getByText('412').waitFor();
+    await growth.getByText('1,190').waitFor();
+    await growth.getByText('/menu').waitFor();
+    await growth.getByTestId('r2-growth').getByText('Sign-ups · last 30 days').waitFor();
+    await growth.getByTestId('r2-growth').getByText('38').waitFor();
+    // (38 is a figure only GET …/insights/users carries: the sign-ups are the product's own users)
     await look('widgets-dashboard');
+    await growth.scrollIntoViewIfNeeded();
+    await run.shot('widgets-traffic');
     await ring.scrollIntoViewIfNeeded();
     await run.shot('widgets-ring');
     await widgets.locator('[data-widget="health"]').scrollIntoViewIfNeeded();
