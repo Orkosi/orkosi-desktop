@@ -351,3 +351,8 @@
   border-color: var(--border);
   color: var(--muted);
 }
+
+/* the network's reason under an ad's name */
+.ada-reason-words {
+  color: var(--danger);
+}
