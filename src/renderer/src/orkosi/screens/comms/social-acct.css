@@ -1,0 +1,375 @@
+/*
+ * social-acct.css: the Accounts tab of Social (a block per network, its accounts as rows), the page of one post
+ * (the result per network with its numbers, the follow-ups, the link clicks), and the autopilot strip above the tabs.
+ * Only the tokens of orkosi.css and styles.css; nothing drawn that the kit does not already draw.
+ */
+
+/* ── the Accounts tab ── */
+.sa-networks {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sa-network {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+.sa-network-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+}
+.sa-network-head .sa-words {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.sa-network-head h3 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.sa-network-head .muted,
+.sa-account .muted {
+  font-size: 12.5px;
+}
+.sa-network-head .cm-actions {
+  flex: none;
+}
+.sa-account {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 9px 14px 9px 44px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.sa-account .sa-words {
+  flex: 1 1 180px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sa-account .sa-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sa-account .sa-kind {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.sa-account .sa-side {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 8px;
+  margin-left: auto;
+}
+.sa-account .sa-count {
+  color: var(--muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.sa-account .sa-line {
+  flex-basis: 100%;
+  font-size: 12.5px;
+}
+.sa-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.sa-notice .px-icon {
+  flex: none;
+  margin-top: 1px;
+}
+.sa-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font-size: inherit;
+  text-align: left;
+}
+.sa-link:hover {
+  text-decoration: underline;
+}
+.sa-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+.sa-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.sa-choice.is-on {
+  border-color: var(--primary);
+  background: var(--active);
+}
+.sa-choice .sa-words {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sa-choice .sa-words > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── the page of one post ── */
+.sp-targets {
+  display: flex;
+  flex-direction: column;
+}
+.sp-target {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 16px;
+}
+.sp-target + .sp-target {
+  border-top: 1px solid var(--border);
+}
+.sp-target .sp-words {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+}
+.sp-target .sp-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.sp-target .sp-head strong {
+  font-weight: 500;
+}
+.sp-target .muted,
+.sp-metrics,
+.sp-followups {
+  font-size: 12.5px;
+}
+.sp-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  font-variant-numeric: tabular-nums;
+}
+.sp-metrics .muted {
+  margin-right: 4px;
+}
+.sp-followups {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.sp-followups li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+.sp-followups .sp-label {
+  width: 96px;
+  color: var(--muted);
+}
+.sp-followups .sp-detail {
+  flex-basis: 100%;
+  color: var(--muted);
+}
+.sp-followups .sp-detail.is-bad {
+  color: var(--danger);
+}
+.sp-target .ok-badge {
+  flex: none;
+}
+.sp-link-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-size: 12.5px;
+}
+.sp-link-row .sp-words {
+  flex: 1 1 240px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sp-link-row .sp-count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.sp-thread {
+  margin: 0;
+  padding-left: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+.sp-thread li {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sp-quiet {
+  font-size: 12.5px;
+}
+
+/* ── the autopilot strip ── */
+.sa-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+.sa-strip-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+}
+.sa-strip-head > .px-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.sa-strip-head .sa-words {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.sa-strip-head h2 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.sa-strip-head .muted {
+  font-size: 12.5px;
+  max-width: 70ch;
+}
+.sa-strip .ok-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sa-facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.sa-facts dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.sa-facts dd {
+  margin: 1px 0 0;
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.sa-note {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--hover);
+  font-size: 13px;
+}
+.sa-note.is-warn {
+  background: color-mix(in srgb, var(--warn) 13%, transparent);
+}
+.sa-note.is-ok {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.sa-note.is-info {
+  background: var(--active);
+}
+.sa-note strong {
+  font-weight: 600;
+}
+.sa-note p {
+  margin: 0;
+}
+.sa-note .cm-actions {
+  justify-content: flex-start;
+}
+.sa-modes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sa-mode {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.sa-mode.is-on {
+  border-color: var(--primary);
+}
+.sa-mode input {
+  margin-top: 3px;
+}
+.sa-mode .sa-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sa-mode .muted {
+  font-size: 12.5px;
+}
