@@ -19,13 +19,12 @@ function hands(run) {
   const settled = () =>
     shell.waitForFunction(() => !document.querySelector('.ok-place .ok-state, .ok-place [data-state="loading"]'), null, { timeout: 15000 });
   const says = (words, within = place) => within.getByText(words).first().waitFor({ timeout: 20000 });
-  const look = async (name) => {
+  // `stored` on a page that shows database values as they are stored, where a raw timestamp is the truth
+  const look = async (name, { stored = false } = {}) => {
     await settled();
     const text = await place.innerText();
-    assert.ok(
-      !/undefined|\[object|NaN|Invalid Date|\d{4}-\d\d-\d\dT/.test(text),
-      `${name}: ${text.match(/.{0,60}(undefined|\[object|NaN|Invalid Date|\d{4}-\d\d-\d\dT).{0,40}/s)?.[0]}`,
-    );
+    const never = stored ? /undefined|\[object|NaN|Invalid Date/ : /undefined|\[object|NaN|Invalid Date|\d{4}-\d\d-\d\dT/;
+    assert.ok(!never.test(text), `${name}: ${text.match(new RegExp(`.{0,60}(${never.source}).{0,40}`, 's'))?.[0]}`);
     assert.equal(await place.locator('.ok-failed').count(), 0, `${name}: something was refused`);
     const wide = await place.evaluate((el) => el.scrollWidth - el.clientWidth);
     assert.ok(wide <= 1, `${name}: wider than the window by ${wide}`);
@@ -106,21 +105,39 @@ test('Hosting read as dashboards: usage, deploys, the database', timeout, async 
     await first.getByText('318 rows').waitFor();
     assert.equal(await first.getByRole('meter').getAttribute('aria-valuenow'), '100', 'the largest table fills its meter');
     await look('database');
+    // a table with a column stored encrypted: the note names the column, read from the server's { columns, readable }
+    await first.click();
+    await says('Stored encrypted and shown as stored ("enc:…"): email.');
+    assert.equal(await place.getByText(/columns, readable/).count(), 0, 'the keys of the answer are never read as columns');
+    await look('database-table-encrypted', { stored: true });
+
+    // ── jobs: a background job's row reads the server's queued_at, when it started and how long it took ─────────
+    await open('jobs');
+    const work = place.getByRole('table', { name: 'Background work' });
+    const picture = work.getByRole('row', { name: /resize-picture/ });
+    await picture.getByText('12 s').waitFor();
+    assert.match(await picture.innerText(), /ago/, 'when it was put aside is a time, not blank');
+    await work
+      .getByRole('row', { name: /send-weekly-digest/ })
+      .getByText('Not started')
+      .waitFor();
+    await look('jobs');
 
     // ── logs: a log viewer with the level in its column, a search that marks its hit, the window's word ────────
     await open('logs');
     await says('GET /menu 200');
     await place.locator('.ok-badge[data-status="live"]').waitFor();
-    // (the stand-in's log answers two lines here, an INIT_START note and one request: api/analytics.mjs answers
-    // this route before api/hosting.mjs by name; the level codes of errors and warnings are proven in the unit test)
+    // (api/analytics.mjs is the one home of this route: an INIT_START note, a request, a warning and an error)
     assert.ok((await place.locator('.ho-level[data-level="info"]').count()) >= 1, 'a line carries its level code');
+    assert.equal(await place.locator('.ho-level[data-level="warn"]').count(), 1, 'the warning is read as one');
+    assert.equal(await place.locator('.ho-level[data-level="error"]').count(), 1, 'the error is read as one');
     const before = Number(await place.locator('[data-log-count]').getAttribute('data-log-count'));
-    assert.ok(before >= 1, `the lines are counted (${before})`);
+    assert.equal(before, 3, `the lines are counted, the startup note hidden (${before})`);
     await look('logs');
     await place.getByLabel('Find in the log').fill('MENU');
     await place.locator('.ho-log mark').first().waitFor();
     assert.equal(await place.locator('.ho-log mark').first().innerText(), 'menu', 'the hit is marked as written, whatever the case typed');
-    await place.getByLabel('Find in the log').fill('soup');
+    await place.getByLabel('Find in the log').fill('pelican');
     await says('No line holds those words.');
     await place.getByLabel('Find in the log').fill('');
     await look('logs-search');

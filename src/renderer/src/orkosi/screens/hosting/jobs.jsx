@@ -14,6 +14,7 @@ import { useOrkosi } from '../../context.js';
 import { Badge, Empty, Field, Load, Modal, Page, Panel, Table, Tabs, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { Btn, EnvTabs, HostingGate, Note, Pager, Pick, WithApp, useAgain, useEnv, useHosting } from './_parts.jsx';
 import { envWord, took } from './_words.js';
+import { backgroundWords } from './r2-host-jobs.js';
 
 const RUN = {
   succeeded: ['Succeeded', 'ok'],
@@ -219,9 +220,15 @@ function Background({ app, env }) {
                   ),
                 },
                 { key: 'status', label: 'State', render: (r) => <RunBadge status={r.status} /> },
-                { key: 'attempts', label: 'Tries', align: 'right', render: (r) => fmt.num(r.attempts ?? 0) },
-                { key: 'created', label: 'Put aside', render: (r) => fmt.ago(r.created_at) },
-                { key: 'finished', label: 'Finished', render: (r) => fmt.ago(r.finished_at) },
+                {
+                  key: 'attempts',
+                  label: 'Tries',
+                  align: 'right',
+                  render: (r) => (r.attempts === null || r.attempts === undefined ? '' : fmt.num(r.attempts)),
+                },
+                { key: 'queued', label: 'Put aside', render: (r) => fmt.ago(backgroundWords(r, took).queued) },
+                { key: 'started', label: 'Started', render: (r) => (r.started_at ? fmt.time(r.started_at) : 'Not started') },
+                { key: 'took', label: 'Took', align: 'right', render: (r) => backgroundWords(r, took).lasted },
               ]}
             />
             <Pager offset={offset} limit={50} total={totalOf(body)} count={listOf(body).length} onChange={setOffset} />

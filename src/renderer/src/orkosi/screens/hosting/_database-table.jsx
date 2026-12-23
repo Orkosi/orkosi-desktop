@@ -12,6 +12,7 @@ import { api, itemOf, seg } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { Badge, Icon, Load, Panel, Table, fmt, useAct, useLoad } from '../../kit.jsx';
 import { Btn, Note, Pager } from './_parts.jsx';
+import { encryptedNote } from './r2-host-database.js';
 
 /** A value of a cell as text: an object as JSON, nothing as NULL. */
 export const cellText = (v) => (v === null || v === undefined ? 'NULL' : typeof v === 'object' ? JSON.stringify(v) : String(v));
@@ -84,15 +85,11 @@ export function Grid({ columns, rows, sort, onSort, label }) {
   );
 }
 
-export const Encrypted = ({ names }) =>
-  names?.length > 0 && (
-    <Note icon="lock-keyhole">{names.join(', ')}: kept encrypted. What you see here is the encrypted text, not what was written.</Note>
-  );
-/** The server names the encrypted columns of an answer, as a list or as an object by column. */
-export const encryptedOf = (data) =>
-  Array.isArray(data?.encrypted)
-    ? data.encrypted.map((e) => e?.column || e).filter((e) => typeof e === 'string')
-    : Object.keys(data?.encrypted || {});
+/** The server answers `encrypted: { columns, readable }` when the rows hold a column stored encrypted (db-viewer.js). */
+export const Encrypted = ({ encrypted }) => {
+  const note = encryptedNote(encrypted);
+  return note ? <Note icon="lock-keyhole">{note}</Note> : null;
+};
 
 const LIMIT = 50;
 export function OneTable({ app, env, table }) {
@@ -124,7 +121,7 @@ export function OneTable({ app, env, table }) {
         <Load state={rows}>
           {(data) => (
             <>
-              <Encrypted names={encryptedOf(data)} />
+              <Encrypted encrypted={data.encrypted} />
               <Grid
                 label={`Rows of ${table}`}
                 columns={shape.data?.columns?.map((c) => c.column_name) || Object.keys(data.rows[0] || {})}

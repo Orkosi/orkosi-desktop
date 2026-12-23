@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { api, itemOf } from '../../api.js';
 import { Icon, Panel, fmt } from '../../kit.jsx';
 import { Note } from './_parts.jsx';
-import { Encrypted, Grid, SaveAs, encryptedOf } from './_database-table.jsx';
+import { Encrypted, Grid, SaveAs } from './_database-table.jsx';
 import { took } from './_words.js';
 
 export function Query({ app, env }) {
@@ -76,7 +76,7 @@ export function Query({ app, env }) {
             data.rows.length > 0 && <SaveAs at={at} send={(format) => api.saveDrawn(`${at}/query/export`, { sql: out.sql, format })} />
           }
         >
-          <Encrypted names={encryptedOf(data)} />
+          <Encrypted encrypted={data.encrypted} />
           <Grid label="Answer" columns={columns} rows={data.rows} />
         </Panel>
       )}

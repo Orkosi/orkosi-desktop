@@ -85,3 +85,21 @@ export const bySize = (tables) =>
   [...(tables || [])].sort(
     (a, b) => (Number(b.total_bytes) || 0) - (Number(a.total_bytes) || 0) || a.table_name.localeCompare(b.table_name),
   );
+
+/**
+ * The line under a table or a query result that holds columns stored encrypted (the personal fields of the site's
+ * contact form). The server answers `encrypted: { columns, readable }` when a result holds such a cell: readable =
+ * every one was opened for this reader (a member of the product); otherwise at least one is shown as it is stored
+ * (the reader is a viewer, the product has no key, or the query cut or joined the value). '' when nothing is
+ * encrypted. A list of names (an older answer) is read as columns shown as stored.
+ * @param {{ columns?: string[], readable?: boolean }|string[]|null|undefined} encrypted
+ */
+export function encryptedNote(encrypted) {
+  const list = Array.isArray(encrypted) ? encrypted : Array.isArray(encrypted?.columns) ? encrypted.columns : [];
+  const columns = list.map((e) => (typeof e === 'string' ? e : e?.column)).filter(Boolean);
+  if (!columns.length) return '';
+  const names = columns.join(', ');
+  return !Array.isArray(encrypted) && encrypted.readable === true
+    ? `Stored encrypted and shown here in clear, as under Leads: ${names}. An export writes them as stored.`
+    : `Stored encrypted and shown as stored ("enc:…"): ${names}. A member of this product reads these columns in clear when a query selects them unchanged, and under Leads.`;
+}

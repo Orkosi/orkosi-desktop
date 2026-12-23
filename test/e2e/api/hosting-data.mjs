@@ -342,26 +342,40 @@ const JOB = (name, more) => ({
   actions: { run: true, toggle: true, edit: true, remove: true },
   ...more,
 });
+// the shape of backend lib/hosting/app-jobs.js normalizeBackground: queued_at, not created_at
 export const BACKGROUND = [
   {
     id: 'b1',
     name: 'send-booking-email',
     status: 'done',
-    error: null,
-    attempts: 1,
-    created_at: ago(1),
+    queued_at: ago(1),
     started_at: ago(1),
     finished_at: ago(1),
+    duration_ms: 1840,
+    attempts: 1,
+    error: null,
   },
   {
     id: 'b2',
     name: 'resize-picture',
     status: 'failed',
-    error: 'The picture could not be opened.',
-    attempts: 3,
-    created_at: ago(5),
+    queued_at: ago(5),
     started_at: ago(5),
     finished_at: ago(5),
+    duration_ms: 12300,
+    attempts: 3,
+    error: 'The picture could not be opened.',
+  },
+  {
+    id: 'b3',
+    name: 'send-weekly-digest',
+    status: 'queued',
+    queued_at: ago(0),
+    started_at: null,
+    finished_at: null,
+    duration_ms: null,
+    attempts: 0,
+    error: null,
   },
 ];
 export const variable = (key, value, more) => ({
@@ -465,6 +479,7 @@ export const COLUMNS = [
   { column_name: 'price_cents', data_type: 'integer', nullable: true, column_default: null },
   { column_name: 'created_at', data_type: 'timestamp with time zone', nullable: true, column_default: 'now()' },
 ];
+export const EMAIL_COLUMN = { column_name: 'email', data_type: 'text', nullable: true, column_default: null };
 export const orders = () =>
   Array.from({ length: 64 }, (_v, i) => ({
     id: i + 1,
