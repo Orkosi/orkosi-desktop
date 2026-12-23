@@ -231,6 +231,118 @@
   padding: 14px 16px;
 }
 
+/* ── loading in the shape of what is coming (kit.jsx Skeleton) ─────────────────────────────────────────────────── */
+.ok-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+/* a bone: the quiet grey of the look, with a lighter band that crosses it; the colours are the theme's own */
+.ok-bone {
+  display: block;
+  height: 12px;
+  border-radius: 5px;
+  background-color: color-mix(in srgb, var(--muted) 16%, transparent);
+  background-image: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--card) 70%, transparent) 50%, transparent 100%);
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: ok-shimmer 1.6s ease-in-out infinite;
+}
+.ok-bone.is-tall {
+  height: 22px;
+  border-radius: 6px;
+}
+.ok-bone.is-block {
+  width: 100%;
+  border-radius: 10px;
+}
+.ok-bone.is-card {
+  background-color: color-mix(in srgb, var(--muted) 9%, var(--card));
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.ok-skeleton.is-rows {
+  gap: 0;
+}
+.ok-skeleton-row {
+  display: flex;
+  gap: 16px;
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.ok-skeleton-row:last-child {
+  border-bottom: 0;
+}
+.ok-skeleton-cell {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.ok-skeleton.is-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+.ok-skeleton-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  min-width: 0;
+}
+.ok-skeleton-tile .ok-bone:first-child {
+  height: 10px;
+}
+@keyframes ok-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ok-bone {
+    animation: none;
+    background-image: none;
+  }
+}
+
+/* ── the mark of a network or provider (NetworkMark.jsx) ───────────────────────────────────────────────────────── */
+.ok-mark {
+  flex: none;
+  display: inline-block;
+  vertical-align: middle;
+  color: var(--text); /* a black mark (X, TikTok, Threads) is painted in the text colour: it reads in both looks */
+}
+.ok-mark-letter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  background: var(--hover);
+  color: var(--muted);
+  font-weight: 600;
+  line-height: 1;
+  user-select: none;
+}
+.ok-mark-tile {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  vertical-align: middle;
+}
+.ok-mark-tile .ok-mark-letter {
+  background: none;
+}
+
 /* ── badges, tabs ──────────────────────────────────────────────────────────────────────────────────────────────── */
 .ok-badge {
   display: inline-flex;

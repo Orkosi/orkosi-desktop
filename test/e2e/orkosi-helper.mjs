@@ -69,7 +69,9 @@ export async function signedIn({ name, role = 'owner' }) {
         if (shots) await shell.screenshot({ path: path.join(shots, `not-opened-${pageId}.png`) }).catch(() => {});
         throw err;
       });
-      await shell.waitForFunction(() => !document.querySelector('.ok-place .ok-state'), null, { timeout: 15000 });
+      await shell.waitForFunction(() => !document.querySelector('.ok-place .ok-state, .ok-place [data-state="loading"]'), null, {
+        timeout: 15000,
+      });
       return shell.locator(`[data-screen="${pageId}"]`);
     },
     /** The routes of Orkosi's own API asked since the last call of this (`['POST /tasks', …]`). */

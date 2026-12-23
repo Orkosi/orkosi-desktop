@@ -16,7 +16,8 @@ function hands(run) {
   shell.setDefaultTimeout(8000);
   const place = shell.locator('.ok-place');
   const modal = shell.locator('[role="dialog"]').last();
-  const settled = () => shell.waitForFunction(() => !document.querySelector('.ok-place .ok-state'), null, { timeout: 15000 });
+  const settled = () =>
+    shell.waitForFunction(() => !document.querySelector('.ok-place .ok-state, .ok-place [data-state="loading"]'), null, { timeout: 15000 });
   const press = (words, within = place) => within.getByRole('button', { name: words }).first().click();
   const field = (label, within = modal) => within.getByLabel(label).first();
   const says = (words) => shell.getByText(words).first().waitFor({ timeout: 8000 });

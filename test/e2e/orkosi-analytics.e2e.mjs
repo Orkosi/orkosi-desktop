@@ -86,7 +86,7 @@ test('analytics: visitors, users, revenue, performance, health, usage', { timeou
     page = await run.open('g-analytics', 'app-health');
     for (const name of ['Functions', 'API', 'Logs']) {
       await tab(page, name);
-      await shell.waitForFunction(() => !document.querySelector('.ok-place .ok-state'));
+      await shell.waitForFunction(() => !document.querySelector('.ok-place .ok-state, .ok-place [data-state="loading"]'));
       await run.shot(`t-health-${name.toLowerCase()}`);
     }
     await tab(page, 'Alerts');
@@ -184,7 +184,7 @@ test('explore: filters, goals, funnels, the map, live, settings', { timeout: 120
     await shell.keyboard.press('Escape');
     for (const name of ['Pages', 'Sources', 'Devices', 'Events', 'Funnel', 'Live']) {
       await tab(page, name);
-      await shell.waitForFunction(() => !document.querySelector('.ok-place .ok-state'));
+      await shell.waitForFunction(() => !document.querySelector('.ok-place .ok-state, .ok-place [data-state="loading"]'));
       await run.shot(`t-explore-tab-${name.toLowerCase()}`);
     }
 

@@ -17,6 +17,9 @@ import { Rich } from '../ChatView.jsx';
 import { call } from '../desktop.js';
 import { useOrkosi } from './context.js';
 import { api } from './api.js';
+import { skeletonPlan } from './skeleton-shape.js';
+import { statusLabel, statusTone } from './status-tones.js';
+import { tabOf } from './tabs.js';
 
 // ── reading and changing ──────────────────────────────────────────────────────────────────────────────────────────
 
@@ -306,12 +309,52 @@ export function Failed({ error, onRetry }) {
 }
 
 /**
- * Shows what `useLoad` read: reading, refused, nothing yet (`isEmpty`), or the content.
- * @param {{ state: ReturnType<typeof useLoad>, children: (data: any) => any, empty?: any, isEmpty?: (data: any) => boolean }} props
+ * Loading in the shape of what is coming, so the page does not jump when it arrives: lines of text, the rows of a
+ * table, stat tiles, or one block. No words: the content's own words take its place.
+ *
+ *   <Skeleton lines={3} />              lines of text of varying width
+ *   <Skeleton rows={5} cols={4} />      the rows of a table
+ *   <Skeleton tiles={4} />              stat tiles, laid out like <Stats />
+ *   <Skeleton card />                   a block with a panel's look · <Skeleton height={120} /> a block that tall
+ *
+ * @param {{ lines?: number, rows?: number, cols?: number, tiles?: number, card?: boolean, height?: number, className?: string }} props
  */
-export function Load({ state, children, empty = null, isEmpty }) {
+export function Skeleton({ className = '', ...shape }) {
+  const plan = skeletonPlan(shape);
+  const bone = (part, key) => <span key={key} className="ok-bone" style={part.width ? { width: part.width } : undefined} />;
+  return (
+    <div className={`ok-skeleton is-${plan.kind} ${className}`} role="status" aria-busy="true" aria-label="Reading" data-state="loading">
+      {plan.kind === 'lines' && plan.lines.map(bone)}
+      {plan.kind === 'rows' &&
+        plan.rows.map((cells, r) => (
+          <span key={r} className="ok-skeleton-row">
+            {cells.map((cell, c) => (
+              <span key={c} className="ok-skeleton-cell">
+                {bone(cell)}
+              </span>
+            ))}
+          </span>
+        ))}
+      {plan.kind === 'tiles' &&
+        Array.from({ length: plan.tiles }, (_, i) => (
+          <span key={i} className="ok-skeleton-tile">
+            <span className="ok-bone" style={{ width: '45%' }} />
+            <span className="ok-bone is-tall" style={{ width: '60%' }} />
+          </span>
+        ))}
+      {plan.kind === 'block' && <span className={`ok-bone is-block ${plan.card ? 'is-card' : ''}`} style={{ height: plan.height }} />}
+    </div>
+  );
+}
+
+/**
+ * Shows what `useLoad` read: reading, refused, nothing yet (`isEmpty`), or the content. `skeleton`: what is shown
+ * in place of the centred "Reading…" while the first read is under way (`<Skeleton rows={5} />`).
+ * @param {{ state: ReturnType<typeof useLoad>, children: (data: any) => any, empty?: any, isEmpty?: (data: any) => boolean, skeleton?: any }} props
+ */
+export function Load({ state, children, empty = null, isEmpty, skeleton }) {
   if (state.error) return <Failed error={state.error} onRetry={state.reload} />;
-  if (state.data === undefined) return state.loading ? <Loading /> : null;
+  if (state.data === undefined) return state.loading ? (skeleton ?? <Loading />) : null;
   if (empty && isEmpty?.(state.data)) return empty;
   return children(state.data);
 }
@@ -319,8 +362,24 @@ export function Load({ state, children, empty = null, isEmpty }) {
 // ── lists ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const TONES = { ok: 'is-ok', warn: 'is-warn', bad: 'is-bad', info: 'is-info', muted: '' };
-/** A short word about a state: `<Badge tone="ok">Live</Badge>`. */
-export const Badge = ({ tone = 'muted', children }) => <span className={`ok-badge ${TONES[tone] || ''}`}>{children}</span>;
+/** A short word about a state: `<Badge tone="ok">Live</Badge>`. `status`: the word as the API wrote it, for a test to find. */
+export const Badge = ({ tone = 'muted', status, children }) => (
+  <span className={`ok-badge ${TONES[tone] || ''}`} data-status={status || undefined}>
+    {children}
+  </span>
+);
+
+/**
+ * A status word of Orkosi's API as a badge: one map (status-tones.js) from the word to its tone and its words in
+ * sentence case, so "scheduled" is said the same on every screen. `label` replaces the words; an unknown status
+ * shows its own words in the muted tone.
+ * @param {{ status: string|null|undefined, label?: any }} props
+ */
+export const StatusBadge = ({ status, label }) => (
+  <Badge tone={statusTone(status)} status={status}>
+    {label ?? statusLabel(status)}
+  </Badge>
+);
 
 /** The tone a state's word is usually said in. */
 export function toneOf(status) {
@@ -442,6 +501,27 @@ export function Tabs({ items, value, onChange, label = 'Show' }) {
       ))}
     </div>
   );
+}
+
+/**
+ * A tabbed screen keeps its tab in the place it is at: the tab comes from what the page was opened with
+ * (`params.tab`, `go('ads', { tab: 'results' })`), falls back to `fallback` when that names no tab of the list, and
+ * choosing one writes it back through the app's own navigation, so the arrows and a "go to" land on the same tab.
+ *
+ *   const [tab, setTab] = useTab(TABS, 'overview');
+ *   <Tabs items={…} value={tab} onChange={setTab} />
+ *
+ * `tabs` is the screen's own list, however it writes it: ids, `[id, label, Tab]` rows or `{ id }` items (tabs.js).
+ * @param {any[]} tabs
+ * @param {string} [fallback]
+ * @returns {[string|undefined, (tab: string) => void]}
+ */
+export function useTab(tabs, fallback) {
+  const { page, params, go } = useOrkosi();
+  const tab = tabOf(tabs, params?.tab, fallback);
+  const pageId = page?.id;
+  const setTab = useCallback((next) => pageId && go(pageId, { ...params, tab: next }), [go, pageId, params]);
+  return [tab, setTab];
 }
 
 /** Pairs of a name and its value, in two columns: `[['Plan', 'Pro'], ['Renews', '1 Jan']]`. */

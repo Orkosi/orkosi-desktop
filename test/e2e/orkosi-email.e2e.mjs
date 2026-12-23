@@ -268,7 +268,7 @@ test('Email: contacts, campaigns, templates, the mailbox, the sender, prospects 
       ['Do not contact', 'blocked'],
     ]) {
       await prospects.getByRole('tab', { name: tab }).click();
-      await shell.waitForFunction(() => !document.querySelector('.ok-place .ok-state'));
+      await shell.waitForFunction(() => !document.querySelector('.ok-place .ok-state, .ok-place [data-state="loading"]'));
       assert.equal(await prospects.locator('.ok-failed').count(), 0, `${tab} opens`);
       await run.shot(`prospects-${name}`);
     }

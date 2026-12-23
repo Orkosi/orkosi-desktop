@@ -86,13 +86,16 @@ test('Orkosi in the app: sign in, the bar of the website, every page as a screen
         if (pages.length > 1) await shell.click(`.rail .nav-sub[data-nav-id="${page.id}"]`);
         await shell.waitForSelector(`[data-screen="${page.id}"]`, { timeout: 15000 }).catch(() => {});
         // (what the screen reads has arrived when nothing says "Reading…" any more)
-        await shell.waitForFunction(() => !document.querySelector('.ok-place .ok-state'), null, { timeout: 15000 }).catch(() => {});
+        await shell
+          .waitForFunction(() => !document.querySelector('.ok-place .ok-state, .ok-place [data-state="loading"]'), null, { timeout: 15000 })
+          .catch(() => {});
         const text = await shell.locator('.ok-place').innerText();
         if (!(await shell.locator(`[data-screen="${page.id}"]`).count())) said.push(`${page.id}: no screen was drawn`);
         else if (/not a screen of the app yet/.test(text)) said.push(`${page.id}: has no screen of its own`);
         else if (await shell.locator('.ok-place .ok-failed').count())
           said.push(`${page.id}: ${(await shell.locator('.ok-place .ok-failed').first().innerText()).replace(/\s+/g, ' ')}`);
-        else if (await shell.locator('.ok-place .ok-state').count()) said.push(`${page.id}: still reading after 15 s`);
+        else if (await shell.locator('.ok-place .ok-state, .ok-place [data-state="loading"]').count())
+          said.push(`${page.id}: still reading after 15 s`);
         await shot(`page-${group.id}-${page.id.replace(/:/g, '-')}`);
       }
     }
