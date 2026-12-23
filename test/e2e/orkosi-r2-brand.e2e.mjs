@@ -245,3 +245,24 @@ test('look: Now and With the look, side by side, from the estimate', { timeout: 
     await run.done();
   }
 });
+
+test('references: the type that was read, drawn at its weight', { timeout: 180000 }, async () => {
+  const run = await signedIn({ name: 'r2-references' });
+  try {
+    const page = await run.open('g-brand', 'brand');
+    await page.getByRole('tab', { name: 'References' }).click();
+    const type = page.locator('.r2t-type').first();
+    await type.waitFor();
+    // the two samples, each in the family and at the weight that were read, with the facts under them
+    const heading = type.locator('.r2t-row[data-type="heading"] .r2t-sample');
+    assert.equal(await heading.evaluate((el) => getComputedStyle(el).fontWeight), '600');
+    assert.match(await heading.evaluate((el) => getComputedStyle(el).fontFamily), /Playfair Display/);
+    assert.equal(await type.locator('.r2t-row[data-type="body"] .r2t-sample').evaluate((el) => getComputedStyle(el).fontWeight), '400');
+    assert.match(await type.innerText(), /Headings: Playfair Display, 64 px, semibold[\s\S]*Running text: Lora, 18 px, regular/);
+    await type.scrollIntoViewIfNeeded();
+    await run.shot('r2-brand-references-type');
+    run.clean();
+  } finally {
+    await run.done();
+  }
+});

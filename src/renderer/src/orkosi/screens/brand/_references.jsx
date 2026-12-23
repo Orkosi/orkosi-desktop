@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { api, itemOf } from '../../api.js';
 import { Badge, Empty, Facts, Icon, Load, Panel, Picture, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { ADMIN_ONLY, Swatch, useCanEdit } from './_parts.jsx';
+import { TypeRead } from './r2-brand-type.jsx';
 
 export function References({ base }) {
   return (
@@ -133,8 +134,6 @@ const joined = (...parts) => parts.filter(Boolean).join(', ');
 
 function Reference({ reference: r, disabled, onUse, onRemove }) {
   const m = r.measures || {};
-  const type = m.type || {};
-  const face = (key, size) => joined(type.families?.[key], px(type.sizes?.[size]));
   const view = m.first_view || {};
   return (
     <Panel
@@ -157,10 +156,9 @@ function Reference({ reference: r, disabled, onUse, onRemove }) {
           <Swatch key={key} label={label} value={m.palette?.[key]} />
         ))}
       </div>
+      <TypeRead measures={m} />
       <Facts
         items={[
-          ['Headings', face('heading', 'h1')],
-          ['Running text', face('body', 'body')],
           ['First view', joined(view.columns === 2 ? 'two columns' : view.columns === 1 ? 'one column' : '', PICTURE[view.picture])],
           [
             'Spacing',
