@@ -1,0 +1,356 @@
+/* seo-a-plan.css — the Audit's checks and ring, the Plan's checklist and its fixes, the page rewrites, the settings. */
+
+/* the lead of the Audit: the ring and the words beside it */
+.se-audit-lead {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.se-audit-words {
+  min-width: 0;
+}
+.se-ring {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  flex: none;
+}
+.se-ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.se-ring .is-track {
+  stroke: var(--hover);
+}
+.se-ring .is-arc {
+  stroke: var(--primary);
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.4s ease;
+}
+.se-ring.is-ok .is-arc {
+  stroke: var(--ok);
+}
+.se-ring.is-warn .is-arc {
+  stroke: var(--warn);
+}
+.se-ring.is-bad .is-arc {
+  stroke: var(--danger);
+}
+.se-ring-in {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.se-ring-in strong {
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+}
+.se-ring-in .muted {
+  font-size: 11px;
+  margin-top: 3px;
+}
+
+/* the checks of an audit, by section; the failing ones open */
+.se-groups {
+  display: flex;
+  flex-direction: column;
+}
+.se-group {
+  border-top: 1px solid var(--border);
+}
+.se-group:first-child {
+  border-top: 0;
+}
+.se-group-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.se-group-head:hover {
+  background: var(--hover);
+}
+.se-group-name {
+  flex: 1;
+  font-weight: 500;
+}
+.se-group-counts {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.se-check-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.se-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+}
+.se-check .ok-badge {
+  flex: none;
+  margin-top: 1px;
+}
+.se-check .se-two {
+  flex: 1;
+}
+.se-check > .muted.num {
+  flex: none;
+}
+.se-aff {
+  margin-top: 4px;
+}
+.se-aff-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+}
+.se-fix-words {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+.se-cat-group {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.se-cat-group:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+.se-cat-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+.se-cat-group .se-check-list {
+  padding: 0 0 10px;
+}
+
+/* the head of the Plan: the score, the headline, the one main button and the counts */
+.se-plan-head {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+}
+.se-plan-head .se-score {
+  flex: none;
+}
+.se-plan-words {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.se-plan-words .se-standing {
+  font-size: 15px;
+}
+.se-clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.se-plan-counts {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.se-count strong {
+  margin-right: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* the checklist bar: how many are done, the order, hide done */
+.se-checkbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  flex-wrap: wrap;
+}
+.se-checkbar-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 220px;
+  flex: 1;
+  font-size: 13px;
+}
+.se-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.se-seg .btn {
+  border-color: transparent;
+}
+.se-seg .btn.is-on {
+  background: var(--active);
+}
+
+/* a fix of the plan: a line to scan, a unit to open */
+.se-fixes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.se-fix {
+  border-top: 1px solid var(--border);
+}
+.se-fix:first-child {
+  border-top: 0;
+}
+.se-fix.is-done {
+  background: color-mix(in srgb, var(--ok) 6%, transparent);
+}
+.se-fix-head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 10px 14px;
+}
+.se-fix-box {
+  flex: none;
+  margin: 3px 0 0;
+  width: 15px;
+  height: 15px;
+  accent-color: var(--primary);
+}
+.se-fix-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.se-fix-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.se-fix-title .is-struck {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.se-fix-why {
+  margin: 0;
+  font-size: 13px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.se-fix-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 4px;
+}
+.se-fix-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  font-size: 13px;
+}
+.se-fix-facts dt {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+.se-fix-facts dd {
+  margin: 0;
+}
+.se-fix-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* the titles and descriptions the plan suggests */
+.se-rewrites li {
+  display: block;
+}
+.se-rewrite-page {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.se-rewrite-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+.se-rewrite {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+}
+.se-rewrite h5 {
+  font-weight: 500;
+  text-transform: none;
+}
+.se-rewrite del {
+  color: var(--muted);
+}
+.se-suggested {
+  padding: 8px 10px;
+  border-left: 3px solid var(--primary);
+  background: var(--card);
+  border-radius: var(--radius);
+}
+.se-suggested .se-bar {
+  margin-top: 6px;
+}
+
+/* the settings dialog */
+.se-danger {
+  color: var(--danger);
+}
+.se-danger:hover {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}

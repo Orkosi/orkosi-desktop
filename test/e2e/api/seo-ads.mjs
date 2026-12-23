@@ -27,6 +27,91 @@ const next = (state) => String((state.saId += 1));
 
 // ── what the run starts with ──────────────────────────────────────────────────────────────────────────────────
 
+/** The authority tiles as the server's authority-view writes them: each on its own scale, or saying why it has none. */
+const AUTHORITY_TILES = [
+  {
+    id: 'orkosi',
+    label: 'Orkosi',
+    metric: 'Site health',
+    scale: 100,
+    own: true,
+    connected: true,
+    status: 'read',
+    score: 78,
+    extras: {},
+    fetched_at: ago(50),
+    fresh: true,
+  },
+  {
+    id: 'opr',
+    label: 'Open PageRank',
+    metric: 'Page rank',
+    scale: 10,
+    own: false,
+    connected: true,
+    status: 'read',
+    score: 2.4,
+    extras: { rank: 1843210 },
+    fetched_at: ago(300),
+    fresh: true,
+    attribution: { text: 'Open PageRank by domcop', url: 'https://www.domcop.com/openpagerank/' },
+  },
+  {
+    id: 'moz',
+    label: 'Moz',
+    metric: 'Domain Authority',
+    scale: 100,
+    own: false,
+    connected: true,
+    status: 'read',
+    score: 14,
+    extras: { linking_domains: 9 },
+    fetched_at: ago(300),
+    fresh: true,
+  },
+  {
+    id: 'ahrefs',
+    label: 'Ahrefs',
+    metric: 'Domain Rating',
+    scale: 100,
+    own: false,
+    connected: false,
+    status: 'not_connected',
+    score: null,
+    extras: {},
+    fetched_at: null,
+    fresh: false,
+  },
+];
+
+/** The Overview of a website that was analysed, as services/marketing/seo-overview.js writes it. */
+const overviewOf = (state) => ({
+  data: {
+    audit: { id: '31', score: state.saSites[0].last_score, change: 14, failing: 3, warnings: 5, finished_at: ago(50) },
+    tracking: {
+      keywords: 3,
+      average_position: 6,
+      visibility_pct: 21.4,
+      positions: { top_3: 0, top_10: 1, top_20: 1, not_ranking: 1 },
+      movement: { up: 1, down: 0 },
+    },
+    search: { connected: false },
+    quick_wins: {
+      total: 1,
+      source: 'tracking',
+      items: [{ keyword: 'harbor brunch menu', position: 11.4, impressions: 640, clicks: 9, potential_clicks: 38, action: 'move_up' }],
+    },
+    decay: { total: 0, items: [] },
+    backlinks: { authority: 12, backlinks: 41, referring_domains: 9, fetched_at: ago(300) },
+    authority: {
+      domain: 'harborcafe.test',
+      sources: AUTHORITY_TILES,
+      refresh: { available: true, connected: ['opr', 'moz'], next_at: null, fresh_days: 7 },
+    },
+    ai: { score: 34, answers: 2, mention_rate: 50, citation_rate: 0 },
+  },
+});
+
 const site = (id, slug, url, extra = {}) => ({
   id,
   product_slug: slug,
@@ -506,7 +591,10 @@ const seo = {
   },
   [`PATCH ${S}`]: ({ params, body, state }) => {
     const one = find(state.saSites, params.id, 'Site');
-    Object.assign(one, { name: body.name, settings: { ...one.settings, ...body.settings } });
+    // (as the server: only the fields sent change; an untouched one is kept)
+    const { settings, ...fields } = body;
+    if (!Object.keys(fields).length && !settings) throw refuse(400, 'VALIDATION_ERROR', 'Nothing to update');
+    Object.assign(one, fields, settings ? { settings: { ...one.settings, ...settings } } : {});
     return { site: one };
   },
   'GET /marketing/seo/prices': () => PRICES,
@@ -517,6 +605,7 @@ const seo = {
       last_audit_id: null,
       audits_count: 0,
       tracked_keywords: 0,
+      settings: { max_pages: 50, country: 'PT', language: 'en' },
       onboarding: {
         status: 'auditing',
         error: null,
@@ -630,23 +719,34 @@ const seo = {
     }
     return { data: state.saSchedules };
   },
-  [`GET ${S}/overview`]: ({ state }) => ({
+  [`GET ${S}/overview`]: ({ params, state }) => {
+    // (a website still in its first analysis has nothing yet: the dashboard waits, it does not show another site's figures)
+    const one = find(state.saSites, params.id, 'Site');
+    if (one.onboarding && one.onboarding.status !== 'done')
+      return {
+        data: {
+          audit: null,
+          tracking: { keywords: 0, positions: {}, movement: {} },
+          search: { connected: false },
+          quick_wins: { total: 0, items: [] },
+          decay: { total: 0, items: [] },
+          backlinks: null,
+          authority: { domain: one.url, sources: [], refresh: { available: false, connected: [] } },
+          ai: null,
+        },
+      };
+    return overviewOf(state);
+  },
+  [`POST ${S}/authority/refresh`]: () => ({
     data: {
-      audit: { id: '31', score: state.saSites[0].last_score, change: 14, failing: 3, warnings: 5, finished_at: ago(50) },
-      tracking: {
-        keywords: 3,
-        average_position: 6,
-        visibility_pct: 21.4,
-        positions: { top_3: 0, top_10: 1, top_20: 1, not_ranking: 1 },
-        movement: { up: 1, down: 0 },
-      },
-      search: { connected: false },
-      backlinks: { authority: 12, backlinks: 41, referring_domains: 9, fetched_at: ago(300) },
-      authority: { sources: [{ id: 'opr', label: 'Open PageRank', score: 2.4, scale: 10, message: null }] },
-      ai: { score: 34, answers: 2, mention_rate: 50, citation_rate: 0 },
+      results: [
+        { id: 'opr', outcome: 'read' },
+        { id: 'moz', outcome: 'kept' },
+      ],
+      sources: AUTHORITY_TILES,
+      refresh: { available: false, connected: ['opr', 'moz'], next_at: ago(-7 * 24), fresh_days: 7 },
     },
   }),
-  [`POST ${S}/authority/refresh`]: () => ({ data: { refreshed: true } }),
   [`GET ${S}/keywords`]: ({ state }) => items(state.saKeywords),
   // (as the real route: a keyword kept already, a suggestion not followed, is followed from now on, not added twice)
   [`POST ${S}/keywords`]: ({ body, state }) => {

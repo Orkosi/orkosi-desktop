@@ -1,0 +1,439 @@
+/* seo-a.css — what the core SEO tabs (start, Overview, Audit, Plan, Pages, Settings) add to seo.css and the kit. */
+
+/* a paid button: its label, then its price as one piece that never breaks inside itself */
+.se-priced-words {
+  display: inline-flex;
+  flex-wrap: wrap;
+  column-gap: 4px;
+  min-width: 0;
+  text-align: left;
+}
+.se-priced-after {
+  white-space: nowrap;
+  opacity: 0.85;
+}
+.se-priced-unread {
+  color: var(--warn);
+}
+
+/* the question before a press that spends: what it does, what it costs, what is left */
+.se-effects {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.se-cost {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-size: 13px;
+}
+.se-cost > div {
+  display: contents;
+}
+.se-cost dt {
+  color: var(--muted);
+}
+.se-cost dd {
+  margin: 0;
+}
+.se-cost-note {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+  font-size: 12px;
+}
+
+/* the start of SEO: the website, the priced button and its options; what happens, numbered */
+.se-start {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 24px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+@media (max-width: 760px) {
+  .se-start {
+    grid-template-columns: 1fr;
+  }
+}
+.se-start h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+.se-start-site {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-size: 13px;
+}
+.se-start-site strong {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.se-start-options {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.se-steps-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.se-step {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 13px;
+}
+.se-step .se-n {
+  margin-top: 1px;
+}
+.se-step strong {
+  display: block;
+  font-weight: 500;
+}
+
+/* the first analysis under way: the website named, four steps with their marks, how far it is */
+.se-getting {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.se-getting.is-bad {
+  border-color: var(--danger);
+}
+.se-getting-head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.se-getting-head h3 {
+  margin: 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.se-getting-head p {
+  margin: 4px 0 0;
+}
+.se-getting-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 640px) {
+  .se-getting-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.se-getting-steps li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 13px;
+}
+.se-getting-steps li .px-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.se-getting-steps li[data-step-state='done'] .px-icon {
+  color: var(--ok);
+}
+.se-getting-steps li[data-step-state='running'] .px-icon {
+  color: var(--primary);
+}
+.se-getting-steps li[data-step-state='failed'] .px-icon {
+  color: var(--danger);
+}
+.se-getting-steps li[data-step-state='pending'] strong {
+  color: var(--muted);
+  font-weight: 500;
+}
+.se-getting-steps li strong {
+  display: block;
+  font-weight: 500;
+}
+.se-mark-box {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--primary);
+}
+.se-getting.is-bad .se-mark-box {
+  color: var(--danger);
+}
+
+/* a wall the website's bot protection put up, and how to let the crawler through */
+.se-wall {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--warn);
+  border-radius: var(--radius);
+  font-size: 13px;
+}
+.se-wall h4 {
+  margin: 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+}
+.se-wall p {
+  margin: 0;
+}
+.se-wall ol {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* the lead of the Overview: the health dial, the verdict, one sentence, the one next step */
+.se-lead {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+  padding: 20px 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+@media (max-width: 640px) {
+  .se-lead {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    text-align: center;
+  }
+}
+.se-gauge {
+  position: relative;
+  width: 132px;
+  height: 132px;
+}
+.se-gauge svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.se-gauge .is-track {
+  stroke: var(--border);
+}
+.se-gauge .is-arc {
+  stroke: var(--primary);
+  stroke-linecap: butt;
+}
+.se-gauge-in {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.se-gauge-in strong {
+  font-size: 34px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.se-gauge-in .muted {
+  font-size: 12px;
+}
+.se-lead-words {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.se-lead-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.se-lead-tags h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.se-standing {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.45;
+  max-width: 64ch;
+}
+.se-delta {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.se-delta.is-ok {
+  color: var(--ok);
+}
+.se-delta.is-bad {
+  color: var(--danger);
+}
+
+/* the figures under the lead: four tiles, each known, waiting or asking for one step */
+.se-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+.se-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.se-figure-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.se-figure-head h3 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+}
+.se-figure-value {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 26px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.se-figure-text {
+  font-size: 16px;
+  font-weight: 500;
+}
+.se-figure p {
+  margin: 0;
+  font-size: 12px;
+}
+.se-figure .btn {
+  align-self: flex-start;
+  margin-top: auto;
+  padding-left: 0;
+  padding-right: 0;
+}
+.se-rates {
+  display: grid;
+  grid-template-columns: 3.5rem 1fr 2.5rem;
+  gap: 4px 8px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+.se-rates .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+/* something that arrives by itself: three cells that light one after the other */
+.se-cells {
+  display: inline-flex;
+  gap: 3px;
+  vertical-align: middle;
+  margin-right: 8px;
+}
+.se-cells span {
+  width: 6px;
+  height: 6px;
+  background: var(--primary);
+  opacity: 0.3;
+  animation: se-cell 1.2s steps(1) infinite;
+}
+.se-cells span:nth-child(2) {
+  animation-delay: 0.4s;
+}
+.se-cells span:nth-child(3) {
+  animation-delay: 0.8s;
+}
+@keyframes se-cell {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  33% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .se-cells span {
+    animation: none;
+    opacity: 0.7;
+  }
+}
+
+/* the bands of positions: a name, a bar, a count */
+.se-bands {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+.se-bands li {
+  display: grid;
+  grid-template-columns: minmax(0, 150px) 1fr 40px;
+  gap: 10px;
+  align-items: center;
+}
+.se-bands .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.se-bands .is-none {
+  color: var(--muted);
+}
