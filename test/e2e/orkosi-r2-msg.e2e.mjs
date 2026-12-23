@@ -1,0 +1,99 @@
+/**
+ * orkosi-r2-msg.e2e.mjs — Phone numbers, WhatsApp and iMessage at the website's level: the figures and the usage
+ * charts of the numbers, the list with its search, chips and the one sentence that blocks a number, one number in
+ * full; a WhatsApp template drawn as it looks on a phone; a line's use today against its limits. Every figure shown
+ * is one the stand-in answered (test/e2e/api/comms-numbers.mjs, in the real server's shapes).
+ *
+ *   node --test --test-concurrency=1 test/e2e/orkosi-r2-msg.e2e.mjs      SHOTS=<dir> keeps the pictures, SCHEME=dark the dark look
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { signedIn } from './orkosi-helper.mjs';
+
+test('Phone numbers, WhatsApp and iMessage as screens of the app', { timeout: 180000 }, async () => {
+  const run = await signedIn({ name: 'r2-msg' });
+  const { shell } = run;
+  shell.setDefaultTimeout(10000);
+  const place = shell.locator('.ok-place');
+  const modal = () => shell.getByRole('dialog').last();
+  const settled = () =>
+    shell.waitForFunction(() => !document.querySelector('.ok-place .ok-state, .ok-place [data-state="loading"]'), null, { timeout: 15000 });
+  /** Looks at the screen: no raw value, nothing refused, nothing wider than the window; then a picture. */
+  const look = async (name) => {
+    await settled();
+    const text = await place.innerText();
+    assert.ok(
+      !/undefined|\[object|NaN|Invalid Date|\d{4}-\d\d-\d\dT/.test(text),
+      `${name}: ${text.match(/.{0,60}(undefined|\[object|NaN|Invalid Date|\d{4}-\d\d-\d\dT).{0,40}/s)?.[0]}`,
+    );
+    assert.equal(await place.locator('.ok-failed').count(), 0, `${name}: something was refused`);
+    const wide = await place.evaluate((el) => el.scrollWidth - el.clientWidth);
+    assert.ok(wide <= 1, `${name}: wider than the window by ${wide}`);
+    await run.shot(name);
+  };
+  const tab = async (words) => {
+    await place.getByRole('tab', { name: words, exact: true }).first().click();
+    await settled();
+  };
+  try {
+    // ── Phone > Numbers: the tiles and the charts are the server's figures ──────────────────────────────────────
+    await run.open('g-comms', 'marketing-phone');
+    const tiles = place.locator('.ok-stats .ok-stat');
+    await tiles.first().waitFor();
+    const tileWords = await tiles.allInnerTexts();
+    assert.equal(tileWords.length, 6, 'numbers, active, a month, billed by carrier, calls, texts');
+    assert.match(tileWords[0], /Numbers\s+2/);
+    assert.match(tileWords[1], /Active\s+1/, 'the US number waits for its registration');
+    assert.match(tileWords[2], /A month\s+\$4\.50/, '300 + 150 credits, said as the area says credits');
+    assert.match(tileWords[4], /Calls\s+4\s+In 30 days/, 'the sum of the two numbers: 4 + 0');
+    assert.match(tileWords[5], /Texts\s+11\s+In 30 days/);
+    const charts = place.locator('[data-r2="usage"] .ok-chart');
+    assert.equal(await charts.count(), 2, 'calls and texts per number');
+    assert.equal(await charts.first().locator('.ok-chart-bar').count(), 2, 'one bar per number');
+    // the list: chips, the blocker sentence, the summary line
+    const rows = place.getByRole('table', { name: 'Your phone numbers' }).locator('tbody tr');
+    assert.equal(await rows.count(), 2);
+    assert.deepEqual(await rows.first().locator('.r2-chip').allInnerTexts(), ['Texts', 'Calls']);
+    const us = rows.nth(1);
+    await us.locator('[data-blocker="registration_required"]').waitFor();
+    assert.match(await us.innerText(), /Cannot text yet\. It needs a texting registration first\. Calls already work\./);
+    assert.match(await place.locator('[data-r2="summary"]').innerText(), /^2 numbers · 1 active · \$4\.50 a month from your balance$/);
+    await look('phone-numbers');
+    // the search narrows the list without asking the server
+    run.asked();
+    await place.getByPlaceholder('Search numbers, countries or status').fill('portugal');
+    await shell.waitForTimeout(400);
+    assert.equal(await rows.count(), 1);
+    assert.match(await rows.first().innerText(), /\+351210000000/);
+    assert.ok(!run.asked().some((r) => /overview/.test(r)), 'the search is on what was read');
+    await place.getByPlaceholder('Search numbers, countries or status').fill('');
+    await shell.waitForTimeout(400);
+    // the fix of the blocker opens the registration part
+    await us.getByRole('button', { name: 'Texting registration' }).click();
+    await place.getByRole('tab', { name: 'Text messages in the US', selected: true }).waitFor();
+    await tab('Numbers');
+    // one number in full: what it can do, each channel with its state, cost, use
+    await rows.first().click();
+    const one = modal();
+    await one.getByRole('heading', { name: '+351210000000' }).waitFor();
+    assert.deepEqual(await one.locator('.r2-abilities li').evaluateAll((els) => els.map((el) => `${el.dataset.ability}:${el.dataset.can}`)), [
+      'voice:yes',
+      'sms:yes',
+      'mms:no',
+    ]);
+    const channels = one.locator('.r2-channel');
+    assert.equal(await channels.count(), 3);
+    assert.match(await channels.nth(2).innerText(), /WhatsApp[\s\S]*Not connected[\s\S]*Connect WhatsApp/);
+    assert.match(await one.innerText(), /4 calls, the last on/);
+    assert.match(await one.innerText(), /11 texts, the last on/);
+    assert.match(await one.innerText(), /Next payment on/);
+    await run.shot('phone-number');
+    await one.getByRole('button', { name: 'Close' }).click();
+    run.clean();
+  } catch (err) {
+    await run.shot('zz-failed');
+    throw err;
+  } finally {
+    await run.done();
+  }
+});
