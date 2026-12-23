@@ -13,7 +13,7 @@ import * as M from './_pay-model.js';
 const PAGE = 20;
 
 /** A list read a page at a time, with a switch on each row whose answer takes the row's place. */
-function useCursorList(path) {
+function useCursorList(path, changed) {
   const state = useLoad(() => api.get(path, { limit: PAGE }), [path]);
   const { run, busy } = useAct();
   const rows = listOf(state.data);
@@ -24,6 +24,7 @@ function useCursorList(path) {
   const turn = async (row, active) => {
     const now = itemOf(await run(() => api.post(`${path}/${seg(row.id)}/active`, { active })));
     if (now) state.setData((was) => ({ ...was, data: listOf(was).map((r) => (r.id === row.id ? { ...r, ...now } : r)) }));
+    if (now) changed?.();
   };
   return { state, rows, more, turn, run, busy };
 }
@@ -171,7 +172,7 @@ function LinkForm({ seller, currency, busy, onClose, onSave }) {
 }
 
 export function Links({ seller }) {
-  const list = useCursorList(`${seller.base}/links`);
+  const list = useCursorList(`${seller.base}/links`, seller.changed);
   const [adding, setAdding] = useState(false);
   const cols = [
     {
@@ -218,6 +219,7 @@ export function Links({ seller }) {
             if (!made) return;
             setAdding(false);
             list.state.reload(true);
+            seller.changed?.();
           }}
         />
       )}
@@ -299,7 +301,7 @@ function PromoForm({ seller, currency, busy, onClose, onSave }) {
 }
 
 export function Promos({ seller }) {
-  const list = useCursorList(`${seller.base}/promo-codes`);
+  const list = useCursorList(`${seller.base}/promo-codes`, seller.changed);
   const [adding, setAdding] = useState(false);
   const cols = [
     { key: 'code', label: 'Code', mono: true },
@@ -351,6 +353,7 @@ export function Promos({ seller }) {
             if (!(await list.run(() => api.post(`${seller.base}/promo-codes`, body), `${body.code} works from now on.`))) return;
             setAdding(false);
             list.state.reload(true);
+            seller.changed?.();
           }}
         />
       )}
