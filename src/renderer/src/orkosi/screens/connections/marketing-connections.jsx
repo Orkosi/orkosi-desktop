@@ -15,9 +15,11 @@ import { useState } from 'react';
 import { api, itemOf, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { maySee, pageOf } from '../../nav.js';
-import { Badge, Columns, Empty, Failed, Icon, Load, Loading, Page, Panel, SearchBox, Table, fmt, useLoad } from '../../kit.jsx';
+import { Badge, Columns, Empty, Failed, Icon, Load, Page, Panel, SearchBox, Skeleton, Table, fmt, useLoad, useTab } from '../../kit.jsx';
 import { ELSEWHERE, FAMILIES, MESSAGING, matches, stateOf } from './_model.js';
 import { Row } from './_parts.jsx';
+import { markIdOf } from './r2-prod-conn-model.js';
+import { ConnectionsHead, FamilyStrip } from './r2-prod-connections.jsx';
 import { ConnectSocial, SocialAccount } from './_social.jsx';
 import { AdAccount, ChooseAccounts, ConnectAds } from './_ads.jsx';
 import { ConnectMessaging, MessagingChannel } from './_messaging.jsx';
@@ -25,7 +27,7 @@ import { ConnectApp, ConnectedApp } from './_apps.jsx';
 
 /** How many apps the list shows before a person asks for all of them. */
 const FIRST_APPS = 6;
-const NETWORK_ICON = { instagram: 'instagram', facebook: 'facebook', linkedin: 'linkedin', youtube: 'youtube' };
+const FAMILY_TABS = ['all', ...FAMILIES.map((f) => f.id)];
 
 function Prices() {
   const prices = useLoad(() => api.get('/marketing/prices'), []);
@@ -108,7 +110,7 @@ function useConnections(slug) {
 export default function Connections() {
   const { product, role, go } = useOrkosi();
   const c = useConnections(product.slug);
-  const [family, setFamily] = useState('all');
+  const [family, setFamily] = useTab(FAMILY_TABS, 'all');
   const [words, setWords] = useState('');
   const [all, setAll] = useState(false);
   const [opened, setOpened] = useState(null);
@@ -125,7 +127,8 @@ export default function Connections() {
         id: `social:${a.id}`,
         title: a.display_name || a.handle || network?.label || fmt.words(a.platform),
         sub: [network?.label || fmt.words(a.platform), a.handle, a.last_error].filter(Boolean).join(' · '),
-        icon: NETWORK_ICON[a.platform] || 'share-2',
+        icon: 'share-2',
+        mark: markIdOf({ platform: a.platform }),
         picture: a.avatar_url,
         state: stateOf(a.status),
         button: 'Manage',
@@ -133,7 +136,13 @@ export default function Connections() {
       };
     }),
     ...networks.map((n) => {
-      const row = { id: `network:${n.id}`, title: n.label, sub: 'Posting and numbers', icon: NETWORK_ICON[n.id] || 'share-2' };
+      const row = {
+        id: `network:${n.id}`,
+        title: n.label,
+        sub: 'Posting and numbers',
+        icon: 'share-2',
+        mark: markIdOf({ platform: n.id }),
+      };
       if (n.configured === false || n.awaiting_review) return soonRow(row, n.soon_reason);
       const has = listOf(c.accounts.data).some((a) => a.platform === n.id);
       return { ...row, button: has ? 'Connect another' : 'Connect', onPress: () => setOpened({ what: 'social', network: n }) };
@@ -167,13 +176,20 @@ export default function Connections() {
           .filter(Boolean)
           .join(' · '),
         icon: 'megaphone',
+        mark: markIdOf({ provider: a.provider }),
         state: a.read_failed ? ['Could not be read', 'muted'] : stateOf(a.status),
         button: 'Manage',
         onPress: () => setOpened({ what: 'ad-account', account: a, network }),
       };
     }),
     ...adNetworks.map((n) => {
-      const row = { id: `ad-network:${n.id}`, title: n.label, sub: 'Campaigns and their numbers', icon: 'megaphone' };
+      const row = {
+        id: `ad-network:${n.id}`,
+        title: n.label,
+        sub: 'Campaigns and their numbers',
+        icon: 'megaphone',
+        mark: markIdOf({ provider: n.id }),
+      };
       if (n.soon || n.configured === false || n.available === false) return soonRow(row, n.soon_reason);
       if (Number(n.awaiting_choice) > 0)
         return {
@@ -198,13 +214,14 @@ export default function Connections() {
         id: `channel:${m.id}`,
         title: m.display_name || m.health?.verified_name || m.address || MESSAGING[m.kind]?.label,
         sub: [MESSAGING[m.kind]?.label || fmt.words(m.kind), m.address, m.last_error].filter(Boolean).join(' · '),
-        icon: m.kind === 'slack' ? 'slack' : 'message-circle',
+        icon: 'message-circle',
+        mark: markIdOf({ kind: m.kind }),
         state: stateOf(m.status, { receiving: m.health?.receiving === true }),
         button: 'Manage',
         onPress: () => setOpened({ what: 'channel', channel: m }),
       })),
     ...Object.entries(MESSAGING).map(([kind, about]) => {
-      const row = { id: `messaging:${kind}`, title: about.label, sub: about.about, icon: kind === 'slack' ? 'slack' : 'message-circle' };
+      const row = { id: `messaging:${kind}`, title: about.label, sub: about.about, icon: 'message-circle', mark: markIdOf({ kind }) };
       const gate = c.switches.data?.[kind];
       if (gate?.state === 'soon') return soonRow(row, gate.reason);
       return { ...row, button: 'Connect', onPress: () => setOpened({ what: 'messaging', kind }) };
@@ -219,6 +236,7 @@ export default function Connections() {
         title: a.name,
         sub: a.line,
         icon: 'puzzle',
+        mark: markIdOf({ slug: a.slug }),
         picture: a.logo,
         words: (a.categories || []).join(' '),
         on: a.connected,
@@ -242,6 +260,7 @@ export default function Connections() {
 
   const elsewhere = ELSEWHERE.filter((r) => pageOf(r.page) && maySee(pageOf(r.page), role)).map((r) => ({
     ...r,
+    mark: markIdOf({ title: r.title }),
     button: 'Open',
     onPress: () => go(r.page),
   }));
@@ -308,18 +327,25 @@ export default function Connections() {
   };
 
   const nothing = shown.every((f) => !f.rows.length && f.states.every((s) => s.data !== undefined));
+  // (the figures and the counts of the strip are of every family, whatever the strip shows)
+  const every = FAMILIES.map((f) => ({
+    id: f.id,
+    rows: (rows[f.id] || elsewhere.filter((r) => r.family === f.id))
+      .filter(Boolean)
+      .filter((r) => !typed || matches({ ...r, family: f.id }, typed)),
+  }));
+  const reading = Object.values(c.of).some((states) => states.some((s) => s.loading && s.data === undefined));
   return (
     <Page>
       {o && windows[o.what]()}
-      <div className="cn-bar">
-        <select className="input" aria-label="Type" value={family} onChange={(e) => setFamily(e.target.value)}>
-          <option value="all">All types</option>
-          {FAMILIES.map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.label}
-            </option>
-          ))}
-        </select>
+      <ConnectionsHead rows={every.flatMap((f) => f.rows)} reading={reading} />
+      <div className="cn2-bar">
+        <FamilyStrip
+          families={FAMILIES}
+          value={family}
+          onChange={setFamily}
+          countOf={(id) => every.find((f) => f.id === id)?.rows.length ?? 0}
+        />
         <SearchBox value={words} onChange={setWords} placeholder="Find a service" />
       </div>
       {typed && nothing && (
@@ -336,7 +362,7 @@ export default function Connections() {
             {error ? (
               <Failed error={error.error} onRetry={error.reload} />
             ) : reading ? (
-              <Loading />
+              <Skeleton rows={3} cols={3} />
             ) : (
               <ul className="ok-rows">
                 {f.rows.map((row) => (

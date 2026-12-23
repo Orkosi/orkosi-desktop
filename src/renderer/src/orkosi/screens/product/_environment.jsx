@@ -58,6 +58,13 @@ export function Deploys({ app, env, onOpen }) {
             { key: 'what', label: 'Change', render: commitTitle },
             { key: 'status', label: 'State', render: (d) => <DeployBadge status={d.status} /> },
             { key: 'trigger', label: 'Started by', render: (d) => d.started_by_name || triggerWords(d.trigger) },
+            { key: 'version', label: 'Version', mono: true, render: (d) => (d.commit_short || d.commit_sha || '').slice(0, 7) },
+            {
+              key: 'took',
+              label: 'Took',
+              align: 'right',
+              render: (d) => (isMoving(d.status) ? 'Under way' : lasted(d.duration_ms) || '—'),
+            },
             { key: 'when', label: 'When', align: 'right', render: (d) => fmt.ago(d.started_at || d.created_at) },
           ]}
         />

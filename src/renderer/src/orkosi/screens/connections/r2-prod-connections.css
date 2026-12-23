@@ -1,0 +1,40 @@
+/* r2-prod-connections.css — the head and the family strip of the Connections list (r2-prod-connections.jsx) */
+.cn2-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.cn2-strip button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.cn2-strip button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.cn2-strip button.is-on {
+  border-color: var(--primary);
+  color: var(--text);
+}
+.cn2-strip .ok-count {
+  font-size: 12px;
+}
+.cn2-bar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.cn2-bar .ok-search .input {
+  width: 220px;
+}
