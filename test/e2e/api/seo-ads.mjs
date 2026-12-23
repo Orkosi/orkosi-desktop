@@ -301,7 +301,22 @@ export const seed = () => ({
     next_scan_at: ago(-100),
   },
   saScans: [
-    { id: '1', status: 'done', found: 6, added: 2, harmful: 1, charged_cents: 25, error: null, started_at: ago(21), finished_at: ago(20) },
+    {
+      id: '1',
+      status: 'done',
+      found: 6,
+      added: 2,
+      harmful: 1,
+      sources: [
+        { id: 'web', label: 'Web', status: 'ok' },
+        { id: 'lookalike', label: 'Lookalike websites', status: 'ok' },
+        { id: 'reviews', label: 'Reviews', status: 'skipped', reason: 'It is not ready yet.' },
+      ],
+      charged_cents: 25,
+      error: null,
+      started_at: ago(21),
+      finished_at: ago(20),
+    },
   ],
   saMentions: [
     mention('91', 'Ten breakfasts worth the walk'),
@@ -1101,7 +1116,7 @@ const PLACES = [
     label: 'Web',
     description: 'Newspapers and magazines.',
     paid: true,
-    price: { credits: 25, basis: 'most' },
+    price: { credits: 45, basis: 'at_most', units: 20 },
     default: true,
     available: true,
     unavailable_reason: null,
@@ -1161,6 +1176,7 @@ const radar = {
             }
           : null,
         scans: mine ? state.saScans : [],
+        running: mine ? state.saScans.find((s) => s.status === 'running') || null : null,
         own_site: mine ? OWN_SITE : null,
       },
     };
@@ -1173,6 +1189,7 @@ const radar = {
       found: 0,
       added: 0,
       harmful: 0,
+      sources: [],
       charged_cents: null,
       error: null,
       started_at: ago(0),
@@ -1200,7 +1217,13 @@ const radar = {
       checked_at: ago(1),
       signals: [{ level: 'bad', text: 'It was registered six days ago.' }],
     };
-    return { data: one.source === 'lookalike' ? { ...one, site: reading } : one };
+    const known = {
+      domain: one.source_domain,
+      risk: 'low',
+      checked_at: ago(30),
+      signals: [{ level: 'good', text: 'The name is eleven years old.' }],
+    };
+    return { data: { ...one, site: one.source === 'lookalike' ? reading : known } };
   },
   'PATCH /marketing/brand-radar/mentions/:id': ({ params, body, state }) => ({
     data: Object.assign(find(state.saMentions, params.id, 'Mention'), body),

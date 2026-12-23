@@ -1,0 +1,331 @@
+/* radar.css — what the Brand radar adds to the kit and to seo.css; `.rd-` is its own. Tokens of orkosi.css only. */
+
+/* the head of the radar: what is watched and when it is read next */
+.rd-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.rd-head p {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+
+/* the sentence about the last scan, and the places that did not answer */
+.rd-line {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.rd-gaps {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.rd-gaps li + li {
+  margin-top: 2px;
+}
+
+/* the four figures: new, harmful and new, the last 30 days, the tone */
+.rd-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.rd-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  min-width: 0;
+}
+.rd-tile dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.rd-tile dd {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.rd-tile .rd-figure {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.rd-tile .rd-figure.is-bad {
+  color: var(--danger);
+}
+/* a figure that was never read: the words sit where it will be, with the picture of what it will hold */
+.rd-await {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+.rd-await .px-icon {
+  color: var(--muted);
+}
+
+/* a link written as words, inside a sentence */
+.rd-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.rd-link:hover {
+  color: var(--primary-hover);
+}
+
+/* the share of each tone as one bar, with the numbers beside it (never colour alone) */
+.rd-tone {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rd-tone-bar {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--hover);
+}
+.rd-tone-bar span {
+  display: block;
+  height: 100%;
+}
+.rd-tone-bar .is-positive {
+  background: var(--ok);
+}
+.rd-tone-bar .is-neutral {
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+}
+.rd-tone-bar .is-negative {
+  background: var(--warn);
+}
+.rd-tone p {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* a refusal of the server, with its next step */
+.se-banner.is-warn {
+  color: var(--warn);
+}
+
+/* the mentions: the mark of the place, three lines of words, the badges and the row's own buttons */
+.rd-place {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--hover);
+  color: var(--muted);
+}
+.rd-rows .ok-row {
+  align-items: flex-start;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.rd-rows .ok-row-right {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 40%;
+}
+.rd-says {
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.rd-rows .ok-row-actions {
+  align-self: flex-start;
+  padding-top: 10px;
+}
+.rd-pager {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rd-pager .muted {
+  font-size: 12.5px;
+}
+
+/* a mention, opened: what to do with it, and the task it became */
+.rd-task {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  font-size: 13px;
+  color: var(--ok);
+}
+.rd-section h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+.rd-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.rd-section-head h3 {
+  margin: 0;
+}
+
+/* the words typed into one field, one chip each */
+.rd-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  min-height: 36px;
+  height: auto;
+  padding: 4px 8px;
+  cursor: text;
+}
+.rd-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px 2px 8px;
+  border-radius: 999px;
+  background: var(--hover);
+  font-size: 12.5px;
+  line-height: 1.4;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rd-chip button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.rd-chip button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.rd-chips input {
+  flex: 1;
+  min-width: 120px;
+  border: 0;
+  padding: 2px 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  outline: none;
+}
+.rd-chips:focus-within {
+  border-color: var(--primary);
+}
+
+/* a place to read, in the set-up form: its name, whether it is billed on top, and what it costs */
+.rd-place-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.rd-place-price {
+  color: var(--text);
+  font-weight: 500;
+}
+.rd-problems {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+/* the radar before it is set up: the reason, what it does, one button */
+.rd-gate {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  max-width: 820px;
+}
+.rd-gate h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.rd-gate > p {
+  margin: 0;
+}
+.rd-gate-eyebrow {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.rd-explainers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rd-explainers li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  font-size: 13px;
+}
+.rd-explainers .px-icon {
+  grid-row: span 2;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.rd-explainers strong {
+  font-weight: 500;
+}
+.rd-explainers span {
+  color: var(--muted);
+}
