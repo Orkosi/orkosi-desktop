@@ -17,6 +17,7 @@ import { StartMission } from './_mission-start.jsx';
 import { MISSION_WORDS, NO_HOSTING, doneWord, publishingWords, statusOf } from './_mission.js';
 import { Lines } from './_parts.jsx';
 import { creditsFigure, creditsWords, dayWords, money, stateOf, whenWords } from './_words.js';
+import { allowanceOf, atWork, paceOf, spendingRows } from './r2-home-mission.js';
 
 export default function MissionPage() {
   const app = useApp();
@@ -129,6 +130,7 @@ function Standing({ base, view, canEdit, onSaved }) {
           <span>{s.headline}</span>
         </div>
         {s.why && <p className="muted">{s.why}</p>}
+        <AtWork view={view} />
         {publishingWords(m) && <p className="muted">{publishingWords(m)}</p>}
       </Panel>
       <Columns wide>
@@ -238,13 +240,35 @@ function Standing({ base, view, canEdit, onSaved }) {
   );
 }
 
+/** The two lines that name what a working mission is at: the question it asks, the task it builds right now. */
+function AtWork({ view }) {
+  const { go } = useOrkosi();
+  const at = atWork(view);
+  const line = (testId, lead, row) =>
+    row && (
+      <p className="r2-small" data-testid={testId}>
+        <span className="muted">{lead}</span>{' '}
+        <button type="button" className="hm-link" onClick={() => go('tasks', { task: Number(row.task_id) })}>
+          {row.title}
+        </button>
+        {row.more > 0 && <span className="muted">, and {fmt.num(row.more)} more</span>}
+      </p>
+    );
+  return (
+    <>
+      {line('r2-mission-asks', 'It asks you:', at.asks)}
+      {line('r2-mission-now', 'Right now:', at.now)}
+    </>
+  );
+}
+
+/** The pace of the spend in words: "About $12.00 an hour over 3 h" · "About $40.00 a day over 5 days". */
+const paceWords = (pace) => (pace ? `About ${money(pace.cents)} ${pace.per === 'hour' ? 'an hour' : 'a day'} over ${pace.over}` : '');
+
 function Budget({ mission: m, canEdit, onAdd, onDay }) {
-  const planning = Math.min(m.spent_credits || 0, m.planner_credits || 0);
-  const work = (m.spent_credits || 0) - planning;
-  const periods = [
-    ['In one day', m.spending?.day],
-    ['In one month', m.spending?.month],
-  ].filter(([, p]) => p?.limit_credits > 0);
+  const spend = allowanceOf(m);
+  const pace = paceOf(m);
+  const periods = spendingRows(m);
   return (
     <Panel
       title="The allowance"
@@ -257,27 +281,53 @@ function Budget({ mission: m, canEdit, onAdd, onDay }) {
         )
       }
     >
-      <p>
-        <span className="hm-big">{money(m.spent_credits)}</span> <span className="muted">used of {money(m.allowance_credits)}</span>
+      <p data-testid="r2-mission-spend">
+        <span className="hm-big">{money(spend.spent)}</span> <span className="muted">used of {money(spend.allowance)}</span>
       </p>
-      <Meter value={m.spent_credits || 0} of={m.allowance_credits || 0} />
+      <Meter value={spend.spent} of={spend.allowance} />
+      <div className="row between r2-small">
+        <span className="muted" data-testid="r2-mission-percent">
+          {spend.percent}% of the allowance used
+        </span>
+        <span className="muted">
+          {fmt.num(spend.spent)} of {creditsFigure(spend.allowance)}
+        </span>
+      </div>
+      {pace && (
+        <p className="muted r2-small" data-testid="r2-mission-pace">
+          {paceWords(pace)}
+        </p>
+      )}
       <Facts
         items={[
-          [m.active ? 'Left' : 'Not spent', money(m.left_credits)],
-          ['Building and running', work > 0 ? money(work) : null],
-          ['Planning the work', planning > 0 ? money(planning) : null],
-          ['Held for tasks in progress', m.held_credits > 0 ? money(m.held_credits) : null],
+          [m.active ? 'Left' : 'Not spent', money(spend.left)],
+          ['Building and running', spend.work > 0 ? money(spend.work) : null],
+          ['Planning the work', spend.planning > 0 ? money(spend.planning) : null],
+          ['Held for tasks in progress', spend.held > 0 ? money(spend.held) : null],
         ]}
       />
-      {periods.map(([label, p]) => (
-        <div key={label} className="hm-period">
+      {periods.map((p) => (
+        <div key={p.key} className="hm-period" data-testid={`r2-mission-limit-${p.key}`} data-holds={p.holds || undefined}>
           <div className="row between">
-            <span>{label}</span>
+            <span>
+              {p.label}
+              {p.holds ? (
+                <>
+                  {' '}
+                  <Badge tone="warn">Holds the mission now</Badge>
+                </>
+              ) : p.full ? (
+                <>
+                  {' '}
+                  <Badge tone="warn">Used up</Badge>
+                </>
+              ) : null}
+            </span>
             <span className="muted hm-small">
-              {money(p.used_credits)} of {money(p.limit_credits)}
+              {money(p.used)} of {money(p.limit)} used {p.key === 'day' ? 'today' : 'this month'}
             </span>
           </div>
-          <Meter value={p.used_credits || 0} of={p.limit_credits} />
+          <Meter value={p.used} of={p.limit} />
           {p.resets_at && <span className="muted hm-small">Starts again on {whenWords(p.resets_at)}</span>}
         </div>
       ))}

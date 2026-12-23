@@ -278,3 +278,72 @@ test('the journey hero: the rank, the one count, the XP read and the one next st
   assert.equal(top.xp, null);
   assert.equal(rankLine({}), 'The top rank. The whole journey is behind you.');
 });
+
+const mission = () => import('../src/renderer/src/orkosi/screens/home/r2-home-mission.js');
+
+test('the mission: its pace, its limits with the one that holds it, and what it is at', async () => {
+  const { paceOf, spendingRows, allowanceOf, atWork, spanWords, heldBy } = await mission();
+  const now = Date.parse('2026-12-23T12:00:00Z');
+  const at = (h) => new Date(now - h * 3600000).toISOString();
+  // by the hour under two days, by the day after; nothing of less than an hour, of no spend, of an undated pause
+  assert.deepEqual(paceOf({ state: 'running', started_at: at(3), spent_credits: 3600 }, now), { cents: 1200, per: 'hour', over: '3 h' });
+  assert.deepEqual(paceOf({ state: 'running', started_at: at(120), spent_credits: 20000 }, now), {
+    cents: 4000,
+    per: 'day',
+    over: '5 days',
+  });
+  assert.equal(paceOf({ state: 'running', started_at: at(0.5), spent_credits: 900 }, now), null);
+  assert.equal(paceOf({ state: 'running', started_at: at(3), spent_credits: 0 }, now), null);
+  assert.equal(paceOf({ state: 'paused', started_at: at(3), spent_credits: 300 }, now), null);
+  assert.equal(paceOf({ state: 'paused', started_at: at(3), state_since: at(1), spent_credits: 400 }, now).cents, 200);
+  assert.equal(paceOf({ state: 'stopped', started_at: at(4), ended_at: at(2), spent_credits: 100 }, now).cents, 50);
+  assert.equal(spanWords(80 * 60000), '1 h 20 min');
+  assert.equal(spanWords(45 * 60000), '45 min');
+
+  const m = {
+    state: 'running',
+    waiting_on: { kind: 'limit', period: 'day', resumes_at: '2026-12-24T00:00:00Z' },
+    allowance_credits: 5000,
+    spent_credits: 1944,
+    planner_credits: 60,
+    held_credits: 320,
+    left_credits: 2736,
+    spending: { day: { limit_credits: 2500, used_credits: 2500, resets_at: '2026-12-24T00:00:00Z' }, month: { limit_credits: 0 } },
+  };
+  assert.equal(heldBy(m), 'day');
+  const rows = spendingRows(m);
+  assert.equal(rows.length, 1, 'a period without a limit is no row');
+  assert.deepEqual(rows[0], {
+    key: 'day',
+    label: 'In one day',
+    used: 2500,
+    limit: 2500,
+    percent: 100,
+    full: true,
+    holds: true,
+    resets_at: '2026-12-24T00:00:00Z',
+  });
+  assert.equal(spendingRows({ ...m, state: 'paused' })[0].holds, false);
+  assert.deepEqual(spendingRows({}), []);
+  assert.deepEqual(allowanceOf(m), { allowance: 5000, spent: 1944, percent: 39, work: 1884, planning: 60, held: 320, left: 2736 });
+  assert.equal(allowanceOf({ spent_credits: 50, planner_credits: 90 }).planning, 50, 'the planner never took more than was spent');
+  assert.equal(allowanceOf({}).percent, 0);
+
+  const view = {
+    mission: m,
+    waiting_for_you: [
+      { task_id: 507, title: 'Which price is right?' },
+      { task_id: 508, title: 'Which photo?' },
+    ],
+    running: [
+      { task_id: 1, title: 'Held one', held_on_our_side: true },
+      { task_id: 505, title: 'A page for private events' },
+    ],
+  };
+  assert.deepEqual(atWork(view), {
+    asks: { title: 'Which price is right?', task_id: 507, more: 1 },
+    now: { title: 'A page for private events', task_id: 505, more: 0 },
+  });
+  assert.deepEqual(atWork({ ...view, mission: { ...m, state: 'stopped' } }), { asks: null, now: null });
+  assert.deepEqual(atWork({ mission: m }), { asks: null, now: null });
+});

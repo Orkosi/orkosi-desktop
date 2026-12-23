@@ -136,6 +136,35 @@ test('Home dashboards: the ring of tasks, the door tiles, the month chart, the j
     await look('journey-hero');
     await next.getByRole('button', { name: /Connect a channel/ }).click();
     await shell.locator('[data-screen="social"]').waitFor();
+
+    // ── Mission: its pace, the limit that holds it, what it asks and what it builds right now ───────────────────
+    run.standIn.api.state.homeMission = {
+      id: 4,
+      aim: 'Fill the tables on weekday mornings.',
+      state: 'running',
+      state_reason: 'The limit for one day is used: $25.00 of $25.00.',
+      state_by: 'platform',
+      state_since: new Date(Date.now() - 3600000).toISOString(),
+      started_at: new Date(Date.now() - 3 * 3600000).toISOString(),
+      ended_at: null,
+      waiting_on: { kind: 'limit', period: 'day', resumes_at: new Date(Date.now() + 36000e3).toISOString() },
+      allowance_credits: 5000,
+      spent_credits: 3600,
+    };
+    const mission = await run.open('g-home', 'mission');
+    await mission.getByTestId('r2-mission-pace').getByText('About $12.00 an hour over 3 h').waitFor();
+    await mission.getByTestId('r2-mission-percent').getByText('72% of the allowance used').waitFor();
+    await mission.getByTestId('r2-mission-asks').getByText('Which price is right?').waitFor();
+    await mission.getByTestId('r2-mission-now').getByText('A page for private events by the water').waitFor();
+    const day = mission.getByTestId('r2-mission-limit-day');
+    await day.getByText('Holds the mission now').waitFor();
+    await day.getByText('$6.10 of $25.00 used today').waitFor();
+    await look('mission-standing');
+    await mission.getByTestId('r2-mission-now').getByRole('button').click();
+    await shell
+      .locator('[data-screen="tasks"]')
+      .getByRole('heading', { level: 1, name: /private events/ })
+      .waitFor();
     run.clean();
   } catch (err) {
     await run.shot('failed');
