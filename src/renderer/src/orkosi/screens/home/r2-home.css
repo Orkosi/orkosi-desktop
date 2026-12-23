@@ -331,3 +331,15 @@
 .r2-ranks li:not(.is-reached) .px-icon {
   color: var(--muted);
 }
+
+/* ── The steps to the first money: a mark, the words, the door ──────────────────────────────────────────────── */
+.r2-money-steps li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0;
+}
+.r2-money-steps li > span {
+  flex: 1;
+  min-width: 0;
+}

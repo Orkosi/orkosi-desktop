@@ -34,6 +34,9 @@ test('Home dashboards: the ring of tasks, the door tiles, the month chart, the j
   try {
     // ── Widgets: the ring, its legend, the tiles, the chart ───────────────────────────────────────────────────────
     run.standIn.api.state.anEarning = true; // a product with income: the sales have bars beside the visitors
+    // an account opened from Orkosi, near the rail's lifetime limit
+    Object.assign(run.standIn.api.state.integStripe, { mode: 'express', connected: true, can_pay: true, state: 'enabled' });
+    Object.assign(run.standIn.api.state.integStripe.rail, { revenue_cents: 91250, held_cents: 500, limited: true });
     const widgets = await run.open('g-home', 'home-widgets');
     const ring = widgets.locator('[data-widget="tasks"]');
     await ring.locator('.r2-ring').waitFor();
@@ -76,9 +79,23 @@ test('Home dashboards: the ring of tasks, the door tiles, the month chart, the j
     await growth.getByTestId('r2-growth').getByText('Sign-ups · last 30 days').waitFor();
     await growth.getByTestId('r2-growth').getByText('38').waitFor();
     // (38 is a figure only GET …/insights/users carries: the sign-ups are the product's own users)
+    // Revenue: the recurring figure first, the steps with their bar, the rail against its limit
+    const money = widgets.locator('[data-widget="money"]');
+    await money.getByTestId('r2-revenue').getByText('€288.00').waitFor();
+    await money.getByText('Monthly recurring revenue').waitFor();
+    const steps = money.getByTestId('r2-money-steps');
+    await steps.waitFor();
+    assert.equal(await steps.getAttribute('data-done'), await steps.getAttribute('data-total'), 'every step to the first money is done');
+    await steps.getByText('Everything is in place: your product is earning').waitFor();
+    const rail = money.getByTestId('r2-rail');
+    await rail.getByText('$912.50 of $1,000.00').waitFor();
+    await rail.getByText('$5.00 held by open checkouts.').waitFor();
+    await rail.getByText('$82.50 left before the limit. Connect your own Stripe keys and there is none.').waitFor();
     await look('widgets-dashboard');
     await growth.scrollIntoViewIfNeeded();
     await run.shot('widgets-traffic');
+    await money.scrollIntoViewIfNeeded();
+    await run.shot('widgets-revenue');
     await ring.scrollIntoViewIfNeeded();
     await run.shot('widgets-ring');
     await widgets.locator('[data-widget="health"]').scrollIntoViewIfNeeded();

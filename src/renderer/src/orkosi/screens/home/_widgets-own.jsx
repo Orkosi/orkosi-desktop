@@ -1,15 +1,14 @@
 /**
- * _widgets-own.jsx — the widgets of Home › Widgets that read a route of their own: the launch checklist, the site and
- * what the product earns.
+ * _widgets-own.jsx — the widgets of Home › Widgets that read a route of their own: the launch checklist and the site
+ * (what the product earns: r2-home-revenue.jsx).
  *
  *   GET  /api/customer-apps/:appId/launch-checklist     { data: { items: [{ key, label, hint, kind, status, credits, section }], done, total } }
  *   POST …/launch-checklist/task { key }, POST …/launch-checklist/skip { key, skipped }
- *   GET  /api/customer-apps/:appId/insights/revenue     { data: { stripe, income, steps: [{ key, label, done, hint, section, cta }] } }
  *   GET  /api/customer-apps/:appId/overview, GET …/site-shot?url&viewport     its address, and a picture of it
  */
 import { api, itemOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Chart, Facts, Icon, Load, Meter, Out, Panel, Picture, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { Badge, Chart, Facts, Icon, Load, Meter, Out, Panel, Picture, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { Lines } from './_parts.jsx';
 import { creditsFigure, pageOf, quoteWords } from './_words.js';
 
@@ -133,66 +132,6 @@ export function Site({ base }) {
             </>
           ) : (
             <p className="muted">The site is not online yet. Its address comes here once it is.</p>
-          );
-        }}
-      </Load>
-    </Panel>
-  );
-}
-
-/** What the product earns, from its own payment account, and what is left before its first money. */
-export function Money({ base }) {
-  const { go } = useOrkosi();
-  // (the first read of a large account takes longer than the server waits: it says "reading", and is asked again)
-  const read = useLoad(() => api.get(`${base}/insights/revenue`), [base], { every: 30000 });
-  return (
-    <Panel title="Revenue & first money">
-      <Load state={read}>
-        {(body) => {
-          const r = itemOf(body) || {};
-          const income = r.income || {};
-          const amount = (cents) => (cents === null || cents === undefined ? null : fmt.money(cents, income.currency));
-          return (
-            <>
-              {income.status === 'ok' ? (
-                <Facts
-                  items={[
-                    ['Sales this month', amount(income.month_cents)],
-                    ['Recurring each month', amount(income.mrr_cents)],
-                    ['Paying customers', income.paying_customers === null ? null : fmt.num(income.paying_customers)],
-                  ]}
-                />
-              ) : (
-                <p className="muted">
-                  {income.status === 'reading' ? 'Your payment account is being read. The figures come in a moment.' : r.stripe?.sentence}
-                </p>
-              )}
-              {income.monthly_12m?.length > 0 && (
-                <Chart
-                  label="Sales by month"
-                  height={140}
-                  kind="bars"
-                  format={(v) => fmt.money(v, income.currency)}
-                  series={[{ label: 'Sales', points: income.monthly_12m.map((m) => ({ x: `${m.month}-01`, y: m.cents })) }]}
-                />
-              )}
-              <ul className="hm-points">
-                {(r.steps || []).map((step) => (
-                  <li key={step.key}>
-                    <Icon name={step.done ? 'circle-check' : 'circle'} size={13} />
-                    <span>
-                      {step.label}
-                      {!step.done && step.hint && <span className="muted hm-small"> {step.hint}</span>}
-                    </span>
-                    {!step.done && step.cta && pageOf(step.section) && (
-                      <button type="button" className="hm-link" onClick={() => go(pageOf(step.section))}>
-                        {step.cta}
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </>
           );
         }}
       </Load>

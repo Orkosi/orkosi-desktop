@@ -6,8 +6,9 @@ import { useOrkosi } from '../../context.js';
 import { Badge, Chart, Empty, Icon, Out, Panel, Stats, fmt, toneOf } from '../../kit.jsx';
 import { NextSteps, NextTasks } from './_next.jsx';
 import { Lines } from './_parts.jsx';
-import { Checklist, Money, Site } from './_widgets-own.jsx';
+import { Checklist, Site } from './_widgets-own.jsx';
 import { TrafficGrowth } from './r2-home-growth.jsx';
+import { Revenue } from './r2-home-revenue.jsx';
 import { HealthTiles, KeyNumbers, TasksRing, VisitorsSales } from './r2-home-widgets.jsx';
 
 const Doing = ({ data }) => {
@@ -91,7 +92,7 @@ export const WIDGETS = [
   ['launch-checklist', 'Launch checklist', 'What is left before you launch', Checklist, true],
   ['site-preview', 'Your site', 'Its address and its preview', Site, true],
   ['next-steps', 'What to do next', 'The steps that block, complete or grow it', NextSteps, true],
-  ['money', 'Revenue & first money', 'What it earns and what is left to its first sale', Money, true],
+  ['money', 'Revenue & first money', 'What it earns and what is left to its first sale', Revenue, true],
   ['overview-stats', 'Key numbers', 'Credits, tasks, spend and app health at a glance', KeyNumbers, true],
   ['visitors-sales', 'Visitors & sales', 'One chart of traffic and sales this month', VisitorsSales, true],
   ['task-figures', 'Tasks running and done', 'The tasks by their state and by day', Doing, true],

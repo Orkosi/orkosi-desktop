@@ -378,3 +378,60 @@ test('traffic and growth: counted or not, and the sign-ups a product reports', a
   assert.deepEqual(growthFacts({}, { total: 0, totals: null }), { reporting: false, signups30d: 0, activeUsers: 0 });
   assert.equal(growthFacts({}, { total: 3, totals: { users: { d30: 1 } } }).reporting, true);
 });
+
+const revenue = () => import('../src/renderer/src/orkosi/screens/home/r2-home-revenue.js');
+
+test('revenue: the recurring figure only when a client can pay, the steps count, the rail against its limit', async () => {
+  const { revenueFigure, stepsProgress, railMeter } = await revenue();
+  const paying = {
+    stripe: { connected: true, can_pay: true, state: 'enabled' },
+    income: { currency: 'eur', mrr_cents: 28800 },
+    mrr_cents: 28800,
+  };
+  assert.equal(revenueFigure(paying).mrr, 28800);
+  assert.equal(revenueFigure(paying).caption, 'Monthly recurring revenue');
+  assert.equal(
+    revenueFigure({ ...paying, mrr_cents: null, income: { currency: 'eur', mrr_cents: null } }).mrr,
+    null,
+    'not reported is null, never 0',
+  );
+  assert.equal(
+    revenueFigure({ ...paying, mrr_cents: null, income: { currency: 'eur' } }).caption,
+    'Payments connected · recurring revenue not reported yet',
+  );
+  const opened = revenueFigure({ stripe: { connected: true, can_pay: false, state: 'onboarding' }, mrr_cents: 500 });
+  assert.equal(opened.mrr, null, 'an account that cannot take a payment reports no revenue');
+  assert.equal(opened.caption, 'Stripe account opened, form not finished');
+  assert.equal(opened.cta, 'Finish in Stripe');
+  assert.equal(revenueFigure(null).caption, 'No payments connected yet');
+  assert.equal(revenueFigure(null).currency, 'USD');
+
+  assert.deepEqual(stepsProgress([{ done: true }, { done: null }, { done: false }]), { done: 1, total: 3, pct: 33, complete: false });
+  assert.deepEqual(stepsProgress([{ done: true }, { done: true }]), { done: 2, total: 2, pct: 100, complete: true });
+  assert.deepEqual(stepsProgress(undefined), { done: 0, total: 0, pct: 0, complete: false });
+
+  const rail = {
+    rail: 'stripe_connect',
+    allowed: true,
+    cap_cents: 100000,
+    revenue_cents: 91250,
+    held_cents: 500,
+    limited: true,
+    capped: false,
+  };
+  assert.equal(railMeter({ mode: 'keys', rail }), null, 'own keys carry no limit');
+  assert.equal(railMeter({ mode: 'express', rail: null }), null);
+  assert.deepEqual(railMeter({ mode: 'express', rail }), {
+    allowed: true,
+    unlimited: false,
+    capped: false,
+    used: 91250,
+    cap: 100000,
+    held: 500,
+    left: 8250,
+    pct: 91,
+  });
+  assert.equal(railMeter({ mode: 'connect', rail: { ...rail, exempt: true } }).unlimited, true);
+  assert.equal(railMeter({ mode: 'express', rail: { ...rail, cap_cents: 0 } }).left, null);
+  assert.equal(railMeter({ mode: 'express', rail: { ...rail, allowed: false } }).allowed, false);
+});
