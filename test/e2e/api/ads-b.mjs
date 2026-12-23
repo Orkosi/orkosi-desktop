@@ -120,6 +120,7 @@ export const routes = {
     const campaign = body.campaign_id ? state.saCampaigns.find((c) => String(c.id) === String(body.campaign_id)) : null;
     return { data: { summary: sentenceOf(body, campaign?.name), currency: 'EUR', campaign_name: campaign?.name || null } };
   },
+  'GET /marketing/ads/rules/:id': ({ params, state }) => ({ data: find(state.saRules, params.id, 'Rule') }),
   'PATCH /marketing/ads/rules/:id': ({ params, body, state }) => {
     const one = find(state.saRules, params.id, 'Rule');
     const meaning = Object.keys(body).some((k) => k !== 'name' && String(body[k] ?? '') !== String(one[k] ?? ''));

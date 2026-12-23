@@ -7,6 +7,7 @@
  * `pdSocial`), which comes first by name.
  */
 import { refuse } from './index.mjs';
+import { sentenceOf } from './ads-b.mjs';
 
 const HOUR = 3600000;
 const ago = (hours) => new Date(Date.now() - hours * HOUR).toISOString();
@@ -358,7 +359,29 @@ export const seed = () => ({
       name: 'Stop what costs too much',
       enabled: false,
       summary: 'When a result costs more than 20.00 over the last 7 days, the campaign is paused.',
+      scope_type: 'all',
+      campaign_id: null,
+      network: null,
+      metric: 'cpa',
+      comparator: 'gt',
+      threshold: 2000,
+      time_window: 'last_7d',
+      min_spend_cents: null,
+      min_impressions: null,
       action: 'pause',
+      change_pct: null,
+      max_daily_budget_cents: null,
+      min_daily_budget_cents: null,
+      cooldown_hours: 24,
+      results_only: false,
+      tactic: null,
+      currency: 'EUR',
+      campaign_name: null,
+      campaign_network: null,
+      confirmed_at: '2026-12-01T09:00:00.000Z',
+      last_fired_at: null,
+      last_check: null,
+      runs_total: 0,
     },
   ],
   saIcps: [
@@ -1628,67 +1651,141 @@ const ads = {
     };
   },
   'GET /marketing/ads/rules': ({ state }) => list(state.saRules),
+  // (the shape of routes/marketing/ads/rules.js present(): the rule, its sentence, its currency and campaign, its checks)
   'POST /marketing/ads/rules': ({ body, state }) => {
+    const campaign = body.campaign_id ? state.saCampaigns.find((c) => String(c.id) === String(body.campaign_id)) : null;
     const made = {
       id: next(state),
       enabled: false,
-      summary: `When the number is reached, the rule does what "${body.name}" says.`,
       ...body,
+      summary: sentenceOf(body, campaign?.name),
+      currency: 'EUR',
+      campaign_name: campaign?.name || null,
+      campaign_network: campaign ? 'meta' : null,
+      confirmed_at: null,
+      last_fired_at: null,
+      last_check: null,
+      runs_total: 0,
     };
     state.saRules.push(made);
     return [201, { data: made }];
   },
   'DELETE /marketing/ads/rules/:id': ({ params, state }) => (drop(state.saRules, params.id), { data: { deleted: true } }),
+  // (the shape of GET /rules/options: every metric, what each network allows, the limits the server holds a rule to)
   'GET /marketing/ads/rules/options': () => ({
     data: {
       metrics: [
+        { id: 'spend', label: 'spend', unit: 'money' },
         { id: 'cpa', label: 'cost per result', unit: 'money' },
+        { id: 'cpc', label: 'cost per click', unit: 'money' },
         { id: 'ctr', label: 'click rate', unit: 'percent' },
+        { id: 'conversions', label: 'results', unit: 'count' },
+        { id: 'roas', label: 'return on ad spend', unit: 'ratio' },
       ],
       comparators: [
-        { id: 'gt', label: 'more than' },
-        { id: 'lt', label: 'less than' },
+        { id: 'gt', symbol: '>', label: 'more than' },
+        { id: 'lt', symbol: '<', label: 'less than' },
+        { id: 'gte', symbol: '>=', label: 'at least' },
+        { id: 'lte', symbol: '<=', label: 'at most' },
       ],
-      windows: [{ id: 'last_7d', label: 'over the last 7 days' }],
-      actions: ['pause', 'raise_budget', 'lower_budget', 'notify'],
+      windows: [
+        { id: 'today', days: 1, label: 'today' },
+        { id: 'last_3d', days: 3, label: 'over the last 3 days' },
+        { id: 'last_7d', days: 7, label: 'over the last 7 days' },
+        { id: 'last_14d', days: 14, label: 'over the last 14 days' },
+        { id: 'last_30d', days: 30, label: 'over the last 30 days' },
+      ],
+      actions: ['pause', 'raise_budget', 'lower_budget', 'notify', 'resume'],
+      networks: [
+        { id: 'meta', label: 'Meta', actions: ['pause', 'raise_budget', 'lower_budget', 'notify', 'resume'] },
+        { id: 'google', label: 'Google Ads', actions: ['notify'] },
+      ],
+      limits: {
+        max_raise_pct: 50,
+        max_change_pct: 90,
+        min_daily_budget_cents: 100,
+        default_cooldown_hours: 24,
+        stale_after_minutes: 60,
+        check_every_minutes: 15,
+        restart_spacing_hours: 72,
+        min_rest_hours: 24,
+        max_rules: 100,
+      },
     },
   }),
-  'GET /marketing/ads/rules/tactics': () => ({
-    data: {
-      tactics: [
-        {
-          key: 'stop_loss',
-          title: 'Stop a loss early',
-          what: 'Pauses a campaign that spent twice the usual with no result.',
-          available: true,
-          rules: 0,
-          rule: {
-            name: 'Stop a loss early',
-            scope_type: 'all',
-            metric: 'cpa',
-            comparator: 'gt',
-            threshold: 2068,
-            time_window: 'last_7d',
-            action: 'pause',
+  // (the shape of services/marketing/ads-rule-tactics-data.js: the baseline the numbers come from, each tactic with its group and basis)
+  'GET /marketing/ads/rules/tactics': ({ state }) => {
+    const made = (key) => state.saRules.filter((r) => r.tactic === key);
+    const use = (key) => ({ rules: made(key).length, switched_on: made(key).filter((r) => r.enabled).length });
+    return {
+      data: {
+        baseline: { days: 30, currency: 'EUR', usual: { cost_per_result_cents: 1034, click_rate_pct: 2.1, return: 3.5 }, results: 14, since: day(29), until: day(0), complete: true }, // prettier-ignore
+        tactics: [
+          {
+            key: 'stop_loss',
+            title: 'Stop a loss early',
+            what: 'Pauses a campaign that spent twice the usual with no result.',
+            group: 'protect',
+            available: true,
+            unavailable: null,
+            basis: 'A result usually costs you €10.34 over the last 30 days; the line is set at twice that.',
+            ...use('stop_loss'),
+            rule: { name: 'Stop a loss early', scope_type: 'all', campaign_id: null, network: null, metric: 'cpa', comparator: 'gt', threshold: 2068, time_window: 'last_7d', min_spend_cents: 2068, action: 'pause', cooldown_hours: 24, results_only: true, tactic: 'stop_loss' }, // prettier-ignore
           },
-        },
-      ],
-    },
-  }),
+          {
+            key: 'scale_winner',
+            title: 'Give a winner more budget',
+            what: 'Raises the daily budget of a campaign whose return beats what is usual for you.',
+            group: 'grow',
+            available: true,
+            unavailable: null,
+            basis: 'Your ads usually bring back 3.5x what they cost; this acts above 4.2x, with a ceiling of €30.00 a day.',
+            ...use('scale_winner'),
+            rule: { name: 'Give a winner more budget', scope_type: 'all', campaign_id: null, network: null, metric: 'roas', comparator: 'gte', threshold: 4.2, time_window: 'last_7d', min_spend_cents: 5000, action: 'raise_budget', change_pct: 20, max_daily_budget_cents: 3000, cooldown_hours: 24, results_only: true, tactic: 'scale_winner' }, // prettier-ignore
+          },
+          {
+            key: 'click_drought',
+            title: 'Tell me when nobody clicks',
+            what: 'Tells you when the click rate of a campaign falls well under what is usual for you.',
+            group: 'protect',
+            available: false,
+            unavailable: {
+              code: 'too_few_impressions',
+              message: 'Needs 1,000 impressions in the last 30 days to know your usual click rate; there were 640.',
+            },
+            basis: null,
+            ...use('click_drought'),
+            rule: null,
+          },
+        ],
+      },
+    };
+  },
   'POST /marketing/ads/rules/:id/enable': ({ params, body, state }) => {
     const one = find(state.saRules, params.id, 'Rule');
-    if (body.confirm_summary !== one.summary) throw refuse(409, 'RULE_CHANGED', 'The rule changed since you read it.');
-    return { data: Object.assign(one, { enabled: true }) };
+    if (body.confirm_summary !== one.summary) throw refuse(409, 'SUMMARY_MISMATCH', 'The rule changed since you read it.');
+    return { data: Object.assign(one, { enabled: true, confirmed_at: ago(0) }) };
   },
   'POST /marketing/ads/rules/:id/disable': ({ params, state }) => ({
     data: Object.assign(find(state.saRules, params.id, 'Rule'), { enabled: false }),
   }),
-  'POST /marketing/ads/rules/:id/dry-run': () => ({
-    data: {
-      would_act: 0,
-      results: [{ campaign_id: '201', campaign_name: 'Spring brunch', would: 'nothing', why: 'A result costs 10.34, under 20.00.' }],
-    },
-  }),
+  // (the shape of POST /rules/:id/dry-run: what the rule would do now, campaign by campaign, nothing changed)
+  'POST /marketing/ads/rules/:id/dry-run': ({ params, state }) => {
+    const one = find(state.saRules, params.id, 'Rule');
+    return {
+      data: {
+        rule_id: one.id,
+        summary: one.summary,
+        checked_at: ago(0),
+        dry_run: true,
+        would_act: 0,
+        results: [
+          { campaign_id: '201', campaign_name: 'Spring brunch', would: 'nothing', why: null, reason: 'condition_not_met', metric: one.metric, metric_value: 1034, currency: 'EUR', no_results_yet: false, totals: { spend_cents: 6240, conversions: 6 } }, // prettier-ignore
+          { campaign_id: '202', campaign_name: 'Christmas tables', would: 'nothing', why: null, reason: 'not_active', metric: one.metric, metric_value: null, currency: 'EUR', no_results_yet: true, totals: { spend_cents: 0, conversions: 0 } }, // prettier-ignore
+        ],
+      },
+    };
+  },
   'GET /marketing/ads/rules/:id/runs': () => list([]),
   'GET /marketing/ads/comments/summary': ({ query }) => {
     const rows = here(query)

@@ -132,9 +132,10 @@ test('Paid Ads, the measuring side: budget, results, rules, comments', timeout, 
     asked('POST /marketing/ads/rules/601/enable');
     await place.getByText('Has not triggered yet.').first().waitFor();
     await press('Check now Stop what costs too much');
-    await modal.getByText(/Would do nothing/).waitFor();
+    await modal.getByText(/Would do nothing/).first().waitFor();
+    await modal.getByText(/no result yet/).waitFor(); // (a draft is never said to cost nothing)
     await run.shot('rule-check');
-    await shell.keyboard.press('Escape');
+    await agree('Close');
     await look('rules');
 
     // the results: the month in a sentence, the four figures with their change, the goals and their pace, the best ad
