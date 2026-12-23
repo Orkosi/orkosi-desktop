@@ -1,0 +1,106 @@
+/**
+ * orkosi-r2-home.e2e.mjs — the dashboards of Home in the real app against the stand-in: on Widgets the ring of the
+ * five task states with its legend (each row a door to that state of the Tasks page), the key numbers and the app's
+ * health as door tiles with the server's health word, the one chart of visitors and sales this month; on the Overview
+ * the figure tiles as doors and the journey strip with its one next stop.
+ *
+ *   node --test test/e2e/orkosi-r2-home.e2e.mjs      SHOTS=<dir> keeps the pictures; SCHEME=dark takes them dark
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { signedIn } from './orkosi-helper.mjs';
+
+test('Home dashboards: the ring of tasks, the door tiles, the month chart, the journey strip', { timeout: 240000 }, async () => {
+  const run = await signedIn({ name: 'r2-home' });
+  const { shell } = run;
+  shell.setDefaultTimeout(15000);
+  const place = shell.locator('.ok-place');
+  const settled = () =>
+    shell.waitForFunction(() => !document.querySelector('.ok-place .ok-state, .ok-place [data-state="loading"]'), null, {
+      timeout: 15000,
+    });
+  const look = async (name) => {
+    await settled();
+    const text = await place.innerText();
+    assert.ok(
+      !/undefined|\[object|NaN|Invalid Date|\d{4}-\d\d-\d\dT/.test(text),
+      `${name}: ${text.match(/.{0,60}(undefined|\[object|NaN|Invalid Date|\d{4}-\d\d-\d\dT).{0,40}/s)?.[0]}`,
+    );
+    assert.equal(await place.locator('.ok-failed').count(), 0, `${name}: something was refused`);
+    const wide = await place.evaluate((el) => el.scrollWidth - el.clientWidth);
+    assert.ok(wide <= 1, `${name}: wider than the window by ${wide}`);
+    await run.shot(name);
+  };
+  try {
+    // ── Widgets: the ring, its legend, the tiles, the chart ───────────────────────────────────────────────────────
+    run.standIn.api.state.anEarning = true; // a product with income: the sales have bars beside the visitors
+    const widgets = await run.open('g-home', 'home-widgets');
+    const ring = widgets.locator('[data-widget="tasks"]');
+    await ring.locator('.r2-ring').waitFor();
+    const total = Number(await ring.locator('.r2-ring-row').getAttribute('data-total'));
+    const counts = await ring.locator('.r2-legend li').evaluateAll((rows) => rows.map((r) => Number(r.dataset.count)));
+    assert.equal(counts.length, 5, 'five states');
+    assert.equal(
+      counts.reduce((s, n) => s + n, 0),
+      total,
+      'the states sum to the total',
+    );
+    await ring.getByText('Needs you').waitFor();
+    await ring.getByText(`${total} tasks`).waitFor();
+    // the health word is the server's status in words, never the raw word
+    await widgets.getByTestId('r2-health-status').getByText('Live', { exact: true }).waitFor();
+    await widgets.locator('[data-widget="overview-stats"]').getByText('Monthly spend').waitFor();
+    await widgets
+      .locator('[data-widget="overview-stats"]')
+      .getByText(/running · .* done · .* need/)
+      .waitFor();
+    await widgets.locator('[data-widget="health"]').getByText('Last 30 days').waitFor();
+    await widgets
+      .locator('[data-widget="health"]')
+      .getByText(/Production · version/)
+      .waitFor();
+    // the chart: visitors and sales of this month, the two facts in its line, both axes
+    const chart = widgets.locator('[data-widget="visitors-sales"]');
+    await chart.getByText(/visitors in 7 days · .* in sales this month/).waitFor();
+    await chart.locator('.r2-dual polyline').waitFor();
+    assert.ok((await chart.locator('.r2-dual rect.ok-chart-bar').count()) > 0, 'the sales are bars');
+    assert.ok(
+      run.asked().some((r) => /^GET \/customer-apps\/[^/]+\/insights\/revenue$/.test(r)),
+      'the income was asked',
+    );
+    await look('widgets-dashboard');
+    await ring.scrollIntoViewIfNeeded();
+    await run.shot('widgets-ring');
+    await widgets.locator('[data-widget="health"]').scrollIntoViewIfNeeded();
+    await run.shot('widgets-health');
+    // a legend row is a door to that state of the Tasks page
+    await ring.locator('[data-bucket="attention"] button').click();
+    const tasks = shell.locator('[data-screen="tasks"]');
+    await tasks.getByRole('tab', { name: /Needs you/, selected: true }).waitFor();
+    await tasks.getByText('Correct the price of the flat white').waitFor();
+
+    // ── Overview: the figures are doors; the journey strip with its one next stop ─────────────────────────────────
+    const home = await run.open('g-home', 'dashboard');
+    await home.getByTestId('r2-health').getByText('90%').waitFor();
+    const strip = home.getByTestId('r2-setup-strip');
+    await strip.waitFor();
+    assert.equal(await strip.getAttribute('data-percent'), '43', 'the one count of the setup');
+    await home.getByText('3 of 7 setup steps done').waitFor();
+    await strip.locator('[aria-current="step"]').getByText('Connect your socials').waitFor();
+    assert.equal(await strip.locator('.r2-stop.is-done').count(), 3, 'the done steps carry their mark');
+    await look('overview-strip');
+    // the next stop's door: the page of its section
+    await home.getByRole('button', { name: 'Next: Connect your socials' }).click();
+    await shell.locator('[data-screen="social"]').waitFor();
+    // a figure tile opens the Tasks page on its state
+    const back = await run.open('g-home', 'dashboard');
+    await back.getByRole('button', { name: /^Done/ }).click();
+    await shell.locator('[data-screen="tasks"]').getByRole('tab', { name: /^Done/, selected: true }).waitFor();
+    run.clean();
+  } catch (err) {
+    await run.shot('failed');
+    throw err;
+  } finally {
+    await run.done();
+  }
+});
