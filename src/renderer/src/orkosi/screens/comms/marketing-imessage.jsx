@@ -18,16 +18,20 @@ import {
   Modal,
   Page,
   Panel,
+  Meter,
   Rows,
   Stats,
+  Table,
   Tabs,
   fmt,
   useAct,
   useConfirm,
   useLoad,
 } from '../../kit.jsx';
-import { FormModal, More, pressKey, usePages } from './_parts.jsx';
+import { FormModal, More, Two, pressKey, usePages } from './_parts.jsx';
 import { Audience, IMESSAGE, Links } from './_im-people.jsx';
+import { audienceTiles, countWords, prettyAddress, usedOf } from './r2-msg-im.js';
+import './r2-msg.css';
 
 const LINE = {
   ordered: ['Ordered', 'info'],
@@ -38,7 +42,25 @@ const LINE = {
   cancelled: ['Cancelled', 'muted'],
   failed: ['Did not work', 'bad'],
 };
-const State = ({ s }) => <Badge tone={LINE[s]?.[1] || 'muted'}>{LINE[s]?.[0] || fmt.words(s)}</Badge>;
+const State = ({ s }) => (
+  <Badge tone={LINE[s]?.[1] || 'muted'} status={s}>
+    {LINE[s]?.[0] || fmt.words(s)}
+  </Badge>
+);
+
+/** A figure of today against its daily limit, as a meter with its words. */
+function Used({ label, used, limit }) {
+  const u = usedOf(used, limit);
+  return (
+    <div className="r2-meter" data-r2="used">
+      <div className="r2-meter-head">
+        <span>{label}</span>
+        <strong>{u.words}</strong>
+      </div>
+      {u.limit !== null && <Meter value={u.used} of={u.limit || 1} tone={u.none ? 'bad' : undefined} />}
+    </div>
+  );
+}
 
 function Line({ id, onClose, onDone }) {
   const line = useLoad(() => api.get(`${IMESSAGE}/lines/${id}`), [id]);
@@ -64,24 +86,23 @@ function Line({ id, onClose, onDone }) {
               <Facts
                 items={[
                   ['Name', l.name],
-                  ['Number', l.number || 'Not given yet'],
+                  ['Number', l.number ? prettyAddress(l.number) : 'Not given yet'],
+                  ['Account ID', l.account_id],
                   ['State', <State key="s" s={l.status} />],
                   ['Why', l.status_reason],
                   ['Cost', l.monthly_cents ? `${fmt.money(Number(l.monthly_cents))} a month` : null],
                   ['Renews', fmt.date(l.renews_at)],
-                  ['People', fmt.num(l.audience || 0)],
-                  ['Links', fmt.num(l.links || 0)],
-                  [
-                    'First messages today',
-                    l.limits && `${fmt.num(l.limits.first_messages_today || 0)} of ${fmt.num(l.limits.daily_first_messages || 0)}`,
-                  ],
-                  [
-                    'Follow-ups today',
-                    l.limits && `${fmt.num(l.limits.follow_ups_today || 0)} of ${fmt.num(l.limits.daily_follow_ups || 0)}`,
-                  ],
+                  ['People', countWords(l.audience)],
+                  ['Links', countWords(l.links)],
                   ['You can answer', l.limits?.reply_window_hours && `for ${l.limits.reply_window_hours} hours after they write`],
                 ]}
               />
+              {l.limits && (
+                <div className="r2-meters" aria-label="Use today">
+                  <Used label="First messages today" used={l.limits.first_messages_today} limit={l.limits.daily_first_messages} />
+                  <Used label="Follow-ups today" used={l.limits.follow_ups_today} limit={l.limits.daily_follow_ups} />
+                </div>
+              )}
               <div className="cm-actions">
                 <button type="button" className="btn btn-sm" onClick={() => setForm(true)}>
                   Rename
@@ -294,14 +315,7 @@ export default function MarketingIMessage() {
           {() => (
             <>
               {soon && <p className="cm-note">{o.channel.reason || 'iMessage is not open yet.'}</p>}
-              <Stats
-                items={[
-                  { label: 'Can be written to', value: fmt.num(o.audience?.active || 0) },
-                  { label: 'Have not confirmed', value: fmt.num(o.audience?.pending || 0) },
-                  { label: 'Asked to stop', value: fmt.num(o.audience?.opted_out || 0) },
-                  { label: 'Everyone', value: fmt.num(o.audience?.total || 0) },
-                ]}
-              />
+              <Stats items={audienceTiles(o.audience)} />
               <Panel title="Your lines" hint="A number of your own that writes in Messages with your name." flush>
                 <Load
                   state={lines}
@@ -314,18 +328,62 @@ export default function MarketingIMessage() {
                 >
                   {() => (
                     <>
-                      <Rows
-                        onOpen={(row) => setOpen(row.id)}
-                        items={lines.rows.map((l) => ({
-                          id: l.id,
-                          title: l.name,
-                          sub: [l.number || 'No number yet', l.status_reason, l.past_due_since && 'Payment is late']
-                            .filter(Boolean)
-                            .join(' · '),
-                          right: <State s={l.status} />,
-                        }))}
+                      <Table
+                        label="iMessage lines"
+                        rows={lines.rows}
+                        onRow={(l) => setOpen(l.id)}
+                        cols={[
+                          { key: 'name', label: 'Sender', render: (l) => <Two title={l.name} sub={l.account_id} /> },
+                          {
+                            key: 'number',
+                            label: 'Number',
+                            render: (l) =>
+                              l.number ? (
+                                <span className="mono">{prettyAddress(l.number)}</span>
+                              ) : (
+                                <span className="muted">No number yet</span>
+                              ),
+                          },
+                          {
+                            key: 'status',
+                            label: 'Status',
+                            render: (l) => (
+                              <span className="r2-state">
+                                <State s={l.status} />
+                                {(l.status_reason || l.past_due_since) && (
+                                  <span className="r2-blocker">
+                                    {[l.status_reason, l.past_due_since && 'Payment is late'].filter(Boolean).join(' · ')}
+                                  </span>
+                                )}
+                              </span>
+                            ),
+                          },
+                          {
+                            key: 'link',
+                            label: 'Opt-in link',
+                            render: (l) =>
+                              l.opt_in_link?.url ? (
+                                <span onClick={(e) => e.stopPropagation()} role="presentation">
+                                  <Copy text={l.opt_in_link.url} label="Copy the link" />
+                                </span>
+                              ) : null,
+                          },
+                          {
+                            key: 'price',
+                            label: 'Price',
+                            align: 'right',
+                            render: (l) =>
+                              l.status === 'cancelled' || !l.monthly_cents ? '' : `${fmt.money(Number(l.monthly_cents))} a month`,
+                          },
+                        ]}
                       />
                       <More list={lines} />
+                      <p className="r2-foot muted">
+                        {(() => {
+                          const held = lines.rows.filter((l) => l.status !== 'cancelled').length;
+                          return `${held} ${held === 1 ? 'line' : 'lines'} of your own`;
+                        })()}
+                      </p>
                     </>
                   )}
                 </Load>

@@ -76,11 +76,10 @@ test('Phone numbers, WhatsApp and iMessage as screens of the app', { timeout: 18
     await rows.first().click();
     const one = modal();
     await one.getByRole('heading', { name: '+351210000000' }).waitFor();
-    assert.deepEqual(await one.locator('.r2-abilities li').evaluateAll((els) => els.map((el) => `${el.dataset.ability}:${el.dataset.can}`)), [
-      'voice:yes',
-      'sms:yes',
-      'mms:no',
-    ]);
+    assert.deepEqual(
+      await one.locator('.r2-abilities li').evaluateAll((els) => els.map((el) => `${el.dataset.ability}:${el.dataset.can}`)),
+      ['voice:yes', 'sms:yes', 'mms:no'],
+    );
     const channels = one.locator('.r2-channel');
     assert.equal(await channels.count(), 3);
     assert.match(await channels.nth(2).innerText(), /WhatsApp[\s\S]*Not connected[\s\S]*Connect WhatsApp/);
@@ -89,6 +88,57 @@ test('Phone numbers, WhatsApp and iMessage as screens of the app', { timeout: 18
     assert.match(await one.innerText(), /Next payment on/);
     await run.shot('phone-number');
     await one.getByRole('button', { name: 'Close' }).click();
+
+    // ── WhatsApp > Templates: quality, the rejected reason, the footer, and a template as a phone shows it ──────
+    await run.open('g-comms', 'marketing-whatsapp');
+    await tab('Templates');
+    const templates = place.getByRole('table', { name: 'Templates' }).locator('tbody tr');
+    assert.equal(await templates.count(), 3);
+    const rejected = templates.filter({ hasText: 'late_notice' });
+    assert.match(await rejected.innerText(), /Rejected[\s\S]*The message reads like a promotion\./);
+    assert.match(await templates.filter({ hasText: 'table_ready' }).innerText(), /High/, "Meta's rating of the template");
+    assert.match(await templates.filter({ hasText: 'order_ready' }).innerText(), /Not rated yet/);
+    assert.match(await place.locator('[data-r2="templates-foot"]').innerText(), /^3 templates\. Not read from Meta yet\.$/);
+    await look('wa-templates');
+    await templates.filter({ hasText: 'table_ready' }).click();
+    const phone = modal().locator('[data-r2="preview"]');
+    await phone.waitFor();
+    assert.match(
+      await phone.locator('.r2-bubble-body').innerText(),
+      /^Hi Ana, your table for Friday is ready\.$/,
+      'the samples in place of the values',
+    );
+    assert.match(await phone.locator('.r2-phone-top').innerText(), /Harbor Cafe/);
+    await run.shot('wa-template');
+    await modal().getByRole('button', { name: 'Close' }).click();
+    // reading from Meta says how many were read
+    run.asked();
+    await place.getByRole('button', { name: 'Read from Meta' }).click();
+    await place.locator('[data-r2="synced"]').waitFor();
+    assert.match(await place.locator('[data-r2="synced"]').innerText(), /^Read 3 templates from Meta\.$/);
+    assert.ok(run.asked().includes('POST /marketing/whatsapp/templates/sync'));
+
+    // ── iMessage: the tiles are counts, the lines a table, a line's use today against its limits ─────────────────
+    await run.open('g-comms', 'marketing-imessage');
+    const im = await place.locator('.ok-stats .ok-stat').allInnerTexts();
+    assert.match(im[0], /Can be written to\s+1/);
+    assert.match(im[1], /Have not confirmed\s+0/, 'a counted zero is a zero');
+    const linesTable = place.getByRole('table', { name: 'iMessage lines' });
+    await linesTable.waitFor();
+    assert.match(await linesTable.innerText(), /Counter[\s\S]*\+1 202 555 0144[\s\S]*Active[\s\S]*\$99\.00 a month/);
+    await look('imessage');
+    await linesTable.locator('tbody tr').first().click();
+    const line = modal();
+    const meters = line.locator('[data-r2="used"]');
+    await meters.first().waitFor();
+    assert.deepEqual(await meters.allInnerTexts().then((t) => t.map((s) => s.replace(/\s+/g, ' ').trim())), [
+      'First messages today 3 of 50 today',
+      'Follow-ups today 8 of 200 today',
+    ]);
+    assert.equal(await meters.first().locator('[role="meter"]').getAttribute('aria-valuenow'), '6');
+    assert.match(await line.innerText(), /People\s+2/, 'the count of the line as the server answers it');
+    await run.shot('imessage-line');
+    await line.getByRole('button', { name: 'Close' }).click();
     run.clean();
   } catch (err) {
     await run.shot('zz-failed');

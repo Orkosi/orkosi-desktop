@@ -7,7 +7,10 @@ import { useState } from 'react';
 import { api, itemOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { Field, Icon, useAct } from '../../kit.jsx';
+import { NetworkMark } from '../../NetworkMark.jsx';
 import { Bin, Btn, FileButton, FormModal, Pick } from './_parts.jsx';
+import { BUTTON_ICONS, previewOf } from './r2-msg-wa.js';
+import './r2-msg.css';
 
 export const CATEGORIES = [
   { id: 'marketing', label: 'Marketing', hint: 'Offers, news and anything that invites people to buy or come back.' },
@@ -35,43 +38,48 @@ function renumber(text, samples) {
     samples: order.map((n) => samples[n - 1] || ''),
   };
 }
-const fill = (text, samples = []) => String(text || '').replace(/\{\{(\d+)\}\}/g, (all, n) => samples[n - 1] || all);
+const MEDIA_ICON = { image: 'image', video: 'video', document: 'file-text' };
 
-/** The message as the person gets it, with the examples in place of the values. */
-export function TemplateLook({ content, category }) {
-  const c = content || {};
-  if (category === 'authentication')
-    return (
-      <div className="cm-msg is-in">
-        <div className="cm-msg-body">
-          Your code is 123456. {c.auth?.add_security_recommendation !== false && 'Do not share it with anyone.'}
-        </div>
-      </div>
-    );
-  const h = c.header || {};
+/**
+ * The message as the person gets it on their phone, with the examples in place of the values: the business at the
+ * top, the bubble with its header, words, footer and time, and the buttons under it as WhatsApp draws them.
+ */
+export function TemplateLook({ content, category, from }) {
+  const { product } = useOrkosi();
+  const p = previewOf(content, category);
+  const h = p.header;
   return (
-    <div className="cm-msg is-in">
-      <div className="cm-msg-body">
-        {h.format === 'text' && <strong>{fill(h.text, [h.sample])}</strong>}
-        {['image', 'video', 'document'].includes(h.format) && (
-          <p className="muted">
-            <Icon name="paperclip" size={12} /> {{ image: 'A picture', video: 'A video', document: 'A document' }[h.format]}
-            {h.media_name ? `: ${h.media_name}` : ''}
+    <section className="r2-phone" aria-label="Preview of the message" data-r2="preview">
+      <div className="r2-phone-top">
+        <NetworkMark id="whatsapp" size={22} />
+        <span>
+          <strong>{from || product?.name || 'Your business'}</strong>
+          <span className="muted">Business account</span>
+        </span>
+      </div>
+      <div className="r2-bubble">
+        {h?.format === 'text' && <p className="r2-bubble-header">{h.text}</p>}
+        {h && h.format !== 'text' && (
+          <p className="r2-bubble-media">
+            <Icon name={MEDIA_ICON[h.format] || 'paperclip'} size={16} />
+            {h.name || `A sample ${h.format}`}
           </p>
         )}
-        <p className="cm-text">{fill(c.body?.text, c.body?.samples || []) || 'The message shows here.'}</p>
-        {c.footer?.text && <p className="muted">{c.footer.text}</p>}
+        <p className={`r2-bubble-body ${p.body ? '' : 'is-empty'}`}>{p.body || 'Your message shows here.'}</p>
+        {p.footer && <p className="r2-bubble-footer">{p.footer}</p>}
+        <span className="r2-bubble-time">10:24</span>
       </div>
-      {c.buttons?.length > 0 && (
-        <div className="cm-actions">
-          {c.buttons.map((b, n) => (
-            <span key={n} className="chip">
-              {b.text || BUTTONS.find((x) => x.id === b.type)?.label}
-            </span>
+      {p.buttons.length > 0 && (
+        <ul className="r2-bubble-buttons" aria-label="Buttons of the message">
+          {p.buttons.map((b, n) => (
+            <li key={n} data-button={b.type}>
+              <Icon name={BUTTON_ICONS[b.type] || 'reply'} size={12} /> {b.text}
+            </li>
           ))}
-        </div>
+        </ul>
       )}
-    </div>
+      <p className="r2-phone-note muted">With your sample values filled in. Each person gets their own values when the template is sent.</p>
+    </section>
   );
 }
 
