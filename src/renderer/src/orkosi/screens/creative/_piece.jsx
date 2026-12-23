@@ -13,26 +13,10 @@
 import { useState } from 'react';
 import { api, itemOf, seg } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import {
-  Badge,
-  Copy,
-  Facts,
-  Field,
-  Icon,
-  Load,
-  Meter,
-  Modal,
-  Page,
-  Panel,
-  Picture,
-  Tabs,
-  fmt,
-  useAct,
-  useConfirm,
-  useLoad,
-} from '../../kit.jsx';
+import { Badge, Copy, Facts, Field, Icon, Load, Modal, Page, Panel, Picture, Tabs, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { Choice, Clip, PATHS, useFollow, usePrice } from './_parts.jsx';
 import { Download } from './_download.jsx';
+import { RunPanel } from './r2-brand-stages.jsx';
 import { askedWords, formatOf } from './_briefs.js';
 import { chargedWords, credits, isActive, progressOf, redoableShots, retryBody, statusTone, statusWords, upTo } from './_requests.js';
 
@@ -330,8 +314,8 @@ export function Piece({ kind, id, appId, onBack, onOpen }) {
           return (
             <div className="ok-stack">
               {going && (
-                <Panel title={going.words} hint="You can leave this page: it goes on, and the result is kept here.">
-                  <Meter value={going.part} of={100} tone="ok" />
+                <Panel title={kind === 'video' ? 'Your clip is being made' : 'Your picture is being made'}>
+                  <RunPanel kind={kind} row={it} progress={going} />
                 </Panel>
               )}
               {it.status === 'failed' && (

@@ -5,10 +5,11 @@
 import { useEffect, useState } from 'react';
 import { api, itemOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Empty, Failed, Icon, Loading, Page, Tabs, useAct, useConfirm } from '../../kit.jsx';
+import { Empty, Failed, Icon, Page, Skeleton, Tabs, useAct, useConfirm } from '../../kit.jsx';
 import { PATHS, Pieces, PlanNote, usePieces } from './_parts.jsx';
 import { Piece } from './_piece.jsx';
 import { upTo } from './_requests.js';
+import { PiecesSkeleton, ResultsSummary } from './r2-brand-stages.jsx';
 
 const WORDS = {
   image: { one: 'picture', many: 'pictures', made: 'Pictures made', icon: 'images' },
@@ -108,10 +109,11 @@ export function Studio({ kind, options, appId, children, tabs = [], extra = {} }
         pieces.error ? (
           <Failed error={pieces.error} onRetry={pieces.reload} />
         ) : !pieces.data ? (
-          <Loading />
+          <PiecesSkeleton />
         ) : pieces.rows.length ? (
           <>
-            <Pieces rows={pieces.rows} onOpen={setOpen} />
+            <ResultsSummary kind={kind} rows={pieces.rows} total={pieces.total} />
+            <Pieces rows={pieces.rows} onOpen={setOpen} presets={options.data?.presets} />
             {pieces.more && (
               <div className="row">
                 <button type="button" className="btn" onClick={pieces.more}>
@@ -136,7 +138,10 @@ export function Studio({ kind, options, appId, children, tabs = [], extra = {} }
       ) : options.error ? (
         <Failed error={options.error} onRetry={options.reload} />
       ) : !options.data ? (
-        <Loading />
+        <div className="ok-stack">
+          <Skeleton tiles={4} />
+          <Skeleton card />
+        </div>
       ) : off ? (
         <PlanNote lines={[options.data.unavailable_reason || 'This studio is not available right now.']} plans={false} />
       ) : (

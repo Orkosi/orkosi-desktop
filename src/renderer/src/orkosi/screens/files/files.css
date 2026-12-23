@@ -41,14 +41,6 @@
   min-height: 120px;
   max-height: 460px;
 }
-.fl-pager {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 10px 16px;
-  border-top: 1px solid var(--border);
-}
 .fl-drop {
   display: flex;
   align-items: center;
