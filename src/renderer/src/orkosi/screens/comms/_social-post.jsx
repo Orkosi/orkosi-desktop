@@ -78,7 +78,13 @@ function Thread({ post }) {
         )}
         {post.first_comment && (
           <p className="cm-text">
-            <span className="muted">First comment{wait(Number(post.first_comment_delay_minutes), 'the post')}: </span>
+            {/* (the panel is already titled "First comment" when there is no thread: only the wait is said then) */}
+            {(parts.length > 0 || Number(post.first_comment_delay_minutes) > 0) && (
+              <span className="muted">
+                {parts.length ? 'First comment' : 'Goes out'}
+                {wait(Number(post.first_comment_delay_minutes), 'the post')}:{' '}
+              </span>
+            )}
             {post.first_comment}
           </p>
         )}

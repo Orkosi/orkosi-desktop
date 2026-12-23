@@ -442,8 +442,27 @@ export const seed = () => ({
           status: 'published',
           error: null,
           permalink: 'https://instagram.test/p/2',
+          metrics: {
+            date: dayAt(0),
+            fetched_at: ago(50),
+            impressions: 1840,
+            reach: 1500,
+            likes: 96,
+            comments: 7,
+            shares: 4,
+            clicks: 12,
+            saves: 3,
+            video_views: null,
+            engagement_rate: 6.5,
+            engagement: 110,
+          },
+          metrics_unsupported: null,
+          followup_status: 'failed',
+          followup_state: { first_comment: { status: 'failed', error: 'Instagram refused the comment: too many links.' }, parts: [] },
+          followup_next_attempt_at: null,
         },
       ],
+      first_comment: 'Book a table at https://harbor.cafe/book',
     }),
     post(3, 'draft', 'Quiet mornings'),
   ],
@@ -466,7 +485,7 @@ export const seed = () => ({
   cmAccountSets: [],
   cmTags: [{ id: 1, name: 'Beans', color: 'blue', posts: 1 }],
   cmFeeds: [],
-  cmPilot: { enabled: false, posts_per_day: 1, approve_first: true, account_ids: [11], topics: '', avoid: '' },
+  cmPilot: { enabled: false, mode: 'approve', posts_per_day: null, account_ids: null },
   cmTimes: { product_slug: 'harbor-cafe', timezone: 'Europe/Lisbon', slots: [{ weekday: 1, time: '09:00' }] },
 });
 
@@ -546,6 +565,46 @@ const audienceText = (b) => ({
   scheduled_at: null,
   ...b,
 });
+
+/** The autopilot as GET /autopilot answers it (services/marketing/social-autopilot-settings.js getState). */
+export const pilotState = (state) => {
+  const s = state.cmPilot;
+  const perDay = s.posts_per_day || 1;
+  return {
+    settings: s,
+    platform_enabled: true,
+    limits: {
+      posts_per_day: perDay,
+      default_posts_per_day: 1,
+      max_posts_per_day: 3,
+      max_per_account_per_day: 1,
+      queue_ahead_days: 3,
+      tick_minutes: 15,
+    },
+    plan: { tier: 'pro', tier_name: 'Pro', plan_active: true, monthly_limit: 30, included: true },
+    usage: { today: 0, remaining_today: perDay, this_month: 4, remaining_this_month: 26, waiting: 0, timezone: 'Europe/Lisbon' },
+    accounts_scope: s.account_ids ? 'chosen' : 'all',
+    accounts: [
+      {
+        id: 11,
+        network: 'instagram',
+        handle: 'harborcafe',
+        name: 'Harbor Cafe',
+        status: 'active',
+        chosen: !s.account_ids || s.account_ids.includes(11),
+        left_out: null,
+        posts_today: 0,
+      },
+    ],
+    next_post: s.enabled ? { scheduled_at: ahead(900), networks: ['instagram'], waiting_for_approval: s.mode !== 'publish' } : null,
+    paused: null,
+    last_run_at: ago(40),
+    last_post_at: ago(2900),
+    turned_on_by: null,
+    prices: { caption_cents: 2, publish_cents: 1 },
+    dry_run: false,
+  };
+};
 
 export const routes = {
   // chats
@@ -980,7 +1039,18 @@ export const routes = {
   [`GET ${SO}/posts/:row/metrics`]: ({ state, params }) => ({
     post_id: Number(params.row),
     status: one(state.cmPosts, params.row).status,
-    targets: [],
+    targets: one(state.cmPosts, params.row).targets.map((t) => ({
+      target_id: t.id,
+      platform: t.platform,
+      account_id: t.account_id,
+      handle: t.account_handle || null,
+      status: t.status,
+      permalink: t.permalink,
+      published_at: t.published_at || null,
+      latest: t.metrics || null,
+      series: t.metrics ? [t.metrics] : [],
+      unsupported: t.metrics_unsupported || (t.status !== 'published' ? 'not published' : null),
+    })),
     totals: {
       impressions: 1840,
       reach: 1500,
@@ -994,7 +1064,7 @@ export const routes = {
       engagement_rate: 0.065,
     },
   }),
-  [`GET ${SO}/posts/:row/approval-links`]: () => ({ items: [] }),
+  [`GET ${SO}/posts/:row/approval-links`]: ({ state, params }) => page(state.saLinks.filter((l) => l.post_id === Number(params.row))),
   [`GET ${SO}/posts/:row/approval-comments`]: () => ({ items: [] }),
   [`GET ${SO}/calendar`]: ({ state, query }) => {
     const days = {};
@@ -1030,21 +1100,13 @@ export const routes = {
     negative: 0,
   }),
   [`PATCH ${SO}/mentions/:row`]: ({ state, params, body }) => Object.assign(one(state.cmMentions, params.row), body),
-  [`GET ${SO}/autopilot`]: ({ state }) => ({
-    data: {
-      settings: state.cmPilot,
-      platform_enabled: true,
-      limits: { default_posts_per_day: 1, max_posts_per_day: 3 },
-      plan: { included: true },
-      usage: { today: 0, this_month: 4, waiting: 0 },
-      accounts: [{ id: 11, platform: 'instagram', handle: 'harborcafe', status: 'active' }],
-      next_post: null,
-      paused: null,
-      last_post_at: ago(2900),
-      prices: { caption_cents: 2, publish_cents: 1 },
-    },
-  }),
-  [`PUT ${SO}/autopilot`]: ({ state, body }) => ({ data: { settings: Object.assign(state.cmPilot, body) } }),
+  [`GET ${SO}/autopilot`]: ({ state }) => ({ data: pilotState(state) }),
+  [`PUT ${SO}/autopilot`]: ({ state, body }) => {
+    const rest = { ...body };
+    delete rest.product_slug; // (the product is in the address, not a setting)
+    Object.assign(state.cmPilot, rest);
+    return { data: pilotState(state) };
+  },
   [`GET ${SO}/posting-times`]: ({ state }) => ({ data: state.cmTimes }),
   [`PUT ${SO}/posting-times`]: ({ state, body }) => ({ data: Object.assign(state.cmTimes, body) }),
   ...crud(`${SO}/signatures`, 'cmSignatures'),

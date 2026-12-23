@@ -60,7 +60,6 @@ function WithSignIn({ network, onClose, onDone, onPending }) {
   const [kind, setKind] = useState(kinds[0]?.id || '');
   const [link, setLink] = useState(null); // the link once the browser was opened
   const [now, setNow] = useState(null); // its last known state
-  const [since, setSince] = useState(0);
   const timer = useRef(null);
   const stop = () => {
     if (timer.current) clearInterval(timer.current);
@@ -88,13 +87,13 @@ function WithSignIn({ network, onClose, onDone, onPending }) {
       api.post('/white-label/links', { network: network.id, product_slug: product.slug, ...(kind ? { account: kind } : {}) }).then(itemOf),
     );
     if (!made?.url) return;
+    const begun = Date.now();
     setLink(made);
     setNow(null);
-    setSince(Date.now());
     await call('open:external', made.url).catch(() => {});
     stop();
     timer.current = setInterval(() => {
-      if (Date.now() - since > LOOK_FOR_MS) return stop();
+      if (Date.now() - begun > LOOK_FOR_MS) return stop();
       return look(made.id);
     }, LOOK_EVERY_MS);
   };
