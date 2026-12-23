@@ -174,6 +174,7 @@ export default function MarketingInbox() {
                   key={writeTo?.id || 'all'}
                   channels={ch}
                   writeTo={writeTo}
+                  onChanged={() => summary.reload(true)}
                   onContact={(c) => {
                     setContact(c);
                     setTab('contacts');

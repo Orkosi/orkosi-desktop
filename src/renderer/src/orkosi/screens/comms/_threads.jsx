@@ -57,7 +57,7 @@ function NewConversationForm({ senders, contact, onClose, onDone }) {
 }
 
 /** The list of conversations and the one that is open. */
-export function Conversations({ channel, channels, writeTo, onContact, empty }) {
+export function Conversations({ channel, channels, writeTo, onContact, onChanged, empty }) {
   const { product, params, go } = useOrkosi();
   const [kind, setKind] = useState('');
   const [status, setStatus] = useState('open');
@@ -101,6 +101,7 @@ export function Conversations({ channel, channels, writeTo, onContact, empty }) 
       summary.reload(true);
       overview.reload(true);
     }
+    onChanged?.();
   };
   const plain = !kind && !unread && !q && !where && audience === 'all' && status === 'open';
   return (
