@@ -6,10 +6,13 @@
 import { useState } from 'react';
 import { api, itemOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Empty, Icon, Load, Modal, Rows, SearchBox, Tabs, fmt, toneOf, useLoad } from '../../kit.jsx';
+import { NetworkMark } from '../../NetworkMark.jsx';
+import { Badge, Empty, Icon, Load, Modal, Rows, SearchBox, Skeleton, Tabs, fmt, useLoad } from '../../kit.jsx';
 import { FormModal, More, Pick, pressKey, usePages } from './_parts.jsx';
-import { INBOX, channelName, whoOf } from './_channels.js';
+import { INBOX, channelName } from './_channels.js';
 import { Thread } from './_thread.jsx';
+import { ChannelBar, Pill } from './r2-inbox-bar.jsx';
+import { audienceUnread, channelAfterAudience, channelEntries, connectTarget, sendersOf, threadTitle } from './r2-inbox-model.js';
 export { INBOX, channelName } from './_channels.js';
 
 function NewConversation({ channels, catalogue, contact, onClose, onDone }) {
@@ -54,16 +57,21 @@ function NewConversationForm({ senders, contact, onClose, onDone }) {
 }
 
 /** The list of conversations and the one that is open. */
-export function Conversations({ channel, channels, writeTo, onContact, empty }) {
-  const { product, params } = useOrkosi();
+export function Conversations({ channel, channels, writeTo, onContact, onChanged, empty }) {
+  const { product, params, go } = useOrkosi();
   const [kind, setKind] = useState('');
   const [status, setStatus] = useState('open');
   const [where, setWhere] = useState(channel || '');
+  const [audience, setAudience] = useState('all');
   const [unread, setUnread] = useState(false);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(params?.thread || null);
   const [writing, setWriting] = useState(Boolean(writeTo));
   const summary = useLoad(() => api.get(`${INBOX}/summary`, { product_slug: product.slug }), [product.slug], {
+    every: 30000,
+    skip: Boolean(channel),
+  });
+  const overview = useLoad(() => api.get(`${INBOX}/overview`, { product_slug: product.slug }), [product.slug], {
     every: 30000,
     skip: Boolean(channel),
   });
@@ -74,23 +82,47 @@ export function Conversations({ channel, channels, writeTo, onContact, empty }) 
         product_slug: product.slug,
         kind: kind || undefined,
         channel: where || undefined,
+        audience: audience === 'all' ? undefined : audience,
         status: status || undefined,
         unread: unread ? 'true' : undefined,
         q: q || undefined,
       }),
-    [product.slug, kind, where, status, unread, q],
+    [product.slug, kind, where, audience, status, unread, q],
     { every: 15000 },
   );
   const counts = itemOf(summary.data) || {};
   const catalogue = channels?.catalogue || [];
-  const present = [...new Set([...(channels?.accounts || []).map((a) => a.platform), ...(channels?.channels || []).map((c) => c.kind)])];
+  const seen = itemOf(overview.data);
+  const entries = channelEntries({ catalogue, senders: sendersOf(channels), overview: seen, nameOf: channelName });
+  const teamOf = new Set(entries.filter((e) => e.audience === 'team').map((e) => e.id));
   const reload = () => {
     list.reload(true);
-    if (!channel) summary.reload(true);
+    if (!channel) {
+      summary.reload(true);
+      overview.reload(true);
+    }
+    onChanged?.();
   };
-  const plain = !kind && !unread && !q && status === 'open';
+  const plain = !kind && !unread && !q && !where && audience === 'all' && status === 'open';
   return (
     <>
+      {!channel && (
+        <ChannelBar
+          entries={entries}
+          audience={audience}
+          onAudience={(a) => {
+            setAudience(a);
+            setWhere(channelAfterAudience(entries, a, where));
+          }}
+          unread={audienceUnread(seen)}
+          channel={where}
+          onChannel={setWhere}
+          onConnect={(e) => {
+            const to = connectTarget(e);
+            go(to.page, to.params);
+          }}
+        />
+      )}
       <div className="cm-filters">
         {!channel && (
           <Tabs
@@ -116,14 +148,6 @@ export function Conversations({ channel, channels, writeTo, onContact, empty }) 
             { id: '', label: 'Every status' },
           ]}
         />
-        {!channel && present.length > 1 && (
-          <Pick
-            label="Channel"
-            value={where}
-            onChange={setWhere}
-            options={[{ id: '', label: 'Every channel' }, ...present.map((c) => ({ id: c, label: channelName(c) }))]}
-          />
-        )}
         <Pick
           label="Read or not"
           value={unread ? 'unread' : ''}
@@ -140,43 +164,54 @@ export function Conversations({ channel, channels, writeTo, onContact, empty }) 
       </div>
       <Load
         state={list}
+        skeleton={<Skeleton rows={6} cols={3} />}
         isEmpty={() => !list.rows.length && !open}
         empty={
           (plain && empty) || (
             <Empty icon="inbox" title={plain ? 'No open conversation' : 'Nothing matches'}>
-              {plain ? 'When somebody writes to you, comments or leaves a review, it is here.' : 'Choose another status or other words.'}
+              {plain
+                ? 'When somebody writes to you, comments or leaves a review, it is here.'
+                : 'Choose another status, channel or other words.'}
             </Empty>
           )
         }
       >
         {() => (
-          <div className="cm-split">
+          <div className={`cm-split ${channel ? '' : 'has-bar'}`}>
             <div className="cm-list">
               <Rows
                 current={open}
                 empty="Nothing matches."
                 onOpen={(row) => setOpen(row.id)}
-                items={list.rows.map((t) => ({
-                  id: t.id,
-                  title: (
-                    <>
-                      {Number(t.unread_count) > 0 && <span className="cm-dot" role="img" aria-label="Not read" />} {whoOf(t)}
-                    </>
-                  ),
-                  sub: `${channelName(t.channel)} · ${t.last_direction === 'outbound' ? 'You: ' : ''}${t.last_message_preview || ''}`,
-                  right: (
-                    <>
-                      {t.agent_draft && <Badge tone="info">Draft</Badge>}
-                      {t.status !== 'open' && !status && <Badge tone={toneOf(t.status)}>{fmt.words(t.status)}</Badge>}
-                      {fmt.ago(t.last_message_at)}
-                    </>
-                  ),
-                }))}
+                items={list.rows.map((t) => {
+                  const fresh = Number(t.unread_count) > 0;
+                  const name = threadTitle(t, channelName);
+                  return {
+                    id: t.id,
+                    title: (
+                      <>
+                        <NetworkMark id={t.channel} size={14} className="r2i-mark" />
+                        {fresh ? <strong>{name}</strong> : name}
+                      </>
+                    ),
+                    sub: `${t.last_direction === 'outbound' ? 'You: ' : ''}${t.last_message_preview || { comment: 'A comment', review: 'A review' }[t.kind] || 'A message'}`,
+                    right: (
+                      <>
+                        {t.agent_draft && <Badge tone="info">Draft</Badge>}
+                        {teamOf.has(t.channel) && <Badge tone="muted">Team</Badge>}
+                        {t.status === 'closed' && <Badge tone="muted">Closed</Badge>}
+                        {t.status === 'spam' && <Badge tone="bad">Spam</Badge>}
+                        <Pill n={t.unread_count} />
+                        {fmt.ago(t.last_message_at)}
+                      </>
+                    ),
+                  };
+                })}
               />
               <More list={list} />
             </div>
             {open ? (
-              <Thread key={open} id={open} catalogue={catalogue} onChanged={reload} onContact={onContact} />
+              <Thread key={open} id={open} catalogue={catalogue} senders={sendersOf(channels)} onChanged={reload} onContact={onContact} />
             ) : (
               <Empty icon="messages-square" title="Pick a conversation to read it and reply." />
             )}

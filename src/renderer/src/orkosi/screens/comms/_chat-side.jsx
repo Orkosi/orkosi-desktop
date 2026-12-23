@@ -6,7 +6,7 @@
  */
 import { useState } from 'react';
 import { api, itemOf, listOf } from '../../api.js';
-import { Badge, Facts, Icon, Load, fmt, toneOf, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { Badge, Copy, Facts, Icon, Load, Out, fmt, toneOf, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { visitorName } from './_parts.jsx';
 import { PersonButton } from './_person.jsx';
 
@@ -61,9 +61,18 @@ function Stripe({ app, base, who }) {
                       'Last invoice',
                       inv && `${fmt.money(inv.amount_cents, inv.currency)}, ${inv.paid ? 'paid' : fmt.words(inv.status).toLowerCase()}`,
                     ],
-                    ['Card', f.payment_method && `${fmt.words(f.payment_method.brand)} ending in ${f.payment_method.last4}`],
+                    [
+                      'Card',
+                      f.payment_method ? `${fmt.words(f.payment_method.brand)} ending in ${f.payment_method.last4}` : 'None on file',
+                    ],
                   ]}
                 />
+                {f.customer && (
+                  <div className="cm-actions">
+                    {f.customer.url && <Out href={f.customer.url}>Open in Stripe</Out>}
+                    {f.customer.id && <Copy text={f.customer.id} label="Copy customer id" />}
+                  </div>
+                )}
                 {(f.events || []).slice(0, 5).map((e) => (
                   <p key={`${e.kind}${e.at}${e.object_id}`} className="muted">
                     {e.text}, {fmt.ago(e.at)}
@@ -178,10 +187,13 @@ export function ChatSide({ app, base, c }) {
           ['Language', c.visitor_locale],
           ['Time zone', c.visitor_timezone],
           ['Last seen', c.visitor_online ? 'On your site now' : fmt.ago(c.visitor_last_seen_at)],
+          ['User ID', c.visitor_user_id],
+          ['Product', c.app_slug],
           ['Wrote from', c.page_title || c.page_url],
-          ['Through', c.source === 'help_button' ? 'Help button' : 'Chat bubble'],
-          ['Started', fmt.time(c.created_at)],
-          ['Handled by', c.handled_by === 'ai' ? 'AI agent' : 'Your team'],
+          ['Through', c.source === 'help_button' ? 'Help button' : 'Site chat'],
+          ['First message', fmt.time(c.created_at)],
+          ['First reply', c.first_reply_at ? fmt.time(c.first_reply_at) : 'Not yet'],
+          ['Handled by', c.handled_by === 'ai' ? 'AI assistant' : 'Your team'],
         ]}
       />
       <PersonButton app={app} email={c.visitor_email} />

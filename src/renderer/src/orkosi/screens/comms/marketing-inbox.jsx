@@ -7,8 +7,10 @@
 import { useState } from 'react';
 import { api, itemOf, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Empty, Load, Page, Panel, Table, Tabs, fmt, toneOf, useLoad } from '../../kit.jsx';
+import { NetworkMark } from '../../NetworkMark.jsx';
+import { Badge, Empty, Load, Page, Panel, Skeleton, Table, Tabs, fmt, toneOf, useLoad } from '../../kit.jsx';
 import { Conversations, INBOX, channelName } from './_threads.jsx';
+import { unreadTotal } from './r2-inbox-model.js';
 import { Contacts } from './_inbox-contacts.jsx';
 import { Rules } from './_inbox-rules.jsx';
 import { Guard } from './_inbox-guard.jsx';
@@ -45,7 +47,16 @@ function Channels({ channels }) {
           empty="Nothing is connected yet. Connect a social account or a number below."
           rows={rows}
           cols={[
-            { key: 'kind', label: 'Channel', render: (r) => channelName(r.kind) },
+            {
+              key: 'kind',
+              label: 'Channel',
+              render: (r) => (
+                <>
+                  <NetworkMark id={r.kind} size={14} className="r2i-mark" />
+                  {channelName(r.kind)}
+                </>
+              ),
+            },
             { key: 'name', label: 'Account' },
             {
               key: 'status',
@@ -80,7 +91,16 @@ function Channels({ channels }) {
           label="What each channel does"
           rows={channels.catalogue}
           cols={[
-            { key: 'id', label: 'Channel', render: (c) => channelName(c.id) },
+            {
+              key: 'id',
+              label: 'Channel',
+              render: (c) => (
+                <>
+                  <NetworkMark id={c.id} size={14} className="r2i-mark" />
+                  {channelName(c.id)}
+                </>
+              ),
+            },
             {
               key: 'what',
               label: 'Brings',
@@ -121,6 +141,9 @@ export default function MarketingInbox() {
   const [writeTo, setWriteTo] = useState(null);
   const [contact, setContact] = useState(null);
   const channels = useLoad(() => api.get(`${INBOX}/channels`, { product_slug: product.slug }), [product.slug]);
+  // (the pill on the tab: how many conversations have something unread, read again every minute as the website does)
+  const summary = useLoad(() => api.get(`${INBOX}/summary`, { product_slug: product.slug }), [product.slug], { every: 60000 });
+  const waiting = unreadTotal(itemOf(summary.data));
   return (
     <Page>
       <Tabs
@@ -132,7 +155,7 @@ export default function MarketingInbox() {
           setContact(null);
         }}
         items={[
-          { id: 'conversations', label: 'Conversations' },
+          { id: 'conversations', label: 'Conversations', count: waiting || null },
           { id: 'contacts', label: 'Contacts' },
           { id: 'rules', label: 'Rules' },
           { id: 'guard', label: 'Comment guard' },
@@ -140,7 +163,7 @@ export default function MarketingInbox() {
           { id: 'channels', label: 'Channels' },
         ]}
       />
-      <Load state={channels}>
+      <Load state={channels} skeleton={<Skeleton rows={6} cols={3} />}>
         {(body) => {
           const ch = itemOf(body);
           const connected = listOf(ch.accounts).length + listOf(ch.channels).length;
@@ -151,6 +174,7 @@ export default function MarketingInbox() {
                   key={writeTo?.id || 'all'}
                   channels={ch}
                   writeTo={writeTo}
+                  onChanged={() => summary.reload(true)}
                   onContact={(c) => {
                     setContact(c);
                     setTab('contacts');
