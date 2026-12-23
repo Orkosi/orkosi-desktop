@@ -28,12 +28,15 @@ import {
   Panel,
   Picture,
   SearchBox,
+  Skeleton,
   Table,
   fmt,
   useAct,
   useConfirm,
   useLoad,
 } from '../../kit.jsx';
+import { extLabel, filterFiles, kindCounts, storageDown, viewFor } from './r2-brand-files-model.js';
+import { Foot, Grid, KindBar, Shown, StorageDown, StudioNote } from './r2-brand-library.jsx';
 import './files.css';
 
 const PAGE = 100;
@@ -175,11 +178,17 @@ function FileDetail({ file, folder, mayChange, onBack, onChanged }) {
                 <Picture src={url} alt={file.name} className="fl-picture" fit="contain" fallback="This picture could not be shown." />
               </Panel>
             )}
+            {file.type === 'video' && url && (
+              <Panel label="Clip">
+                <Shown file={file} url={url} />
+              </Panel>
+            )}
             <Panel title="About this file">
               <div className="ok-stack">
+                {file.type !== 'image' && file.type !== 'video' && <Shown file={file} url={url} />}
                 <Facts
                   items={[
-                    ['Kind', `${fmt.words(file.type)}${file.ext ? ` (${String(file.ext).replace('.', '').toUpperCase()})` : ''}`],
+                    ['Kind', `${fmt.words(file.type)}${extLabel(file) ? ` (${extLabel(file)})` : ''}`],
                     ['Size', file.size ? fmt.bytes(file.size) : null],
                     ['Changed', fmt.time(file.lastModified)],
                     ['From', FROM[file.source]],
@@ -337,6 +346,8 @@ export default function Files() {
 function Browser({ home, name, mayChange }) {
   const [at, setAt] = useState({ prefix: home, offset: 0 });
   const [words, setWords] = useState('');
+  const [kind, setKind] = useState('all'); // the kind of file shown at this level
+  const [view, setView] = useState(null); // 'grid' | 'list', or the level's own choice
   const [opened, setOpened] = useState(null);
   const [adding, setAdding] = useState(false);
   const list = useLoad(
@@ -347,8 +358,10 @@ function Browser({ home, name, mayChange }) {
   const nameOf = (path) => (path === home ? labels[path] || name : labelOf(labels, path));
   const goTo = (prefix) => {
     setWords('');
+    setKind('all');
     setAt({ prefix, offset: 0 });
   };
+  const fromOf = (r) => (FROM[r.source] ? (r.task_id ? `Task #${r.task_id}` : FROM[r.source]) : '');
   const parts = at.prefix ? at.prefix.split('/') : [];
 
   if (opened)
@@ -369,6 +382,9 @@ function Browser({ home, name, mayChange }) {
       actions={
         <>
           <SearchBox key={at.prefix} value={words} onChange={setWords} placeholder="Find on this page" />
+          <button type="button" className="btn" aria-label="Read the files again" disabled={list.loading} onClick={() => list.reload(true)}>
+            <Icon name="rotate-cw" className={list.loading ? 'spin' : ''} />
+          </button>
           {mayChange && (
             <button type="button" className="btn btn-primary" onClick={() => setAdding(true)}>
               <Icon name="upload" /> Add files
@@ -404,89 +420,87 @@ function Browser({ home, name, mayChange }) {
           );
         })}
       </nav>
-      <Load state={list}>
-        {(body) => {
-          const under = (folder) => (at.prefix ? `${at.prefix}/${folder}` : folder);
-          const wanted = words.trim().toLowerCase();
-          const has = (s) => !wanted || String(s).toLowerCase().includes(wanted);
-          const rows = [
-            ...(body.folders || []).map((f) => ({ key: `folder:${f}`, dir: under(f), name: nameOf(under(f)) })),
-            ...(body.files || []),
-          ].filter((r) => has(r.name));
-          const total = Number(body.meta?.total) || 0;
-          if (!rows.length)
-            return wanted ? (
-              <Empty icon="search-x" title="Nothing here has that name">
-                The search looks in the folder in front.
-              </Empty>
-            ) : (
-              <Empty
-                icon="files"
-                title={at.prefix ? `Nothing in ${nameOf(at.prefix)} yet` : 'No file yet'}
-                action={
-                  at.prefix ? (
-                    <button type="button" className="btn btn-sm" onClick={() => goTo('')}>
-                      See all files
-                    </button>
-                  ) : null
-                }
-              >
-                What tasks make, what you send in a chat, and the pictures of the studio all show here.
-              </Empty>
+      <StudioNote prefix={at.prefix} />
+      {list.error && storageDown(list.error) ? (
+        <StorageDown onRetry={list.reload} />
+      ) : (
+        <Load state={list} skeleton={<Skeleton rows={6} cols={4} />}>
+          {(body) => {
+            const under = (folder) => (at.prefix ? `${at.prefix}/${folder}` : folder);
+            const wanted = words.trim().toLowerCase();
+            const has = (s) => !wanted || String(s).toLowerCase().includes(wanted);
+            const dirs = (body.folders || [])
+              .map((f) => ({ key: `folder:${f}`, dir: under(f), name: nameOf(under(f)) }))
+              .filter((r) => kind === 'all' && has(r.name));
+            const files = filterFiles(body.files, kind, wanted);
+            const rows = [...dirs, ...files];
+            const kinds = kindCounts(body.files);
+            const shown = viewFor(body.files, view);
+            const bar = kinds.length > 1 && <KindBar kinds={kinds} kind={kind} onKind={setKind} view={shown} onView={setView} />;
+            if (!rows.length)
+              return wanted || kind !== 'all' ? (
+                <>
+                  {bar}
+                  <Empty icon="search-x" title={wanted ? 'Nothing here has that name' : 'No file of this kind here'}>
+                    {wanted ? 'The search looks in the folder in front.' : 'The kinds above count the files of the folder in front.'}
+                  </Empty>
+                </>
+              ) : (
+                <Empty
+                  icon="files"
+                  title={at.prefix ? `Nothing in ${nameOf(at.prefix)} yet` : 'No file yet'}
+                  action={
+                    at.prefix ? (
+                      <button type="button" className="btn btn-sm" onClick={() => goTo('')}>
+                        See all files
+                      </button>
+                    ) : null
+                  }
+                >
+                  What tasks make, what you send in a chat, and the pictures of the studio all show here.
+                </Empty>
+              );
+            const open = (r) => (r.dir ? goTo(r.dir) : setOpened(r));
+            return (
+              <>
+                {bar}
+                <Panel label="Files" flush>
+                  {shown === 'grid' ? (
+                    <Grid rows={rows} onRow={open} fromOf={fromOf} />
+                  ) : (
+                    <Table
+                      label="Files"
+                      rows={rows}
+                      keyOf={(r) => r.key}
+                      onRow={open}
+                      cols={[
+                        {
+                          key: 'name',
+                          label: 'Name',
+                          render: (r) => (
+                            <span className="fl-name">
+                              <Icon name={r.dir ? 'folder' : ICONS[r.type] || 'file'} /> <span>{r.name}</span>
+                            </span>
+                          ),
+                        },
+                        {
+                          key: 'kind',
+                          label: 'Kind',
+                          render: (r) => (r.dir ? <Badge>Folder</Badge> : extLabel(r) ? <Badge>{extLabel(r)}</Badge> : ''),
+                        },
+                        { key: 'from', label: 'From', render: (r) => (fromOf(r) ? <Badge>{fromOf(r)}</Badge> : '') },
+                        { key: 'size', label: 'Size', align: 'right', render: (r) => (r.dir || !r.size ? '' : fmt.bytes(r.size)) },
+                        { key: 'when', label: 'Changed', align: 'right', render: (r) => (r.dir ? '' : fmt.ago(r.lastModified)) },
+                      ]}
+                    />
+                  )}
+                  <Foot folders={dirs.length} files={files.length} meta={body.meta} onPage={(offset) => setAt({ ...at, offset })} />
+                </Panel>
+              </>
             );
-          return (
-            <Panel label="Files" flush>
-              <Table
-                label="Files"
-                rows={rows}
-                keyOf={(r) => r.key}
-                onRow={(r) => (r.dir ? goTo(r.dir) : setOpened(r))}
-                cols={[
-                  {
-                    key: 'name',
-                    label: 'Name',
-                    render: (r) => (
-                      <span className="fl-name">
-                        <Icon name={r.dir ? 'folder' : ICONS[r.type] || 'file'} /> <span>{r.name}</span>
-                      </span>
-                    ),
-                  },
-                  {
-                    key: 'from',
-                    label: 'From',
-                    render: (r) => (FROM[r.source] ? <Badge>{r.task_id ? `Task #${r.task_id}` : FROM[r.source]}</Badge> : ''),
-                  },
-                  { key: 'size', label: 'Size', align: 'right', render: (r) => (r.dir || !r.size ? '' : fmt.bytes(r.size)) },
-                  { key: 'when', label: 'Changed', align: 'right', render: (r) => (r.dir ? '' : fmt.ago(r.lastModified)) },
-                ]}
-              />
-              {total > PAGE && (
-                <div className="fl-pager">
-                  <span className="muted">
-                    {fmt.num(at.offset + 1)} to {fmt.num(Math.min(at.offset + PAGE, total))} of {fmt.num(total)}
-                  </span>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    disabled={!at.offset}
-                    onClick={() => setAt({ ...at, offset: at.offset - PAGE })}
-                  >
-                    Previous
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    disabled={at.offset + PAGE >= total}
-                    onClick={() => setAt({ ...at, offset: at.offset + PAGE })}
-                  >
-                    Next
-                  </button>
-                </div>
-              )}
-            </Panel>
-          );
-        }}
-      </Load>
+          }}
+        </Load>
+      )}
     </Page>
   );
 }
