@@ -11,6 +11,7 @@ import { useOrkosi } from '../../context.js';
 import { Icon, Load, Page, Tabs, useLoad } from '../../kit.jsx';
 import { Compose, SOCIAL } from './_social-compose.jsx';
 import { SocialAccounts } from './_social-accounts.jsx';
+import { AutopilotStrip } from './_social-autopilot.jsx';
 import { Calendar, PostList } from './_social-posts.jsx';
 import { PostPage } from './_social-post.jsx';
 import { Analytics, Mentions } from './_social-numbers.jsx';
@@ -64,6 +65,9 @@ export default function Social() {
       <Load state={state}>
         {() => (
           <>
+            {['compose', 'calendar', 'posts', 'automations'].includes(tab) && (
+              <AutopilotStrip onOpenPosts={() => setTab('posts')} onConnect={() => setTab('accounts')} />
+            )}
             {tab === 'compose' && (
               <Compose
                 key={draft?.post?.id || draft?.day || 'new'}
