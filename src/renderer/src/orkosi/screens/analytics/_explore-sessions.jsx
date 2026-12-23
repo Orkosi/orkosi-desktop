@@ -7,7 +7,7 @@
  */
 import { useState } from 'react';
 import { api, itemOf, seg } from '../../api.js';
-import { Badge, Empty, Facts, Icon, Load, Modal, Panel, SearchBox, Table, fmt, useLoad } from '../../kit.jsx';
+import { Badge, Empty, Facts, Icon, Load, Modal, Panel, SearchBox, Skeleton, Table, fmt, useLoad } from '../../kit.jsx';
 import { Pager } from './_parts.jsx';
 import { Trail } from './_user-sessions.jsx';
 import { countryName, deviceWords, duration, has, placeWords, plural, rangeWords, sourceWords } from './_words.js';
@@ -20,7 +20,7 @@ function Session({ base, hash, onClose }) {
   const read = useLoad(() => api.get(`${base}/analytics/sessions/${seg(hash)}`), [base, hash]);
   return (
     <Modal title="Session" hint="Every page and event of this visit, in order" onClose={onClose} wide>
-      <Load state={read}>
+      <Load state={read} skeleton={<Skeleton lines={8} />}>
         {(body) => {
           const s = itemOf(body).session;
           return (
@@ -88,6 +88,7 @@ export function Sessions({ base, range, look }) {
     >
       <Load
         state={list}
+        skeleton={<Skeleton rows={6} cols={8} />}
         isEmpty={(body) => !itemOf(body).sessions?.length}
         empty={
           country || q ? (

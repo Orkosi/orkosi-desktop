@@ -9,8 +9,9 @@
  *   Settings: _explore-settings.jsx and _stats-settings.jsx
  */
 import { useState } from 'react';
-import { Page, Tabs } from '../../kit.jsx';
-import { RangeSelect, withApp } from './_parts.jsx';
+import { Page, Tabs, useTab } from '../../kit.jsx';
+import { Note, RangeSelect, withApp } from './_parts.jsx';
+import './r2-exp.css';
 import { Overview } from './_explore-overview.jsx';
 import { WorldMap } from './_explore-map.jsx';
 import { Sessions } from './_explore-sessions.jsx';
@@ -31,15 +32,29 @@ const TABS = [
   { id: 'settings', label: 'Settings', of: Settings },
 ];
 
+/**
+ * Who is left out of every figure, word for word what the website says (its collector leaves out Orkosi's own
+ * browsers and the owner's visits from the hub), and where a place comes from.
+ */
+const HUMANS_ONLY =
+  'Humans only: our health checks are left out, and so are your own visits in a browser that opened your site from a link in this dashboard in the last 90 days.';
+const PRIVACY =
+  'Country, region and city are read from the request at collection time; the IP address itself is never stored. Session ids are random and exist only after cookie consent where the law asks for it.';
+
 function Explore({ base }) {
-  const [tab, setTab] = useState('overview');
+  // (the tab is part of the address: the arrows and a "go to" land on the same one)
+  const [tab, setTab] = useTab(TABS, 'overview');
   const [range, setRange] = useState('30d');
   const [look, setLook] = useState({}); // (a country or a page pressed elsewhere opens the visits that were there)
-  const Shown = TABS.find((t) => t.id === tab).of;
+  const Shown = (TABS.find((t) => t.id === tab) || TABS[0]).of;
   // Overview has periods of its own; Live is about the last five minutes
   const ranged = tab !== 'overview' && tab !== 'live';
   return (
     <Page actions={ranged && <RangeSelect value={range} onChange={setRange} />}>
+      <div className="ax-lines">
+        <Note icon="users">{HUMANS_ONLY}</Note>
+        <Note icon="shield-check">{PRIVACY}</Note>
+      </div>
       <Tabs
         items={TABS}
         value={tab}

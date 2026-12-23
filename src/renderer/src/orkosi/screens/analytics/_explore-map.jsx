@@ -6,9 +6,10 @@
  */
 import { useState } from 'react';
 import { api, itemOf } from '../../api.js';
-import { Empty, Load, Panel, Stats, Table, Tabs, fmt, useLoad } from '../../kit.jsx';
+import { Empty, Load, Panel, Skeleton, Stats, Table, Tabs, fmt, useLoad } from '../../kit.jsx';
 import { Change } from './_parts.jsx';
 import { countryName, rangeWords, share } from './_words.js';
+import { HEAT, LEGEND, heatOf, previousWords } from './r2-exp-model.js';
 import world from './_world.json';
 
 const MEASURES = [
@@ -44,7 +45,7 @@ function PixelMap({ countries, measure, onPick }) {
               key={c.code}
               d={c.path}
               className="is-seen"
-              style={{ '--an-heat': `${Math.round(25 + (n / most) * 75)}%` }}
+              style={{ '--an-heat': `${heatOf(n, most)}%` }}
               tabIndex={0}
               role="button"
               aria-label={words}
@@ -56,7 +57,16 @@ function PixelMap({ countries, measure, onPick }) {
           );
         })}
       </svg>
-      <figcaption>{at || 'The stronger the colour, the more of them. Press a country to see its sessions.'}</figcaption>
+      <div className="ax-map-foot">
+        <figcaption>{at || 'The stronger the colour, the more of them. Press a country to see its sessions.'}</figcaption>
+        <ol className="ax-legend" aria-label="Share of the busiest country">
+          {LEGEND.map((l) => (
+            <li key={l.step}>
+              <i style={{ '--ax-heat': `${HEAT[l.step]}%` }} aria-hidden="true" /> {l.label}
+            </li>
+          ))}
+        </ol>
+      </div>
     </figure>
   );
 }
@@ -66,12 +76,27 @@ export function WorldMap({ base, range, onLook }) {
   const [kind, setKind] = useState('countries');
   const geo = useLoad(() => api.get(`${base}/analytics/geo`, { range }), [base, range], { every: 60000 });
   return (
-    <Load state={geo}>
+    <Load
+      state={geo}
+      skeleton={
+        <div className="ax-bones">
+          <Skeleton tiles={4} />
+          <Skeleton height={320} card />
+        </div>
+      }
+    >
       {(body) => {
         const { countries = [], cities = [], totals = {}, delta = {}, consent = {} } = itemOf(body);
+        // (the change and what it is against: "12% vs previous 30 days"; a first period has no change to show)
         const change = (key, words) => (
           <>
-            <Change delta={delta?.[key]} /> {words}
+            {delta?.[key] !== null && delta?.[key] !== undefined ? (
+              <>
+                <Change delta={delta[key]} /> {previousWords(range)}
+              </>
+            ) : (
+              words
+            )}
           </>
         );
         const all = Number(totals[measure]) || 0;
@@ -80,8 +105,8 @@ export function WorldMap({ base, range, onLook }) {
           <>
             <Stats
               items={[
-                { label: 'Visitors', value: fmt.num(totals.visitors), hint: change('visitors', 'people only, no robots') },
-                { label: 'Visits', value: fmt.num(totals.visits), hint: change('visits', 'sessions') },
+                { label: 'Visitors', value: fmt.num(totals.visitors), hint: change('visitors', 'People only, no robots') },
+                { label: 'Visits', value: fmt.num(totals.visits), hint: change('visits', 'Sessions') },
                 {
                   label: 'Countries',
                   value: fmt.num(countries.length),

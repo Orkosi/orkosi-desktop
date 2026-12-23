@@ -10,11 +10,13 @@
 import { useState } from 'react';
 import { api, itemOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Columns, Empty, Icon, Load, Page, Panel, Stats, Tabs, fmt, useLoad } from '../../kit.jsx';
+import { Badge, Columns, Empty, Icon, Load, Page, Panel, Skeleton, Stats, Tabs, fmt, useLoad } from '../../kit.jsx';
 import { Choose, withApp } from './_parts.jsx';
 import { Plot } from './_plot.jsx';
 import { UsageLogs } from './_usage-logs.jsx';
 import { has, momentWords, ms, percent, plural } from './_words.js';
+import { resolutionWords } from './r2-exp-model.js';
+import './r2-exp.css';
 
 const RANGES = [
   ['1h', 'Last hour'],
@@ -44,8 +46,17 @@ function requestsOf(series, split) {
   }));
 }
 
-function Usage({ data }) {
-  const { totals = {}, series = {}, measures = {}, range } = data;
+/** The bones of the page before its first answer: six figures and the first chart. */
+const Bones = () => (
+  <div className="ax-bones">
+    <Skeleton tiles={6} />
+    <Skeleton height={240} card />
+  </div>
+);
+
+function Usage({ data, onReload, reading }) {
+  const { totals = {}, series = {}, measures = {}, range, period } = data;
+  const words = RANGES.find(([id]) => id === range)?.[1] || range;
   const split = measures.statusSplit !== false;
   const measured = measures.cpuMemory !== false;
   const together = measures.instances === 'concurrent_executions';
@@ -97,6 +108,13 @@ function Usage({ data }) {
             : { label: 'Processor and memory', value: 'None', hint: 'Not measured for this kind of hosting' },
         ]}
       />
+      <div className="ax-fine">
+        <Badge>{words}</Badge>
+        {resolutionWords(period) && <span>{resolutionWords(period)}: one reading per step of the charts</span>}
+        <button type="button" className="btn btn-sm btn-ghost ax-right" disabled={reading} onClick={onReload}>
+          <Icon name={reading ? 'loader-circle' : 'rotate-cw'} className={reading ? 'spin' : ''} /> Read again
+        </button>
+      </div>
       <Columns>
         <Panel title="Requests" hint={split ? 'By how they were answered' : 'Served, and crashed or timed out'}>
           <Plot
@@ -169,10 +187,10 @@ function Copy({ base, env, range }) {
   const read = useLoad(() => api.get(`${base}/environments/${env.env}/metrics`, { range }), [base, env.env, range]);
   return (
     <>
-      <Load state={read}>
+      <Load state={read} skeleton={<Bones />}>
         {(body) =>
           itemOf(body).available === true ? (
-            <Usage data={{ range, ...itemOf(body) }} />
+            <Usage data={{ range, ...itemOf(body) }} onReload={() => read.reload()} reading={read.loading} />
           ) : (
             <Panel>
               <Empty icon="activity" title="No metrics yet">
@@ -216,6 +234,7 @@ function ResourceUsage({ app }) {
     >
       <Load
         state={hosting}
+        skeleton={<Bones />}
         isEmpty={() => !env}
         empty={
           <Panel>

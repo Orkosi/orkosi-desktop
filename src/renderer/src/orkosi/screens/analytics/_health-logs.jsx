@@ -5,7 +5,7 @@
  */
 import { useState } from 'react';
 import { api, listOf } from '../../api.js';
-import { Empty, Icon, Load, Panel, SearchBox, useLoad } from '../../kit.jsx';
+import { Empty, Icon, Load, Panel, SearchBox, Skeleton, useLoad } from '../../kit.jsx';
 import { Choose } from './_parts.jsx';
 import { Log } from './_log.jsx';
 
@@ -44,7 +44,7 @@ export function FunctionLogs({ data, base }) {
         </>
       }
     >
-      <Load state={read}>
+      <Load state={read} skeleton={<Skeleton lines={8} />}>
         {(body) => (
           <Log
             label="Function logs"
