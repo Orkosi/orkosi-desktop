@@ -1,0 +1,78 @@
+# install.ps1 — Orkosi for desktop in one command, on Windows (PowerShell 5.1 or later):
+#
+#   irm https://github.com/Orkosi/orkosi-desktop/releases/latest/download/install.ps1 | iex
+#
+# It finds the processor, downloads the app of the newest release (or of $env:ORKOSI_VERSION), checks the file
+# against the release's SHA256SUMS.txt, unpacks it into %LOCALAPPDATA%\Programs\Orkosi (or $env:ORKOSI_DIR) and
+# adds Orkosi to the Start menu. It asks for no administrator right and no password. Run it again to move to a
+# newer version. Set $env:ORKOSI_OPEN to "no" to leave the app closed at the end, to "yes" to open it; without
+# it the app opens only when a person runs this in a window.
+#
+# For macOS and Linux: install.sh of the same release. For an agent: AGENTS.md, "Install it (an agent, no browser)".
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+
+$repo = 'https://github.com/Orkosi/orkosi-desktop'
+$arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64') { 'arm64' } else { 'x64' }
+if (-not [Environment]::Is64BitOperatingSystem) { throw 'There is no build of Orkosi for a 32-bit Windows.' }
+$file = "Orkosi-win-$arch.zip"
+$dir = if ($env:ORKOSI_DIR) { $env:ORKOSI_DIR } else { Join-Path $env:LOCALAPPDATA 'Programs\Orkosi' }
+$exe = Join-Path $dir 'Orkosi.exe'
+
+# One release for both files: the newest one is looked up once, so the app and its checksums are of one version.
+$version = "$env:ORKOSI_VERSION".TrimStart('v')
+if (-not $version) {
+  $latest = (Invoke-WebRequest -UseBasicParsing -Method Head -Uri "$repo/releases/latest").BaseResponse
+  $address = if ($latest.ResponseUri) { $latest.ResponseUri.AbsoluteUri } else { $latest.RequestMessage.RequestUri.AbsoluteUri }
+  $version = ($address -split '/v')[-1]
+}
+if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Could not read the newest version from $repo/releases/latest." }
+
+if (Test-Path $dir) {
+  if ((Get-ChildItem -Force $dir | Select-Object -First 1) -and -not (Test-Path $exe)) {
+    throw "$dir holds something else. Choose an empty folder with `$env:ORKOSI_DIR."
+  }
+  if (Get-Process -Name 'Orkosi' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }) {
+    throw 'Orkosi is open. Quit it first, then run this again.'
+  }
+}
+
+$work = Join-Path ([IO.Path]::GetTempPath()) ("orkosi-install-" + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $work | Out-Null
+try {
+  Write-Host "Downloading Orkosi $version for Windows ($arch)"
+  $zip = Join-Path $work $file
+  $sums = Join-Path $work 'SHA256SUMS.txt'
+  Invoke-WebRequest -UseBasicParsing -Uri "$repo/releases/download/v$version/$file" -OutFile $zip
+  Invoke-WebRequest -UseBasicParsing -Uri "$repo/releases/download/v$version/SHA256SUMS.txt" -OutFile $sums
+
+  $line = Get-Content $sums | Where-Object { ($_ -split '\s+', 2)[1] -in @($file, "*$file") } | Select-Object -First 1
+  if (-not $line) { throw "SHA256SUMS.txt of version $version does not name $file, so the download cannot be checked." }
+  $want = ($line -split '\s+')[0].ToLower()
+  $got = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower()
+  if ($want -ne $got) { throw "The download does not match its checksum (wanted $want, got $got). Nothing was installed." }
+
+  # the new app is complete beside the old one before the old one goes
+  $unpacked = Join-Path $work 'unpacked'
+  Expand-Archive -Path $zip -DestinationPath $unpacked
+  $inner = Get-ChildItem -Directory $unpacked | Select-Object -First 1
+  if (-not $inner -or -not (Test-Path (Join-Path $inner.FullName 'Orkosi.exe'))) { throw 'The archive does not hold Orkosi.exe.' }
+  if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
+  New-Item -ItemType Directory -Path (Split-Path $dir) -Force | Out-Null
+  Move-Item $inner.FullName $dir
+
+  $menu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Orkosi.lnk'
+  $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($menu)
+  $shortcut.TargetPath = $exe
+  $shortcut.WorkingDirectory = $dir
+  $shortcut.Description = 'Orkosi, and your products built on this computer'
+  $shortcut.Save()
+}
+finally {
+  Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
+}
+
+Write-Host "Orkosi $version is in $dir"
+$open = "$env:ORKOSI_OPEN".ToLower()
+if (-not $open) { $open = if ([Environment]::UserInteractive -and -not [Console]::IsOutputRedirected) { 'yes' } else { 'no' } }
+if ($open -eq 'yes') { Start-Process $exe } else { Write-Host "Open it from the Start menu, or with: `"$exe`"" }

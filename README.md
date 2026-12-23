@@ -1,70 +1,158 @@
+<a href="#install"><img src="docs/images/banner.png" alt="Orkosi for desktop: your product, built on your own computer, with the coding tool you already use. For macOS, Windows and Linux." width="100%"></a>
+
+<h3 align="center">Orkosi for desktop builds the tasks of your product on your own computer, with the coding tool you already use</h3>
+
 <p align="center">
-  <img src="build/logo-mark.svg" width="72" height="72" alt="">
+  <img src="docs/images/tools/claude-code.png" alt="Claude Code" title="Claude Code" height="36" hspace="8">
+  <img src="docs/images/tools/codex.png" alt="Codex" title="Codex" height="36" hspace="8">
+  <img src="docs/images/tools/gemini-cli.png" alt="Gemini CLI" title="Gemini CLI" height="36" hspace="8">
+  <img src="docs/images/tools/cursor.png" alt="Cursor Agent" title="Cursor Agent" height="36" hspace="8">
+  <img src="docs/images/tools/opencode.png" alt="opencode" title="opencode" height="36" hspace="8">
 </p>
-<h1 align="center">Orkosi for desktop</h1>
+
 <p align="center">
-  Orkosi on your computer, with the coding tool you already use.<br>
-  macOS · Windows · Linux
+  <a href="#install"><b>Download for macOS, Windows and Linux</b></a>
+  &nbsp;&nbsp;·&nbsp;&nbsp;
+  <a href="#install-with-your-agent"><b>Install with your agent</b></a>
 </p>
+
 <p align="center">
-  <a href="https://github.com/Orkosi/orkosi-desktop/releases/latest"><strong>Download</strong></a>
-  ·
-  <a href="https://orkosi.com">orkosi.com</a>
-  ·
-  <a href="#what-it-does">What it does</a>
-  ·
-  <a href="#run-it">Build it yourself</a>
+  <a href="https://github.com/Orkosi/orkosi-desktop/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/Orkosi/orkosi-desktop?label=release&amp;color=0051FF"></a>
+  <a href="https://github.com/Orkosi/orkosi-desktop/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Orkosi/orkosi-desktop/total?label=downloads&amp;color=0051FF"></a>
+  <a href="LICENSE"><img alt="Licence: MIT" src="https://img.shields.io/badge/licence-MIT-0051FF"></a>
+  <img alt="Systems: macOS, Windows, Linux" src="https://img.shields.io/badge/macOS%20%7C%20Windows%20%7C%20Linux-1b1b1f">
+  <a href="https://orkosi.com"><img alt="Website" src="https://img.shields.io/badge/website-orkosi.com-black"></a>
 </p>
+
+[Orkosi](https://orkosi.com) builds, hosts and grows software products with AI agents. This is its open-source app
+for the desktop: take a task of your product, let Claude Code, Codex or another coding tool you have installed build
+it in a folder of your own computer, and hand the branch back. Orkosi reviews it and ships it like every other task.
+It is also a plain workspace for any folder of the computer, with no Orkosi account: terminals, a branch in a folder
+of its own, a chat with your coding tool, commit, push, pull requests.
+
+## Install with your agent
+
+Paste this prompt into Claude Code, Codex or Gemini CLI. The agent installs the app and checks the computer with
+you, by the steps of [`AGENTS.md`](AGENTS.md).
+
+```text
+Install Orkosi for desktop (https://github.com/Orkosi/orkosi-desktop) on this computer.
+Follow its AGENTS.md:
+1. "Install it (an agent, no browser)": run install.sh of the latest release (install.ps1 on
+   Windows). It checks the download against the release's SHA256SUMS.txt. Tell me where the
+   app is and which version it is.
+2. "Check the computer (an agent)": tell me which coding tools the app will find here (Claude
+   Code, Codex, Gemini CLI, Cursor Agent, opencode) and whether git and GitHub's gh are there
+   and signed in. Install nothing and sign in to nothing unless I say so.
+3. "The first open (a person)": open the app for me. I sign in to Orkosi myself, in the app.
+Never ask me for a password, a key or a sign-in of Orkosi, Claude or ChatGPT, never read one,
+and never put one in a command or in this chat. When it is done, tell me what is still open.
+```
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/pictures/window-dark.jpg">
-  <img src="docs/pictures/window-light.jpg" alt="The app: the tasks on the left, a conversation with a coding tool in the middle, the files and changes of the folder on the right.">
+  <img src="docs/pictures/window-light.jpg" alt="The app: the tasks on the left, a conversation with a coding tool in the middle, the files and changes of the folder on the right." width="100%">
 </picture>
-
-[Orkosi](https://orkosi.com) builds, hosts and grows software products. This is its app for the desktop: take a
-task of your product, let Claude Code, Codex or another coding tool you have installed build it in a folder of your
-own computer, and hand the branch back. Orkosi reviews it and ships it like every other task.
 
 ## Why it exists
 
-**Your own coding tool does the work.** The app starts the Claude Code, Codex, Gemini CLI, Cursor Agent or opencode
-that is installed on your computer, signed in as you. It never asks for, reads, stores or forwards that sign-in, and
-it installs no tool.
+<table>
+<tr>
+<td width="50%" valign="middle">
 
-**Your tasks beside the code.** The left bar is the work: the tasks that wait for you, then every agent of your
-workspace with the tasks given to it. The conversation, the files and what changed are in front, one task to a
-folder and a branch of its own.
+### Your own coding tool does the work
 
-**Reviewed and shipped by Orkosi.** A branch you hand back goes through the same checks, review and deploy as a
-task Orkosi builds itself. A task the review sends back comes back to the same folder with the reason.
+The app starts the Claude Code, Codex, Gemini CLI, Cursor Agent or opencode that is installed on your computer,
+signed in as you. It never asks for, reads, stores or forwards that sign-in, and it installs no tool. Twenty-three
+more tools are offered when they are found.
 
-It is also a plain workspace for any folder of the computer, with no Orkosi account: terminals, a branch in a
-folder of its own, a chat with your coding tool, commit, push, pull requests.
+</td>
+<td width="50%">
+  <img src="docs/pictures/model-and-effort.jpg" alt="The model and how hard it thinks, chosen beside the message box from the list your own coding tool offers" width="100%">
+</td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
 
-## Download
+### Your tasks beside the code
 
-Every release has one file per system on the
-[releases page](https://github.com/Orkosi/orkosi-desktop/releases/latest), with a `SHA256SUMS.txt` to check it
-against.
+The left bar is the work: the tasks that wait for you, then every agent of your workspace with the tasks given to
+it. The conversation, the files and what changed are in front, one task to a folder and a branch of its own.
 
-| Your computer                         | File                                  |
-| ------------------------------------- | ------------------------------------- |
-| Mac with Apple silicon (M1 and later) | `Orkosi-<version>-mac-arm64.dmg`      |
-| Mac with an Intel processor           | `Orkosi-<version>-mac-x64.dmg`        |
-| Windows, Intel or AMD                 | `Orkosi-<version>-win-x64.zip`        |
-| Windows, ARM                          | `Orkosi-<version>-win-arm64.zip`      |
-| Linux, Intel or AMD                   | `Orkosi-<version>-linux-x64.tar.gz`   |
-| Linux, ARM                            | `Orkosi-<version>-linux-arm64.tar.gz` |
+</td>
+<td width="50%">
+  <img src="docs/pictures/how-much-it-asks.jpg" alt="How much the coding tool asks before it acts, chosen per conversation" width="100%">
+</td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
 
-The builds carry no publisher certificate yet, so each system asks once on the first open:
+### Reviewed and shipped by Orkosi
 
-- **Mac**: open the `.dmg`, drag Orkosi to Applications, then right-click Orkosi and choose Open.
+A branch you hand back goes through the same checks, review and deploy as a task Orkosi builds itself. A task the
+review sends back comes back to the same folder with the reason.
+
+</td>
+<td width="50%">
+  <img src="docs/pictures/computers.jpg" alt="This computer and the others a folder runs on, with their load, at the foot of the window" width="100%">
+</td>
+</tr>
+</table>
+
+## Install
+
+**Download the app** for your computer. Each link is always the newest version:
+
+| Your computer                         | Download                                                                                                                 |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Mac with Apple silicon (M1 and later) | [Orkosi-mac-arm64.dmg](https://github.com/Orkosi/orkosi-desktop/releases/latest/download/Orkosi-mac-arm64.dmg)           |
+| Mac with an Intel processor           | [Orkosi-mac-x64.dmg](https://github.com/Orkosi/orkosi-desktop/releases/latest/download/Orkosi-mac-x64.dmg)               |
+| Windows, Intel or AMD                 | [Orkosi-win-x64.zip](https://github.com/Orkosi/orkosi-desktop/releases/latest/download/Orkosi-win-x64.zip)               |
+| Windows, ARM                          | [Orkosi-win-arm64.zip](https://github.com/Orkosi/orkosi-desktop/releases/latest/download/Orkosi-win-arm64.zip)           |
+| Linux, Intel or AMD                   | [Orkosi-linux-x64.tar.gz](https://github.com/Orkosi/orkosi-desktop/releases/latest/download/Orkosi-linux-x64.tar.gz)     |
+| Linux, ARM                            | [Orkosi-linux-arm64.tar.gz](https://github.com/Orkosi/orkosi-desktop/releases/latest/download/Orkosi-linux-arm64.tar.gz) |
+
+**Or run one command.** It finds your computer, downloads its build, checks it against the release's
+`SHA256SUMS.txt` and puts the app in place. It asks for no password and never runs as an administrator.
+
+```sh
+# macOS and Linux
+curl -fsSL https://github.com/Orkosi/orkosi-desktop/releases/latest/download/install.sh | sh
+```
+
+```powershell
+# Windows, in PowerShell
+irm https://github.com/Orkosi/orkosi-desktop/releases/latest/download/install.ps1 | iex
+```
+
+`sh -s -- --help` after the pipe lists the options of `install.sh`: another folder (`--dir`), one version
+(`--version 0.13.2`), a dry run, and `--uninstall`. The scripts are [`scripts/install.sh`](scripts/install.sh) and
+[`scripts/install.ps1`](scripts/install.ps1); read them before you run them.
+
+**From a clone** (to read or change the code): see [Run it](#run-it).
+
+The builds carry no publisher certificate yet, so a downloaded file makes each system ask once on the first open:
+
+- **Mac**: open the `.dmg` and drag Orkosi to Applications. Open it, close the message that macOS cannot check the
+  app, then press Open Anyway in System Settings, Privacy and Security.
 - **Windows**: unpack the `.zip`, run `Orkosi.exe`, choose "More info", then "Run anyway".
-- **Linux**: unpack the `.tar.gz` and run `./orkosi` in the folder.
+- **Linux**: unpack the `.tar.gz` and run `./orkosi` in the folder. On Ubuntu 24.04 and later it may need
+  `./orkosi --no-sandbox`.
 
-Each release is run end to end as an installed app on a Mac with Apple silicon. The Intel Mac, Windows and Linux
-files are built from the same source and checked file by file, and are not run on their systems before a release;
+Every release also has each file under its name with the version, and a `SHA256SUMS.txt` to check any of them
+against, on the [releases page](https://github.com/Orkosi/orkosi-desktop/releases/latest).
+
+Each release is run end to end as an installed app on a Mac with Apple silicon, and `install.sh` is run for real
+there. The Intel Mac, Windows and Linux files are built from the same source and checked file by file, and are not
+run on their systems before a release; `install.ps1` has not been run on Windows yet.
 [docs/RELEASE.md](docs/RELEASE.md) says what was run where.
+
+## Use Orkosi from your agent
+
+The app is one way in. Your coding tool can also work with Orkosi directly: Orkosi has a connector (MCP) for
+Claude, ChatGPT, Cursor, Gemini and any MCP client, and a REST API. One page per assistant, with the message to
+paste: [orkosi.com/build-with](https://orkosi.com/build-with). Inside the app, a coding tool that runs in a task's
+folder is connected to those tools by itself once the computer is connected.
 
 ## What stays on your computer
 
@@ -431,6 +519,17 @@ how a release is published.
 - A chat of the app (without a terminal) exists for Claude Code; the other tools are a chat read from their
   terminal, or the terminal itself.
 
+## Learn more
+
+- [`AGENTS.md`](AGENTS.md): how an agent installs the app, checks the computer and works on the code. For people too.
+- [`docs/RELEASE.md`](docs/RELEASE.md): what a release holds, what was run where, what signing needs.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md): how to run the tests, send a change, report a bug or bring an idea.
+- [`SECURITY.md`](SECURITY.md): how to report a security problem. Not as a public issue.
+- [`NOTICE.md`](NOTICE.md): what was taken from Orca and the other open-source projects the app ships.
+- [`LICENSE`](LICENSE) and [`TRADEMARK.md`](TRADEMARK.md): the licence of the code, and what you may do with the
+  name and the logos.
+- [orkosi.com](https://orkosi.com): what Orkosi is, and [its pricing](https://orkosi.com/pricing).
+
 ## Credits
 
 The Build place follows [Orca](https://github.com/stablyai/orca) (MIT License), the open-source app for running
@@ -441,12 +540,12 @@ their marks are shown only to name the tool at work.
 
 ## Contributing and security
 
-Issues and pull requests are welcome. `npm run lint && npm run format:check && npm test && npm run build:ui && npm run test:e2e`
-is what a change has to pass; the end-to-end tests need no account and spend nobody's subscription. Please report a
-security problem in private, to support@orkosi.com or through "Report a vulnerability" on this repository, and not
-as a public issue.
+Issues and pull requests are welcome: [`CONTRIBUTING.md`](CONTRIBUTING.md) has the steps.
+`npm run lint && npm run format:check && npm test && npm run build:ui && npm run test:e2e` is what a change has to
+pass; the end-to-end tests need no account and spend nobody's subscription. Please report a security problem in
+private, as [`SECURITY.md`](SECURITY.md) says, and not as a public issue.
 
 ## Licence
 
 [MIT](LICENSE). The name Orkosi, its logo, its mascot and its pixel icons are Orkosi's marks and are not covered by
-the licence of the code.
+the licence of the code: [`TRADEMARK.md`](TRADEMARK.md) says what you may do with them.

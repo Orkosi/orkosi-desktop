@@ -22,15 +22,48 @@ Built on an Apple silicon Mac. The Mac build for Apple silicon passed both end-t
 first launch from the installer. The Intel Mac, Linux and Windows files were built and checked file by file (the
 right processor, the terminal module of that system, the Windows icon and name) and were not run on their systems.
 
-## The one build that makes every installer
+## The names that never change
 
-`docs/ci/release.yml` is a GitHub Actions workflow: on a version tag it builds on a Mac, a Linux and a Windows
-runner, runs the tests, and adds the installers to the release. It lives under `docs/` because the token this
-repository was created with may not write workflow files. To switch it on:
+A link on a website, in the README or in a script cannot know the version. So `npm run release:assets`
+(`scripts/release-assets.mjs`) puts every installer in `release/` a second time under a name without the version,
+and beside them what the one-command install needs:
+
+| File                                                   | What it is                                             |
+| ------------------------------------------------------ | ------------------------------------------------------ |
+| `Orkosi-mac-arm64.dmg`, `Orkosi-mac-x64.dmg`           | the Mac installers                                     |
+| `Orkosi-win-x64.zip`, `Orkosi-win-arm64.zip`           | the Windows archives                                   |
+| `Orkosi-linux-x64.tar.gz`, `Orkosi-linux-arm64.tar.gz` | the Linux archives                                     |
+| `install.sh`, `install.ps1`                            | the one-command installs (`scripts/`)                  |
+| `Orkosi-icon.png`                                      | the picture of the Linux menu entry `install.sh` makes |
+| `SHA256SUMS.txt`                                       | the checksum of every file above, under both its names |
+
+GitHub answers `https://github.com/Orkosi/orkosi-desktop/releases/latest/download/<file>` with the file of the
+newest normal release. That address is what the download page of orkosi.com (`orkosi.com/download`, which finds
+the visitor's computer and sends each button through an address of the website), the README and the install
+scripts use: **a release without these files breaks all three**, so `release:assets` refuses a `release/` folder
+that misses one of the six installers.
+
+The install scripts ask the release for `SHA256SUMS.txt` and install nothing that does not match it. As released
+with 0.13.2: `install.sh` was run for real on an Apple silicon Mac (the published one-liner, into an empty folder:
+the app in place, whole, the right version) and, acting as Linux, by `test/install.test.js` against a local
+release. It was not run on a real Linux computer, and `install.ps1` was not run at all: no Windows computer and no
+PowerShell were at hand. `docs/ci/ci.yml` runs all three on GitHub's runners once it is switched on.
+
+## The builds GitHub can make
+
+Two GitHub Actions workflows are kept under `docs/ci/`, because the token this repository was created with may not
+write workflow files:
+
+- `ci.yml`: on every pull request and every push to `main`, the lint, the format, the tests and the real app on a
+  Mac, a Linux and a Windows runner, and the one-command install run for real on each.
+- `release.yml`: on a version tag, the same checks, then every installer, the files of "The names that never
+  change", and the release of that tag.
+
+Neither has run yet. To switch them on (an account that may write workflows, or `gh auth refresh -s workflow`):
 
 ```bash
-mkdir -p .github/workflows && git mv docs/ci/release.yml .github/workflows/release.yml
-git commit -m "ci: build the installers on a version tag" && git push
+mkdir -p .github/workflows && git mv docs/ci/ci.yml docs/ci/release.yml .github/workflows/
+git commit -m "ci: check every pull request, build the installers on a version tag" && git push
 ```
 
 ## Signing: what each system asks for
@@ -68,8 +101,20 @@ are not judged.
 ## Publishing a version
 
 1. Raise `version` in `package.json`, commit, tag `v<version>`, push the tag.
-2. With the workflow on: the release is filled by it. Without it: `npm run dist -- <system>` for each system and
-   `gh release upload v<version> release/*`.
-3. Publish it as a normal release (not a pre-release): the app's "a newer version is out" line and the download on
-   orkosi.com both follow the latest normal release. The landing page's download is the platform setting
-   `desktop.download_url` of Orkosi, set by an admin to this repository's releases page.
+2. With the workflow on: the release is filled by it. Without it, on one computer:
+
+   ```bash
+   npm run dist -- mac arm64 x64
+   npm run dist -- win x64 arm64 --archive
+   npm run dist -- linux x64 arm64 --archive
+   npm run release:assets        # the fixed names, the install scripts, the checksums; prints the upload command
+   gh release upload v<version> release/Orkosi-* release/install.sh release/install.ps1 release/SHA256SUMS.txt
+   ```
+
+3. Publish it as a normal release (not a pre-release): the app's "a newer version is out" line, the download page
+   of orkosi.com, the README's links and the one-command install all follow the latest normal release.
+4. Check it from outside: `curl -fsSL https://github.com/Orkosi/orkosi-desktop/releases/latest/download/install.sh | sh -s -- --dry-run`
+   names the new version and the file of this computer.
+
+The download on orkosi.com reads the platform setting `desktop.download_url` of Orkosi, set by an admin to this
+repository's releases page (the newest release) or to one release's page (that version for everybody).

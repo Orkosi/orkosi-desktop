@@ -1,0 +1,58 @@
+# Checks every pull request and every push to main: lint, format, the tests, the real app on all three systems, and
+# the one-command install run for real. Lives in docs/ until someone with the right moves it to .github/workflows/
+# (docs/RELEASE.md).
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npx prettier --check .
+      - run: npm test
+      - run: npm run build:ui
+      # the real app, against the local stand-in of Orkosi and a stand-in coding tool (Linux has no screen: xvfb gives it one)
+      - if: runner.os == 'Linux'
+        run: xvfb-run -a npm run test:e2e
+      - if: runner.os != 'Linux'
+        run: npm run test:e2e
+  install:
+    # the one-command install against the newest release, into a folder of the runner
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh scripts/install.sh --dry-run
+      - run: sh scripts/install.sh --no-open --dir "$RUNNER_TEMP/orkosi"
+      - run: sh scripts/install.sh --uninstall --dir "$RUNNER_TEMP/orkosi"
+  install-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          $env:ORKOSI_OPEN = 'no'
+          $env:ORKOSI_DIR = Join-Path $env:RUNNER_TEMP 'orkosi'
+          ./scripts/install.ps1
+          if (-not (Test-Path (Join-Path $env:ORKOSI_DIR 'Orkosi.exe'))) { throw 'The app is not where the script said.' }

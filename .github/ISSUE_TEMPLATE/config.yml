@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A problem of safety
+    url: https://github.com/Orkosi/orkosi-desktop/security/advisories/new
+    about: Report it in private, never as a public issue.
+  - name: Your Orkosi account, a product or a charge
+    url: https://orkosi.com/support
+    about: Questions about Orkosi itself are answered by Orkosi's support.

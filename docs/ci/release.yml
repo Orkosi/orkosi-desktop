@@ -33,11 +33,22 @@ jobs:
         run: npm run test:e2e
       - run: npm run dist -- ${{ matrix.system }} ${{ matrix.archs }}
         shell: bash
+      # The Mac runner also makes what every link uses: the Windows and Linux archives (they need no packer of their
+      # system), each installer a second time under the name without a version, the install scripts, the checksums.
+      - if: matrix.system == 'mac'
+        run: |
+          npm run dist -- win x64 arm64 --archive
+          npm run dist -- linux x64 arm64 --archive
+          npm run release:assets
       - run: gh release create "$GITHUB_REF_NAME" --prerelease --generate-notes || true
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
       - run: gh release upload "$GITHUB_REF_NAME" release/Orkosi-* --clobber
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - if: matrix.system == 'mac'
+        run: gh release upload "$GITHUB_REF_NAME" release/install.sh release/install.ps1 release/SHA256SUMS.txt --clobber
         env:
           GH_TOKEN: ${{ github.token }}

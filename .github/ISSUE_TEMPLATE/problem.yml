@@ -1,0 +1,44 @@
+name: Something does not work
+description: The app did something wrong, or did not do what it said.
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version of the app
+      description: The app's menu, About. Or the name of the file you downloaded.
+      placeholder: 0.13.2
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Your computer
+      options:
+        - macOS, Apple silicon
+        - macOS, Intel
+        - Windows, Intel or AMD
+        - Windows on Arm
+        - Linux, Intel or AMD
+        - Linux, Arm
+    validations:
+      required: true
+  - type: input
+    id: tool
+    attributes:
+      label: Coding tool, when one was at work
+      placeholder: Claude Code, Codex, none
+  - type: textarea
+    id: did
+    attributes:
+      label: What you did
+      description: Step by step, from opening the app.
+    validations:
+      required: true
+  - type: textarea
+    id: saw
+    attributes:
+      label: What you saw, and what you expected
+      description: A picture helps. Leave out anything private (a key, a sign-in, a customer's name).
+    validations:
+      required: true
