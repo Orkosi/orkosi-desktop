@@ -1,6 +1,6 @@
 /**
- * api/analytics.mjs — Analytics (Visitors, Users, Explore, Revenue, Performance, App health, Resource usage) and the
- * Whitelabel settings of the Harbor Cafe, in the shapes the real routes answer. What is made up is the cafe, its
+ * api/analytics.mjs — Analytics (Visitors, Users, Explore, Revenue, Performance, App health, Resource usage) of the
+ * Harbor Cafe, and the connect link Connections makes, in the shapes the real routes answer. What is made up is the cafe, its
  * guests and their visits; every field and every refusal is the server's.
  *
  * GET /api/apps and GET …/hosting are answered by the files that own them (brand.mjs, product.mjs).
@@ -154,87 +154,6 @@ const statsRange = (query) => ({
   compare: query.compare || 'none',
 });
 
-const mark = (id, label, more) => ({ id, label, mode: 'oauth', fields: [], server_login: null, accounts: [], ...more });
-const NETWORKS = [
-  mark('instagram', 'Instagram'),
-  mark('facebook', 'Facebook Page'),
-  mark('linkedin', 'LinkedIn', {
-    accounts: [
-      { id: 'member', label: 'Personal profile' },
-      { id: 'organization', label: 'Company page' },
-    ],
-  }),
-  mark('bluesky', 'Bluesky', {
-    mode: 'form',
-    fields: [
-      { key: 'identifier', label: 'Handle', required: true, secret: false, placeholder: 'acme.bsky.social' },
-      { key: 'app_password', label: 'App password', required: true, secret: true, placeholder: 'xxxx-xxxx-xxxx-xxxx' },
-    ],
-  }),
-];
-const named = (...pairs) => pairs.map(([id, label, color]) => ({ id, label, ...(color ? { color } : {}) }));
-const TEXTS = [
-  ['welcome_heading', 'Heading', 'welcome', 120, '{app} wants to connect to your {network}'],
-  ['welcome_line_one', 'First line', 'welcome', 120, 'Only connect apps you trust'],
-  ['welcome_line_two', 'Second line', 'welcome', 120, '{app} will get access to your {network} account'],
-  ['success_message', 'Success message', 'success', 200, 'Your {network} account is now connected to {app}.'],
-  ['error_message', 'Error message', 'error', 200, 'Your {network} account could not be connected to {app}.'],
-].map(([key, label, screen, max, usual]) => ({ key, label, screen, max, default: usual }));
-const USUAL = {
-  welcome_always: false,
-  app_title: '',
-  terms_url: null,
-  privacy_url: null,
-  design: {
-    accent: '#0052ff',
-    button: '#0b0b0f',
-    button_text: 'light',
-    banner: 'waves',
-    icon_one: 'shield',
-    icon_two: 'user',
-    radius: 16,
-    background: 'light',
-  },
-  texts: Object.fromEntries(TEXTS.map((t) => [t.key, t.default])),
-};
-const whiteLabel = (state) => ({
-  settings: state.wlSettings,
-  catalogue: {
-    banners: named(['waves', 'Waves'], ['dots', 'Dots'], ['grid', 'Grid'], ['rays', 'Rays'], ['plain', 'Plain']),
-    icons: named(
-      ['shield', 'Shield'],
-      ['shield_check', 'Shield with a tick'],
-      ['lock', 'Lock'],
-      ['key', 'Key'],
-      ['fingerprint', 'Fingerprint'],
-      ['eye', 'Eye'],
-      ['user', 'Person'],
-      ['users', 'People'],
-      ['heart', 'Heart'],
-      ['star', 'Star'],
-      ['globe', 'Globe'],
-      ['sparkles', 'Sparkles'],
-    ),
-    backgrounds: named(['light', 'Light'], ['dark', 'Dark']),
-    button_texts: named(['light', 'White', '#ffffff'], ['dark', 'Black', '#0b0b0f']),
-    limits: {
-      app_title: 60,
-      url: 500,
-      radius_min: 0,
-      radius_max: 28,
-      redirect_origins: 20,
-      redirect_url: 2000,
-      reference: 200,
-      min_button_contrast: 4.5,
-    },
-    texts: TEXTS,
-    defaults: USUAL,
-    platform_name: 'Orkosi',
-  },
-  networks: NETWORKS,
-  links: { expires_default_minutes: 30, expires_max_minutes: 1440, per_hour: 300 },
-  logo: { max_bytes: 1048576, formats: ['png', 'jpeg', 'webp'], min_side: 64 },
-});
 const wlLink = (id, more) => ({
   id,
   network: 'instagram',
@@ -286,7 +205,6 @@ export const seed = () => ({
   },
   anLimits: [{ metric: 'error_rate', threshold_value: 5, enabled: true }],
   anEarning: false, // a run that wants a product with income sets this
-  wlSettings: { ...structuredClone(USUAL), redirect_origins: [], logo_url: null, has_signing_secret: true, saved: false, updated_at: null },
   wlLinks: [
     wlLink('api-3', { reference: 'guest-201', state: 'opened' }),
     wlLink('api-2', {
@@ -300,7 +218,6 @@ export const seed = () => ({
     }),
     wlLink('api-1', { reference: 'guest-117', state: 'completed', account_id: 31, created_at: ago(2), finished_at: ago(2, 90000) }),
   ],
-  wlSecret: 'whsec_harbor_example_one',
 });
 
 const I = '/customer-apps/:id/insights';
@@ -934,48 +851,7 @@ export const routes = {
         },
   }),
 
-  // ── Whitelabel (these answers carry no `data` around them) ────────────────────────────────────────────────────
-  'GET /white-label/settings': ({ state }) => whiteLabel(state),
-  'PUT /white-label/settings': ({ body, state }) => {
-    if (/\S@\S/.test(body.app_title || '')) {
-      const message = 'An e-mail address cannot be shown on this page. Put it on your terms or privacy page and link that.';
-      return [400, { error: message, code: 'VALIDATION_ERROR', fields: { app_title: message } }];
-    }
-    Object.assign(state.wlSettings, structuredClone(body), { app_title: body.app_title || '', saved: true, updated_at: iso(Date.now()) });
-    return whiteLabel(state);
-  },
-  'POST /white-label/settings/reset': ({ state }) => {
-    Object.assign(state.wlSettings, structuredClone(USUAL), { logo_url: null, saved: false });
-    return whiteLabel(state);
-  },
-  'POST /white-label/logo': ({ body, files, state }) => {
-    if (files[0] && !/^image\/(png|jpeg|webp)$/.test(files[0].type))
-      throw refuse(415, 'LOGO_FORMAT', 'The logo must be a PNG, a JPEG or a WebP image.');
-    if (!files.length && !body.url) throw refuse(400, 'LOGO_REQUIRED', 'Choose an image file or paste the address of one.');
-    state.wlSettings.logo_url = '/api/media/logos/harbor.png';
-    return [201, { settings: state.wlSettings }];
-  },
-  'GET /media/logos/harbor.png': () =>
-    file(
-      'image/png',
-      null,
-      Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'),
-    ),
-  'DELETE /white-label/logo': ({ state }) => {
-    state.wlSettings.logo_url = null;
-    return { settings: state.wlSettings };
-  },
-  'GET /white-label/signing-secret': ({ state }) => ({ signing_secret: state.wlSecret }),
-  'POST /white-label/signing-secret/rotate': ({ state }) => {
-    state.wlSecret = 'whsec_harbor_example_two';
-    return { signing_secret: state.wlSecret };
-  },
-  'GET /white-label/links': ({ query, state }) => ({
-    items: state.wlLinks.slice(0, Number(query.limit)),
-    total: state.wlLinks.length,
-    limit: Number(query.limit),
-    offset: 0,
-  }),
+  // ── the connect link Connections makes (the answer carries no `data` around it) ────────────────────────────────
   // (Connections makes the same links and follows them in its own list, `pdLinks` of product.mjs)
   'POST /white-label/links': ({ body, state }) => {
     const link = wlLink(`link-${state.wlLinks.length + 1}`, {
@@ -992,11 +868,5 @@ export const routes = {
     state.wlLinks = [link, ...state.wlLinks];
     state.pdLinks?.push(link);
     return [201, { ...link, url: 'https://connect.orkosi.test/c/abc' }];
-  },
-  'DELETE /white-label/links/:link': ({ params, state }) => {
-    const link = state.wlLinks.find((l) => l.id === params.link);
-    if (!link) throw refuse(404, 'NOT_FOUND', 'Link not found');
-    Object.assign(link, { state: 'revoked', revoked_at: iso(Date.now()) });
-    return link;
   },
 };

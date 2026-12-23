@@ -1,8 +1,7 @@
 /**
- * orkosi-analytics.e2e.mjs — the pages of numbers and Whitelabel as screens of the app, against the local stand-in:
+ * orkosi-analytics.e2e.mjs — the pages of numbers as screens of the app, against the local stand-in:
  * another period, collection switched off and on, a person's visits, Explore filtered, a goal refused and added, a
- * funnel, the map, the settings and a shared link, a CSV kept on disk, income, a limit, the logs; then the connect
- * page of the person's own customers changed, refused, reset, with a logo, a test link and the secret.
+ * funnel, the map, the settings and a shared link, a CSV kept on disk, income, a limit, the logs.
  *
  *   node --test test/e2e/orkosi-analytics.e2e.mjs      SHOTS=<dir> keeps pictures
  */
@@ -13,11 +12,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { signedIn } from './orkosi-helper.mjs';
 
-const PNG = {
-  name: 'harbor.png',
-  mimeType: 'image/png',
-  buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'),
-};
 const A = '/customer-apps/0a1b2c3d-0000-4000-8000-000000000101';
 const T = '/telemetry/0a1b2c3d-0000-4000-8000-000000000101';
 
@@ -216,78 +210,5 @@ test('explore: filters, goals, funnels, the map, live, settings', { timeout: 120
     await run.done();
     delete process.env.ORKOSI_DESKTOP_SAVE_DIR;
     fs.rmSync(kept, { recursive: true, force: true });
-  }
-});
-
-test('whitelabel: the look of the connect page, its links and its secret', { timeout: 120000 }, async () => {
-  const run = await signedIn({ name: 'whitelabel' });
-  const { shell, dialog, press, yes, tab, says, gone, was } = hands(run);
-  shell.setDefaultTimeout(10000);
-  const { state } = run.standIn.api;
-  try {
-    const page = await run.open('g-whitelabel', 'settings:white-label');
-    const chrome = () => shell.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--primary'));
-    const own = await chrome();
-    const title = page.getByLabel('App title');
-    await title.fill('ana@harbor.test');
-    await press(page, 'Save');
-    await says('An e-mail address cannot be shown on this page.');
-    await page.locator('.ok-field-error', { hasText: 'An e-mail address cannot be shown on this page.' }).waitFor(); // (beside its field)
-    assert.equal(await title.inputValue(), 'ana@harbor.test');
-    await title.fill('Harbor Cafe');
-    assert.equal(await page.locator('.ok-field-error').count(), 0);
-    await page.getByLabel('Accent colour', { exact: true }).fill('#AA3300');
-    await page.locator('.wl-brand').getByText('Harbor Cafe wants to connect to your Instagram').waitFor();
-    for (const name of ['Form', 'Choose', 'Connected', 'Not connected', 'Welcome']) {
-      await tab(page, name);
-      await run.shot(`t-wl-${name.toLowerCase().replace(' ', '-')}`);
-    }
-    run.asked();
-    await press(page, 'Save');
-    await says('Saved. Every new and open link shows this look now.');
-    await was('PUT /white-label/settings');
-    assert.equal(state.wlSettings.app_title, 'Harbor Cafe');
-    assert.match(JSON.stringify(state.wlSettings), /#aa3300/i);
-    assert.equal(await chrome(), own); // (the customer's colour never reaches the app's own)
-
-    await page.getByLabel('Logo file').setInputFiles({ ...PNG, name: 'logo.gif', mimeType: 'image/gif' });
-    await says('The logo must be a PNG, a JPEG or a WebP image.');
-    await page.getByLabel('Logo file').setInputFiles(PNG);
-    await says('Logo saved.');
-    await page.locator('.wl-brand img').first().waitFor();
-    await press(page.getByRole('group', { name: 'Logo' }), 'Remove');
-    await yes('Remove');
-    await says('Logo removed.');
-    assert.equal(state.wlSettings.logo_url, null);
-
-    const links = state.wlLinks.length;
-    await page.getByRole('button', { name: 'Create a test link' }).click();
-    await dialog.getByLabel('Your reference (optional)').fill('guest-7');
-    await run.shot('t-wl-new-link');
-    await yes('Create link');
-    await says('https://connect.orkosi.test/c/abc');
-    await yes('Done');
-    await gone('https://connect.orkosi.test/c/abc');
-    assert.equal(state.wlLinks.length, links + 1);
-    const row = page.locator('tr', { hasText: 'guest-7' });
-    await press(row, 'Revoke');
-    await yes('Revoke');
-    await row.getByText('Revoked').waitFor();
-
-    assert.equal(await page.getByText(state.wlSecret).count(), 0);
-    await press(page, 'Show the secret');
-    await page.getByText(state.wlSecret).waitFor();
-    await press(page, 'Make a new secret');
-    await yes('Make a new secret');
-    await page.getByText('whsec_harbor_example_two').waitFor();
-    await run.shot('t-wl-links');
-
-    await press(page, 'Reset to the Orkosi look');
-    await yes('Reset');
-    await says('Back to the Orkosi look and words.');
-    assert.equal(await title.inputValue(), '');
-    run.clean();
-  } finally {
-    await run.done();
   }
 });

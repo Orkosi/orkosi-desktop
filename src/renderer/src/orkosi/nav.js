@@ -1,13 +1,19 @@
 /**
  * nav.js — the left bar of Orkosi as data (nav.json: a copy of the web app's own bar, made by scripts/sync-nav.mjs):
- * five sections, their groups in order, and under each group its pages. The bar the app draws and the bar of the
- * website are the same list, so a page is found in the same place in both.
+ * its sections, their groups in order, and under each group its pages. The bar the app draws and the bar of the
+ * website are the same list, so a page is found in the same place in both. The few pages that only make sense on
+ * the website are left out, each with its reason (nav-desktop.json); a group left with no page goes with them.
  */
 import data from './nav.json';
+import desktop from './nav-desktop.json';
 
-export const SECTIONS = data.sections;
-export const GROUPS = data.groups;
-export const PAGES = data.pages;
+/** What the desktop app leaves out of the website's bar: `[{ id, reason }]`. */
+export const LEFT_OUT = desktop.leftOut;
+const out = new Set(LEFT_OUT.map((p) => p.id));
+
+export const PAGES = data.pages.filter((p) => !out.has(p.id));
+export const GROUPS = data.groups.filter((g) => PAGES.some((p) => p.group === g.id));
+export const SECTIONS = data.sections.filter((s) => GROUPS.some((g) => g.section === s.id));
 
 const byId = new Map(PAGES.map((p) => [p.id, p]));
 const groupById = new Map(GROUPS.map((g) => [g.id, g]));

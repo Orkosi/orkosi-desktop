@@ -281,7 +281,6 @@ button.in-card:hover {
 
 /* The switch's real input is placed absolutely: held by its own row, so that pressing it never scrolls the window. */
 [data-screen^='widget'] .ok-toggle,
-:is([data-screen='payments'], [data-screen='install'], [data-screen='settings:tools'], [data-screen='api-keys'], [data-screen='free-tools'])
-  .ok-toggle {
+:is([data-screen='payments'], [data-screen='install'], [data-screen='settings:tools'], [data-screen='api-keys']) .ok-toggle {
   position: relative;
 }

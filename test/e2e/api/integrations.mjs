@@ -1,12 +1,12 @@
 /**
  * api/integrations.mjs — what the screens of Integrations and Widgets read and change: the widgets, the services, the
  * tag for another website, Stripe and the money of the product's customers, the connected apps' policy and triggers,
- * Telegram and WhatsApp, API keys, automations and the free tools. The catalogues (integrations-catalogue.json: the
- * widgets, the services and twelve of the free tools) are the real answers of the routes.
+ * Telegram and WhatsApp, API keys and automations. The catalogues (integrations-catalogue.json: the widgets and the
+ * services) are the real answers of the routes.
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { file, refuse } from './index.mjs';
+import { refuse } from './index.mjs';
 
 const real = () => JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'integrations-catalogue.json'), 'utf8'));
 const DAY = 86_400_000;
@@ -190,7 +190,6 @@ export const seed = () => ({
   integOwnBot: null,
   integWhatsApp: null,
   integAutomations: [],
-  integRuns: { 'brand-name-generator': { used: 1, limit: 3, remaining: 2, resets_at: at(1) } },
 });
 
 const priceOf = (body) => {
@@ -603,52 +602,4 @@ export const routes = {
     state.integAutomations = state.integAutomations.filter((a) => String(a.id) !== params.id);
     return { data: { deleted: true } };
   },
-
-  // ── the free tools ──────────────────────────────────────────────────────────────────────────────────────────────
-  'GET /tools/registry': ({ state }) => ({ data: state.integReal.tools }),
-  'GET /tools/me': ({ state }) => ({ data: { unlocked: true, email_masked: 'a***@harbor.test', limits: state.integRuns } }),
-  'POST /tools/run/:slug': ({ params, body, state }) => {
-    const { input } = body;
-    if (params.slug === 'word-counter') {
-      const words = input.text.trim().split(/\s+/);
-      if (words.length < 2) throw refuse(422, 'TOOL_INPUT', 'Paste more than one word to count.');
-      return {
-        data: {
-          slug: params.slug,
-          result: {
-            words: words.length,
-            characters: input.text.length,
-            characters_no_spaces: words.join('').length,
-            sentences: 1,
-            paragraphs: 1,
-            lines: 1,
-            reading_time_minutes: 0.1,
-            speaking_time_minutes: 0.1,
-            top_words: [{ word: words[0], count: 1, percent: 100 / words.length }],
-          },
-        },
-      };
-    }
-    if (params.slug === 'pdf-to-word')
-      return {
-        data: {
-          slug: params.slug,
-          result: {
-            pages: 2,
-            paragraphs: 14,
-            filename: 'menu.docx',
-            size_text: '12 KB',
-            download_url: '/api/tools/file/pdf-to-word?i=1&e=2&s=3',
-          },
-        },
-      };
-    if (params.slug === 'brand-name-generator') {
-      Object.assign(state.integRuns[params.slug], { used: 2, remaining: 1 });
-      return { data: { slug: params.slug, result: { names: [{ name: 'Tideline', rationale: 'The line the sea leaves.' }] } } };
-    }
-    throw refuse(422, 'TOOL_INPUT', 'Something in the form is not right.');
-  },
-  'GET /tools/file/:slug': () =>
-    file('application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'menu.docx', 'a small document'),
-  'POST /tools/use': () => [204, null],
 };

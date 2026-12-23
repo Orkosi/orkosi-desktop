@@ -1,0 +1,13 @@
+{
+  "about": "Pages of the website's left bar that the desktop app leaves out, each with its reason. nav.json stays a whole copy of the website's bar (scripts/sync-nav.mjs); nav.js takes these out. To bring one back: delete its line here and give it a screen.",
+  "leftOut": [
+    {
+      "id": "settings:white-label",
+      "reason": "Whitelabel styles a web page: the page where an agency's own customers connect their accounts. It is set up once, in a browser, next to that page; nothing of it is work done from a computer's own folder."
+    },
+    {
+      "id": "free-tools",
+      "reason": "The free tools are public pages of orkosi.com for visitors who have no account yet. A person signed in to the app has the real tools of their product in the bar already."
+    }
+  ]
+}

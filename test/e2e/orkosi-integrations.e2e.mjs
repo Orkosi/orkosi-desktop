@@ -1,16 +1,13 @@
 /**
  * orkosi-integrations.e2e.mjs — Integrations and Widgets as screens of the app, against the local stand-in: Stripe
  * connected on its own page, a plan, a refund, a payment link and a dispute answered; the tag of another website; apps
- * connected in the browser and with a key; Telegram; API keys, this computer's own among them; the free tools; and
- * the widgets switched and worded.
+ * connected in the browser and with a key; Telegram; API keys, this computer's own among them; and the widgets
+ * switched and worded.
  *
  *   node --test test/e2e/orkosi-integrations.e2e.mjs      SHOTS=<dir> keeps pictures
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
 import { signedIn } from './orkosi-helper.mjs';
 
 const G = 'g-integrations';
@@ -250,83 +247,6 @@ test("API keys: this computer's own, a new one shown once, automations", { timeo
     run.clean();
   } finally {
     await run.done();
-  }
-});
-
-test('the free tools: run on Orkosi, on a picture of this computer, and a file kept', { timeout: 240000 }, async () => {
-  const saved = fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-tools-'));
-  process.env.ORKOSI_DESKTOP_SAVE_DIR = saved;
-  const { run, shell, says, press, asked } = await begin('tools');
-  try {
-    let page = await run.open(G, 'free-tools');
-    // the page's own directions name the same words: what a tool answered is read in its result
-    const answers = (words) => shell.getByRole('region', { name: 'Result' }).getByText(words).first().waitFor({ timeout: 15000 });
-    const tool = (slug) => shell.locator(`[data-tool="${slug}"]`).click();
-    run.asked();
-    await tool('word-counter');
-    await page.locator('[name="text"]').fill('Coffee');
-    await press('Count');
-    await says('Paste more than one word to count.');
-    await page.locator('[name="text"]').fill('Coffee on the water');
-    await press('Count');
-    await answers('Most used words');
-    await run.shot('t-tool-words');
-    asked(/POST \/tools\/run\/word-counter/);
-    await press('Free tools');
-
-    // a picture of this computer is never sent: only that the tool was used is told
-    const png = await shell.evaluate(async () => {
-      const canvas = new OffscreenCanvas(400, 200);
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = 'teal';
-      ctx.fillRect(0, 0, 300, 200);
-      ctx.fillStyle = 'orange';
-      ctx.fillRect(300, 0, 100, 200);
-      return [...new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer())];
-    });
-    const picture = { name: 'terrace.png', mimeType: 'image/png', buffer: Buffer.from(png) };
-    await tool('image-resize');
-    await page.locator('[name="pictures"]').setInputFiles(picture);
-    await page.locator('[name="width"]').fill('100');
-    await press('Resize');
-    await answers('terrace-100x50.png');
-    await run.shot('t-tool-resize');
-    await press('Free tools');
-    await tool('color-palette');
-    await page.locator('[name="pictures"]').setInputFiles(picture);
-    await press('Read the colours');
-    await answers('#008080');
-    await answers('75%');
-    await run.shot('t-tool-palette');
-    await press('Free tools');
-    await tool('favicon-generator');
-    await page.locator('[name="pictures"]').setInputFiles(picture);
-    await press('Make the icons');
-    await answers('favicon.ico');
-    await run.shot('t-tool-favicon');
-    assert.deepEqual([...new Set(run.asked())], ['POST /tools/use']);
-    await press('Free tools');
-
-    // a file a tool made is kept on this computer through the app
-    await tool('pdf-to-word');
-    await press('Try an example');
-    await press('Convert');
-    await press('Save the file');
-    await says('Saved on this computer.');
-    assert.equal(fs.readFileSync(path.join(saved, 'menu.docx'), 'utf8'), 'a small document');
-    await press('Free tools');
-    page = await run.open(G, 'free-tools');
-    await tool('brand-name-generator');
-    await says('2 of 3 runs left');
-    await press('Try an example');
-    await press('Generate');
-    await answers('Tideline');
-    await says('1 of 3 runs left');
-    run.clean();
-  } finally {
-    delete process.env.ORKOSI_DESKTOP_SAVE_DIR;
-    await run.done();
-    fs.rmSync(saved, { recursive: true, force: true });
   }
 });
 

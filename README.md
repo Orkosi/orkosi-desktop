@@ -178,7 +178,7 @@ folder is connected to those tools by itself once the computer is connected.
 | ![The model and its effort](docs/pictures/model-and-effort.jpg) | ![How much the tool asks](docs/pictures/how-much-it-asks.jpg)  |
 | The model and how hard it thinks, from your own tool's list     | How much the tool asks before it acts, chosen per conversation |
 
-- **Orkosi, natively.** Every page of Orkosi is a screen of the app (17 groups, 101 pages), drawn from Orkosi's own
+- **Orkosi, natively.** Every page of Orkosi is a screen of the app (16 groups, 99 pages), drawn from Orkosi's own
   API. No web page is shown inside the app.
 - **A task built here.** "Build here" on a task clones the product, makes the task's own folder and branch and
   starts your coding tool on the brief. "Hand back" gives the branch to Orkosi's checks and review. The first time
@@ -204,7 +204,7 @@ folder is connected to those tools by itself once the computer is connected.
 The Orkosi app for macOS, Windows and Linux. It has two places:
 
 - **Orkosi** — every page of Orkosi as a screen of the app itself: you sign in on the app, the left bar is the
-  one of the website (17 groups, 101 pages), and each page is drawn by the app from Orkosi's own API. No web page
+  one of the website (16 groups, 99 pages), and each page is drawn by the app from Orkosi's own API. No web page
   is shown inside the app; only a payment page or another service's consent page opens, in your own browser.
 - **Build** — your products and their tasks, built on your own computer: take a task, let the coding tool you
   already use (Claude Code, Codex, Gemini CLI, Cursor Agent, opencode, or one of twenty-three others when it is
