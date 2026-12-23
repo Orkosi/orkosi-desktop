@@ -1,0 +1,216 @@
+/*
+ * social-cal-list.css: the Posts list (rows with the networks' marks, the failed line, the row menu) and what it shares
+ * with the calendar: the coloured tags of a post as dots, the filter by tag, a menu of actions. Only the tokens of
+ * orkosi.css and styles.css; no colour of its own.
+ */
+
+/* ── tags: a dot per tag, and the filter ──────────────────────────────────────────────────────────────────────── */
+.sc-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+}
+.sc-tag {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.sc-tag-blue {
+  background: var(--primary);
+}
+.sc-tag-green {
+  background: var(--accent);
+}
+.sc-tag-red {
+  background: var(--danger);
+}
+.sc-tag-yellow {
+  background: var(--warn);
+}
+.sc-tag-orange {
+  background: color-mix(in srgb, var(--warn) 55%, var(--danger));
+}
+.sc-tag-pink {
+  background: color-mix(in srgb, var(--danger) 60%, var(--primary) 20%);
+}
+.sc-tag-violet {
+  background: color-mix(in srgb, var(--primary) 60%, var(--danger));
+}
+.sc-tag-grey {
+  background: var(--muted);
+}
+.sc-tag-bone {
+  display: inline-block;
+  width: 22px;
+  height: 8px;
+  border-radius: 4px;
+  vertical-align: middle;
+}
+.sc-menu {
+  position: relative;
+  display: inline-flex;
+}
+.sc-menu-list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+}
+.sc-menu-list button,
+.sc-menu-list label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  color: var(--text);
+  white-space: nowrap;
+}
+.sc-menu-list button:hover,
+.sc-menu-list label:hover {
+  background: var(--hover);
+}
+.sc-menu-list .is-danger {
+  color: var(--danger);
+}
+.sc-menu-list .is-sep {
+  margin: 4px 0;
+  border-top: 1px solid var(--border);
+}
+.sc-menu-list .muted {
+  padding: 2px 9px 4px;
+  font-size: 12px;
+  white-space: normal;
+}
+
+/* ── the Posts list: one row per post ─────────────────────────────────────────────────────────────────────────── */
+.sc-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+.sc-filters .select {
+  width: auto;
+  max-width: 200px;
+}
+.sc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sc-list > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 16px;
+}
+.sc-list > li + li {
+  border-top: 1px solid var(--border);
+}
+.sc-list.is-flush > li:first-child {
+  border-top: 0;
+}
+.sc-row-open {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 12px;
+  margin: -4px;
+  padding: 4px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+}
+.sc-row-open:hover {
+  background: var(--hover);
+}
+.sc-row-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sc-row-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.sc-row-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.sc-row-net {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.sc-row-failed {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--danger);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sc-row-side {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 2px;
+}
+.sc-row-side .ok-badge {
+  height: 22px;
+}
+.sc-thumb {
+  flex: none;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+}
+.sc-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.sc-foot p {
+  margin: 0;
+}

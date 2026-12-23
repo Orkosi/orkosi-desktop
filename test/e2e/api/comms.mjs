@@ -975,8 +975,20 @@ export const routes = {
   },
   [`POST ${SO}/posts/:row/cancel`]: ({ state, params }) =>
     Object.assign(one(state.cmPosts, params.row), { status: 'cancelled', scheduled_at: null }),
-  [`POST ${SO}/posts/:row/reschedule`]: ({ state, params, body }) =>
-    Object.assign(one(state.cmPosts, params.row), { status: 'scheduled', scheduled_at: body.scheduled_at }),
+  // (as routes/marketing/social-planning.js: `{ date }` keeps the time of day, `{ scheduled_at }` is the exact moment;
+  // the answer is the item `{ id, status, scheduled_at, timezone }`, not the post)
+  [`POST ${SO}/posts/:row/reschedule`]: ({ state, params, body }) => {
+    const p = one(state.cmPosts, params.row, 'This post');
+    if (p.status !== 'scheduled' || !p.scheduled_at)
+      throw refuse(409, 'NOT_SCHEDULED', `A ${p.status} post cannot be moved: only a scheduled post can`);
+    const was = new Date(p.scheduled_at);
+    const at = body.date
+      ? new Date(`${body.date}T${String(was.getHours()).padStart(2, '0')}:${String(was.getMinutes()).padStart(2, '0')}:00`)
+      : new Date(body.scheduled_at);
+    if (at.getTime() < Date.now() - 60000) throw refuse(400, 'VALIDATION_ERROR', 'That time has already passed');
+    p.scheduled_at = at.toISOString();
+    return { data: { id: p.id, status: p.status, scheduled_at: p.scheduled_at, timezone: 'Europe/Lisbon' } };
+  },
   [`GET ${SO}/posts/:row/metrics`]: ({ state, params }) => ({
     post_id: Number(params.row),
     status: one(state.cmPosts, params.row).status,
@@ -996,13 +1008,24 @@ export const routes = {
   }),
   [`GET ${SO}/posts/:row/approval-links`]: () => ({ items: [] }),
   [`GET ${SO}/posts/:row/approval-comments`]: () => ({ items: [] }),
+  // (as routes/marketing/social.js: the posts inside from..to that are not cancelled, grouped by the UTC day, and their count)
   [`GET ${SO}/calendar`]: ({ state, query }) => {
     const days = {};
+    let total = 0;
     for (const p of state.cmPosts) {
-      const at = p.published_at || p.scheduled_at;
-      if (at) (days[at.slice(0, 10)] ||= []).push(p);
+      const at = p.scheduled_at || p.published_at;
+      if (!at || p.status === 'cancelled' || (query.from && at < query.from) || (query.to && at > query.to)) continue;
+      (days[new Date(at).toISOString().slice(0, 10)] ||= []).push(p);
+      total += 1;
     }
-    return { from: query.from, to: query.to, days: Object.entries(days).map(([date, posts]) => ({ date, posts })) };
+    return {
+      from: query.from,
+      to: query.to,
+      days: Object.keys(days)
+        .sort()
+        .map((date) => ({ date, posts: days[date] })),
+      total,
+    };
   },
   [`GET ${SO}/analytics`]: ({ query }) => ({
     from: query.from || dayAt(-29),

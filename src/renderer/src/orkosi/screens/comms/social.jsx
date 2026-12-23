@@ -6,9 +6,9 @@
  * sections name their own (`_social-*.jsx`).
  */
 import { useState } from 'react';
-import { api, itemOf, listOf, seg } from '../../api.js';
+import { api, itemOf, listOf, seg, totalOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Icon, Load, Page, Panel, Rows, Tabs, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { Badge, Icon, Load, Page, Panel, Rows, Skeleton, Tabs, fmt, useAct, useConfirm, useLoad, useTab } from '../../kit.jsx';
 import { BrowserStep, FormModal } from './_parts.jsx';
 import { channelName } from './_threads.jsx';
 import { Compose, SOCIAL } from './_social-compose.jsx';
@@ -143,16 +143,34 @@ function Accounts({ accounts, platforms, onChanged }) {
   );
 }
 
+const TABS = ['compose', 'calendar', 'posts', 'analytics', 'mentions', 'automations', 'settings', 'accounts'];
+/** What each tab looks like while the accounts are read: the shape of what is coming, not one spinner for all. */
+const WAITING = {
+  compose: <Skeleton lines={6} />,
+  analytics: <Skeleton tiles={4} />,
+  mentions: <Skeleton rows={4} cols={3} />,
+  automations: <Skeleton card />,
+  settings: <Skeleton card />,
+  accounts: <Skeleton rows={3} cols={3} />,
+};
+
 export default function Social() {
   const { product, params } = useOrkosi();
-  const [tab, setTab] = useState(params?.tab || 'posts');
+  // (the tab is kept in the page's params: Calendar and Posts can be opened by a "go to", and the arrows return to them)
+  const [tab, setTab] = useTab(TABS, 'posts');
   const [open, setOpen] = useState(params?.post || null);
   const [draft, setDraft] = useState(null); // the post being changed, or what a new one starts with
   const state = useLoad(
     () => Promise.all([api.get(`${SOCIAL}/accounts`, { product_slug: product.slug }), api.get(`${SOCIAL}/platforms`)]),
     [product.slug],
   );
+  // (how many posts there are, for the tab's count: the first page's total, not a second list)
+  const posts = useLoad(() => api.get(`${SOCIAL}/posts`, { product: product.slug, limit: 1 }), [product.slug]);
   const [accounts, platforms] = (state.data || [null, null]).map((b) => listOf(b));
+  const choose = (id) => {
+    setTab(id);
+    setDraft(null);
+  };
   const write = (next = null) => {
     setDraft(next);
     setOpen(null);
@@ -173,14 +191,11 @@ export default function Social() {
       <Tabs
         label="Social"
         value={tab}
-        onChange={(id) => {
-          setTab(id);
-          setDraft(null);
-        }}
+        onChange={choose}
         items={[
           { id: 'compose', label: 'Compose' },
           { id: 'calendar', label: 'Calendar' },
-          { id: 'posts', label: 'Posts' },
+          { id: 'posts', label: 'Posts', count: totalOf(posts.data) },
           { id: 'analytics', label: 'Analytics' },
           { id: 'mentions', label: 'Mentions' },
           { id: 'automations', label: 'Automations' },
@@ -188,34 +203,38 @@ export default function Social() {
           { id: 'accounts', label: 'Accounts', count: accounts?.length || null },
         ]}
       />
-      <Load state={state}>
-        {() => (
-          <>
-            {tab === 'compose' && (
-              <Compose
-                key={draft?.post?.id || draft?.day || 'new'}
-                accounts={accounts}
-                platforms={platforms}
-                post={draft?.post}
-                day={draft?.day}
-                onConnect={() => setTab('accounts')}
-                onDone={(p) => {
-                  setDraft(null);
-                  setTab('posts');
-                  if (p?.id) setOpen(p.id);
-                }}
-              />
-            )}
-            {tab === 'calendar' && <Calendar onOpen={(p) => setOpen(p.id)} onNew={(day) => write({ day })} />}
-            {tab === 'posts' && <PostList onOpen={(p) => setOpen(p.id)} onNew={() => write()} />}
-            {tab === 'analytics' && <Analytics onConnect={() => setTab('accounts')} />}
-            {tab === 'mentions' && <Mentions />}
-            {tab === 'automations' && <Automations accounts={accounts} />}
-            {tab === 'settings' && <SocialSettings accounts={accounts} />}
-            {tab === 'accounts' && <Accounts accounts={accounts} platforms={platforms} onChanged={() => state.reload(true)} />}
-          </>
-        )}
-      </Load>
+      {/* the calendar and the list read their own posts: they do not wait for the accounts */}
+      {tab === 'calendar' && <Calendar onOpen={(p) => setOpen(p.id)} onNew={(day) => write({ day })} />}
+      {tab === 'posts' && <PostList onOpen={(p) => setOpen(p.id)} onNew={() => write()} onChanged={() => posts.reload(true)} />}
+      {tab !== 'calendar' && tab !== 'posts' && (
+        <Load state={state} skeleton={WAITING[tab]}>
+          {() => (
+            <>
+              {tab === 'compose' && (
+                <Compose
+                  key={draft?.post?.id || draft?.day || 'new'}
+                  accounts={accounts}
+                  platforms={platforms}
+                  post={draft?.post}
+                  day={draft?.day}
+                  onConnect={() => setTab('accounts')}
+                  onDone={(p) => {
+                    setDraft(null);
+                    posts.reload(true);
+                    setTab('posts');
+                    if (p?.id) setOpen(p.id);
+                  }}
+                />
+              )}
+              {tab === 'analytics' && <Analytics onConnect={() => setTab('accounts')} />}
+              {tab === 'mentions' && <Mentions />}
+              {tab === 'automations' && <Automations accounts={accounts} />}
+              {tab === 'settings' && <SocialSettings accounts={accounts} />}
+              {tab === 'accounts' && <Accounts accounts={accounts} platforms={platforms} onChanged={() => state.reload(true)} />}
+            </>
+          )}
+        </Load>
+      )}
     </Page>
   );
 }
