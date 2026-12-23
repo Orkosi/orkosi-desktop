@@ -27,6 +27,63 @@ const next = (state) => String((state.saId += 1));
 
 // ── what the run starts with ──────────────────────────────────────────────────────────────────────────────────
 
+/** The authority tiles as the server's authority-view writes them: each on its own scale, or saying why it has none. */
+const AUTHORITY_TILES = [
+  {
+    id: 'orkosi',
+    label: 'Orkosi',
+    metric: 'Site health',
+    scale: 100,
+    own: true,
+    connected: true,
+    status: 'read',
+    score: 78,
+    extras: {},
+    fetched_at: ago(50),
+    fresh: true,
+  },
+  {
+    id: 'opr',
+    label: 'Open PageRank',
+    metric: 'Page rank',
+    scale: 10,
+    own: false,
+    connected: true,
+    status: 'read',
+    score: 2.4,
+    extras: { rank: 1843210 },
+    fetched_at: ago(300),
+    fresh: true,
+    attribution: { text: 'Open PageRank by domcop', url: 'https://www.domcop.com/openpagerank/' },
+  },
+  {
+    id: 'moz',
+    label: 'Moz',
+    metric: 'Domain Authority',
+    scale: 100,
+    own: false,
+    connected: true,
+    status: 'read',
+    score: 14,
+    extras: { linking_domains: 9 },
+    fetched_at: ago(300),
+    fresh: true,
+  },
+  {
+    id: 'ahrefs',
+    label: 'Ahrefs',
+    metric: 'Domain Rating',
+    scale: 100,
+    own: false,
+    connected: false,
+    status: 'not_connected',
+    score: null,
+    extras: {},
+    fetched_at: null,
+    fresh: false,
+  },
+];
+
 const site = (id, slug, url, extra = {}) => ({
   id,
   product_slug: slug,
@@ -491,7 +548,10 @@ const seo = {
   },
   [`PATCH ${S}`]: ({ params, body, state }) => {
     const one = find(state.saSites, params.id, 'Site');
-    Object.assign(one, { name: body.name, settings: { ...one.settings, ...body.settings } });
+    // (as the server: only the fields sent change; an untouched one is kept)
+    const { settings, ...fields } = body;
+    if (!Object.keys(fields).length && !settings) throw refuse(400, 'VALIDATION_ERROR', 'Nothing to update');
+    Object.assign(one, fields, settings ? { settings: { ...one.settings, ...settings } } : {});
     return { site: one };
   },
   'GET /marketing/seo/prices': () => PRICES,
@@ -626,12 +686,31 @@ const seo = {
         movement: { up: 1, down: 0 },
       },
       search: { connected: false },
+      quick_wins: {
+        total: 1,
+        source: 'tracking',
+        items: [{ keyword: 'harbor brunch menu', position: 11.4, impressions: 640, clicks: 9, potential_clicks: 38, action: 'move_up' }],
+      },
+      decay: { total: 0, items: [] },
       backlinks: { authority: 12, backlinks: 41, referring_domains: 9, fetched_at: ago(300) },
-      authority: { sources: [{ id: 'opr', label: 'Open PageRank', score: 2.4, scale: 10, message: null }] },
+      authority: {
+        domain: 'harborcafe.test',
+        sources: AUTHORITY_TILES,
+        refresh: { available: true, connected: ['opr', 'moz'], next_at: null, fresh_days: 7 },
+      },
       ai: { score: 34, answers: 2, mention_rate: 50, citation_rate: 0 },
     },
   }),
-  [`POST ${S}/authority/refresh`]: () => ({ data: { refreshed: true } }),
+  [`POST ${S}/authority/refresh`]: () => ({
+    data: {
+      results: [
+        { id: 'opr', outcome: 'read' },
+        { id: 'moz', outcome: 'kept' },
+      ],
+      sources: AUTHORITY_TILES,
+      refresh: { available: false, connected: ['opr', 'moz'], next_at: ago(-7 * 24), fresh_days: 7 },
+    },
+  }),
   [`GET ${S}/keywords`]: ({ state }) => items(state.saKeywords),
   [`POST ${S}/keywords`]: ({ body, state }) => {
     const made = body.keywords.map((k) => keyword(next(state), k));

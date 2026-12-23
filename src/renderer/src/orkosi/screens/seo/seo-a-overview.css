@@ -1,0 +1,149 @@
+/* seo-a-overview.css — the Overview's lists: the authority tiles, the short lists of things to do, a quiet part. */
+
+/* the authority tiles: a company's mark, its metric, the score on its own scale */
+.se-tiles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 12px;
+}
+.se-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  font-size: 13px;
+}
+.se-tile.is-quiet {
+  border-style: dashed;
+  background: transparent;
+}
+.se-tile-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+.se-tile-head h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+.se-tile-head .muted {
+  font-size: 12px;
+}
+.se-tile-mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-weight: 600;
+  font-size: 14px;
+}
+.se-tile-mark.is-own {
+  color: var(--primary);
+}
+.se-tile-score {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 24px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.se-tile-score .muted {
+  font-size: 12px;
+}
+.se-tile-extras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  font-size: 12px;
+}
+.se-tile-extras div {
+  display: flex;
+  gap: 4px;
+}
+.se-tile-extras dt {
+  color: var(--muted);
+}
+.se-tile-extras dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.se-tile p {
+  margin: 0;
+  font-size: 12px;
+}
+.se-tile-foot {
+  margin-top: auto;
+}
+
+/* a short list of things to do: a name, its words, a figure at the right */
+.se-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.se-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.se-list li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.se-list li:last-child {
+  padding-bottom: 0;
+}
+.se-list .se-two {
+  flex: 1;
+}
+.se-list .se-right {
+  flex: none;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.se-list .se-right .is-ok {
+  color: var(--ok);
+}
+.se-list .se-right .is-bad {
+  color: var(--danger);
+}
+
+/* a quiet part of the Overview: one line and, at most, one button */
+.se-quiet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  font-size: 13px;
+}
+.se-quiet p {
+  margin: 0;
+}
+.se-quiet strong {
+  font-weight: 500;
+  margin-right: 6px;
+}

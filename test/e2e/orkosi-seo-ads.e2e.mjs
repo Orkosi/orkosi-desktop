@@ -97,8 +97,11 @@ test('Organic SEO: the website, its articles and what is said about it', timeout
 
     // an audit
     await tab('Audit', 'seo-audit-again');
-    await place.locator('.btn-primary').first().click();
-    await modal.getByText(/It costs 50 credits/).waitFor();
+    await press(/^Run audit/);
+    await modal
+      .getByText(/50 credits/)
+      .first()
+      .waitFor();
     await modal.locator('button[type="submit"]').click();
     await says(/An audit is waiting its turn/);
     asked('POST /marketing/seo/sites/7/audit');
@@ -171,9 +174,13 @@ test('Organic SEO: the website, its articles and what is said about it', timeout
     await look('radar-new');
     await run.open('g-seo', 'seo');
     await look('seo-new');
-    await press(/Analyse the website \(from 75 credits\)/);
+    await press(/Analyse the website/);
+    await modal
+      .getByText(/from 75 credits/)
+      .first()
+      .waitFor();
     await modal.locator('button[type="submit"]').click();
-    await says(/The first analysis is under way/);
+    await says(/Getting your data from/);
     asked('POST /marketing/seo/onboard');
     run.clean();
   } finally {
