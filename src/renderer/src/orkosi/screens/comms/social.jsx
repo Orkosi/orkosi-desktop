@@ -103,7 +103,7 @@ export default function Social() {
                   }}
                 />
               )}
-              {tab === 'analytics' && <Analytics onConnect={() => setTab('accounts')} />}
+              {tab === 'analytics' && <Analytics accounts={accounts} onConnect={() => setTab('accounts')} />}
               {tab === 'mentions' && <Mentions />}
               {tab === 'automations' && <Automations accounts={accounts} />}
               {tab === 'settings' && <SocialSettings accounts={accounts} />}
