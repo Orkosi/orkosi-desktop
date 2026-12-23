@@ -484,7 +484,13 @@ export const seed = () => ({
   cmTags: [{ id: 1, name: 'Beans', color: 'blue', post_count: 1 }],
   cmFeeds: [],
   cmPilot: { enabled: false, posts_per_day: 1, approve_first: true, account_ids: [11], topics: '', avoid: '' },
-  cmTimes: { product_slug: 'harbor-cafe', timezone: 'Europe/Lisbon', slots: [{ weekday: 1, time: '09:00' }] },
+  cmTimes: {
+    product_slug: 'harbor-cafe',
+    timezone: 'Europe/Lisbon',
+    slots: [{ weekday: 1, time: '09:00' }],
+    updated_at: '2026-12-01T09:00:00Z',
+    inherited: true,
+  },
 });
 
 // ── the routes ──
@@ -1115,7 +1121,9 @@ export const routes = {
   }),
   [`PUT ${SO}/autopilot`]: ({ state, body }) => ({ data: { settings: Object.assign(state.cmPilot, body) } }),
   [`GET ${SO}/posting-times`]: ({ state }) => ({ data: state.cmTimes }),
-  [`PUT ${SO}/posting-times`]: ({ state, body }) => ({ data: Object.assign(state.cmTimes, body) }),
+  [`PUT ${SO}/posting-times`]: ({ state, body }) => ({
+    data: Object.assign(state.cmTimes, body, { inherited: false, updated_at: new Date().toISOString() }),
+  }),
   ...crud(`${SO}/signatures`, 'cmSignatures'),
   ...crud(`${SO}/account-sets`, 'cmAccountSets'),
   // (routes/marketing/social-tags.js: `meta` carries the colour keys and the limits; a row has `post_count`)

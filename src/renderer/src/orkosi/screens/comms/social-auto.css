@@ -183,26 +183,28 @@
   border-radius: 50%;
   background: var(--muted);
 }
+/* The server's named colours, each at a steady lightness and chroma on the hue of the kit's nearest token, so
+   "orange" is orange and "pink" is pink in both looks (--warn is a text brown in one look and amber in the other, so the warm ones turn from the red of --danger). */
 .sa-dot.is-blue {
   background: var(--link);
 }
 .sa-dot.is-orange {
-  background: var(--warn);
+  background: oklch(from var(--danger) 0.7 0.18 calc(h + 30));
 }
 .sa-dot.is-green {
-  background: var(--ok);
+  background: oklch(from var(--ok) 0.62 0.15 h);
 }
 .sa-dot.is-yellow {
-  background: color-mix(in srgb, var(--warn) 55%, var(--ok));
+  background: oklch(from var(--danger) 0.82 0.16 calc(h + 70));
 }
 .sa-dot.is-pink {
-  background: color-mix(in srgb, var(--danger) 55%, var(--card));
+  background: oklch(from var(--danger) 0.68 0.19 calc(h - 25));
 }
 .sa-dot.is-red {
   background: var(--danger);
 }
 .sa-dot.is-violet {
-  background: color-mix(in srgb, var(--link) 50%, var(--danger));
+  background: oklch(from var(--link) 0.55 0.21 calc(h + 40));
 }
 .sa-dot.is-grey {
   background: var(--muted);

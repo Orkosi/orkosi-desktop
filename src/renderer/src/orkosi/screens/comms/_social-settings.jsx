@@ -10,14 +10,12 @@ import { api, itemOf, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { Facts, Field, Icon, Load, Panel, Rows, Toggle, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { Checks, FormModal, Pick } from './_parts.jsx';
-import { channelName } from './_threads.jsx';
 import { SOCIAL } from './_social-compose.jsx';
 import { Feeds } from './_social-feeds.jsx';
 import { Plugs } from './_social-plugs.jsx';
-
-const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const accountChoices = (accounts) =>
-  accounts.map((a) => ({ id: a.id, label: `${channelName(a.platform)}: ${a.display_name || a.handle}` }));
+import { PostingTimes } from './_social-times.jsx';
+import { Tags } from './_social-tags.jsx';
+import { accountChoices, accountsSummary } from './_social-auto-parts.jsx';
 
 function Autopilot({ accounts }) {
   const { product } = useOrkosi();
@@ -100,7 +98,7 @@ function Autopilot({ accounts }) {
               </div>
               {accounts.length > 1 && (
                 <Checks
-                  options={accountChoices(accounts)}
+                  options={accountChoices(accounts, { all: true })}
                   value={s.account_ids || accounts.map((a) => a.id)}
                   onChange={(ids) => ids.length && save({ account_ids: ids.length === accounts.length ? null : ids })}
                 />
@@ -148,7 +146,7 @@ function Autopilot({ accounts }) {
 }
 
 /** A list of things kept ready, each made and changed in the same small form. */
-function Kept({ title, hint, path, one, fields, lineOf, toBody = (v) => v, toForm = (r) => r, extra }) {
+function Kept({ title, hint, path, one, fields, lineOf, deleteBody, disabled = '', toBody = (v) => v, toForm = (r) => r, extra }) {
   const { product } = useOrkosi();
   const list = useLoad(() => api.get(`${SOCIAL}/${path}`, { product: product.slug }), [path, product.slug]);
   const [form, setForm] = useState(null);
@@ -160,8 +158,8 @@ function Kept({ title, hint, path, one, fields, lineOf, toBody = (v) => v, toFor
       title={title}
       hint={hint}
       actions={
-        <button type="button" className="btn btn-sm" onClick={() => setForm({})}>
-          <Icon name="plus" /> Add
+        <button type="button" className="btn btn-sm" disabled={Boolean(disabled)} title={disabled || undefined} onClick={() => setForm({})}>
+          <Icon name="plus" /> New {one}
         </button>
       }
     >
@@ -187,8 +185,8 @@ function Kept({ title, hint, path, one, fields, lineOf, toBody = (v) => v, toFor
                     disabled={busy}
                     onClick={async () => {
                       const yes = await confirm({
-                        title: `Delete this ${one}?`,
-                        body: 'Posts that were already made stay as they are.',
+                        title: `Delete the ${one} "${r.name || r.url}"?`,
+                        body: deleteBody || 'Posts that were already made stay as they are.',
                         yes: 'Delete',
                         danger: true,
                       });
@@ -232,115 +230,57 @@ export function Automations({ accounts }) {
   );
 }
 
-function PostingTimes() {
-  const { product } = useOrkosi();
-  const state = useLoad(() => api.get(`${SOCIAL}/posting-times`, { product: product.slug }), [product.slug]);
-  const [day, setDay] = useState('1');
-  const [time, setTime] = useState('09:00');
-  const { run, busy } = useAct();
-  return (
-    <Panel title="Posting times" hint="The queue fills these times, one post each.">
-      <Load state={state}>
-        {(body) => {
-          const d = itemOf(body);
-          const save = async (slots, timezone = d.timezone) =>
-            (await run(() => api.put(`${SOCIAL}/posting-times`, { product_slug: product.slug, timezone, slots }), 'Saved.')) &&
-            state.reload(true);
-          const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
-          return (
-            <div className="ok-stack">
-              {[1, 2, 3, 4, 5, 6, 0].map((w) => {
-                const slots = d.slots.filter((s) => s.weekday === w);
-                return slots.length ? (
-                  <div key={w} className="cm-filters">
-                    <span className="cm-weekday">{DAYS[w]}</span>
-                    {slots.map((s) => (
-                      <button
-                        key={s.time}
-                        type="button"
-                        className="chip"
-                        aria-label={`Take ${DAYS[w]} ${s.time} off`}
-                        disabled={busy}
-                        onClick={() => save(d.slots.filter((x) => x !== s))}
-                      >
-                        {s.time} <Icon name="x" size={11} />
-                      </button>
-                    ))}
-                  </div>
-                ) : null;
-              })}
-              {!d.slots.length && <p className="muted">No posting time yet. Add the ones when your people are online.</p>}
-              <div className="cm-filters">
-                <Pick label="Day" value={day} onChange={setDay} options={DAYS.map((label, n) => ({ id: String(n), label }))} />
-                <input className="input cm-time" type="time" aria-label="Time" value={time} onChange={(e) => setTime(e.target.value)} />
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  disabled={busy || !time || d.slots.some((s) => s.weekday === Number(day) && s.time === time)}
-                  onClick={() => save([...d.slots, { weekday: Number(day), time }])}
-                >
-                  Add this time
-                </button>
-                <span className="muted">Times are in {d.timezone}.</span>
-                {here !== d.timezone && (
-                  <button type="button" className="btn btn-sm" disabled={busy} onClick={() => save(d.slots, here)}>
-                    Use {here}
-                  </button>
-                )}
-              </div>
-            </div>
-          );
-        }}
-      </Load>
-    </Panel>
-  );
-}
-
 export function SocialSettings({ accounts }) {
   return (
     <>
       <PostingTimes />
       <Kept
         title="Signatures"
-        hint="Words added at the end of a post."
+        hint="A sign-off, a set of hashtags or a link you add under many posts."
         path="signatures"
         one="signature"
-        lineOf={(s) => s.body}
+        deleteBody="Posts already scheduled lose it."
+        lineOf={(s) =>
+          `${s.body}${s.default_account_ids?.length ? ` · Default on ${accountsSummary(accounts, s.default_account_ids)}` : ''}`
+        }
         fields={() => [
           { key: 'name', label: 'Name', required: true, max: 200 },
-          { key: 'body', label: 'Words', type: 'area', required: true },
-          { key: 'default_account_ids', label: 'Always on', type: 'checks', options: accountChoices(accounts) },
+          {
+            key: 'body',
+            label: 'Text',
+            type: 'area',
+            required: true,
+            hint: 'Added under the caption, after an empty line. It counts toward each network’s limit.',
+          },
+          {
+            key: 'default_account_ids',
+            label: 'Add it by default on',
+            type: 'checks',
+            options: accountChoices(accounts),
+            hint: 'A post that picks no signature gets this one on the ticked accounts.',
+          },
         ]}
       />
       <Kept
         title="Account sets"
-        hint="Accounts you post on together, with words to start from."
+        hint="Groups of accounts you post to together, picked in the composer with one click."
         path="account-sets"
         one="account set"
-        lineOf={(s) =>
-          accounts
-            .filter((a) => s.account_ids?.includes(a.id))
-            .map((a) => channelName(a.platform))
-            .join(', ')
-        }
+        deleteBody="The accounts stay connected."
+        disabled={!accounts.length ? 'Connect an account first' : ''}
+        lineOf={(s) => `${accountsSummary(accounts, s.account_ids)}${s.caption_template ? ` · Starts with: ${s.caption_template}` : ''}`}
         fields={() => [
           { key: 'name', label: 'Name', required: true, max: 200 },
-          { key: 'account_ids', label: 'Accounts', type: 'checks', options: accountChoices(accounts) },
-          { key: 'caption_template', label: 'Words to start from', type: 'area' },
+          { key: 'account_ids', label: 'Accounts', type: 'checks', options: accountChoices(accounts), hint: 'Pick at least one.' },
+          {
+            key: 'caption_template',
+            label: 'Caption to start from (optional)',
+            type: 'area',
+            hint: 'Fills the caption when it is still empty. A caption you already wrote is kept.',
+          },
         ]}
       />
-      <Kept
-        title="Tags"
-        hint="To find the posts of a campaign again. Only your team sees them."
-        path="tags"
-        one="tag"
-        lineOf={() => ''}
-        fields={() => [
-          { key: 'name', label: 'Name', required: true, max: 200 },
-          { key: 'color', label: 'Colour', type: 'color' },
-        ]}
-        toForm={(t) => ({ ...t })}
-      />
+      <Tags />
     </>
   );
 }

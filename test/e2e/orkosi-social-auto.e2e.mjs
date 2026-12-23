@@ -163,6 +163,66 @@ test('Social: the numbers, the mentions, what happens by itself and what is kept
     await press('Close', modal);
     await look('social-automations-after');
 
+    // ── Settings: the week's posting times, a signature, an account set, a tag ──────────────────────────────────
+    await tab('Settings', 'social-settings');
+    await says('These are the times shared by all your products.');
+    await says('Monday', place.locator('.sa-week'));
+    assert.equal(await place.getByRole('button', { name: 'Save posting times', exact: true }).isDisabled(), true, 'nothing to save yet');
+    await place.getByLabel('Day', { exact: true }).selectOption('weekdays');
+    await place.getByLabel('Time', { exact: true }).fill('18:30');
+    await press('Add time');
+    await says('Not saved yet.');
+    assert.equal(await place.getByRole('button', { name: /Remove 18:30 on/ }).count(), 5, 'Monday to Friday got 18:30');
+    await press("Use Monday's times Monday to Friday");
+    assert.equal(await place.getByRole('button', { name: /Remove 09:00 on/ }).count(), 5, "Monday's 09:00 copied to the week");
+    await place.getByRole('button', { name: 'Remove 18:30 on Friday', exact: true }).click();
+    assert.equal(await place.getByRole('button', { name: /Remove 18:30 on/ }).count(), 4, 'one time taken off');
+    await run.shot('social-settings-times-dirty');
+    await press('Save posting times');
+    await says('Saved.');
+    asked(/PUT .*\/social\/posting-times$/);
+    assert.equal(await place.getByText('These are the times shared by all your products.').count(), 0, 'the product now has its own times');
+
+    await press('New signature');
+    await modal.waitFor();
+    await modal.getByLabel('Name').fill('Website');
+    await modal.getByLabel('Text').fill('More at harbor-cafe.orkosi.app');
+    await modal.getByLabel(/Facebook @harborcafe/).check();
+    await press('Save', modal);
+    await shell.waitForFunction(() => !document.querySelector('[role="dialog"]'));
+    asked(/POST .*\/social\/signatures$/);
+    await says(/Default on Facebook @harborcafe/);
+
+    await press('New account set');
+    await modal.waitFor();
+    await modal.getByLabel('Name').fill('Everywhere');
+    await modal.getByLabel(/Facebook @harborcafe/).check();
+    await press('Save', modal);
+    await shell.waitForFunction(() => !document.querySelector('[role="dialog"]'));
+    asked(/POST .*\/social\/account-sets$/);
+    await says('Everywhere');
+
+    await says('Blue · On 1 post');
+    await press('New tag');
+    await modal.waitFor();
+    await modal.getByLabel('Name').fill('Summer sale');
+    await modal.getByRole('button', { name: 'Orange', exact: true }).click();
+    assert.equal(await modal.getByRole('button', { name: 'Orange', exact: true }).getAttribute('aria-pressed'), 'true');
+    await run.shot('social-tag-dialog');
+    await press('Create tag', modal);
+    await shell.waitForFunction(() => !document.querySelector('[role="dialog"]'));
+    asked(/POST .*\/social\/tags$/);
+    await says('Orange · Not on a post yet');
+    await place.getByRole('button', { name: 'Delete the tag Beans', exact: true }).click();
+    await says(/It comes off the post that carries it/);
+    await run.shot('social-tag-delete');
+    await press('Delete tag', modal);
+    await shell.waitForFunction(() => !document.querySelector('[role="dialog"]'));
+    asked(/DELETE .*\/social\/tags\/1$/);
+    await place.locator('[data-tag="1"]').waitFor({ state: 'detached' });
+    assert.equal(await place.locator('[data-tag]').count(), 1, 'one tag left');
+    await look('social-settings-after');
+
     run.clean();
   } catch (err) {
     await run.shot('zz-failed');
