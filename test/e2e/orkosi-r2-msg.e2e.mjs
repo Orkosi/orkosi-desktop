@@ -89,6 +89,25 @@ test('Phone numbers, WhatsApp and iMessage as screens of the app', { timeout: 18
     await run.shot('phone-number');
     await one.getByRole('button', { name: 'Close' }).click();
 
+    // ── Phone > Calls: the day range asks the server, a call's steps and its ID ──────────────────────────────────
+    await tab('Calls');
+    run.asked();
+    await place.getByLabel('From').fill('2026-12-01');
+    await place.getByLabel('To').fill('2026-12-31');
+    await settled();
+    // (the stand-in records the path without its query: the list was asked again once the range was whole)
+    assert.ok(run.asked().includes('GET /marketing/telephony/calls'), 'the range is asked of the server');
+    await place.getByRole('table', { name: 'Calls' }).locator('tbody tr').first().click();
+    const callOpen = modal();
+    await callOpen.locator('[data-r2="call-id"]').waitFor();
+    assert.match(
+      await callOpen.innerText(),
+      /Step by step[\s\S]*Call started\. Your phone \+351210000000 was rung first[\s\S]*Ended: answered, 2 min 5 s[\s\S]*\$0\.12 charged/,
+    );
+    await run.shot('phone-call');
+    await callOpen.getByRole('button', { name: 'Close' }).click();
+    await tab('Numbers');
+
     // ── WhatsApp > Overview: the senders with their mark, limit, account ID and the filters ────────────────────
     await run.open('g-comms', 'marketing-whatsapp');
     const senders = place.getByRole('table', { name: 'WhatsApp senders' }).locator('tbody tr');
