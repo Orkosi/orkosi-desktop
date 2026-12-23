@@ -8,7 +8,7 @@
  *   GET /api/customer-apps/:appId/seller-payments/subscriptions
  */
 import { api, listOf } from '../../api.js';
-import { Badge, Columns, Load, Panel, Skeleton, StatusBadge, Table, fmt, useLoad } from '../../kit.jsx';
+import { Badge, Load, Panel, Skeleton, StatusBadge, Table, fmt, useLoad } from '../../kit.jsx';
 import { Note } from './_parts.jsx';
 import { plural } from './_words.js';
 import { paymentsFacts, subscriptionGroups } from './r2-ana-model.js';
@@ -165,12 +165,12 @@ function Subscriptions({ appId }) {
   );
 }
 
-/** Both panels side by side; `appId` is the app whose Stripe account answers. */
+/** Both panels, each as wide as the page (their tables need the room); `appId` is the app whose Stripe account answers. */
 export function MoneyMoves({ appId }) {
   return (
-    <Columns>
+    <>
       <Payments appId={appId} />
       <Subscriptions appId={appId} />
-    </Columns>
+    </>
   );
 }
