@@ -321,6 +321,24 @@ test(
       await run.shot('ai-answers');
       await agree('Close');
 
+      // the assistants asked are named; a question made from the keywords is added with one press and offered no more;
+      // typed ones are whole, each once, none too short
+      assert.match(ai, /Asked: ChatGPT, Perplexity\./);
+      run.asked();
+      await place.getByRole('button', { name: /^Which cafe has the best view of the harbor\?$/ }).click();
+      await place.getByRole('cell', { name: 'Which cafe has the best view of the harbor?' }).waitFor();
+      assert.ok(run.asked().includes('POST /marketing/seo/ai/sites/7/prompts'), 'the press adds the question');
+      assert.equal(
+        await place.getByRole('button', { name: /^Which cafe has the best view/ }).count(),
+        0,
+        'a question watched is not offered again',
+      );
+      await place.getByLabel(/Add questions your customers/).fill('Where to eat cake in Porto?\nshort\nwhere to eat cake in Porto?');
+      await place.getByRole('button', { name: 'Add question' }).click();
+      await place.getByRole('cell', { name: 'Where to eat cake in Porto?' }).waitFor();
+      assert.equal(await place.getByText(/eat cake in Porto/).count(), 1, 'the line typed twice is added once');
+      await look('ai-questions');
+
       // Meta tags: "Write for me" states its price on the button and in the dialog's own button; nothing is sent until it is pressed
       await tab('Meta tags', 'meta');
       run.asked();
@@ -334,8 +352,30 @@ test(
       await tab('Sitemap and site files', 'files');
       const files = await place.innerText();
       assert.match(files, /sitemap\.xml/);
-      assert.match(files, /PerplexityBot/);
+      assert.match(files, /70 \/ 100\s+Partly ready/, 'the score comes with its verdict');
+      assert.match(files, /PerplexityBot \(Perplexity\)[^]*Today: Kept out\./);
       assert.equal(await place.locator('[data-status="blocked"]').count(), 1);
+      run.asked();
+      await press('Check again');
+      await place.getByText('Partly ready').waitFor();
+      assert.ok(run.asked().includes('GET /marketing/seo/sites/7/site-files'), 'Check again reads the website again');
+      // the switches start from robots.txt; one turned off goes into the files written, there to copy
+      const gpt = place.getByRole('switch', { name: /^GPTBot/ });
+      assert.equal(await gpt.isChecked(), true);
+      assert.equal(await place.getByRole('switch', { name: /^PerplexityBot/ }).isChecked(), false);
+      await place.getByText('GPTBot (OpenAI)', { exact: true }).click();
+      assert.equal(await gpt.isChecked(), false);
+      await place.getByLabel('What the business does').fill('Brunch by the harbor, every day.');
+      run.asked();
+      await press('Write the three files');
+      const robots = await place.getByLabel('The written robots.txt').innerText();
+      assert.ok(run.asked().includes('POST /marketing/seo/sites/7/site-files/build'));
+      assert.match(robots, /User-agent: GPTBot\nDisallow: \//, 'the reader switched off is kept out');
+      assert.match(robots, /User-agent: PerplexityBot\nDisallow: \//, 'the one robots.txt keeps out stays out');
+      assert.doesNotMatch(robots, /User-agent: ClaudeBot/);
+      await look('files-written');
+      await place.getByRole('tab', { name: 'llms.txt' }).click();
+      assert.match(await place.getByLabel('The written llms.txt').innerText(), /Brunch by the harbor, every day\./);
       run.clean();
     } finally {
       await run.done();

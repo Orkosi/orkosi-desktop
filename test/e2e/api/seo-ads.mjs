@@ -446,6 +446,13 @@ export const seed = () => ({
 
 // ── SEO ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** The AI readers a person may let in or keep out, with what each is for: the server's own list, cut to four. */
+const AI_CRAWLERS = [
+  { agent: 'GPTBot', operator: 'OpenAI', purpose: 'Trains the models behind ChatGPT' },
+  { agent: 'OAI-SearchBot', operator: 'OpenAI', purpose: 'Lets ChatGPT search show and link the site' },
+  { agent: 'ClaudeBot', operator: 'Anthropic', purpose: 'Trains and informs Claude' },
+  { agent: 'PerplexityBot', operator: 'Perplexity', purpose: 'Lets Perplexity answers cite the site' },
+];
 const price = (credits, extra = {}) => ({ credits, open: false, exact: true, free: false, ...extra });
 const PRICES = {
   data: {
@@ -949,6 +956,8 @@ const seo = {
         { date: day(1), mention_rate: 50 },
       ],
       sources: [{ domain: 'morning.test', share_pct: 50, own: false }],
+      available_engines: ['chatgpt', 'perplexity'],
+      max_prompts: 10,
       running: null,
     },
   }),
@@ -970,6 +979,9 @@ const seo = {
   'POST /marketing/seo/ai/sites/:id/run': ({ body, state }) => {
     if (!body || body.quoted_answers === undefined || body.quoted_credits === undefined)
       throw refuse(400, 'VALIDATION_ERROR', 'quoted_answers and quoted_credits are required');
+    // nothing to ask: the press comes back with why, and nothing is charged
+    if (!state.saPrompts.some((p) => p.is_active))
+      return { data: { started: false, joined: false, answers: 0, engines: [], reason: 'no_prompts', running: null } };
     const joined = Boolean(state.saAiRun);
     state.saAiRun = state.saAiRun || { status: 'running', total: 4, done: 0, started_at: ago(0) };
     return [202, { data: { started: !joined, joined, answers: 4, engines: ['chatgpt', 'perplexity'], running: state.saAiRun } }];
@@ -1014,17 +1026,33 @@ const seo = {
     data: {
       origin: 'https://harborcafe.test',
       robots: { found: true, sitemaps: ['https://harborcafe.test/sitemap.xml'] },
-      crawlers: [
-        { agent: 'GPTBot', operator: 'OpenAI', purpose: 'training', status: 'allowed', rule: null },
-        { agent: 'PerplexityBot', operator: 'Perplexity', purpose: 'search', status: 'blocked', rule: '/' },
-      ],
-      llms: { found: false },
-      humans: { found: false },
+      crawlers: AI_CRAWLERS.map((c) => ({
+        ...c,
+        status: c.agent === 'PerplexityBot' ? 'blocked' : 'allowed',
+        rule: c.agent === 'PerplexityBot' ? 'own' : 'none',
+      })),
+      ai_crawlers: AI_CRAWLERS,
+      llms: { found: false, status: 404, bytes: 0 },
+      humans: { found: false, status: 404, bytes: 0 },
       score: 70,
-      issues: [{ id: 'llms', severity: 'medium', text: 'There is no llms.txt, so AI assistants guess what the website is about.' }],
+      issues: [{ id: 'llms_missing', severity: 'medium', text: 'The site has no llms.txt, the summary AI assistants read first.' }],
     },
   }),
-  [`POST ${S}/site-files/build`]: () => ({ data: { robots_txt: 'User-agent: *\nAllow: /', llms_txt: '# Harbor Cafe', humans_txt: 'Ana' } }),
+  // the files as the server writes them: the readers kept out get their own group of the robots.txt
+  [`POST ${S}/site-files/build`]: ({ body }) => {
+    const blocked = AI_CRAWLERS.map((c) => c.agent).filter((a) => body?.crawlers?.[a] === 'block');
+    const robots = ['# robots.txt', 'User-agent: *', 'Allow: /', ...blocked.flatMap((a) => [`User-agent: ${a}`, 'Disallow: /'])];
+    robots.push('Sitemap: https://harborcafe.test/sitemap.xml');
+    const llms = ['# Harbor Cafe', '', `> ${body?.summary || 'A cafe by the harbor.'}`];
+    return {
+      data: {
+        robots_txt: robots.join('\n'),
+        llms_txt: llms.join('\n'),
+        humans_txt: `/* TEAM */\nContact: ${body?.contact || 'Ana'}`,
+        pages: 14,
+      },
+    };
+  },
 };
 
 // ── the blog ──────────────────────────────────────────────────────────────────────────────────────────────────

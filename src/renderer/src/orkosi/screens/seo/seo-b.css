@@ -371,3 +371,88 @@
   margin-top: 12px;
   font-size: 13px;
 }
+
+/* Sitemap and site files: what to change, the readers with their switches, the files written */
+.se-issues {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.se-readers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.se-readers li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.se-readers li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.se-readers li .ok-badge {
+  flex: none;
+  margin-top: 2px;
+}
+.se-write-foot {
+  display: flex;
+}
+.se-written {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.se-written .se-file {
+  margin: 0;
+}
+.se-written-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+}
+
+/* AI visibility: a notice after a press that asked nothing; questions added in place above the list */
+.se-notice {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+}
+.se-add {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 16px 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.se-add.muted {
+  font-size: 12.5px;
+}
+.se-add .se-choices {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.se-add .se-choices .muted {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+}
+.se-add-foot {
+  display: flex;
+  justify-content: flex-end;
+}
