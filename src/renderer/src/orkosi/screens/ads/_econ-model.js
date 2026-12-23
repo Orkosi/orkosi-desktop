@@ -142,11 +142,9 @@ export function tilesOf(totals, previous, currency, money) {
   });
 }
 
-/** "−12% against the 30 days before", or "" when there is nothing to compare with. */
-export const deltaText = (delta, days) =>
-  delta === null || delta === undefined
-    ? ''
-    : `${delta > 0 ? '+' : delta < 0 ? '−' : ''}${Math.abs(delta)}% against the ${days} days before`;
+/** "−12% against the 30 days before" (`against` names the days compared), or "" when there is nothing to compare with. */
+export const deltaText = (delta, against) =>
+  delta === null || delta === undefined ? '' : `${delta > 0 ? '+' : delta < 0 ? '−' : ''}${Math.abs(delta)}% against ${against}`;
 
 /**
  * The month from payments: the ad spend for each new paying customer (the server's own figure) and all revenue

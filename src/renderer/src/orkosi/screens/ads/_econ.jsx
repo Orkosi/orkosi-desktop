@@ -27,24 +27,23 @@ import {
 } from './_econ-model.js';
 import FiguresTable from './_econ-table.jsx';
 import { money, roundMoney } from './_parts.jsx';
+import { comparedText } from './_results-model.js';
 import './ads-econ.css';
 
 /** The change against the days before, said with its direction and whether that is the good way. */
-function Change({ tile, days }) {
+function Change({ tile, against }) {
   if (tile.delta === null || tile.delta === undefined) return null;
-  const words = deltaText(tile.delta, days);
   const tone = tile.good === null ? '' : tile.good ? 'is-good' : 'is-worse';
   return (
     <span className={`ade-change ${tone}`}>
-      {tile.delta !== 0 && <Icon name={tile.delta > 0 ? 'trending-up' : 'trending-down'} size={12} />}
-      {words}
-      {tile.good !== null && <span className="muted">{tile.good ? ' (better)' : ' (worse)'}</span>}
+      {tile.delta !== 0 && <Icon name={tile.delta > 0 ? 'trending-up' : 'trending-down'} size={12} />} {deltaText(tile.delta, against)}
+      {tile.good !== null && <span className="muted">{tile.good ? ', better' : ', worse'}</span>}
     </span>
   );
 }
 
 /** One figure: its short name with the plain words, the value or why there is none, the definition, the change. */
-function Tile({ tile, days }) {
+function Tile({ tile, against }) {
   return (
     <div className={`ok-stat ade-tile ${tile.measured ? '' : 'is-unmeasured'}`} data-tile={tile.id} title={tile.define}>
       <span className="ok-stat-label">
@@ -52,16 +51,17 @@ function Tile({ tile, days }) {
       </span>
       <strong className="ade-value">{tile.value}</strong>
       <span className="ade-under">{tile.measured ? tile.define : tile.needs}</span>
-      {tile.measured && <Change tile={tile} days={days} />}
+      {tile.measured && <Change tile={tile} against={against} />}
     </div>
   );
 }
 
-function Tiles({ tiles, days }) {
+/** `against`: the days the change is measured against, "the 30 days before", "1 to 23 November". */
+function Tiles({ tiles, against }) {
   return (
     <div className="ok-stats ade-tiles">
       {tiles.map((t) => (
-        <Tile key={t.id} tile={t} days={days} />
+        <Tile key={t.id} tile={t} against={against} />
       ))}
     </div>
   );
@@ -82,7 +82,7 @@ function Month({ business, go }) {
         </button>
       }
     >
-      <Tiles tiles={tiles} days={0} />
+      <Tiles tiles={tiles} against={comparedText(business) || 'the month before'} />
     </Panel>
   );
 }
@@ -112,17 +112,21 @@ function Charts({ series, currency }) {
       </Panel>
       <Panel
         title="Cost of a view and of a click by day"
-        hint="CPM is the cost per 1,000 times shown; CPC the cost per click. A day with no views or clicks has no line."
+        hint="CPM is the cost per 1,000 times shown; CPC the cost per click. Each has its own scale. A day with no views or clicks has no line."
       >
-        <Chart
-          label="CPM and CPC by day"
-          height={160}
-          format={(v) => money(v, currency)}
-          series={[
-            { label: 'CPM', points: s.cpm },
-            { label: 'CPC', points: s.cpc },
-          ]}
-        />
+        <div className="ade-two">
+          {[
+            ['CPM', 'cost per 1,000 times shown', s.cpm],
+            ['CPC', 'cost per click', s.cpc],
+          ].map(([short, plain, points]) => (
+            <div key={short} className="ade-small">
+              <span className="ok-stat-label">
+                <strong>{short}</strong> · {plain}
+              </span>
+              <Chart label={`${short} by day`} height={120} format={(v) => money(v, currency)} series={[{ label: short, points }]} />
+            </div>
+          ))}
+        </div>
       </Panel>
     </div>
   );
@@ -177,7 +181,7 @@ export default function EconomicsTab({ show }) {
               );
             }
             const currency = currencyOf(campaigns, read.data?.business);
-            return <Tiles tiles={tilesOf(totals, before?.totals || {}, currency, money)} days={days} />;
+            return <Tiles tiles={tilesOf(totals, before?.totals || {}, currency, money)} against={`the ${days} days before`} />;
           }}
         </Load>
       </Panel>

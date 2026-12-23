@@ -2,7 +2,7 @@
 
 /* the tiles: a short name with its plain words, the figure, one line under it, the change */
 .ade-tiles {
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
 }
 .ade-tile {
   gap: 4px;
@@ -29,14 +29,16 @@
   color: var(--muted);
 }
 .ade-change {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
+  display: block;
   margin-top: 2px;
   font-size: 12px;
+  line-height: 1.4;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--text);
+}
+.ade-change svg {
+  vertical-align: -2px;
 }
 .ade-change.is-good {
   color: var(--ok);
@@ -56,6 +58,22 @@
 }
 .ade-charts .ok-panel {
   min-width: 0;
+}
+/* the cost of a view and of a click, each on its own scale, one under the other so the scale stays readable */
+.ade-two {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ade-small {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.ade-small .ok-stat-label strong {
+  color: var(--text);
+  font-weight: 600;
 }
 
 /* the sortable table: a heading is a button, the figure and its word stay on one line */

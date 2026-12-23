@@ -70,7 +70,7 @@ test('Paid Ads › Economics: the figures, their words, the month, the charts an
     const cpm = await place.locator('[data-tile="cpm_cents"]').innerText();
     assert.match(cpm, /€\d/, `CPM is money with its currency: ${cpm}`);
     assert.match(cpm, /against the 30 days before/, `the change against the period before: ${cpm}`);
-    assert.match(cpm, /\(better\)/, 'a CPM that fell is said to be the good way');
+    assert.match(cpm, /, better$/m, 'a CPM that fell is said to be the good way');
     assert.ok((await tiles.count()) >= 7, 'the period and the month together show at least seven figures');
 
     // the month from payments: the server's own cost of a new customer, said as CAC with its plain words
@@ -78,6 +78,7 @@ test('Paid Ads › Economics: the figures, their words, the month, the charts an
     await cac.waitFor();
     const cacWords = await cac.innerText();
     assert.ok(cacWords.includes('CAC') && cacWords.includes('ad spend for each new customer') && /€6\.72/.test(cacWords), cacWords);
+    assert.match(cacWords, /against 1 to \d+ [A-Z][a-z]+/, `the month names the days it is compared with: ${cacWords}`);
     assert.ok((await place.getByText(/Lifetime value is not shown/).count()) === 1, 'LTV is said to be not measured, never made up');
     await look('econ-30');
 
@@ -85,7 +86,8 @@ test('Paid Ads › Economics: the figures, their words, the month, the charts an
     await scrollTo('Spent and results by day');
     await place.getByRole('img', { name: 'Spent by day' }).waitFor();
     await place.getByRole('img', { name: 'Results by day' }).waitFor();
-    await place.getByRole('img', { name: 'CPM and CPC by day' }).waitFor();
+    await place.getByRole('img', { name: 'CPM by day' }).waitFor();
+    await place.getByRole('img', { name: 'CPC by day' }).waitFor();
     await look('econ-charts');
 
     // the table per campaign: the live campaign with its network mark, the draft counted and left out, sorted by a heading
@@ -111,6 +113,7 @@ test('Paid Ads › Economics: the figures, their words, the month, the charts an
     await nets.waitFor();
     await nets.getByText('Google Ads').waitFor();
     await nets.getByText('1 campaign').waitFor();
+    await scrollTo('Google Ads');
     await look('econ-tables');
 
     // the period switched: both windows are read again, the change names the new period

@@ -72,7 +72,7 @@ test('the tiles: the words an owner can read, the value, the change and whether 
   assert.ok(cpm.measured);
   assert.ok(cpm.delta < 0, 'the period before cost more per view');
   assert.equal(cpm.good, true, 'a lower CPM is the good way');
-  assert.match(m.deltaText(cpm.delta, 30), /^−\d+(\.\d)?% against the 30 days before$/);
+  assert.match(m.deltaText(cpm.delta, 'the 30 days before'), /^−\d+(\.\d)?% against the 30 days before$/);
   const ctr = tiles[2];
   assert.equal(ctr.value, '3.52%');
   assert.equal(ctr.delta, 0);
@@ -92,9 +92,9 @@ test('the tiles: the words an owner can read, the value, the change and whether 
   assert.equal(unclicked[1].needs, 'Nobody clicked an ad yet.');
   assert.equal(unclicked[3].needs, 'No result was counted yet. The pixel or a conversion event reports one.');
   assert.equal(unclicked[0].delta, null, 'nothing before: nothing to compare with');
-  assert.equal(m.deltaText(null, 7), '');
-  assert.equal(m.deltaText(0, 7), '0% against the 7 days before');
-  assert.equal(m.deltaText(12.5, 7), '+12.5% against the 7 days before');
+  assert.equal(m.deltaText(null, 'the 7 days before'), '');
+  assert.equal(m.deltaText(0, 'the 7 days before'), '0% against the 7 days before');
+  assert.equal(m.deltaText(12.5, '1 to 23 November'), '+12.5% against 1 to 23 November');
   // (a return gets its factor, a higher one is the good way)
   const paid = m.tilesOf({ ...totals, conversion_value_cents: 40320 }, { ...totals, conversion_value_cents: 26880 }, 'EUR', money);
   assert.equal(paid[4].value, '3.00x');
