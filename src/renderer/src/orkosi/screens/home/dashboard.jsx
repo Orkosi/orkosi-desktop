@@ -11,7 +11,7 @@
  */
 import { api, itemOf, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Columns, Empty, Icon, Load, Out, Page, Panel, Rows, Stats, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { Badge, Columns, Empty, Icon, Load, Out, Page, Panel, Rows, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { useApp } from './_app.jsx';
 import { DOORS, LINKS } from './_doors.js';
 import { Goal } from './_goal.jsx';
@@ -19,6 +19,9 @@ import { MISSION_WORDS } from './_mission.js';
 import { NextSteps, NextTasks } from './_next.jsx';
 import { Lines } from './_parts.jsx';
 import { creditsFigure, money, stateOf } from './_words.js';
+import { Notices, SiteDoors, StatusWord, useInsights } from './r2-home-notices.jsx';
+import { SetupStrip } from './r2-home-strip.jsx';
+import { Tiles } from './r2-home-widgets.jsx';
 
 /** What stopped the pipeline, by the kind the server names. */
 const STUCK = {
@@ -39,6 +42,7 @@ export default function Overview() {
   const greeting = useLoad(() => api.get(`${app.base}/greeting`), [app.base], none);
   const overview = useLoad(() => api.get(`${app.base}/overview`), [app.base], none);
   const health = useLoad(() => api.get(`${app.base}/launch-readiness`), [app.base], none);
+  const insights = useInsights(app.base);
 
   const works = role !== 'viewer';
   const waiting = listOf(needs.data).filter((n) => !n.product_slug || n.product_slug === product.slug);
@@ -49,13 +53,25 @@ export default function Overview() {
   const healthy = checks?.ran_count > 0 ? Math.round((checks.pass_count / checks.ran_count) * 100) : null;
   const credits = itemOf(balance.data)?.credits;
   const failure = seen.pipeline_failure;
+  // (the health of a site that is not online, or that nobody checked yet, is a word, never a percent nobody measured)
+  const healthTile =
+    healthy !== null
+      ? {
+          value: `${healthy}%`,
+          hint: `${checks.pass_count} of ${checks.ran_count} checks pass`,
+          tone: healthy < 50 ? 'bad' : healthy < 90 ? 'warn' : 'ok',
+        }
+      : seen.has_site === false || (overview.data && !site)
+        ? { value: 'Not online yet', hint: 'The checks run once the site is online' }
+        : { value: 'Not checked yet', hint: 'Open the checks to run them' };
   return (
     <Page
       title={product.name}
       hint={itemOf(greeting.data)?.summary || product.tagline || product.description || ''}
       actions={
         <>
-          {/^https?:/.test(site || '') && <Out href={site}>See the site</Out>}
+          <StatusWord insights={insights} />
+          <SiteDoors insights={insights} fallback={site} />
           {works && (
             <button type="button" className="btn btn-primary" onClick={() => go('tasks', { new: true })}>
               <Icon name="plus" /> New task
@@ -64,20 +80,29 @@ export default function Overview() {
         </>
       }
     >
-      <Stats
+      {app.base && <Notices insights={insights} />}
+      <Tiles
         items={[
-          { label: 'Waits for you', value: fmt.num(waiting.length), tone: waiting.length ? 'warn' : undefined },
-          { label: 'Being built', value: fmt.num(board.running ?? 0) },
-          { label: 'Done', value: fmt.num(board.done ?? 0) },
-          healthy !== null && {
-            label: 'Product health',
-            value: `${healthy}%`,
-            hint: `${checks.pass_count} of ${checks.ran_count} checks pass`,
-            tone: healthy < 50 ? 'bad' : healthy < 90 ? 'warn' : 'ok',
+          {
+            label: 'Waits for you',
+            value: fmt.num(waiting.length),
+            tone: waiting.length ? 'warn' : undefined,
+            page: 'tasks',
+            params: { state: 'needs_you' },
           },
-          credits !== undefined && { label: 'Credits', value: fmt.num(credits), hint: money(credits) },
-        ].filter(Boolean)}
+          {
+            label: 'Being built',
+            value: tasks.data ? fmt.num(board.running ?? 0) : 'Not counted yet',
+            page: 'tasks',
+            params: { state: 'running' },
+          },
+          { label: 'Done', value: tasks.data ? fmt.num(board.done ?? 0) : 'Not counted yet', page: 'tasks', params: { state: 'done' } },
+          app.base &&
+            health.data !== undefined && { label: 'Product health', ...healthTile, page: 'launch-readiness', testId: 'r2-health' },
+          credits !== undefined && { label: 'Credits', value: fmt.num(credits), hint: `${money(credits)} · ${credits > 0 ? 'Buy more any time' : 'Add credits to run the next task'}`, tone: credits > 0 ? undefined : 'warn', page: 'credits' }, // prettier-ignore
+        ]}
       />
+      {app.base && <SetupStrip base={app.base} />}
       {failure?.kind && (
         <div className="hm-note is-bad" role="status">
           <strong>

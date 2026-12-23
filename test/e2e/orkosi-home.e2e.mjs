@@ -207,7 +207,7 @@ test('Home: tasks, the overview, the mission, the journey and the widgets', { ti
     assert.ok(state.homeWidgets.includes('link-brand') && !state.homeWidgets.includes('health'));
     run.asked();
     await widgets.getByRole('tab', { name: '7 days' }).click();
-    await said('Visitors, 7 days');
+    await said('412 visitors in 7 days');
     assert.ok(
       run.asked().some((r) => /^GET \/customer-apps\/[^/]+\/insights$/.test(r)),
       'the numbers of the new period were asked',

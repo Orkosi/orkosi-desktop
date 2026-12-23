@@ -1,0 +1,243 @@
+/* r2-home.css — the dashboard cards of Home that the kit does not draw: door tiles, the ring of task states, the
+   two-unit chart, the journey strip of the overview. Tokens only; nothing moves at rest. */
+.r2-small {
+  font-size: 12px;
+}
+.r2-links {
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 8px;
+}
+
+/* ── a figure that is a door ─────────────────────────────────────────────────────────────────────────────────── */
+.r2-tile {
+  position: relative;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+.r2-tile .ok-stat-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.r2-tile strong {
+  white-space: normal;
+}
+.r2-tile.is-door {
+  cursor: pointer;
+}
+.r2-tile.is-door:hover,
+.r2-tile.is-door:focus-visible {
+  background: var(--hover);
+}
+.r2-tile-go {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  color: var(--muted);
+}
+
+/* ── the ring of the five states ─────────────────────────────────────────────────────────────────────────────── */
+.r2-ring-row {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.r2-ring {
+  width: 150px;
+  height: 150px;
+  flex: none;
+}
+.r2-ring-track {
+  fill: none;
+  stroke: var(--hover);
+  stroke-width: 12;
+}
+.r2-ring-arc {
+  fill: none;
+  stroke-width: 12;
+  stroke-linecap: butt;
+}
+.r2-ring-arc.is-ok,
+.r2-dot.is-ok {
+  stroke: var(--ok);
+  background: var(--ok);
+}
+.r2-ring-arc.is-info,
+.r2-dot.is-info {
+  stroke: var(--primary);
+  background: var(--primary);
+}
+.r2-ring-arc.is-warn,
+.r2-dot.is-warn {
+  stroke: var(--warn);
+  background: var(--warn);
+}
+.r2-ring-arc.is-muted,
+.r2-dot.is-muted {
+  stroke: var(--muted);
+  background: var(--muted);
+}
+.r2-ring-arc.is-neutral,
+.r2-dot.is-neutral {
+  stroke: var(--border);
+  background: var(--border);
+}
+.r2-ring-total {
+  fill: var(--text);
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.r2-ring-word {
+  fill: var(--muted);
+  font-size: 9px;
+}
+.r2-legend {
+  flex: 1 1 220px;
+  min-width: 0;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.r2-legend-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+}
+.r2-legend-row:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.r2-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.r2-legend-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.r2-legend-n {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.r2-legend-n strong {
+  color: var(--text);
+  font-weight: 500;
+}
+.r2-legend-n .muted {
+  width: 44px;
+  text-align: right;
+}
+
+/* ── the two-unit chart ──────────────────────────────────────────────────────────────────────────────────────── */
+.r2-dual .ok-chart-bar.is-1 {
+  fill: var(--accent);
+}
+.r2-dual figcaption {
+  padding-left: 48px;
+}
+
+/* ── the journey strip ───────────────────────────────────────────────────────────────────────────────────────── */
+.r2-strip-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 24px;
+  flex-wrap: wrap;
+}
+.r2-strip-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.r2-strip-head .row {
+  flex-wrap: wrap;
+}
+.r2-waves {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+.r2-wave {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.r2-wave-name {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.r2-stops {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.r2-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.r2-stop:hover {
+  background: var(--hover);
+}
+.r2-stop.is-done,
+.r2-stop.is-skipped {
+  color: var(--muted);
+}
+.r2-stop.is-done .px-icon {
+  color: var(--ok);
+}
+.r2-stop.is-next {
+  border-color: var(--primary);
+  background: var(--active);
+  font-weight: 500;
+}
+.r2-stop.is-next .px-icon,
+.r2-stop.is-running .px-icon {
+  color: var(--primary);
+}
+.r2-stop.is-attention .px-icon {
+  color: var(--warn);
+}
+.r2-stop.is-open .px-icon {
+  color: var(--muted);
+}

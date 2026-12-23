@@ -1,0 +1,212 @@
+'use strict';
+
+/**
+ * r2-home-model.test.js — the pure part of the Home dashboards (screens/home/r2-home-model.js): the five task states
+ * that sum to the total, the health word, the month chart of visitors and sales, the payments facts, the setup count
+ * and the strip of the journey.
+ */
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const load = () => import('../src/renderer/src/orkosi/screens/home/r2-home-model.js');
+
+test('every task is in exactly one of five states and the states sum to the total', async () => {
+  const { taskBuckets } = await load();
+  const out = taskBuckets({ done: 3, in_progress: 1, review: 1, todo: 2, waiting_for_user: 1, failed: 1, cancelled: 2 }, 11);
+  assert.equal(out.total, 11);
+  assert.deepEqual(
+    out.buckets.map((b) => [b.key, b.count, b.pct]),
+    [
+      ['done', 3, 27.3],
+      ['running', 2, 18.2],
+      ['waiting', 2, 18.2],
+      ['attention', 2, 18.2],
+      ['cancelled', 2, 18.2],
+    ],
+  );
+  assert.equal(out.buckets.find((b) => b.key === 'attention').failed, 1);
+  assert.equal(
+    out.buckets.reduce((s, b) => s + b.count, 0),
+    out.total,
+  );
+});
+
+test('a total the statuses do not explain waits; the board columns win when the server sent them', async () => {
+  const { taskBuckets } = await load();
+  assert.equal(taskBuckets({ done: 2 }, 5).buckets.find((b) => b.key === 'waiting').count, 3);
+  const byBoard = taskBuckets({ done: 9 }, 4, { queued: 1, running: 1, needs_you: 1, done: 1, stopped: 0 });
+  assert.deepEqual(
+    byBoard.buckets.map((b) => b.count),
+    [1, 1, 1, 1, 0],
+  );
+  assert.equal(taskBuckets({}, null).total, 0);
+  assert.equal(taskBuckets({ unheard_of: 2 }).buckets.find((b) => b.key === 'waiting').count, 2);
+});
+
+test('the health word is the server status in words, and says when nothing reported', async () => {
+  const { healthWords, uptimeTone, tasksCounted } = await load();
+  assert.deepEqual(healthWords({ status: 'green' }), { label: 'Live', tone: 'ok' });
+  assert.deepEqual(healthWords({ status: 'yellow' }), { label: 'Degraded', tone: 'warn' });
+  assert.deepEqual(healthWords({ status: 'red' }), { label: 'Down', tone: 'bad' });
+  assert.deepEqual(healthWords(null), { label: 'No signal', tone: 'muted' });
+  assert.equal(healthWords({ status: 'unknown' }, { status: 'not_deployed' }).label, 'Not deployed');
+  assert.equal(healthWords({ status: 'unknown' }, { status: 'building' }).label, 'Building');
+  assert.equal(healthWords({ status: 'healthy' }).label, 'Live');
+  assert.equal(uptimeTone(99.9), 'ok');
+  assert.equal(uptimeTone(97), 'warn');
+  assert.equal(uptimeTone(80), 'bad');
+  assert.equal(uptimeTone(null), 'muted');
+  assert.equal(tasksCounted({ board: {}, counted: false }), false);
+  assert.equal(tasksCounted({ board: { done: 1 } }), true);
+  assert.equal(tasksCounted(null), false);
+});
+
+test('the month chart has one row a day, null until a thing is counted and 0 when it counted nothing', async () => {
+  const { homeChartSeries, monthDays } = await load();
+  const now = new Date('2026-12-05T10:00:00Z');
+  assert.deepEqual(monthDays(now), ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05']);
+  const nothing = homeChartSeries({ traffic: null, revenue: null, now });
+  assert.equal(nothing.rows.length, 5);
+  assert.deepEqual(nothing.rows[0], { day: '2026-12-01', visitors: null, sales_cents: null });
+  assert.equal(nothing.visitorsKnown, false);
+  assert.equal(nothing.paymentsCta, 'Connect payments');
+  assert.equal(nothing.visitors7d, null);
+  const both = homeChartSeries({
+    traffic: { tracking_installed: true, visitors_7d: 41, daily: [{ day: '2026-12-03', visitors: 7 }] },
+    revenue: {
+      stripe: { connected: true, can_pay: true },
+      income: { status: 'ok', currency: 'eur', month_cents: 4200, daily_month: [{ day: '2026-12-05', cents: 4200 }] },
+    },
+    now,
+  });
+  assert.deepEqual(both.rows[2], { day: '2026-12-03', visitors: 7, sales_cents: 0 });
+  assert.deepEqual(both.rows[4], { day: '2026-12-05', visitors: 0, sales_cents: 4200 });
+  assert.equal(both.salesKnown, true);
+  assert.equal(both.currency, 'eur');
+  assert.equal(both.salesMonthCents, 4200);
+  const unfinished = homeChartSeries({ traffic: null, revenue: { stripe: { connected: true, can_pay: false, state: 'onboarding' }, income: { status: 'ok', daily_month: [] } }, now }); // prettier-ignore
+  assert.equal(unfinished.salesKnown, true, 'an account that is there has its figures');
+  assert.equal(unfinished.paymentsConnected, false, 'but no client can pay yet');
+  assert.equal(unfinished.paymentsCta, 'Finish in Stripe');
+  // the seven-day fact comes with the page's one read; the month's days from the traffic route, which has none
+  const split = homeChartSeries({
+    traffic: { tracking_installed: true, daily: [] },
+    revenue: null,
+    insights: { traffic: { visitors_7d: 412, tracking_installed: true } },
+    now,
+  });
+  assert.equal(split.visitors7d, 412);
+  assert.equal(split.visitorsKnown, true);
+});
+
+test('payments facts: connected is not "clients can pay"', async () => {
+  const { paymentsFacts } = await load();
+  assert.equal(paymentsFacts(null).canPay, false);
+  assert.equal(paymentsFacts({ connected: true }).canPay, true, 'an answer without can_pay reads as before');
+  const waiting = paymentsFacts({ connected: true, can_pay: false, state: 'in_review' });
+  assert.equal(waiting.waiting, true);
+  assert.equal(waiting.label, 'Under review by Stripe');
+  assert.equal(waiting.cta, 'Manage Stripe');
+  assert.equal(paymentsFacts({ connected: true, can_pay: true }).cta, 'Manage Stripe');
+});
+
+test('the setup count is the one count of the workspace, and the strip lays the road flat', async () => {
+  const { setupCount, countLine, journeyStrip, stepTarget, stepLook } = await load();
+  assert.equal(setupCount(null), null);
+  assert.deepEqual(setupCount({ done: 3, total: 7, percent: 43 }), {
+    done: 3,
+    total: 7,
+    left: 4,
+    percent: 43,
+    complete: false,
+    known: true,
+  });
+  assert.equal(setupCount({ done: 3, total: 7, setup: { done: 5, total: 16 } }).total, 16, 'the server`s setup count wins');
+  assert.equal(countLine({ done: 3, total: 16 }), '3 of 16 setup steps done');
+  assert.equal(countLine({ done: 16, total: 16 }), 'All 16 setup steps done');
+  assert.equal(setupCount({ done: 0, total: 0 }).known, false);
+  const journey = {
+    done: 1,
+    total: 3,
+    next: 'logo',
+    waves: [
+      {
+        id: 'idea',
+        number: 1,
+        title: 'Idea',
+        status: 'done',
+        steps: [{ key: 'name', title: 'Pick the name', status: 'done', section: 'brand' }],
+      },
+      {
+        id: 'identity',
+        number: 2,
+        title: 'Identity',
+        status: 'current',
+        steps: [
+          { key: 'logo', title: 'Set the logo', status: 'todo', section: 'brand' },
+          { key: 'socials', title: 'Connect your socials', status: 'in_progress', task_id: 12, section: 'marketing/social' },
+          { key: 'ads', title: 'Ads', status: 'attention', section: 'marketing/ads' },
+        ],
+      },
+    ],
+  };
+  const strip = journeyStrip(journey);
+  assert.equal(strip.next.key, 'logo');
+  assert.deepEqual(
+    strip.waves.map((w) => w.state),
+    ['done', 'current'],
+  );
+  assert.deepEqual(
+    strip.waves[1].stops.map((s) => s.look),
+    ['next', 'running', 'attention'],
+  );
+  assert.equal(strip.waves[0].stops[0].look, 'done');
+  assert.equal(stepLook({ status: 'skipped' }), 'skipped');
+  assert.deepEqual(stepTarget(strip.waves[1].stops[1]), { kind: 'task', id: 12 });
+  assert.deepEqual(stepTarget(strip.waves[1].stops[0]), { kind: 'section', section: 'brand' });
+  assert.equal(stepTarget(null), null);
+  assert.deepEqual(journeyStrip(null), { waves: [], next: null, count: null });
+});
+
+const notices = () => import('../src/renderer/src/orkosi/screens/home/r2-home-notices.js');
+
+test('the notices of the overview: a paused site by its kind, a late payment with its last day', async () => {
+  const { sitePausedNotice, paymentOverdueNotice, headerStatus, siteUrls } = await notices();
+  assert.equal(sitePausedNotice(null), null);
+  assert.equal(sitePausedNotice({ kind: null }), null);
+  const owner = sitePausedNotice({ kind: 'owner' });
+  assert.equal(owner.title, 'Your site is paused');
+  assert.match(owner.body, /^You paused it\./);
+  assert.deepEqual(owner.action, { label: 'Open Hosting', page: 'hosting' });
+  assert.equal(sitePausedNotice({ kind: 'credits' }).action.page, 'credits');
+  assert.equal(sitePausedNotice({ kind: 'plan', cause: 'cancelled' }).action.page, 'plan');
+  assert.match(sitePausedNotice({ kind: 'plan_ended', until: '2027-01-15T00:00:00Z' }).body, /deleted on/);
+  assert.equal(sitePausedNotice({ kind: 'archived' }).action, null);
+  assert.match(sitePausedNotice({ kind: 'admin', note: 'a complaint' }).body, /Orkosi paused it: a complaint\./);
+
+  const now = Date.parse('2026-12-23T10:00:00Z');
+  const sub = { stripe_subscription_id: 'sub_1', status: 'past_due', tier_name: 'Starter', grace_until: '2026-12-26T10:00:00Z' };
+  const late = paymentOverdueNotice(sub, now);
+  assert.equal(late.title, 'Payment overdue');
+  assert.match(late.body, /your Starter plan/);
+  assert.match(late.body, /\(3 days left\)/);
+  assert.equal(late.action.page, 'plan');
+  assert.match(paymentOverdueNotice({ ...sub, grace_until: '2026-12-23T10:00:00Z' }, now).body, /today is the last day/);
+  assert.match(paymentOverdueNotice({ ...sub, grace_until: null }, now).body, /while the card is tried again/);
+  assert.equal(paymentOverdueNotice({ ...sub, status: 'active' }, now), null);
+  assert.equal(paymentOverdueNotice({ ...sub, plan_active: false }, now), null);
+  assert.equal(paymentOverdueNotice(null, now), null);
+
+  assert.equal(headerStatus(null), null);
+  assert.equal(headerStatus({ app: {} }), null);
+  assert.deepEqual(headerStatus({ app: { status: 'active' } }), { word: 'Active', tone: 'ok', status: 'active' });
+  assert.deepEqual(headerStatus({ app: { status: 'active' }, environments: { production: { paused: { kind: 'owner' } } } }), {
+    word: 'Paused',
+    tone: 'muted',
+    status: 'paused',
+  });
+  assert.equal(headerStatus({ app: { status: 'self_heal' } }).word, 'Self heal');
+  assert.deepEqual(siteUrls({ environments: { production: { url: 'https://a' }, dev: { url: null } } }), { live: 'https://a', test: null });
+  assert.deepEqual(siteUrls(undefined), { live: null, test: null });
+});
