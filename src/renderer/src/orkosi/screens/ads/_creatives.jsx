@@ -6,13 +6,16 @@
  *   POST   /api/marketing/ads/creatives             PATCH …/:id/copy (the words)   DELETE …/:id
  *   POST   /api/marketing/ads/creatives/generate    `{ count, brief, audience, tone, with_images }` → 201 (spends)
  *   POST   /api/marketing/ads/creatives/reference-images   a picture of the person's own (field `file`) → its address
+ *   POST   /api/marketing/ads/creatives/:id/regenerate-image   a new picture for every format of a creative (spends)
  *   GET    /api/marketing/ads/objectives            the buttons an ad can have and the longest texts
  */
 import { useState } from 'react';
 import { api, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { Empty, Field, Icon, Load, Modal, Panel, Picture, Toggle, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
-import { RowButton, costWords, ctaWords, usePrices } from './_parts.jsx';
+import { costWords, ctaWords, usePrices } from './_parts.jsx';
+import { CreativeCard, CreativesSkeleton } from './_creative-card.jsx';
+import { creativeLabel, groupFamilies } from './_creative-model.js';
 
 function EditCreative({ creative, rules, onClose, onSaved }) {
   const { product } = useOrkosi();
@@ -174,6 +177,7 @@ function Generate({ rules, onClose, onMade }) {
 
 export default function CreativesTab() {
   const { product } = useOrkosi();
+  const priceOf = usePrices();
   const [open, setOpen] = useState(null); // 'new' | 'generate' | a creative
   const [confirm, asking] = useConfirm();
   const { run, busy } = useAct();
@@ -181,10 +185,21 @@ export default function CreativesTab() {
   const rules = useLoad(() => api.get('/marketing/ads/objectives'), []);
   const reload = () => read.reload(true);
   const remove = async (c) => {
-    const body = 'Ads already made from it stay as they are.';
-    if (!(await confirm({ title: `Delete "${c.headline || c.name}"?`, body, yes: 'Delete', danger: true }))) return;
+    const body = 'Every format of it goes. Ads already made from it stay as they are.';
+    if (!(await confirm({ title: `Delete "${creativeLabel(c)}"?`, body, yes: 'Delete', danger: true }))) return;
     if (await run(() => api.del(`/marketing/ads/creatives/${c.id}`), 'Creative deleted.')) reload();
   };
+  const remake = async (c) => {
+    const body = `Orkosi makes a new picture for every format of "${creativeLabel(c)}". The words stay. ${costWords(priceOf('ads.creative_image'))}`;
+    if (!(await confirm({ title: 'Make the picture again?', body, yes: 'Make it again' }))) return;
+    const send = () => api.post(`/marketing/ads/creatives/${c.id}/regenerate-image`, { product_slug: product.slug });
+    if (await run(send, 'A new picture is made for every format.')) reload();
+  };
+  const newOne = (
+    <button type="button" className="btn btn-sm btn-primary" onClick={() => setOpen('generate')}>
+      <Icon name="sparkles" /> Write them for me
+    </button>
+  );
   return (
     <div className="ok-stack">
       {asking}
@@ -194,47 +209,31 @@ export default function CreativesTab() {
       )}
       <Panel
         title="Creatives"
-        hint="The pictures and words your ads are made of."
+        hint="The pictures and words your ads are made of. One creative in several formats is one card."
         actions={
           <>
             <button type="button" className="btn btn-sm" onClick={() => setOpen('new')}>
               <Icon name="plus" /> New creative
             </button>
-            <button type="button" className="btn btn-sm btn-primary" onClick={() => setOpen('generate')}>
-              <Icon name="sparkles" /> Write them for me
-            </button>
+            {newOne}
           </>
         }
       >
         <Load
           state={read}
+          skeleton={<CreativesSkeleton />}
           isEmpty={(b) => !listOf(b).length}
           empty={
-            <Empty icon="image" title="No creative yet">
-              A creative is a picture with its words. Make one here, then use it in the ads of a campaign.
+            <Empty icon="image" title="No creative yet" action={newOne}>
+              A creative is a picture with its words. Let Orkosi write a few from one sentence, or make one here, then use it in the ads of
+              a campaign.
             </Empty>
           }
         >
           {(body) => (
             <div className="ad-creatives">
-              {listOf(body).map((c) => (
-                <article key={c.id} className="ad-creative">
-                  <Picture src={c.image_url} alt={c.headline || c.name} fallback={<Icon name={c.video_url ? 'play' : 'image'} />} />
-                  <div className="ad-creative-words">
-                    <strong>{c.headline || c.name}</strong>
-                    <span className="ad-clamp">{c.primary_text}</span>
-                    <span className="muted">{ctaWords(c.cta)}</span>
-                  </div>
-                  <footer className="ad-inline">
-                    <RowButton
-                      icon="pencil"
-                      label={`Change the words of ${c.headline || c.name}`}
-                      disabled={busy}
-                      onClick={() => setOpen(c)}
-                    />
-                    <RowButton icon="trash-2" label={`Delete ${c.headline || c.name}`} disabled={busy} onClick={() => remove(c)} />
-                  </footer>
-                </article>
+              {groupFamilies(listOf(body)).map((family) => (
+                <CreativeCard key={family.master.id} family={family} busy={busy} onEdit={setOpen} onRemake={remake} onDelete={remove} />
               ))}
             </div>
           )}
