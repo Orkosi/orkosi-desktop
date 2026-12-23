@@ -45,6 +45,9 @@ function matcherOf(key) {
   };
 }
 
+/** A route's key with the names of its parts left out: two keys of one shape answer the same requests. */
+const shapeOf = (key) => key.replace(/:[A-Za-z_]\w*/g, ':');
+
 /** Every route of every file of this folder, and the state they start with. */
 export async function loadApi() {
   const dir = import.meta.dirname;
@@ -67,7 +70,8 @@ export async function loadApi() {
     Object.assign(state, mod.seed ? mod.seed() : {});
     for (const [key, handler] of Object.entries(mod.routes || {})) {
       // (a route two groups read is answered by the file that comes first by name; the other is listed, not used)
-      const first = table.find((row) => row.key === key);
+      // (the same route under another name for its parts, /a/:id and /a/:appId, is the same route)
+      const first = table.find((row) => shapeOf(row.key) === shapeOf(key));
       // (…unless the first one says it only adds to the other's answer, which it then asks for itself)
       if (first && !first.handler.adds) twice.push(`${key} (${first.file}, ${file})`);
       else if (!first) table.push({ key, match: matcherOf(key), handler, file });

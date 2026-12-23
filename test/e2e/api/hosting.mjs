@@ -54,7 +54,7 @@ export const routes = {
   // ── the environments ────────────────────────────────────────────────────────────────────────────────────────
   [`GET ${H}`]: ({ state }) => ({ data: { ...data.OVERVIEW, environments: state.hosting.environments } }),
   [`POST ${H}/provision`]: () => [202, { data: { started: true } }],
-  [`GET ${E}/metrics`]: () => ({ data: data.metrics() }),
+  // (an environment's metrics and its server log are answered by analytics.mjs, the one home of those two routes)
   [`POST ${E}/pause`]: ({ params, state }) => {
     Object.assign(envOf(state, params.env), { status: 'paused', site_state: 'paused', paused_reason: 'Paused by you.' });
     return { data: envOf(state, params.env) };
@@ -186,16 +186,6 @@ export const routes = {
   },
 
   // ── logs, jobs, variables ───────────────────────────────────────────────────────────────────────────────────
-  [`GET ${E}/logs`]: ({ query }) => ({
-    data: {
-      group: 'harbor-cafe',
-      events: data
-        .logs()
-        .filter((l) => (!query.filter || l.message.includes(query.filter)) && l.t >= query.from && (!query.to || l.t < query.to)),
-      nextToken: null,
-      truncated: false,
-    },
-  }),
   [`GET ${H}/access-logs`]: ({ query }) => ({
     data: data.requests().filter((r) => !query.status || String(r.status)[0] === query.status[0]),
     page: { has_more: false, next_cursor: null },

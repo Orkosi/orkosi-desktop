@@ -1,8 +1,9 @@
 /**
  * E-mail › Templates: two shelves on one page, as the website lays them out: your own templates, then the ready-made
- * designs. Every card shows its e-mail as a small paper (the subject and the first words, read from the drawing the
- * server makes: GET …/preview), and "Look" opens it at the width of a computer or a phone. An e-mail's HTML is read
- * as text and never put into the page as markup (_parts.jsx). Use, change, copy, remove; one written for you, or
+ * designs. Every card shows its e-mail as a small paper (the drawing the server makes, GET …/preview, scaled down),
+ * and "Look" opens it at the width of a computer or a phone. The drawing is shown only inside a frame that runs no
+ * script and reaches nothing of the app (_r2-send-frame.jsx); its HTML is never put into the page as markup, and a
+ * drawing without HTML is read as text (_parts.jsx). Use, change, copy, remove; one written for you, or
  * made from a picture (_template-makers.jsx); changing one is in _template-editor.jsx.
  * Routes: GET/POST /email-marketing/templates, GET …/starters, GET …/starters/:key/preview, POST …/starters/:key/copy,
  * GET …/:id/preview, POST …/:id/duplicate, DELETE …/:id, POST /email-marketing/campaigns.
@@ -15,6 +16,7 @@ import { MailText, Pick, htmlToText } from './_parts.jsx';
 import { FromPicture, WriteForMe } from './_template-makers.jsx';
 import TemplateEditor from './_template-editor.jsx';
 import { paperWords } from './r2-mail-model.js';
+import { MailFrame } from './_r2-send-frame.jsx';
 import './r2-mail.css';
 
 const ORIGIN = {
@@ -230,15 +232,26 @@ export default function EmailTemplates() {
   );
 }
 
-/** The e-mail of a template, small: its subject and first words, read from the drawing the server makes. */
+/**
+ * The e-mail of a template, small: the server's own drawing of it, scaled down inside a frame that runs no script and
+ * reaches nothing of the app (the same frame as the kit's preview); when the drawing has no HTML, its subject and
+ * first words.
+ */
 function Paper({ template, scope }) {
   const state = useLoad(() => api.get(previewPath(template), scope), [template.key || template.id]);
   const mail = itemOf(state.data);
   const words = mail ? paperWords(String(mail.text || '').trim() || htmlToText(mail.html)) : '';
+  const drawn = Boolean(mail?.html);
   return (
-    <div className="rm-paper" aria-hidden="true" data-state={state.data === undefined && !state.error ? 'loading' : 'ready'}>
+    <div
+      className={`rm-paper${drawn ? ' is-drawn' : ''}`}
+      aria-hidden="true"
+      data-state={state.data === undefined && !state.error ? 'loading' : 'ready'}
+    >
       {state.error ? (
         <span>The picture of this e-mail could not be drawn.</span>
+      ) : drawn ? (
+        <iframe title="" tabIndex={-1} sandbox="" srcDoc={mail.html} className="rm-paper-frame" data-testid="template-thumb" />
       ) : mail ? (
         <>
           <strong>{mail.subject || template.subject}</strong>
@@ -298,7 +311,16 @@ function Look({ template, scope, onClose, onUse }) {
         <Load state={state} skeleton={<Skeleton lines={6} />}>
           {(body) => {
             const drawn = itemOf(body) || {};
-            return <MailText from={drawn.from} subject={drawn.subject} text={drawn.text} html={drawn.html} />;
+            return drawn.html ? (
+              <MailFrame
+                title={`${template.name}, as the recipient gets it`}
+                subject={drawn.subject}
+                html={drawn.html}
+                device={device === 'phone' ? 'phone' : 'desktop'}
+              />
+            ) : (
+              <MailText from={drawn.from} subject={drawn.subject} text={drawn.text} html={drawn.html} />
+            );
           }}
         </Load>
       </div>

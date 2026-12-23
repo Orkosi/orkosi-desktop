@@ -271,21 +271,6 @@ export function sizes(id, step) {
     })),
   };
 }
-export function metrics() {
-  const points = (of) => Array.from({ length: 48 }, (_v, i) => ({ t: ago((48 - i) / 2), v: of(i) }));
-  return {
-    range: '24h',
-    period: 1800,
-    series: {
-      requests: points((i) => Math.round(9 + 8 * Math.sin(i / 7) + (i % 5))),
-      failed: points(() => 0),
-      latencyP50: points(() => 31),
-      latencyP95: points(() => 240),
-    },
-    totals: { requests: 482, failed: 2, latencyP50: 31, latencyP95: 244, instancesMax: 2 },
-    available: true,
-  };
-}
 export const CACHE = {
   cached_hostnames: ['harbor-cafe.orkosi.app'],
   direct_hostnames: [],
@@ -315,16 +300,6 @@ const ACCESS = () => ({
 
 // ── logs, jobs, variables ────────────────────────────────────────────────────────────────────────────────────────
 
-export const logs = () =>
-  [
-    [40, 'INIT_START Runtime Version: nodejs:22'],
-    [39, '[migrate] Applying: 036_menu.js'],
-    [31, '{"level":30,"msg":"GET /menu 200"}'],
-    [24, 'info: a table was booked for 4 people'],
-    [18, '[WARN ] the picture of the soup is larger than 2 MB'],
-    [9, 'ERROR: the newsletter could not be sent, the address is not valid'],
-    [2, '{"level":30,"msg":"GET / 200"}'],
-  ].map(([minutes, message]) => ({ t: ago(minutes / 60), stream: 'app', message }));
 export const requests = () =>
   [
     [2, 'GET', '/', 200, 41, 18200],

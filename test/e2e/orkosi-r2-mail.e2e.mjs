@@ -149,10 +149,21 @@ test('Email (marketing): overview dashboard, campaigns, a report, contacts, temp
     const templates = await look('templates');
     assert.match(templates, /Your templates[\s\S]*Season news[\s\S]*Ready-made designs[\s\S]*Welcome/);
     assert.ok((await place.locator('.rm-paper').count()) >= 4, 'every card shows its e-mail');
-    assert.match(await place.locator('.em-card', { hasText: 'Season news' }).innerText(), /A table by the window[\s\S]*Hello Marta/);
+    // (each paper is the server's own drawing, in a frame that runs no script; the page around it stays the app's)
+    const paper = place.locator('.em-card', { hasText: 'Season news' }).locator('iframe[data-testid="template-thumb"]');
+    assert.equal(await paper.getAttribute('sandbox'), '', 'the drawing runs no script and reaches nothing of the app');
+    await place
+      .locator('.em-card', { hasText: 'Season news' })
+      .frameLocator('iframe[data-testid="template-thumb"]')
+      .getByRole('heading', { name: 'A table by the window' })
+      .waitFor();
     await press('Look at Season news');
     await modal.getByRole('tab', { name: 'Phone' }).click();
-    await modal.getByText('A table by the window is waiting.').waitFor();
+    const drawn = modal.locator('iframe[data-testid="kit-preview-frame"]');
+    await drawn.waitFor();
+    assert.equal(await drawn.getAttribute('sandbox'), '');
+    assert.equal(await drawn.getAttribute('data-device'), 'phone');
+    await modal.frameLocator('iframe[data-testid="kit-preview-frame"]').getByText('A table by the window is waiting.').waitFor();
     await run.shot('template-look-phone');
     assert.ok(await modal.locator('.rm-look.is-phone').isVisible());
     await press('Close', modal);

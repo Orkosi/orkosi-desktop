@@ -194,6 +194,26 @@
   overflow: hidden;
   overflow-wrap: anywhere;
 }
+/* the server's drawing of the e-mail, at 600 px wide and shown at two fifths of it: a picture, never pressed */
+.rm-paper.is-drawn {
+  position: relative;
+  height: 200px;
+  min-height: 0;
+  padding: 0;
+  background: var(--card);
+}
+.rm-paper-frame {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 600px;
+  height: 500px;
+  border: 0;
+  transform: translateX(-50%) scale(0.4);
+  transform-origin: top center;
+  pointer-events: none;
+  background: var(--card);
+}
 .rm-paper .ok-skeleton {
   flex: 1;
 }

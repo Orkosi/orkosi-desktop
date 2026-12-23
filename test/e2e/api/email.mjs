@@ -655,10 +655,23 @@ const TEMPLATE_META = {
   ],
   merge_fields: ['first_name', 'last_name', 'name', 'email', 'company'],
 };
+const campaignDoc = (subject, words) =>
+  '<!doctype html><html><head><meta charset="utf-8"></head>' +
+  '<body style="margin:0;padding:24px;background:#f4efe6;font-family:Georgia,serif;color:#1f1a14;">' +
+  '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;">' +
+  '<tr><td style="padding:24px 28px 8px 28px;font-size:20px;font-weight:700;color:#7a3e1d;">Harbor Cafe</td></tr>' +
+  `<tr><td style="padding:8px 28px 0 28px;"><h1 style="margin:0 0 16px 0;font-size:24px;line-height:1.3;font-weight:600;color:#1f1a14;">${subject}</h1>` +
+  `<p style="margin:0 0 16px 0;font-size:16px;line-height:1.6;color:#1f1a14;">${words}</p>` +
+  '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr>' +
+  '<td align="center" bgcolor="#7a3e1d" style="background:#7a3e1d;border-radius:8px;padding:12px 20px;">' +
+  '<a href="https://harbor-cafe.orkosi.app" style="color:#ffffff;text-decoration:none;font-weight:600;">See the menu</a></td></tr></table></td></tr>' +
+  '<tr><td style="padding:0 28px 24px 28px;font-size:12px;line-height:1.5;color:#6b6259;">Harbor Cafe · 1 Harbor Street, 1000 Lisbon, Portugal · Unsubscribe</td></tr>' +
+  '</table></body></html>';
 const drawn = (row) => ({
   data: {
     subject: String(row.subject || '').replace('{{company}}', 'Harbor Cafe'),
-    html: row.body_html || `<p>${row.body_source || ''}</p>`,
+    // (the server answers a whole document in the product's brand, colours inline: services/email-marketing/brand.js)
+    html: row.body_html || campaignDoc(String(row.subject || '').replace('{{company}}', 'Harbor Cafe'), row.body_source || ''),
     text:
       String(row.body_source || '')
         .replace('{{first_name|there}}', 'Marta')

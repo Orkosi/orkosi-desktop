@@ -589,14 +589,18 @@ export const routes = {
       ...theirs.brand,
     },
   })),
-  'PATCH /customer-apps/:appId/settings': (asked) => {
-    const { params, body, state } = asked;
-    if (!body.name) return elsewhere.get(plain('PATCH /customer-apps/:appId/settings'))(asked); // (another page's setting)
-    if (/^orkosi$/i.test(body.name)) throw refuse(400, 'VALIDATION_ERROR', 'This name is reserved. Pick another one.');
-    const p = state.products.find((x) => params.appId.endsWith(String(x.id)));
-    if (p) p.name = body.name;
-    return { data: { id: params.appId, name: body.name } };
-  },
+  // (`adds`: a change without a name is another page's setting, handed on to the file that answers it)
+  'PATCH /customer-apps/:appId/settings': Object.assign(
+    (asked) => {
+      const { params, body, state } = asked;
+      if (!body.name) return elsewhere.get(plain('PATCH /customer-apps/:appId/settings'))(asked);
+      if (/^orkosi$/i.test(body.name)) throw refuse(400, 'VALIDATION_ERROR', 'This name is reserved. Pick another one.');
+      const p = state.products.find((x) => params.appId.endsWith(String(x.id)));
+      if (p) p.name = body.name;
+      return { data: { id: params.appId, name: body.name } };
+    },
+    { adds: true },
+  ),
   'GET /settings/preferences': adding('GET /settings/preferences', (theirs, { state }) => ({
     ...theirs,
     preferences: { ...theirs.preferences, chat_style: state.accountStyle, chat_memory: state.accountMemory },
