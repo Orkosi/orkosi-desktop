@@ -11,6 +11,8 @@ import { useOrkosi } from '../../context.js';
 import { Badge, Icon, Meter, Picture, fmt, useLoad, useMediaUrl } from '../../kit.jsx';
 import { askedWords } from './_briefs.js';
 import { chargedWords, isActive, progressOf, statusTone, statusWords } from './_requests.js';
+import { fitOf, frameOf, ratioOf } from './r2-brand-generating.js';
+import { StageRail } from './r2-brand-stages.jsx';
 import './creative.css';
 
 export const PATHS = { image: '/creative/images', video: '/creative/videos' };
@@ -87,22 +89,27 @@ export function Clip({ src, poster, label }) {
   );
 }
 
-/** The pieces as tiles: the picture, where it stands, and what it cost. */
-export function Pieces({ rows, onOpen }) {
+/**
+ * The pieces as tiles, each in the frame its piece takes (wide, square or tall): the picture, where it stands, and
+ * what it cost; one being made shows the stages of its run. `presets` (the studio's options) size a piece not done.
+ */
+export function Pieces({ rows, onOpen, presets = [] }) {
   return (
-    <div className="cr-grid" role="list" aria-label="Made so far">
+    <div className="cr-grid r2-framed-grid" role="list" aria-label="Made so far">
       {rows.map((row) => {
         const first = row.outputs?.[0];
         const going = isActive(row) ? progressOf(row) : null;
+        const frame = frameOf(row.kind, row, presets);
         const words = row.options?.script || row.options?.source_prompt || askedWords(row.prompt) || 'No words';
         return (
           <div key={row.id} role="listitem">
-            <button type="button" className="cr-tile" onClick={() => onOpen(row.id)}>
+            {/* (the frame of this piece, read by the tile's css: the one place a size is written on an element) */}
+            <button type="button" className="cr-tile" style={{ '--r2-frame': ratioOf(frame) }} onClick={() => onOpen(row.id)}>
               <Picture
                 src={row.kind === 'video' ? first?.poster_url : first?.url}
                 alt=""
-                className="cr-tile-picture"
-                fit="cover"
+                className="cr-tile-picture r2-framed"
+                fit={fitOf(frame)}
                 fallback={
                   <Icon
                     name={going ? 'loader-circle' : row.kind === 'video' ? 'film' : 'image'}
@@ -117,6 +124,7 @@ export function Pieces({ rows, onOpen }) {
                 <span className="muted">
                   {going ? going.words : [fmt.ago(row.created_at), chargedWords(row)].filter(Boolean).join(' · ')}
                 </span>
+                {going && <StageRail kind={row.kind} row={row} small />}
                 <span>
                   <Badge tone={statusTone(row.status)}>{statusWords(row.status)}</Badge>
                 </span>
