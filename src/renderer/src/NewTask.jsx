@@ -102,7 +102,7 @@ export default function NewTask({ products, product, here = false, canBuildHere 
             <strong>{toolName || 'My coding tool'}, on this computer</strong>
             <span className="muted">
               {canBuildHere
-                ? 'The task opens here and your tool starts on it. The build is not charged; Orkosi checks, reviews and ships what you hand back. Orkosi’s own builder picks a new task up at once: the app stops it, and the task opens here when the builder lets go, which can take up to a quarter of an hour.'
+                ? 'The task opens here and your tool starts on it. The build is not charged; Orkosi checks, reviews and ships what you hand back. Orkosi’s own builder picks a new task up at once: the app stops it, and the task opens here when the builder lets go, usually within a quarter of an hour, at times a little longer.'
                 : 'Connect this computer and install a coding tool first.'}
             </span>
           </span>

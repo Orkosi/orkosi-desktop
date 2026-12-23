@@ -30,10 +30,14 @@ import { api, listOf } from './orkosi/api.js';
 import { Face } from './orkosi/screens/account/_face.jsx';
 
 /**
- * How long a task Orkosi was asked to stop is waited for: its builder holds a paused task for a quarter of an hour
- * before it lets go (the platform's task_pause_hold_seconds), and a little more for the row to settle.
+ * How long a task Orkosi was asked to stop is waited for. Its builder holds a paused task for about a quarter of an
+ * hour before it lets go (the platform's task_pause_hold_seconds), counted from where its own step stood: 15
+ * minutes three times and 18 minutes once were measured. So the quarter hour is what the person is told to expect,
+ * never the moment the app gives up: the wait ends when the task is taken, when Orkosi answers anything other than
+ * "my builder still has it", or after two hours. Past the usual time the task is asked for less often.
  */
-const LET_GO_MS = 17 * 60 * 1000;
+const LET_GO_MS = 2 * 60 * 60 * 1000;
+const LET_GO_USUAL_MS = 20 * 60 * 1000;
 const WAITING_KEY = 'orkosi.waitingForOrkosi';
 /** The tasks that were waited for when the app was last open, while their wait still runs. */
 function waitingKept() {
@@ -443,7 +447,7 @@ export default function BuildTab({
           setLetGo((list) => (list.some((t) => Number(t.id) === Number(task.id)) ? list : [...list, task]));
           if (!task.asked)
             toast(
-              `Orkosi’s builder already has task #${task.id}. It lets go within 15 minutes, and the task opens here by itself then. You can go on working meanwhile.`,
+              `Orkosi’s builder already has task #${task.id}. It usually lets go within a quarter of an hour, and the task opens here by itself then. You can go on working meanwhile.`,
             );
           return;
         } else toast(err.message || 'The task could not be taken just now. Try again in a moment.');
@@ -481,12 +485,17 @@ export default function BuildTab({
   // the tasks Orkosi was asked to stop, asked for again every few seconds until their builder let go
   useEffect(() => {
     if (!letGo.length) return undefined;
+    let tick = 0;
     const timer = setInterval(() => {
+      tick += 1;
       if (openingRef.current !== null) return;
       const next = letGo[0];
+      // (past the usual time: every half minute instead of every few seconds)
+      const late = Date.now() > next.letGoBy - LET_GO_MS + LET_GO_USUAL_MS;
+      if (late && tick % 4) return;
       if (Date.now() < next.letGoBy) return build({ ...next, asked: true });
       setLetGo((list) => list.filter((t) => t !== next));
-      toast(`Orkosi did not let go of task #${next.id}. Its page says what it is doing.`);
+      toast(`Orkosi did not let go of task #${next.id} in two hours. Its page says what it is doing.`);
       return undefined;
     }, 8000);
     return () => clearInterval(timer);

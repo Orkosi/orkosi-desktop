@@ -21,8 +21,9 @@ export default function StopAsk({ task, toolName, onCancel, onYes }) {
         computer with {tool} instead?
       </p>
       <p className="muted">
-        Orkosi lets go of it when its running step ends: usually within a minute, at most a quarter of an hour. The task then opens here by
-        itself, and you can go on working meanwhile. What Orkosi did until then is charged as usual; the build you do here is not.
+        Orkosi lets go of it when its running step ends: within a minute at best, usually about a quarter of an hour, at times a little
+        longer. The task then opens here by itself, and you can go on working meanwhile. What Orkosi did until then is charged as usual; the
+        build you do here is not.
       </p>
       <div className="row end">
         <button type="button" className="btn btn-ghost" onClick={onCancel}>

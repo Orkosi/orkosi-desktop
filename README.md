@@ -131,7 +131,8 @@ over the line of one that can be taken. Under the work stands the website's bar,
 
 **New task** asks who builds it: Orkosi, or your own coding tool on this computer. Orkosi starts every task the
 moment it exists, so for a task you build yourself the app asks Orkosi to stop and takes the task when its builder
-lets go: usually within a minute, at most a quarter of an hour, and the task opens by itself then. The same question
+lets go: within a minute at best, usually about a quarter of an hour, at times a little longer; the app waits
+as long as it takes (also across a restart) and the task opens by itself then. The same question
 is asked when you press "Build here" on a task Orkosi already works on. Handing the task back lifts that stop, so
 the review starts at once.
 

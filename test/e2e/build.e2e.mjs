@@ -359,7 +359,9 @@ test('a task is taken, built in its own folder and handed back', { timeout: 1800
     standIn.api.state.heldTakes = 1;
     await shell.click(`${stop} button:has-text("Stop it and build here")`);
     await shell.waitForSelector(stop, { state: 'detached' });
-    await shell.waitForSelector('.toast:has-text("It lets go within 15 minutes, and the task opens here by itself then")');
+    await shell.waitForSelector(
+      '.toast:has-text("It usually lets go within a quarter of an hour, and the task opens here by itself then")',
+    );
     await shell.waitForSelector(`${line}[data-coming]`);
     assert.match(await shell.getAttribute(`${line} .ws-row`, 'title'), /Opens here when Orkosi lets go of it/);
     assert.equal(raced.own, null, 'still with Orkosi’s builder');
