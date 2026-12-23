@@ -5,30 +5,91 @@
  *   GET /api/marketing/seo/prices             before the website is analysed: `{ balance_credits, actions, reports }`
  *   GET /api/marketing/seo/sites/:id/prices   for this website (its plan, its keywords, its questions)
  */
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, itemOf } from '../../api.js';
-import { Icon, fmt, useConfirm, useLoad } from '../../kit.jsx';
+import { Icon, fmt, useConfirm } from '../../kit.jsx';
+import { priceText } from './_price-words.js';
 
-/** The prices of a website's actions, read once per screen: `prices.action('audit')`, `prices.report('backlinks')`. */
+/** The waits before each read of the series that follows a failed read: 12 in the first minute, 8 in the four after. */
+const REREAD_WAITS_MS = [...Array(12).fill(5000), ...Array(8).fill(30000)];
+
+/**
+ * The prices of a website's actions, read once per screen: `prices.action('audit')`, `prices.report('backlinks')`.
+ *   ready / loading   the first read (or the one after `recount`) is on its way: a paid button waits for it
+ *   failed            the last read could not be made; `rereading`: the page reads again by itself, a few times
+ *   reload()          reads again; resolves to the fresh `{ balance_credits, actions, reports }`, null when it failed
+ *   recount()         what a price counts changed (a keyword tracked): the prices leave the page and are read again
+ * A paid button is drawn with `PricedButton` of ./_price.jsx, which reads these.
+ */
 export function useSeoPrices(siteId) {
-  const read = useLoad(() => api.get(siteId ? `/marketing/seo/sites/${siteId}/prices` : '/marketing/seo/prices'), [siteId]);
-  const data = itemOf(read.data) || {};
+  const path = siteId ? `/marketing/seo/sites/${siteId}/prices` : '/marketing/seo/prices';
+  const [state, setState] = useState({ data: null, loading: true, failed: false });
+  const turn = useRef(0);
+  const reload = useCallback(async () => {
+    const mine = (turn.current += 1);
+    try {
+      const data = itemOf(await api.get(path)) || null;
+      if (mine === turn.current) setState({ data, loading: false, failed: false });
+      return data;
+    } catch {
+      if (mine === turn.current) setState((s) => ({ ...s, loading: false, failed: true }));
+      return null;
+    }
+  }, [path]);
+  useEffect(() => {
+    setState({ data: null, loading: true, failed: false });
+    reload();
+  }, [reload]);
+  const recount = useCallback(() => {
+    setState({ data: null, loading: true, failed: false });
+    return reload();
+  }, [reload]);
+  // after a failed read the page reads again by itself, a few times and only while it is in front
+  const { failed, loading } = state;
+  const [rereading, setRereading] = useState(false);
+  useEffect(() => {
+    if (!failed || loading) return undefined;
+    let over = false;
+    let step = 0;
+    let timer = null;
+    const next = () => {
+      if (over || step >= REREAD_WAITS_MS.length) return setRereading(false);
+      setRereading(true);
+      timer = setTimeout(async () => {
+        step += 1;
+        if (over) return;
+        if (document.hasFocus()) await reload();
+        next();
+      }, REREAD_WAITS_MS[step]);
+      return undefined;
+    };
+    next();
+    return () => {
+      over = true;
+      clearTimeout(timer);
+      setRereading(false);
+    };
+  }, [failed, loading, reload]);
+  const data = state.data || {};
   return {
-    ready: !read.loading,
+    ready: !state.loading,
+    loading: state.loading,
+    failed: state.failed,
+    rereading: state.failed && rereading,
+    data: state.data,
     balance: data.balance_credits ?? null,
     action: (key) => data.actions?.[key] || null,
     report: (key) => data.reports?.[key] || null,
-    reload: read.reload,
+    reload,
+    recount,
   };
 }
 
-/** "4 credits", "from 2 credits" (it depends on what is found), "free", or "" while the price is not known. */
-export function creditWords(price) {
-  if (!price) return '';
-  if (price.free) return 'free';
-  if (price.credits === null || price.credits === undefined) return '';
-  const n = `${fmt.num(price.credits)} credit${Number(price.credits) === 1 ? '' : 's'}`;
-  return price.open ? `from ${n}` : price.exact === false ? `about ${n}` : n;
-}
+/**
+ * "4 credits", "about 4 credits", "from 2 credits" (it depends on what is found), "at most 6 credits" (a ceiling the
+ * charge is held to), "free", or "" while the price is not known (./_price-words.js priceText).
+ */
+export const creditWords = priceText;
 
 /** The same for a button: " (4 credits)" or "". */
 export const inBrackets = (price) => (creditWords(price) ? ` (${creditWords(price)})` : '');
