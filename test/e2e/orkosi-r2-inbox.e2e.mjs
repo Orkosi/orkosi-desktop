@@ -60,10 +60,19 @@ test('the Inbox: the channel bar, the counts, a conversation in the website word
     const names = await chans.allInnerTexts();
     assert.equal(names[0].trim(), 'All channels');
     assert.match(names[1], /^Instagram/, `Instagram first, it has the unread: ${names.join(' | ')}`);
-    assert.ok(names.some((n) => /Slack/.test(n) && /Soon/.test(n)), `Slack wears Soon: ${names.join(' | ')}`);
+    assert.ok(
+      names.some((n) => /Slack/.test(n) && /Soon/.test(n)),
+      `Slack wears Soon: ${names.join(' | ')}`,
+    );
     assert.equal(await bar.locator('[data-mark="instagram"]').count(), 1, 'the Instagram mark');
     assert.equal(await bar.locator('[data-mark="googlebusinessprofile"]').count(), 1, 'the Google Business mark');
-    assert.equal(await bar.getByRole('button', { name: /^Instagram/ }).locator('.r2i-pill').innerText(), '1');
+    assert.equal(
+      await bar
+        .getByRole('button', { name: /^Instagram/ })
+        .locator('.r2i-pill')
+        .innerText(),
+      '1',
+    );
     await says('2 of 4 channels connected.', bar);
     // who writes: the clients and the team, each with its unread
     await bar.getByRole('tab', { name: 'Clients' }).waitFor();
@@ -86,18 +95,21 @@ test('the Inbox: the channel bar, the counts, a conversation in the website word
 
     // the row: the mark, the name in bold while unread, the count; the conversation's header in the website's words
     const row = place.getByRole('button', { name: /Rosa Lima/ }).first();
-    assert.equal(await row.locator('[data-mark="instagram"]').count(), 1);
+    await row.locator('[data-mark="instagram"]').waitFor({ state: 'attached' });
     assert.equal(await row.locator('strong').innerText(), 'Rosa Lima');
     assert.equal(await row.locator('.r2i-pill').innerText(), '1');
     await row.click();
     const talk = place.getByRole('region', { name: 'Conversation with Rosa Lima' });
     await talk.waitFor();
     await says('Private messages', talk);
-    assert.equal(await talk.locator('h2 [data-mark="instagram"]').count(), 1);
+    await talk.locator('h2 [data-mark="instagram"]').waitFor({ state: 'attached' });
     await look('inbox-conversation');
 
     // a review: its stars in the header and under what the person wrote
-    await place.getByRole('button', { name: /Peter W\./ }).first().click();
+    await place
+      .getByRole('button', { name: /Peter W\./ })
+      .first()
+      .click();
     const review = place.getByRole('region', { name: 'Conversation with Peter W.' });
     await review.waitFor();
     await says('Review', review.locator('header'));
@@ -105,11 +117,33 @@ test('the Inbox: the channel bar, the counts, a conversation in the website word
     await look('inbox-review');
 
     // a comment with nobody's name is "Post on Instagram"
-    await place.getByRole('button', { name: /coffee\.walks/ }).first().click();
+    await place
+      .getByRole('button', { name: /coffee\.walks/ })
+      .first()
+      .click();
     await says('Comments on a post', place.getByRole('region', { name: 'Conversation with coffee.walks' }));
-    // the chats, leads and help screens still open
     await press('Close', place.getByRole('region', { name: 'Conversation with coffee.walks' }));
     await says('Closed.', run.shell.locator('body'));
+
+    // ── Chats: the row with its green dot, bold name and count, the small words; the header's badges ───────────
+    await run.open('g-comms', 'user-chats');
+    const marta = place.getByRole('button', { name: /Marta Reis/ }).first();
+    await marta.getByRole('img', { name: 'On your site now' }).waitFor({ state: 'attached' });
+    assert.equal(await marta.locator('strong').innerText(), 'Marta Reis');
+    assert.equal(await marta.locator('.r2i-pill').innerText(), '1');
+    const joel = place.getByRole('button', { name: /joel/ }).first();
+    await says('AI', joel.locator('.r2i-meta'));
+    await look('chats-list');
+    await marta.click();
+    const chat = place.getByRole('region', { name: 'Conversation with Marta Reis' });
+    await chat.waitFor();
+    await says(/^Started /, chat.locator('header'));
+    await chat.locator('header').getByText('On your site now').waitFor();
+    await chat.locator('header').getByText('Your team').waitFor();
+    const side = place.getByRole('complementary', { name: 'Who is writing' });
+    await says('First reply', side);
+    await says('Not yet', side);
+    await look('chats-conversation');
     run.clean();
   } catch (err) {
     await run.shot('zz-failed-inbox');

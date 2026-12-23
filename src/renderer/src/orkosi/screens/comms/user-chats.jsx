@@ -7,10 +7,12 @@
 import { useState } from 'react';
 import { api, itemOf, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Empty, Icon, Load, Page, Rows, SearchBox, Tabs, fmt, useLoad } from '../../kit.jsx';
+import { Empty, Icon, Load, Page, Rows, SearchBox, Skeleton, Tabs, fmt, useLoad } from '../../kit.jsx';
 import { Chat } from './_chat.jsx';
 import { SavedReplies } from './_chat-saved.jsx';
 import { More, Pick, usePages, visitorName, withApp } from './_parts.jsx';
+import { Pill } from './r2-inbox-bar.jsx';
+import { chatMeta } from './r2-inbox-model.js';
 
 const EMPTY = {
   open: 'No open chats',
@@ -75,10 +77,13 @@ function UserChats({ app }) {
       </div>
       <Load
         state={list}
+        skeleton={<Skeleton rows={6} cols={3} />}
         isEmpty={() => !list.rows.length && !open}
         empty={
           <Empty icon="message-square" title={q ? 'No chat matches these words' : EMPTY[status]}>
-            {q ? 'Try other words.' : "Your site's chat bubble and Help button send every message here."}
+            {q
+              ? 'Try other words.'
+              : "Your site's chat bubble and Help button send every message here. When someone writes, the conversation lands in this inbox and you answer from it."}
           </Empty>
         }
       >
@@ -89,24 +94,42 @@ function UserChats({ app }) {
                 current={open}
                 onOpen={(row) => setOpen(row.id)}
                 empty={EMPTY[status]}
-                items={list.rows.map((c) => ({
-                  id: c.id,
-                  title: (
-                    <>
-                      {c.unread_count > 0 && <span className="cm-dot" role="img" aria-label="Not read" />} {visitorName(c)}
-                      {c.visitor_online && <span className="muted"> · on your site now</span>}
-                    </>
-                  ),
-                  sub: c.visitor_typing
-                    ? 'Writing now…'
-                    : `${c.last_author && c.last_author !== 'visitor' ? 'You: ' : ''}${c.last_body || c.subject || ''}`,
-                  right: (
-                    <>
-                      {c.handled_by === 'ai' && <Badge tone="info">AI</Badge>}
-                      {fmt.ago(c.last_message_at)}
-                    </>
-                  ),
-                }))}
+                items={list.rows.map((c) => {
+                  const fresh = Number(c.unread_count) > 0;
+                  const meta = chatMeta(c);
+                  return {
+                    id: c.id,
+                    title: (
+                      <>
+                        {c.visitor_online && <span className="r2i-online" role="img" aria-label="On your site now" />}
+                        {fresh ? <strong>{visitorName(c)}</strong> : visitorName(c)}
+                      </>
+                    ),
+                    sub: (
+                      <>
+                        {c.visitor_typing
+                          ? 'Writing now…'
+                          : `${c.last_author === 'owner' ? 'You: ' : ''}${c.last_body || c.subject || 'Conversation'}`}
+                        {meta.length > 0 && (
+                          <>
+                            {' '}
+                            <span className="r2i-meta">
+                              {meta.map((w) => (
+                                <span key={w}>{w}</span>
+                              ))}
+                            </span>
+                          </>
+                        )}
+                      </>
+                    ),
+                    right: (
+                      <>
+                        <Pill n={c.unread_count} />
+                        {fmt.ago(c.last_message_at)}
+                      </>
+                    ),
+                  };
+                })}
               />
               <More list={list} />
             </div>
