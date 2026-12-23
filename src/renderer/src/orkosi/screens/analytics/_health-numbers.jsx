@@ -5,6 +5,7 @@
 import { Badge, Columns, Empty, Panel, Stats, Table, fmt } from '../../kit.jsx';
 import { Plot } from './_plot.jsx';
 import { dayWords, has, momentWords, ms, percent } from './_words.js';
+import { measured } from './r2-exp-model.js';
 
 /**
  * The same measure of every function as one series: added up, or (for a duration) their average. A long period is
@@ -26,9 +27,12 @@ function together(functions, measure, range, average = false) {
 }
 const someOf = (rows) => (rows.some((r) => r.v > 0) ? rows : []);
 
-/** What a phone app, a desktop app, a plain website or a video product counts besides requests. */
+/**
+ * What a phone app, a desktop app, a plain website or a video product counts besides requests. A count the server
+ * did not answer reads "Not measured", never a nought.
+ */
 function kindOf(type, d) {
-  const n = (label, value, hint) => ({ label, value: fmt.num(value ?? 0), hint });
+  const n = (label, value, hint) => ({ label, value: measured(value, fmt.num), hint });
   if (type === 'mobile')
     return [
       n('Push sent', d.push?.total_sent),
@@ -46,17 +50,14 @@ function kindOf(type, d) {
     return [
       n('Page views', d.pageViews?.total_views),
       n('Unique visitors', d.pageViews?.unique_visitors),
-      { label: 'Average time on page', value: d.pageViews?.avg_time_seconds ? `${d.pageViews.avg_time_seconds}s` : 'Not measured' },
+      { label: 'Average time on page', value: measured(d.pageViews?.avg_time_seconds, (s) => `${s}s`) },
     ];
   if (type === 'video')
     return [
       n('Generations', d.video?.generations),
-      { label: 'Average processing', value: d.video?.avg_processing_seconds ? `${d.video.avg_processing_seconds}s` : 'None yet' },
-      {
-        label: 'Total processing',
-        value: d.video?.total_processing_seconds ? `${Math.round(d.video.total_processing_seconds / 60)} min` : 'None yet',
-      },
-      { label: 'Storage used', value: fmt.bytes(d.video?.total_storage_bytes || 0) },
+      { label: 'Average processing', value: measured(d.video?.avg_processing_seconds, (s) => `${s}s`, 'None yet') },
+      { label: 'Total processing', value: measured(d.video?.total_processing_seconds, (s) => `${Math.round(s / 60)} min`, 'None yet') },
+      { label: 'Storage used', value: measured(d.video?.total_storage_bytes, fmt.bytes) },
     ];
   return null;
 }
@@ -168,6 +169,7 @@ export function Functions({ data }) {
             col('calls', 'Calls', (f) => fmt.num(f.telemetry?.invocations?.total ?? 0)),
             col('avg', 'Average', (f) => ms(f.telemetry?.duration?.avg)),
             col('p95', 'p95', (f) => ms(f.telemetry?.duration?.p95)),
+            col('failed', 'Errors', (f) => fmt.num(f.telemetry?.errors?.total ?? 0)),
             col('errors', 'Error rate', (f) => {
               const rate = f.telemetry?.errors?.rate;
               return has(rate) ? <Badge tone={rate > 5 ? 'bad' : rate > 1 ? 'warn' : 'ok'}>{percent(rate, 2)}</Badge> : '';

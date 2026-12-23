@@ -6,8 +6,10 @@
 import { useState } from 'react';
 import { api, itemOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Empty, Facts, Load, Modal, Panel, SearchBox, Table, fmt, useLoad } from '../../kit.jsx';
+import { Badge, Copy, Empty, Facts, Load, Modal, Panel, SearchBox, Table, fmt, useLoad } from '../../kit.jsx';
 import { Btn, FormModal, More, Pick, Recording, Two, pressKey, useDo, usePages } from './_parts.jsx';
+import { callLength, chargeNote, costLines, timelineWords } from './r2-msg-phone.js';
+import './r2-msg.css';
 
 const PHONE = '/marketing/telephony';
 const OUTCOME = {
@@ -17,19 +19,34 @@ const OUTCOME = {
   missed: ['Missed', 'warn'],
   failed: ['Did not go through', 'bad'],
 };
-const long = (s) => {
-  const n = Number(s || 0);
-  if (!n) return '';
-  return n < 60 ? `${n} s` : `${Math.floor(n / 60)} min${n % 60 ? ` ${n % 60} s` : ''}`;
-};
+const long = callLength;
+const money = (n) => fmt.money(Number(n || 0));
 const other = (c) => c.party || (c.direction === 'outbound' ? c.to : c.from) || 'Hidden number';
 const Outcome = ({ c }) => <Badge tone={OUTCOME[c.outcome]?.[1]}>{OUTCOME[c.outcome]?.[0] || fmt.words(c.status)}</Badge>;
-function stepWords({ key, facts = {} }) {
-  if (key === 'placed') return facts.to ? `Rang ${facts.to}` : 'The call was placed';
-  if (key === 'second_phone') return `Rang ${facts.to || 'the other phone'}${facts.seconds ? `, ${long(facts.seconds)}` : ''}`;
-  if (key === 'charged') return `${fmt.money(Number(facts.credits || 0))} charged`;
-  if (key === 'ended') return `Ended${facts.seconds ? ` after ${long(facts.seconds)}` : ''}`;
-  return fmt.words(key);
+const stepWords = (t) => timelineWords(t, money);
+
+/** What the call cost, line by line, and what is to be said about its charge. */
+function Cost({ c }) {
+  const lines = costLines(c.cost, money);
+  const note = chargeNote(c.cost, c);
+  if (!lines.length && !note) return null;
+  return (
+    <Panel title="What it cost">
+      {lines.length > 0 && (
+        <Table
+          label="Cost of the call"
+          rows={lines}
+          keyOf={(l) => l.key}
+          cols={[
+            { key: 'label', label: 'What' },
+            { key: 'sum', label: 'How much' },
+            { key: 'credits', label: 'Credits', align: 'right' },
+          ]}
+        />
+      )}
+      {note && <p className="muted">{note}</p>}
+    </Panel>
+  );
 }
 
 function OneCall({ id, onClose, onDone, onBack }) {
@@ -47,7 +64,12 @@ function OneCall({ id, onClose, onDone, onBack }) {
           const a = c.assistant;
           return (
             <div className="ok-stack">
-              <Two title={c.contact_name || other(c)} sub={c.contact_name ? other(c) : null} />
+              <div className="cm-line">
+                <Two title={c.contact_name || other(c)} sub={c.contact_name ? other(c) : null} />
+                <span className="r2-copy muted" data-r2="call-id">
+                  Call {c.id} <Copy text={String(c.id)} label="Copy the ID" />
+                </span>
+              </div>
               <Facts
                 items={[
                   ['What happened', <Outcome key="o" c={c} />],
@@ -90,6 +112,7 @@ function OneCall({ id, onClose, onDone, onBack }) {
                   <Facts items={c.timeline.map((t, n) => [t.at ? fmt.time(t.at) : `Step ${n + 1}`, stepWords(t)])} />
                 </Panel>
               )}
+              <Cost c={c} />
               {c.direction !== 'outbound' && other(c).startsWith('+') && (
                 <span>
                   <Btn primary icon="phone" onClick={() => onBack(other(c), c.number_id)}>
@@ -158,8 +181,12 @@ export function Calls({ numbers, onNumbers }) {
   const [direction, setDirection] = useState('');
   const [state, setState] = useState('');
   const [number, setNumber] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
   const [open, setOpen] = useState(null);
   const [call, setCall] = useState(null);
+  // (a range whose end is before its start asks nothing: the list keeps what it has and the field says so)
+  const badRange = Boolean(from && to && from > to);
   const list = usePages(
     (page) =>
       api.get(`${PHONE}/calls`, {
@@ -169,12 +196,14 @@ export function Calls({ numbers, onNumbers }) {
         direction: direction || undefined,
         state: state || undefined,
         number_id: number || undefined,
+        from: from && !badRange ? from : undefined,
+        to: to && !badRange ? to : undefined,
       }),
-    [product.slug, q.trim(), direction, state, number],
+    [product.slug, q.trim(), direction, state, number, badRange ? '' : from, badRange ? '' : to],
     { every: 15000 },
   );
   const able = numbers.filter((n) => n.status === 'active' && n.capabilities?.voice !== false);
-  const filtered = Boolean(q || direction || state || number);
+  const filtered = Boolean(q || direction || state || number || from || to);
   return (
     <Panel
       flush
@@ -211,6 +240,12 @@ export function Calls({ numbers, onNumbers }) {
             options={[{ id: '', label: 'Any number' }, ...numbers.map((n) => ({ id: String(n.id), label: n.phone_number }))]}
           />
         )}
+        <span className="r2-days">
+          <input className="input r2-day" type="date" aria-label="From" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <span className="muted">to</span>
+          <input className="input r2-day" type="date" aria-label="To" value={to} onChange={(e) => setTo(e.target.value)} />
+        </span>
+        {badRange && <span className="ok-field-error">The end is before the start.</span>}
       </div>
       <Load
         state={list}

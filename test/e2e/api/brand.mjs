@@ -538,7 +538,7 @@ export const routes = {
   },
   [`DELETE ${B}/design-references/:id`]: ({ params, state }) => {
     state.brandReferences = state.brandReferences.filter((r) => String(r.id) !== params.id);
-    return { data: { deleted: true } };
+    return { data: { id: params.id }, meta: { deleted: true } };
   },
 
   // ── the look of the ads ──────────────────────────────────────────────────────────────────────────────────────
@@ -589,7 +589,8 @@ export const routes = {
   },
   'DELETE /marketing/look/files': ({ query, state }) => {
     state.adsLook.files = state.adsLook.files.filter((f) => f.key !== query.key);
-    return deskOf(state);
+    // (as the server: only that it is gone, routes/marketing/look.js `deleted(res, key)`; the desk is read again)
+    return { data: { id: query.key }, meta: { deleted: true } };
   },
   'GET /marketing/look/mascot/estimate': () => ({ data: { credits: 6, cents: 6 } }),
   'POST /marketing/look/mascot': ({ body, state }) =>

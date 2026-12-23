@@ -1,10 +1,11 @@
 /**
- * Product › Product health — the live site checked against the launch rules: what is ready, what to fix, why it
- * matters, and a task that fixes it. The check runs every hour by itself and whenever a person asks.
+ * Product › Product health — the live site checked against the launch rules, as a dashboard: the share of checks
+ * ready on a dial, a score per section, what is ready and what to fix, why it matters and a task that fixes it, the
+ * runs before this one and what Google measured. The check runs every hour by itself and whenever a person asks.
  *
  *   GET  /api/apps/:app/launch-readiness                the last check, every rule of it, and the checks before it
  *   GET  /api/apps/:app/launch-readiness/run            the check running now, if one is
- *   POST /api/apps/:app/launch-readiness/run            start one
+ *   POST /api/apps/:app/launch-readiness/run            start one (429 RATE_LIMITED inside the cooldown)
  *   POST /api/apps/:app/launch-readiness/fix/estimate   { rule }: what the task would cost
  *   POST /api/apps/:app/launch-readiness/fix            { rule }: the task
  */
@@ -13,7 +14,6 @@ import { api, itemOf, seg } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import {
   Badge,
-  Chart,
   Columns,
   Empty,
   Facts,
@@ -22,7 +22,7 @@ import {
   Page,
   Panel,
   SearchBox,
-  Stats,
+  Skeleton,
   Tabs,
   fmt,
   useAct,
@@ -30,22 +30,20 @@ import {
   useLoad,
 } from '../../kit.jsx';
 import { bare, withApp } from './_parts.jsx';
+import { HealthHead, History, SectionScores, Signals } from './r2-prod-health.jsx';
+import {
+  SECTIONS,
+  failedRunIsNews,
+  isOpen,
+  isPlatformOwned as isOurs,
+  nextAllowedOf,
+  readyCount,
+  runRefusalWords,
+  sectionOf,
+  usualRunSeconds,
+  waitSeconds,
+} from './r2-prod-health-model.js';
 
-const SECTIONS = [
-  ['launch', 'Launch readiness'],
-  ['speed', 'Speed'],
-  ['accessibility', 'Accessibility'],
-  ['seo', 'Search and sharing'],
-  ['security', 'Security'],
-  ['code', 'Code and repository standards'],
-  ['legal', 'Legal and trust'],
-  ['conversion', 'Conversion basics'],
-  ['design', 'Design'],
-  ['forms', 'Forms'],
-  ['analytics', 'Analytics'],
-  ['other', 'Other'],
-];
-const KNOWN = new Set(SECTIONS.map(([id]) => id));
 const STATES = {
   pass: ['Ready', 'ok', 'circle-check'],
   fail: ['Fix', 'bad', 'circle-x'],
@@ -53,8 +51,6 @@ const STATES = {
   skip: ['Not checked', 'muted', 'circle-dashed'],
   unavailable: ['Could not run', 'muted', 'circle-dashed'],
 };
-const isOpen = (r) => r.status === 'fail' || r.status === 'warn';
-const isOurs = (r) => r.owner === 'platform';
 
 /** What the task would cost, from the server's own estimate; nothing is said when it gives no figure. */
 function costWords(quote) {
@@ -77,10 +73,12 @@ const sentence = (words) => {
 /** A detail of a rule is a line of words or a small record. */
 const detailWords = (d) => (typeof d === 'string' ? d : d?.message || d?.text || d?.label || d?.url || d?.path || '');
 
-function Rule({ rule, n, onFix, busy }) {
+function Rule({ rule, n, onFix, busy, created }) {
+  const { go } = useOrkosi();
   const [open, setOpen] = useState(false);
   const [word, tone, icon] = STATES[rule.status] || STATES.skip;
   const ours = isOpen(rule) && isOurs(rule);
+  const lookedAfter = !isOpen(rule) && rule.status !== 'pass' && isOurs(rule);
   const details = (rule.details || []).map(detailWords).filter(Boolean);
   return (
     <div className="pd-rule" data-rule={rule.id}>
@@ -91,7 +89,8 @@ function Rule({ rule, n, onFix, busy }) {
           <span className="ok-row-title">{rule.title}</span>
           {rule.summary && <span className="muted">{sentence(rule.summary)}</span>}
         </span>
-        <Badge tone={ours ? 'info' : tone}>{ours ? 'Ours to fix' : word}</Badge>
+        {created && <Badge tone="info">Task #{created}</Badge>}
+        <Badge tone={ours ? 'info' : tone}>{ours ? 'Ours to fix' : lookedAfter ? 'Looked after by Orkosi' : word}</Badge>
         <Icon name={open ? 'chevron-up' : 'chevron-down'} size={14} />
       </button>
       {open && (
@@ -111,77 +110,70 @@ function Rule({ rule, n, onFix, busy }) {
               {details.length > 8 && <li>And {details.length - 8} more.</li>}
             </ul>
           )}
-          {ours && <p className="muted">{rule.owner_words || 'Orkosi takes care of this one. There is nothing for you to do.'}</p>}
-          {isOpen(rule) && !ours && (
-            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onFix(rule)}>
-              <Icon name="wrench" /> Create a fix task
-            </button>
+          {(ours || lookedAfter) && (
+            <p className="muted">{rule.owner_words || 'Orkosi takes care of this one. There is nothing for you to do.'}</p>
           )}
+          {rule.status === 'unavailable' && (
+            <p className="muted">This check could not run on our side. There is nothing for you to fix yet.</p>
+          )}
+          {isOpen(rule) &&
+            !ours &&
+            (created ? (
+              <button type="button" className="btn btn-sm ph-created" onClick={() => go('tasks', { task: Number(created) })}>
+                <Icon name="circle-check" /> Task #{created} created, open it
+              </button>
+            ) : (
+              <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onFix(rule)}>
+                <Icon name="wrench" /> Create a fix task
+              </button>
+            ))}
         </div>
       )}
     </div>
   );
 }
 
-function SearchSignals({ signals }) {
-  const speed = signals?.pagespeed;
-  const found = signals?.search_console;
-  if (!speed?.performance_score && !found?.impressions) return null;
+/** The words of a paused product: since when, by whom, and whether anybody recorded why. */
+function PausedNote({ paused }) {
   return (
-    <Panel title="Speed and search" hint={signals.checked_at ? `Read ${fmt.ago(signals.checked_at)}` : undefined}>
-      <Facts
-        items={[
-          ['Speed score', speed?.performance_score ? `${speed.performance_score} of 100` : null],
-          ['Main content shows in', speed?.lcp_ms ? `${(speed.lcp_ms / 1000).toFixed(1)} s` : null],
-          ['Seen in Google', found?.impressions ? `${fmt.num(found.impressions)} times in ${found.days || 28} days` : null],
-          ['Clicks from Google', found?.impressions ? fmt.num(found.clicks) : null],
-        ]}
-      />
-    </Panel>
+    <p className={`pd-note ${paused.reason_missing ? 'is-warn' : ''}`} data-paused>
+      <strong>Checks are paused: </strong>
+      {paused.words
+        ? `this product is ${paused.words}. `
+        : `this product is paused${paused.since ? ` since ${fmt.date(paused.since)}` : ''}. `}
+      {paused.reason_missing
+        ? 'Nobody recorded why. If this pause is not yours, resume the product under Environments or ask support.'
+        : 'Resume the product under Environments and the checks run again. The list below is from the last check before the pause.'}
+    </p>
   );
 }
 
-function Report({ data, onFix, busy }) {
+function Report({ data, onFix, busy, running, created }) {
   const [show, setShow] = useState('open');
+  const [section, setSection] = useState(null);
   const [words, setWords] = useState('');
   const rules = data.rules || [];
-  const checked = rules.filter((r) => ['pass', 'fail', 'warn'].includes(r.status));
+  const counts = readyCount(data);
   const mine = rules.filter((r) => isOpen(r) && !isOurs(r));
   const ours = rules.filter((r) => isOpen(r) && isOurs(r));
   const rest = rules.filter((r) => r.status === 'skip' || r.status === 'unavailable');
   const lists = { open: mine, ours, ready: rules.filter((r) => r.status === 'pass'), not: rest, all: rules };
   const wanted = words.trim().toLowerCase();
-  const shown = lists[show].filter((r) => !wanted || `${r.title} ${r.summary || ''}`.toLowerCase().includes(wanted));
-  const trend = [...(data.trend || [])].reverse();
+  const shown = lists[show]
+    .filter((r) => !section || sectionOf(r) === section)
+    .filter((r) => !wanted || `${r.title} ${r.summary || ''}`.toLowerCase().includes(wanted));
   let n = 0;
   return (
     <>
-      {data.paused && (
-        <p className="pd-note is-warn">
-          This product is paused{data.paused.since ? ` since ${fmt.date(data.paused.since)}` : ''}. The list below is from the last check
-          before that.
-        </p>
-      )}
+      {data.paused && <PausedNote paused={data.paused} />}
       {data.site_online === false && !data.paused && (
         <p className="pd-note is-warn">The site is not online yet. The checks that need it run once it is.</p>
       )}
-      <Stats
-        items={[
-          {
-            label: 'Ready',
-            value: `${fmt.num(checked.filter((r) => r.status === 'pass').length)} of ${fmt.num(checked.length)}`,
-            tone: 'ok',
-          },
-          {
-            label: 'To fix',
-            value: fmt.num(mine.filter((r) => r.status === 'fail').length),
-            tone: mine.some((r) => r.status === 'fail') ? 'bad' : undefined,
-          },
-          { label: 'Worth a look', value: fmt.num(mine.filter((r) => r.status === 'warn').length) },
-          { label: 'Ours to fix', value: fmt.num(ours.length) },
-          { label: 'Not checked', value: fmt.num(rest.length) },
-        ]}
-      />
+      {data.status === 'error' && (
+        <p className="pd-note is-warn">The last check could not run{data.error ? `: ${data.error}` : ''}. Check now to try again.</p>
+      )}
+      <HealthHead report={data} counts={counts} running={running} />
+      <SectionScores rules={rules} selected={section} onSelect={setSection} />
       <div className="pd-bar">
         <Tabs
           value={show}
@@ -202,48 +194,66 @@ function Report({ data, onFix, busy }) {
         <Empty
           icon="circle-check"
           title={wanted ? 'No check has these words' : show === 'open' ? 'Nothing for you to fix' : 'Nothing here'}
+          action={
+            section && (
+              <button type="button" className="btn btn-sm" onClick={() => setSection(null)}>
+                Show every section
+              </button>
+            )
+          }
         >
-          {show === 'open' && !wanted ? 'Every check that is yours to act on passes.' : null}
+          {show === 'open' && !wanted && !section ? 'Every check that is yours to act on passes.' : null}
         </Empty>
       )}
       {SECTIONS.map(([id, label]) => {
-        const rows = shown.filter((r) => (KNOWN.has(r.section) ? r.section : 'other') === id);
+        const rows = shown.filter((r) => sectionOf(r) === id);
         if (!rows.length) return null;
         return (
           <Panel key={id} title={label} flush>
             {rows.map((r) => (
-              <Rule key={r.id} rule={r} n={(n += 1)} onFix={onFix} busy={busy} />
+              <Rule key={r.id} rule={r} n={(n += 1)} onFix={onFix} busy={busy} created={created[r.id]} />
             ))}
           </Panel>
         );
       })}
       <Columns>
-        {trend.length > 1 && (
-          <Panel title="Checks before this one" hint="How many checks passed each time.">
-            <Chart
-              label="Checks that passed"
-              series={[
-                { label: 'Ready', points: trend.map((t) => ({ x: t.checked_at, y: t.pass })) },
-                { label: 'To fix', points: trend.map((t) => ({ x: t.checked_at, y: t.fail })) },
-              ]}
-            />
-          </Panel>
-        )}
-        <SearchSignals signals={data.seo_signals} />
+        <History trend={data.trend} />
+        <Signals signals={data.seo_signals} />
       </Columns>
+      {mine.length > 0 && <p className="muted">Each fix task appears under Tasks and is built, reviewed and deployed by itself.</p>}
     </>
   );
 }
 
+/** Counts down to the moment the server allows the next check. */
+function useCountdown() {
+  const [until, setUntil] = useState(null);
+  const [left, setLeft] = useState(0);
+  useEffect(() => {
+    if (!until) return undefined;
+    const tick = () => {
+      const s = waitSeconds(until);
+      setLeft(s);
+      if (!s) setUntil(null);
+    };
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [until]);
+  return [left, setUntil];
+}
+
 function Health({ app }) {
   const base = `/apps/${seg(app.id)}/launch-readiness`;
-  const { product, role, go } = useOrkosi();
+  const { product, role, go, toast } = useOrkosi();
   const { run, busy } = useAct();
   const [confirm, asking] = useConfirm();
   const report = useLoad(() => api.get(base).then(itemOf), [app.id]);
   const [watch, setWatch] = useState(false);
   const job = useLoad(() => api.get(`${base}/run`).then(itemOf), [app.id], { every: watch ? 3000 : 60000 });
   const running = job.data?.run?.status === 'running';
+  const [wait, setWait] = useCountdown();
+  const [created, setCreated] = useState({}); // rule id → the task it made, so the button cannot be pressed twice
   const was = useRef(false);
   const reload = report.reload;
   useEffect(() => {
@@ -253,8 +263,14 @@ function Health({ app }) {
   }, [running, reload]);
 
   const start = async () => {
-    const out = await run(() => api.post(`${base}/run`).then(itemOf));
-    if (out) job.setData(out);
+    try {
+      const out = await api.post(`${base}/run`).then(itemOf);
+      if (out) job.setData(out);
+    } catch (err) {
+      const next = nextAllowedOf(err);
+      if (next) setWait(next);
+      toast(runRefusalWords(err) || err.message);
+    }
   };
   const fix = async (rule) => {
     const quote = await api.post(`${base}/fix/estimate`, { rule: rule.id }).then(itemOf, () => null);
@@ -264,45 +280,65 @@ function Health({ app }) {
       yes: 'Create the task',
     });
     if (!yes) return;
-    const made = await run(() => api.post(`${base}/fix`, { rule: rule.id }).then(itemOf), 'The task is on its way.');
-    if (made?.task_id) go('tasks', { task: Number(made.task_id) });
+    const made = await run(() => api.post(`${base}/fix`, { rule: rule.id }).then(itemOf));
+    if (!made?.task_id) return;
+    setCreated((m) => ({ ...m, [rule.id]: made.task_id }));
+    toast(made.deduplicated ? `A task for this already exists (#${made.task_id}).` : `Task #${made.task_id} is on its way.`, 'ok');
+    go('tasks', { task: Number(made.task_id) });
   };
 
   const data = report.data;
+  const failedRun = job.data?.run?.status === 'failed' && failedRunIsNews(job.data.run, data);
   return (
     <Page
-      hint={
-        data?.checked_at
-          ? `${data.url ? `${bare(data.url)}, checked` : 'Checked'} ${fmt.ago(data.checked_at)}. It is checked again every hour.`
-          : undefined
-      }
+      hint={data?.url ? `${bare(data.url)}, checked every hour: speed, accessibility, search, security, code and legal pages.` : undefined}
       actions={
         role !== 'viewer' && (
-          <button type="button" className="btn btn-primary" disabled={busy || running} onClick={start}>
+          <button type="button" className="btn btn-primary" disabled={busy || running || wait > 0} onClick={start}>
             <Icon name={running ? 'loader-circle' : 'scan-search'} className={running ? 'spin' : ''} />{' '}
-            {running ? 'Checking…' : 'Check now'}
+            {running ? 'Checking…' : wait > 0 ? `Check again in ${wait} s` : 'Check now'}
           </button>
         )
       }
     >
       {asking}
       {running && (
-        <p className="pd-note">
-          {job.data.run.message || 'The check is running.'}
-          {job.data.usual_seconds ? ` It usually takes ${job.data.usual_seconds} seconds.` : ''}
+        <p className="pd-note" role="status">
+          {job.data.run.message || 'Checking your live site now.'} It usually takes about {usualRunSeconds(job.data.usual_seconds)} seconds.
+          You can leave this page: the check keeps running and its result is saved.
         </p>
       )}
-      {job.data?.run?.status === 'failed' && <p className="pd-note is-warn">{job.data.run.message || 'The last check did not finish.'}</p>}
+      {failedRun && (
+        <p className="pd-note is-warn">{job.data.run.message || 'The check could not be completed on our side. Start it again.'}</p>
+      )}
       <Load
         state={report}
-        isEmpty={(d) => !d?.rules}
+        skeleton={
+          <>
+            <Skeleton height={164} card />
+            <Skeleton tiles={4} />
+            <Skeleton rows={6} cols={3} />
+          </>
+        }
+        isEmpty={(d) => !d?.rules?.length && !d?.paused}
         empty={
-          <Empty icon="clipboard-check" title="Not checked yet">
-            Orkosi checks the site once it is online: speed, accessibility, search, security, code and legal pages.
+          <Empty
+            icon="clipboard-check"
+            title="Not checked yet"
+            action={
+              role !== 'viewer' && (
+                <button type="button" className="btn btn-sm btn-primary" disabled={busy || running} onClick={start}>
+                  {running ? 'Checking…' : 'Check now'}
+                </button>
+              )
+            }
+          >
+            Orkosi checks the site every hour once it is online: 100 and more points on launch readiness, speed, accessibility, search,
+            security, code and legal pages.
           </Empty>
         }
       >
-        {(d) => <Report data={d} onFix={fix} busy={busy || role === 'viewer'} />}
+        {(d) => <Report data={d} onFix={fix} busy={busy || role === 'viewer'} running={running} created={created} />}
       </Load>
     </Page>
   );

@@ -4,7 +4,7 @@
  * spends before a question that says how much and from where.
  *
  *   Each tab names its own routes in its file: _campaigns.jsx (and _campaign.jsx for one), _creatives.jsx,
- *   _results.jsx, _audiences.jsx, _budget.jsx, _rules.jsx, _comments.jsx, _competitors.jsx, _accounts.jsx.
+ *   _results.jsx, _econ.jsx, _audiences.jsx, _budget.jsx, _rules.jsx, _comments.jsx, _competitors.jsx, _accounts.jsx.
  *   The tab in front is kept in the page's own params (`useTab`), so a reload and a "go to" land on the same one.
  */
 import { useState } from 'react';
@@ -18,6 +18,7 @@ import CampaignsTab from './_campaigns.jsx';
 import CommentsTab from './_comments.jsx';
 import CompetitorsTab from './_competitors.jsx';
 import CreativesTab from './_creatives.jsx';
+import EconomicsTab from './_econ.jsx';
 import ResultsTab from './_results.jsx';
 import './ads.css';
 import './ads-a.css';
@@ -26,6 +27,7 @@ const TABS = [
   ['campaigns', 'Campaigns', CampaignsTab],
   ['creatives', 'Creatives', CreativesTab],
   ['results', 'Results', ResultsTab],
+  ['economics', 'Economics', EconomicsTab],
   ['audiences', 'Audiences', AudiencesTab],
   ['budget', 'Budget and rules', BudgetTab],
   ['comments', 'Comments', CommentsTab],

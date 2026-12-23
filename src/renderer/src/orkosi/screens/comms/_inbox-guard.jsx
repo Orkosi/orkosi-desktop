@@ -282,10 +282,13 @@ export function Guard() {
         const st = d.stats || {};
         return (
           <>
+            {/* the website's tiles of the last 7 days (guard-model.js): hidden on ads overlaps the first two, so nothing is added up */}
             <Stats
               items={[
                 { label: 'Hidden by the instant rules', value: fmt.num(st.hidden_by_rules || 0), hint: `Last ${st.days || 7} days` },
                 { label: 'Hidden by AI', value: fmt.num(st.hidden_by_ai || 0), hint: `Of ${fmt.num(st.read_by_ai || 0)} it read` },
+                { label: 'Hidden under your ads', value: fmt.num(st.hidden_on_ads || 0), hint: 'Counted in the two before' },
+                { label: 'Could not be hidden', value: fmt.num(st.not_hidden || 0), tone: st.not_hidden ? 'bad' : undefined },
                 { label: 'Shown again by you', value: fmt.num(st.shown_again || 0) },
                 { label: 'Waiting for you', value: fmt.num(st.held_waiting || 0), tone: st.held_waiting ? 'warn' : undefined },
               ]}

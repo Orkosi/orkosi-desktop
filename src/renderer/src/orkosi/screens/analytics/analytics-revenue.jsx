@@ -1,20 +1,25 @@
 /**
- * Analytics › Revenue — what the product sold, read from the person's own Stripe account: this month, what recurs,
- * who pays, the last twelve months, and which visits the paying customers came from. Until money can come in, the
- * steps that are left, each with its door.
+ * Analytics › Revenue — what the product sold, read from the person's own Stripe account: this month against the
+ * month before, what recurs, who pays and what each brings a month, the last twelve months, the latest payments and
+ * the subscriptions (running, new, ending), and which visits the paying customers came from. Until money can come
+ * in, the steps that are left, each with its door. Churn and lifetime value are not shown: no route gives the
+ * numbers behind them.
  *
  *   GET /api/customer-apps/:appId/insights/revenue
- *   (by source: _revenue-sources.jsx)
+ *   (payments and subscriptions: _r2-ana-money.jsx; by source: _revenue-sources.jsx)
  */
 import { useEffect, useState } from 'react';
 import { api, itemOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { Badge, Empty, Icon, Load, Loading, Page, Panel, Stats, fmt, useLoad } from '../../kit.jsx';
 import { PAGES } from '../../nav.js';
-import { withApp } from './_parts.jsx';
+import { Note, withApp } from './_parts.jsx';
 import { Plot } from './_plot.jsx';
+import { MoneyMoves } from './_r2-ana-money.jsx';
+import { NumbersSkeleton, Since } from './_r2-ana-parts.jsx';
 import { BySource } from './_revenue-sources.jsx';
 import { monthWords } from './_words.js';
+import { incomeFacts } from './r2-ana-model.js';
 
 const NO_ACCOUNT = 'Connect Stripe to see your income, MRR and paying customers here.';
 const SILENT = 'Stripe did not answer. The figures will be back on the next refresh.';
@@ -81,12 +86,14 @@ function EarningSteps({ steps }) {
   );
 }
 
-function Income({ income, door }) {
+function Income({ income, door, facts }) {
   const months = (income?.monthly_12m || []).map((m) => ({ month: m.month, cents: Number(m.cents) || 0 }));
   const total = months.reduce((n, m) => n + m.cents, 0);
+  const since = facts?.firstPaymentAt ? ` First payment ${fmt.date(facts.firstPaymentAt)}.` : '';
+  const cut = facts?.truncated ? ' The oldest months are not complete: the account holds more payments than one read covers.' : '';
   if (months.some((m) => m.cents))
     return (
-      <Panel title="Income" hint={`Net income per month. ${fmt.money(total, income.currency)} in the last 12 months.`}>
+      <Panel title="Income" hint={`Net income per month. ${fmt.money(total, income.currency)} in the last 12 months.${since}${cut}`}>
         <Plot
           rows={months}
           x="month"
@@ -118,9 +125,10 @@ function Income({ income, door }) {
   );
 }
 
-function Money({ data, base }) {
+function Money({ data, base, app }) {
   const { go } = useOrkosi();
   const { income, stripe, steps = [] } = data;
+  const facts = incomeFacts(income);
   if (data.payments?.enabled === false)
     return (
       <Panel>
@@ -147,17 +155,42 @@ function Money({ data, base }) {
     </button>
   );
   const left = steps.filter((s) => s.done !== true);
+  const cur = income?.currency;
   return (
     <>
       <Stats
         items={[
           {
             label: 'Income this month',
-            ...figure(fmt.money(income?.month_cents, income?.currency), 'Net income this month'),
+            ...figure(
+              fmt.money(income?.month_cents, cur),
+              facts ? (
+                <Since delta={facts.change} before="last month" words="Net income" compared={facts.lastMonth !== null} />
+              ) : (
+                'Net income this month'
+              ),
+            ),
             tone: ok && Number(income.month_cents) > 0 ? 'ok' : undefined,
           },
-          { label: 'Monthly recurring revenue', ...figure(fmt.money(income?.mrr_cents, income?.currency), 'From active subscriptions') },
+          {
+            label: 'Monthly recurring revenue',
+            ...figure(
+              fmt.money(income?.mrr_cents, cur),
+              facts?.lastMonth !== null && facts
+                ? `MRR, from active subscriptions. ${fmt.money(facts.lastMonth, cur)} last month`
+                : 'MRR, from active subscriptions',
+            ),
+          },
           { label: 'Paying customers', ...figure(fmt.num(income?.paying_customers), 'Customers with an active subscription') },
+          {
+            label: 'Revenue per customer',
+            ...figure(
+              facts?.perCustomer !== null && facts ? fmt.money(facts.perCustomer, cur) : 'Nobody paying yet',
+              facts?.perCustomer !== null && facts
+                ? 'ARPU: recurring revenue a month, per paying customer'
+                : 'ARPU is MRR over paying customers',
+            ),
+          },
         ]}
       />
       <Panel title="Stripe" actions={door}>
@@ -166,13 +199,20 @@ function Money({ data, base }) {
         </div>
       </Panel>
       {left.length > 0 && <EarningSteps steps={steps} />}
-      <Income income={income} door={door} />
+      <Income income={income} door={door} facts={facts} />
+      {stripe?.connected && <MoneyMoves appId={app.id} />}
       <BySource base={base} />
+      {ok && (
+        <Note>
+          Churn and lifetime value (LTV) are not shown: Stripe, as Orkosi reads it, gives no count of customers lost in a period and no
+          lifetime per customer. The subscriptions ending at their period end are the nearest honest figure.
+        </Note>
+      )}
     </>
   );
 }
 
-function Revenue({ base }) {
+function Revenue({ base, app }) {
   const read = useLoad(() => api.get(`${base}/revenue`), [base]);
   const [asked, setAsked] = useState(0);
   // the first read of a large Stripe account takes a while: the server says so and is asked again, not blamed
@@ -188,7 +228,9 @@ function Revenue({ base }) {
       {reading ? (
         <Loading words="Reading your Stripe account…" />
       ) : (
-        <Load state={read}>{(body) => <Money data={itemOf(body)} base={base} />}</Load>
+        <Load state={read} skeleton={<NumbersSkeleton tiles={4} lists={0} />}>
+          {(body) => <Money data={itemOf(body)} base={base} app={app} />}
+        </Load>
       )}
     </Page>
   );

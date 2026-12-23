@@ -8,7 +8,7 @@
  */
 import { useState } from 'react';
 import { api, itemOf } from '../../api.js';
-import { Empty, Field, Icon, Load, Modal, Panel, Table, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { Empty, Field, Icon, Load, Modal, Panel, Skeleton, Table, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { percent } from './_words.js';
 
 function AddGoal({ stats, onClose, onSaved }) {
@@ -128,7 +128,7 @@ export function Goals({ stats, query, definitions, onPick, onSaved }) {
       flush={known.length > 0}
     >
       {known.length ? (
-        <Load state={conversions}>
+        <Load state={conversions} skeleton={<Skeleton rows={known.length} cols={cols.length} />}>
           {(body) => (
             <Table
               label="Goal conversions"

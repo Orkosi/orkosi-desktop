@@ -1,0 +1,135 @@
+/**
+ * orkosi-r2-host.e2e.mjs — the pages of Hosting read as dashboards, in the real app against the stand-in: the usage
+ * figures and the four charts of an environment, the period changed, the steps of a deployment, the recent versions
+ * of production, the tables of the database with their sizes. Every picture is checked for words that should never
+ * be read (undefined, NaN, a raw date) and for a page wider than the window.
+ *
+ *   node --test --test-concurrency=1 test/e2e/orkosi-r2-host.e2e.mjs      SHOTS=<dir> keeps the pictures; SCHEME=dark takes them dark
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { signedIn } from './orkosi-helper.mjs';
+
+const timeout = { timeout: 180000 };
+
+function hands(run) {
+  const { shell } = run;
+  shell.setDefaultTimeout(8000);
+  const place = shell.locator('.ok-place');
+  const settled = () =>
+    shell.waitForFunction(() => !document.querySelector('.ok-place .ok-state, .ok-place [data-state="loading"]'), null, { timeout: 15000 });
+  const says = (words, within = place) => within.getByText(words).first().waitFor({ timeout: 20000 });
+  const look = async (name) => {
+    await settled();
+    const text = await place.innerText();
+    assert.ok(
+      !/undefined|\[object|NaN|Invalid Date|\d{4}-\d\d-\d\dT/.test(text),
+      `${name}: ${text.match(/.{0,60}(undefined|\[object|NaN|Invalid Date|\d{4}-\d\d-\d\dT).{0,40}/s)?.[0]}`,
+    );
+    assert.equal(await place.locator('.ok-failed').count(), 0, `${name}: something was refused`);
+    const wide = await place.evaluate((el) => el.scrollWidth - el.clientWidth);
+    assert.ok(wide <= 1, `${name}: wider than the window by ${wide}`);
+    await run.shot(name);
+  };
+  const tab = (words) => place.getByRole('tab', { name: words, exact: true }).first().click();
+  const open = async (page) => {
+    await run.open('g-hosting', page);
+    run.asked();
+  };
+  return { shell, place, says, look, tab, open };
+}
+
+test('Hosting read as dashboards: usage, deploys, the database', timeout, async () => {
+  const run = await signedIn({ name: 'r2-host' });
+  try {
+    const { shell, place, says, look, tab, open } = hands(run);
+
+    // ── hosting: six figures, none a zero nobody measured, and four charts ───────────────────────────────────────
+    await open('hosting');
+    await says('Error rate');
+    await says('Typical answer');
+    // (the stand-in's site runs on demand: no status classes, no processor or memory, a peak of requests at once)
+    await says('Peak at once');
+    await says('Not measured for this hosting type');
+    const usage = place.getByRole('region', { name: 'Usage' });
+    await usage.getByRole('img', { name: 'Requests', exact: true }).waitFor();
+    await usage.getByRole('img', { name: 'Latency', exact: true }).waitFor();
+    await usage.getByRole('img', { name: 'Requests at once' }).waitFor();
+    await says('Crashed or timed out');
+    assert.equal(await usage.locator('[data-chart-note]').count(), 1, 'only the chart nobody measures says so');
+    assert.equal(await usage.getByRole('img', { name: 'CPU and memory' }).count(), 0, 'no empty plot for what is not measured');
+    assert.ok(!/\b0\s*%|—/.test(await usage.innerText()), 'no zero or dash stands for a figure nobody read');
+    await usage.scrollIntoViewIfNeeded();
+    await look('usage-24h');
+    await usage.getByRole('tab', { name: '7 days', exact: true }).click();
+    await place.locator('[data-usage-range="7d"]').waitFor();
+    assert.ok(
+      run.asked().some((r) => /\/environments\/prod\/metrics$/.test(r)),
+      'the new period is asked of the server',
+    );
+    await usage.scrollIntoViewIfNeeded();
+    await look('usage-7d');
+
+    // ── deploys: the recent versions of production, a failed version's steps and its one line, a queued one ─────
+    await open('deploys');
+    const recent = place.getByRole('region', { name: 'Recent production versions' });
+    await says('Roll back to any of the last 2 in one press.', recent);
+    assert.equal(await recent.locator('.r2h-recent-card').count(), 2);
+    assert.equal(await recent.locator('.r2h-recent-card.is-live').count(), 1, 'the live version is marked');
+    await recent.getByRole('button', { name: 'Roll back, instant' }).waitFor();
+    await look('deploys');
+    await tab('Development');
+    const failed = place.getByRole('row', { name: /Add prices/ });
+    await says('The build stopped: a file the menu page needs is missing.', failed);
+    await failed.click();
+    await place.getByRole('list', { name: 'Steps of the deployment' }).waitFor();
+    assert.equal(await place.locator('.r2h-step[data-state="failed"]').count(), 1);
+    await says('Failed');
+    await look('deployment-failed');
+    await place.getByRole('button', { name: 'All deploys', exact: true }).click();
+    await tab('Development');
+    await place.getByRole('button', { name: 'Deploy the latest code', exact: true }).click();
+    await shell.getByRole('dialog').last().getByRole('button', { name: 'Deploy', exact: true }).click();
+    await says('The deploy has started.', shell);
+    const queued = place.locator('.r2h-steps.is-small').first();
+    await queued.waitFor();
+    assert.equal(await queued.locator('[data-step="queued"][data-state="now"]').count(), 1, 'a queued version stands at its first step');
+    await look('deploys-queued');
+
+    // ── database: the rows said as counted, the size of each table beside the whole ────────────────────────────
+    await open('database');
+    await says('Every table counted');
+    await says('428');
+    assert.equal(await place.getByRole('meter').count(), 3, 'one meter per table');
+    const first = place.getByRole('table', { name: 'Tables' }).getByRole('row').nth(1);
+    await first.getByText('bookings').waitFor();
+    await first.getByText('318 rows').waitFor();
+    assert.equal(await first.getByRole('meter').getAttribute('aria-valuenow'), '100', 'the largest table fills its meter');
+    await look('database');
+
+    // ── logs: a log viewer with the level in its column, a search that marks its hit, the window's word ────────
+    await open('logs');
+    await says('GET /menu 200');
+    await place.locator('.ok-badge[data-status="live"]').waitFor();
+    // (the stand-in's log answers two lines here, an INIT_START note and one request: api/analytics.mjs answers
+    // this route before api/hosting.mjs by name; the level codes of errors and warnings are proven in the unit test)
+    assert.ok((await place.locator('.ho-level[data-level="info"]').count()) >= 1, 'a line carries its level code');
+    const before = Number(await place.locator('[data-log-count]').getAttribute('data-log-count'));
+    assert.ok(before >= 1, `the lines are counted (${before})`);
+    await look('logs');
+    await place.getByLabel('Find in the log').fill('MENU');
+    await place.locator('.ho-log mark').first().waitFor();
+    assert.equal(await place.locator('.ho-log mark').first().innerText(), 'menu', 'the hit is marked as written, whatever the case typed');
+    await place.getByLabel('Find in the log').fill('soup');
+    await says('No line holds those words.');
+    await place.getByLabel('Find in the log').fill('');
+    await look('logs-search');
+    await place.getByRole('button', { name: 'Pause', exact: true }).click();
+    await place.locator('.ok-badge[data-status="paused"]').waitFor();
+  } catch (err) {
+    await run.shot('failed');
+    throw err;
+  } finally {
+    await run.done();
+  }
+});

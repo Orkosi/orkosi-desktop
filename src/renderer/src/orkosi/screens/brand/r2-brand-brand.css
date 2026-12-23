@@ -1,0 +1,101 @@
+/* r2-brand-brand.css — "Your brand, everywhere" on the Brand kit: four tiles, the kit's and one per tool. Round two
+   (branch r2-brand); `.r2b-` is its. The customer's own colour and logo are painted only inside `.r2b-face` (a
+   preview box like brand.css's) and the `.r2b-dot` swatch (as `.bk-swatch-colour`); everything around them keeps
+   the app's tokens. */
+
+.r2b-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+.r2b-tile {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.r2b-top {
+  position: relative;
+  display: flex;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  background: var(--hover);
+}
+.r2b-top .ok-picture,
+.r2b-top video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 0;
+}
+.r2b-top .ok-picture.is-none {
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+/* the preview: the customer's colour as the ground, their logo on it; the ink is the one that reads on that ground */
+.r2b-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  font-size: 12px;
+}
+.r2b-face .bk-logo-picture {
+  width: 44px;
+  height: 44px;
+  background: none;
+}
+.r2b-face-words {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  opacity: 0.92;
+}
+.r2b-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10px 12px 12px;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.r2b-words h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.r2b-words h3 .px-icon {
+  color: var(--primary);
+}
+.r2b-words .btn {
+  margin-top: auto;
+}
+.r2b-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.r2b-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+}
+.r2b-intro {
+  margin: 0 0 12px;
+}

@@ -6,9 +6,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, itemOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Icon, Load, fmt, toneOf, useAct, useLoad } from '../../kit.jsx';
+import { Badge, Icon, Load, Out, Skeleton, fmt, toneOf, useAct, useLoad } from '../../kit.jsx';
 import { FileButton, Pick, Said, SentFile, Write, visitorName } from './_parts.jsx';
 import { ChatSide } from './_chat-side.jsx';
+import { chatHandling, sourcesLine } from './r2-inbox-model.js';
 
 const NO_DRAFT = {
   no_articles: 'Publish a help article first: drafts are written from your Help center.',
@@ -110,7 +111,7 @@ export function Chat({ id, app, team, canned, articles, onChanged }) {
     : [];
 
   return (
-    <Load state={chat}>
+    <Load state={chat} skeleton={<Skeleton lines={5} />}>
       {(body) => {
         const { conversation: c, messages = [] } = itemOf(body);
         const lastOut = messages.findLast((m) => m.author === 'owner' || m.author === 'ai');
@@ -121,8 +122,19 @@ export function Chat({ id, app, team, canned, articles, onChanged }) {
               <header className="cm-talk-head">
                 <div>
                   <h2>{c.subject || visitorName(c)}</h2>
-                  <Badge tone={toneOf(c.status)}>{fmt.words(c.status)}</Badge>
-                  {c.status === 'snoozed' && c.snoozed_until && <span className="muted"> until {fmt.time(c.snoozed_until)}</span>}
+                  <span className="muted">
+                    Started {fmt.time(c.created_at)}
+                    {c.page_url ? (
+                      <>
+                        {' '}
+                        · from <Out href={c.page_url}>{c.page_title || c.page_url}</Out>
+                      </>
+                    ) : null}
+                  </span>{' '}
+                  <Badge tone={toneOf(c.status)}>{fmt.words(c.status)}</Badge>{' '}
+                  {c.status === 'snoozed' && c.snoozed_until && <span className="muted">until {fmt.time(c.snoozed_until)} </span>}
+                  {c.visitor_online && <Badge tone="ok">On your site now</Badge>}{' '}
+                  <Badge tone={chatHandling(c).tone}>{chatHandling(c).label}</Badge>
                 </div>
                 <div className="cm-actions">
                   <Pick
@@ -176,9 +188,11 @@ export function Chat({ id, app, team, canned, articles, onChanged }) {
                   foot: (
                     <>
                       {m.author === 'note' && <strong>Private note</strong>}
-                      <span>{m.author === 'visitor' ? visitorName(c) : m.author === 'ai' ? 'AI agent' : m.author_name || 'You'}</span>
+                      <span>{m.author === 'visitor' ? visitorName(c) : m.author === 'ai' ? 'AI assistant' : m.author_name || 'You'}</span>
+                      {m.channel === 'email' && <span>by e-mail</span>}
                       <span>{fmt.time(m.sent_at)}</span>
-                      {m === lastOut && seen && <span>Seen</span>}
+                      {m === lastOut && seen && <span>Seen {fmt.ago(c.visitor_read_at)}</span>}
+                      {sourcesLine(m.citations) && <span className="r2i-sources">{sourcesLine(m.citations)}</span>}
                     </>
                   ),
                 }))}

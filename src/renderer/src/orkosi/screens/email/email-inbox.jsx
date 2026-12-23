@@ -8,13 +8,14 @@
 import { useState } from 'react';
 import { api, itemOf, listOf, seg, totalOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Empty, Icon, Load, Page, Panel, SearchBox, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { Badge, Copy, Empty, Icon, Load, Page, Panel, SearchBox, Skeleton, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { Pager, count, HubState, useHub } from './_parts.jsx';
 import { FOLDERS, changeNotice, emptyOf, rowDate } from './_mailbox-words.js';
 import { Chosen, DraftRow, ThreadRow } from './_mailbox-rows.jsx';
 import Compose from './_mailbox-compose.jsx';
 import { Lead, Thread } from './_mailbox-thread.jsx';
 import MailboxSettings from './_mailbox-settings.jsx';
+import { UndoBar, useUndoable } from './_r2-send-undo.jsx';
 
 const LIMIT = 50;
 const ICONS = {
@@ -88,15 +89,21 @@ function Mailbox({ base }) {
     if (id !== folder || tag?.id !== label?.id) list.setData(undefined);
   };
 
-  /** One change of some conversations, said in words. */
+  const [undoable, keepUndoable, forgetUndoable] = useUndoable();
+  /** One change of some conversations, said in words; one that can be taken back stays on the screen for a while. */
   const change = async (ids, body) => {
     const out = await run(() => api.post(`${base}/threads/batch`, { ids, change: body }));
     if (!out) return false;
     const notice = changeNotice(body, ids.length);
-    if (notice) toast(`${notice.text}.`, 'ok');
+    if (notice?.undo) keepUndoable({ ...notice, ids });
+    else if (notice) toast(`${notice.text}.`, 'ok');
     setPicked(new Set());
     again();
     return true;
+  };
+  const undo = async (ids, body) => {
+    forgetUndoable();
+    if (await run(() => api.post(`${base}/threads/batch`, { ids, change: body }), 'Undone.')) again();
   };
   const remove = async (ids) => {
     const what = count(ids.length, 'conversation', 'conversations');
@@ -139,6 +146,7 @@ function Mailbox({ base }) {
         onBack={back}
         onWrite={(draft) => setOpen({ draft })}
         onDelete={async (id) => (await remove([id])) && back()}
+        onUndoable={keepUndoable}
         asking={asking}
       />
     );
@@ -148,7 +156,13 @@ function Mailbox({ base }) {
   const nothing = emptyOf({ folder, q, label: label?.name, leadsState: list.data?.meta?.state });
   return (
     <Page
-      hint={box.address ? `Mail written to ${box.address} arrives here.` : undefined}
+      hint={
+        box.address ? (
+          <span className="r2-address">
+            Mail written to <code>{box.address}</code> arrives here. <Copy text={box.address} label="Copy the address" />
+          </span>
+        ) : undefined
+      }
       actions={
         <>
           <button type="button" className="btn" onClick={() => setOpen({ settings: true })}>
@@ -164,7 +178,12 @@ function Mailbox({ base }) {
       <div className="em-box">
         <nav className="em-folders" aria-label="Folders">
           {FOLDERS.map((f) => (
-            <button key={f.id} type="button" className={!label && folder === f.id ? 'is-on' : ''} onClick={() => show(f.id)}>
+            <button
+              key={f.id}
+              type="button"
+              className={`${!label && folder === f.id ? 'is-on' : ''} ${f.bold && Number(numbers[f.count]) > 0 ? 'r2-unread' : ''}`}
+              onClick={() => show(f.id)}
+            >
               <Icon name={ICONS[f.id]} />
               <span>{f.label}</span>
               {f.count && Number(numbers[f.count]) > 0 && <span className="ok-count">{numbers[f.count]}</span>}
@@ -180,6 +199,7 @@ function Mailbox({ base }) {
           ))}
         </nav>
         <div className="ok-stack">
+          <UndoBar undoable={undoable} busy={busy} onUndo={undo} />
           {kind === 'threads' && (
             <div className="em-bar">
               {chosen.length > 0 ? (
@@ -218,6 +238,7 @@ function Mailbox({ base }) {
           <Panel flush label={label?.name || FOLDERS.find((f) => f.id === folder).label}>
             <Load
               state={list}
+              skeleton={<Skeleton rows={8} cols={3} />}
               isEmpty={(body) => !listOf(body).length && !offset}
               empty={
                 <Empty icon={ICONS[folder]} title={nothing.title}>

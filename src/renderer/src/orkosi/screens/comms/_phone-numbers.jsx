@@ -1,133 +1,55 @@
 /**
- * _phone-numbers.jsx: the numbers of the business: what each one costs and does, what it still waits for, giving one
- * back; the prices of a country; the person's own Twilio account.
- * Routes (`/marketing/telephony`): DELETE /numbers/:id, POST /numbers/:id/registration/check, GET /rates,
- * POST/DELETE /accounts/own.
+ * _phone-numbers.jsx: the numbers of the business, at the website's level (telephony/NumbersCard.jsx): the figures
+ * and the two usage charts from GET /overview, a search, each number with the channels it is live on, its state with
+ * the one thing that blocks it and where that is fixed, its cost, the summary line under the list; the prices of a
+ * country; the person's own Twilio account. One number in full is ./r2-msg-phone-one.jsx.
+ * Routes (`/marketing/telephony`): GET /rates, POST/DELETE /accounts/own.
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api, itemOf } from '../../api.js';
-import { Badge, Empty, Facts, Load, Modal, Panel, Stats, Table, fmt, useLoad } from '../../kit.jsx';
+import { useOrkosi } from '../../context.js';
+import { Badge, Chart, Empty, Facts, Load, Panel, SearchBox, Skeleton, Stats, Table, fmt, useLoad } from '../../kit.jsx';
 import { Btn, FormModal, Two, useDo } from './_parts.jsx';
 import { countryName } from './_walk.jsx';
 import { Buy } from './_phone-buy.jsx';
-import { Routing, routeWords } from './_phone-routing.jsx';
-import { Papers, TollFree } from './_phone-papers.jsx';
+import { routeWords } from './_phone-routing.jsx';
+import { Papers } from './_phone-papers.jsx';
+import { ChannelMark, NumberStatus, OneNumber, perMonth } from './r2-msg-phone-one.jsx';
+import {
+  CHANNEL_LABELS,
+  kindLabel,
+  liveChannels,
+  matchesSearch,
+  otherProductsLine,
+  summaryLine,
+  tilesOf,
+  usageOf,
+  usageSeries,
+} from './r2-msg-phone.js';
+import './r2-msg.css';
 
 export const PHONE = '/marketing/telephony';
-const STATE = {
-  setting_up: ['Being set up', 'info'],
-  payment_due: ['Payment is due', 'bad'],
-  waiting_registration: ['Waiting for registration', 'warn'],
-  active: ['Active', 'ok'],
-  released: ['Given back', 'muted'],
-};
-const CHANNEL = { sms: 'Texts', calls: 'Calls', whatsapp: 'WhatsApp', imessage: 'iMessage', rcs: 'Messages with buttons' };
-const CH_STATE = {
-  live: ['Works', 'ok'],
-  blocked: ['Needs you', 'bad'],
-  waiting: ['Waiting', 'warn'],
-  not_connected: ['Not connected', 'muted'],
-  not_capable: ['This number cannot', 'muted'],
-};
-const WHY = {
-  registration_required: 'The carriers ask who you are before this number may text.',
-  registration_in_review: 'The carriers are reading your registration.',
-  registration_rejected: 'The carriers refused the registration.',
-  payment_due: 'There were not enough credits for its month.',
-  carrier_review: 'The carrier is getting the number ready.',
-};
-export const kindName = (t) => ({ local: 'Local', mobile: 'Mobile', toll_free: 'Free to call', national: 'National' })[t] || fmt.words(t);
-const State = ({ n }) => <Badge tone={STATE[n.state?.key]?.[1]}>{STATE[n.state?.key]?.[0] || fmt.words(n.status)}</Badge>;
-const perMonth = (n) => (n.billed_by === 'carrier' ? 'Paid to your carrier' : `${fmt.money(Number(n.monthly_credits || 0))} a month`);
+const money = (n) => fmt.money(Number(n || 0));
 
-function OneNumber({ n, assistant, onClose, onDone, onTab }) {
-  const [form, setForm] = useState('');
-  const { act, asking, busy } = useDo(() => {
-    onDone();
-    onClose();
-  });
-  const why = n.state?.blocker;
-  const held = n.state?.key !== 'released';
+/** One chip per channel the number is live on today; a number live on none says so. */
+function Chips({ n }) {
+  const live = liveChannels(n);
+  if (!live.length) return <span className="muted">None yet</span>;
   return (
-    <Modal title={n.phone_number || 'A number'} hint={n.friendly_name} wide onClose={onClose}>
-      {asking}
-      <div className="ok-stack">
-        {why && <p className="cm-note is-warn">{[WHY[why.code] || fmt.words(why.code), why.detail].filter(Boolean).join(' ')}</p>}
-        {n.last_error && <p className="cm-note is-bad">{n.last_error}</p>}
-        <Facts
-          items={[
-            ['State', <State key="s" n={n} />],
-            ['Kind', `${kindName(n.number_type)}, ${countryName(n.country)}`],
-            ['Cost', perMonth(n)],
-            ['Renews', held ? fmt.date(n.renews_at) : null],
-            ['Given back', fmt.date(n.released_at)],
-            ['A call', routeWords(n.routing)],
-            ['A text', n.routing?.texts?.mode === 'assistant' ? 'The AI assistant answers' : 'Arrives in your inbox'],
-            ['Calls', `${fmt.num(n.activity?.calls || 0)} in ${n.activity?.days || 30} days`],
-            ['Texts', `${fmt.num(n.activity?.texts || 0)} in ${n.activity?.days || 30} days`],
-          ]}
-        />
-        {(n.channels || []).map((c) => (
-          <div key={c.kind} className="cm-line">
-            <Badge tone={CH_STATE[c.state]?.[1]}>{CH_STATE[c.state]?.[0]}</Badge> <span>{CHANNEL[c.kind]}</span>
-          </div>
-        ))}
-        {held && (
-          <div className="cm-actions">
-            <Btn primary onClick={() => setForm('routing')}>
-              What a call does
-            </Btn>
-            {why?.fix === 'registration' && n.number_type === 'toll_free' && (
-              <Btn onClick={() => setForm('tollfree')}>Register it for texts</Btn>
-            )}
-            {why?.fix === 'registration' && n.number_type !== 'toll_free' && (
-              <Btn
-                onClick={() => {
-                  onTab('a2p');
-                  onClose();
-                }}
-              >
-                Register for texts in the US
-              </Btn>
-            )}
-            {n.registration && (
-              <Btn
-                disabled={busy}
-                onClick={() => act(() => api.post(`${PHONE}/numbers/${n.id}/registration/check`, {}), 'Asked the carrier again.')}
-              >
-                Ask the carrier again
-              </Btn>
-            )}
-            <Btn
-              danger
-              disabled={busy}
-              onClick={() =>
-                act(() => api.del(`${PHONE}/numbers/${n.id}`), 'The number was given back.', {
-                  title: `Give back ${n.phone_number}?`,
-                  body:
-                    n.billed_by === 'carrier'
-                      ? 'It stops being used here. It stays in your own carrier account.'
-                      : 'Calls and texts to it stop today, and somebody else may get the number. It cannot be brought back.',
-                  yes: 'Give it back',
-                  danger: true,
-                })
-              }
-            >
-              Give it back
-            </Btn>
-          </div>
-        )}
-      </div>
-      {form === 'routing' && <Routing n={n} assistant={assistant} onClose={() => setForm('')} onDone={onDone} />}
-      {form === 'tollfree' && <TollFree n={n} onClose={() => setForm('')} onDone={onDone} />}
-    </Modal>
+    <span className="r2-chips" aria-label={`Channels ${n.phone_number} is live on`}>
+      {live.map((c) => (
+        <span key={c.kind} className="r2-chip" data-channel={c.kind}>
+          <ChannelMark kind={c.kind} /> {CHANNEL_LABELS[c.kind]}
+        </span>
+      ))}
+    </span>
   );
 }
 
 function Prices({ countries }) {
   const [country, setCountry] = useState(countries[0]);
   const rates = useLoad(() => api.get(`${PHONE}/rates`, { country }), [country]);
-  const say = (r) => (r ? `${r.up_to ? 'Up to ' : ''}${fmt.money(Number(r.credits || 0))}${r.estimated ? ' (about)' : ''}` : null);
+  const say = (r) => (r ? `${r.up_to ? 'Up to ' : ''}${money(r.credits)}${r.estimated ? ' (about)' : ''}` : null);
   return (
     <Panel
       title="What it costs to use"
@@ -143,7 +65,7 @@ function Prices({ countries }) {
         )
       }
     >
-      <Load state={rates}>
+      <Load state={rates} skeleton={<Skeleton lines={6} />}>
         {(body) => {
           const r = itemOf(body);
           return (
@@ -229,74 +151,142 @@ function OwnAccount({ status, onDone }) {
   );
 }
 
+/** The two charts of use: one bar per number, from the counts GET /overview carries. */
+function Usage({ numbers, days }) {
+  const calls = usageSeries(numbers, 'calls', 'Calls');
+  const texts = usageSeries(numbers, 'texts', 'Texts');
+  if (!calls.length && !texts.length) return null;
+  return (
+    <div className="r2-charts" data-r2="usage">
+      <Panel title="Calls" hint={`Per number, in the last ${days || 30} days`}>
+        <Chart series={calls} kind="bars" height={150} format={(v) => fmt.num(v)} label="Calls per number" />
+      </Panel>
+      <Panel title="Texts" hint={`Per number, in the last ${days || 30} days`}>
+        <Chart series={texts} kind="bars" height={150} format={(v) => fmt.num(v)} label="Texts per number" />
+      </Panel>
+    </div>
+  );
+}
+
 export function Numbers({ overview, status, reload, onTab }) {
+  const { go } = useOrkosi();
   const [open, setOpen] = useState(null);
   const [buy, setBuy] = useState(false);
   const [gone, setGone] = useState(false);
-  const s = overview.summary || {};
+  const [q, setQ] = useState('');
+  const papers = useRef(null);
+  const account = useRef(null);
   const held = overview.numbers.filter((n) => n.state?.key !== 'released');
-  const shown = gone ? overview.numbers : held;
+  const shown = (gone ? overview.numbers : held).filter((n) => matchesSearch(n, q, countryName));
   const countries = [...new Set(held.map((n) => n.country).filter(Boolean))];
+  const usage = usageOf(overview.numbers);
   const one = overview.numbers.find((n) => n.id === open);
+  const canGet = Boolean(status.managed_available) || (status.accounts || []).some((a) => a.mode === 'own' && a.status === 'active');
+  const others = otherProductsLine(overview.other_products);
+  /** Where the one thing that blocks a number is fixed. */
+  const onFix = (what) => {
+    if (what === 'registration') return onTab('a2p');
+    if (what === 'credits') return go('credits');
+    // (support has no page of its own here: the sentence of the blocker already says to ask them)
+    if (what === 'support') return undefined;
+    const el = (what === 'documents' ? papers : account).current;
+    return el?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  };
   return (
     <>
-      {held.length > 0 && (
-        <Stats
-          items={[
-            { label: 'Numbers', value: fmt.num(s.numbers || 0) },
-            { label: 'Active', value: fmt.num(s.active || 0) },
-            { label: 'A month', value: fmt.money(Number(s.monthly_credits || 0)) },
-          ]}
-        />
-      )}
+      {held.length > 0 && <Stats items={tilesOf(overview.summary, usage, money)} />}
+      {held.length > 0 && <Usage numbers={overview.numbers} days={usage.days} />}
       <Panel
         flush
         title="Your numbers"
+        hint="Texts to these numbers arrive under Messages and in your inbox. Calls do what you choose for each number."
         actions={
           <>
             {overview.numbers.length > held.length && (
               <Btn onClick={() => setGone(!gone)}>{gone ? 'Hide the ones given back' : 'Show the ones given back'}</Btn>
             )}
-            <Btn primary icon="plus" disabled={!status.managed_available && !status.accounts?.length} onClick={() => setBuy(true)}>
-              Get a number
-            </Btn>
+            {canGet && (
+              <Btn primary icon="plus" onClick={() => setBuy(true)}>
+                Get a number
+              </Btn>
+            )}
           </>
         }
       >
+        {overview.numbers.length > 0 && (
+          <div className="cm-filters">
+            <SearchBox value={q} onChange={setQ} placeholder="Search numbers, countries or status" />
+          </div>
+        )}
         {shown.length ? (
-          <Table
-            label="Numbers"
-            rows={shown}
-            onRow={(n) => setOpen(n.id)}
-            cols={[
-              { key: 'phone', label: 'Number', render: (n) => <Two title={n.phone_number || 'Being chosen'} sub={n.friendly_name} /> },
-              { key: 'kind', label: 'Kind', render: (n) => `${kindName(n.number_type)}, ${countryName(n.country)}` },
-              { key: 'call', label: 'A call', render: (n) => routeWords(n.routing) },
-              {
-                key: 'does',
-                label: 'Works for',
-                render: (n) =>
-                  (n.channels || [])
-                    .filter((c) => c.live)
-                    .map((c) => CHANNEL[c.kind])
-                    .join(', ') || 'Nothing yet',
-              },
-              { key: 'cost', label: 'Cost', align: 'right', render: perMonth },
-              { key: 'state', label: 'State', render: (n) => <State n={n} /> },
-            ]}
-          />
+          <>
+            <Table
+              label="Your phone numbers"
+              rows={shown}
+              onRow={(n) => setOpen(n.id)}
+              cols={[
+                {
+                  key: 'phone',
+                  label: 'Number',
+                  render: (n) => (
+                    <Two
+                      title={n.phone_number || 'Being chosen'}
+                      sub={[
+                        `${countryName(n.country)} · ${kindLabel(n.number_type)}`,
+                        n.test && 'Test number',
+                        n.product_name,
+                        n.friendly_name,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    />
+                  ),
+                },
+                { key: 'channels', label: 'Channels', render: (n) => <Chips n={n} /> },
+                { key: 'call', label: 'A call', render: (n) => routeWords(n.routing) },
+                {
+                  key: 'state',
+                  label: 'Status',
+                  render: (n) => <NumberStatus n={n} graceDays={status.settings?.grace_days} onFix={onFix} />,
+                },
+                { key: 'cost', label: 'Monthly price', align: 'right', render: perMonth },
+              ]}
+            />
+            <p className="r2-foot muted" data-r2="summary">
+              {summaryLine(overview.summary, money)}
+            </p>
+          </>
+        ) : overview.numbers.length ? (
+          <p className="ok-none muted">No number matches. Try another search.</p>
         ) : (
-          <Empty icon="phone" title="No number yet">
-            {overview.other_products?.length
-              ? 'Other products of yours have numbers. This one has none.'
-              : 'Get one to call, text and be called, and pick what happens when somebody rings.'}
+          <Empty
+            icon="phone"
+            title="No phone numbers yet"
+            action={
+              canGet && (
+                <Btn primary icon="plus" onClick={() => setBuy(true)}>
+                  Get a number
+                </Btn>
+              )
+            }
+          >
+            {canGet ? 'Get a number to text and call your customers from here.' : 'Connect your own Twilio account below to add a number.'}
           </Empty>
         )}
       </Panel>
+      {others && (
+        <p className="r2-aside muted" data-r2="other-products">
+          {others}
+        </p>
+      )}
       {countries.length > 0 && <Prices key={countries.join()} countries={countries} />}
-      <Papers />
-      <OwnAccount status={status} onDone={reload} />
-      {one && <OneNumber n={one} assistant={status.assistant || {}} onClose={() => setOpen(null)} onDone={reload} onTab={onTab} />}
+      <div ref={papers}>
+        <Papers />
+      </div>
+      <div ref={account}>
+        <OwnAccount status={status} onDone={reload} />
+      </div>
+      {one && <OneNumber n={one} status={status} onClose={() => setOpen(null)} onDone={reload} onFix={onFix} />}
       {buy && <Buy status={status} onClose={() => setBuy(false)} onDone={reload} />}
     </>
   );

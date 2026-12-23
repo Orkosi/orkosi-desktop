@@ -1,0 +1,79 @@
+/* r2-exp.css — what Explore, App health and Resource usage add to the analytics kit; `.ax-` is theirs. */
+
+/* a mark or a glyph at the head of a ranked row */
+.ax-marked {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.ax-marked > .ok-mark,
+.ax-marked > .px-icon {
+  flex: none;
+}
+.ax-marked > .px-icon {
+  color: var(--muted);
+}
+
+/* the legend under the world map: one swatch per step of heat */
+.ax-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ax-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ax-legend i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--primary) var(--ax-heat), var(--border));
+}
+.ax-map-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+.ax-map-foot figcaption {
+  flex: 1 1 240px;
+}
+
+/* the two quiet lines under the head of a page */
+.ax-lines {
+  display: grid;
+  gap: 2px;
+}
+.ax-lines .an-note {
+  margin: 0;
+}
+
+/* a reading's small print at the right of a page's figures */
+.ax-fine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ax-fine .ax-right {
+  margin-left: auto;
+}
+
+/* the bones of a page before its first answer */
+.ax-bones {
+  display: grid;
+  gap: 14px;
+}

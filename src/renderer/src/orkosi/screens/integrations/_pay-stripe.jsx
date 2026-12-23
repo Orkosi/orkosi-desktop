@@ -12,7 +12,9 @@ import { useEffect, useRef, useState } from 'react';
 import { api, itemOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { Badge, Facts, Field, Icon, Modal, Panel, fmt, useAct } from '../../kit.jsx';
+import { NetworkMark } from '../../NetworkMark.jsx';
 import { Choice, Note, useBrowserStep } from './_app.jsx';
+import { RailMeter } from './_r2-integ-pay-dash.jsx';
 import { STATES, STOPPING, VIA, disconnectLines, keyProblems, needsOf, siteName } from './_pay-words.js';
 
 function KeysForm({ base, onSaved }) {
@@ -301,8 +303,17 @@ export function StripeAccount({ base, status, readonly, reload, onChanged }) {
   };
   const account = status.mode === 'express' || status.mode === 'connect';
   return (
-    <Panel title="Stripe account" actions={<Badge tone={tone}>{label}</Badge>}>
+    <Panel
+      label="Stripe account"
+      title={
+        <span className="r2i-titled">
+          <NetworkMark id="stripe" size={16} /> Stripe account
+        </span>
+      }
+      actions={<Badge tone={tone}>{label}</Badge>}
+    >
       <p>{sentence}</p>
+      {account && status.connected && <RailMeter rail={status.rail} />}
       {status.state === 'restricted' && status.reason && (
         <Note tone="bad" icon="circle-alert">
           Stripe says: {status.reason}

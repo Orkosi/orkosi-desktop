@@ -846,6 +846,9 @@ export const routes = {
           events: [
             { t: ago(0, -61000), message: 'INIT_START Runtime Version: nodejs', stream: 'web' },
             { t: ago(0, -60000), message: '{"level":30,"msg":"GET /menu 200"}', stream: 'web' },
+            // (a warning and an error, so the log viewer's levels are seen: this file is the one home of this route)
+            { t: ago(0, -45000), message: '[WARN ] the picture of the soup is larger than 2 MB', stream: 'web' },
+            { t: ago(0, -30000), message: 'ERROR: the newsletter could not be sent, the address is not valid', stream: 'web' },
           ],
           nextToken: 'page-2',
         },

@@ -1,6 +1,7 @@
 /**
- * api/product.mjs — the routes behind the pages of Product (preview, code editor, code, environments, product health),
- * Connections and Files. The apps, the pictures of a site and the pull requests waiting are home.mjs's.
+ * api/product.mjs — the routes behind the pages of Product (preview, code editor, code, product health), Connections
+ * and Files. The apps, the pictures of a site and the pull requests waiting are home.mjs's; the environments and
+ * their deployments are hosting.mjs's.
  */
 import { refuse } from './index.mjs';
 
@@ -8,28 +9,6 @@ const NOW = Date.now();
 const ago = (hours) => new Date(NOW - hours * 3600e3).toISOString();
 const sha = (n) => `${n}`.repeat(40).slice(0, 40);
 const REPO = 'https://github.com/harbor-test/harbor-cafe';
-
-const deploy = (id, env, extra = {}) => ({
-  id: String(id),
-  status: 'live',
-  trigger: 'push',
-  branch: env === 'prod' ? 'main' : 'dev',
-  commit_sha: sha(id % 10),
-  commit_short: sha(id % 10).slice(0, 12),
-  commit_message: 'feat: the opening hours on the home page',
-  task_id: null,
-  task_title: null,
-  error: null,
-  started_by_name: null,
-  started_at: ago(5),
-  finished_at: ago(4.9),
-  created_at: ago(5),
-  duration_ms: 214000,
-  redeployable: true,
-  instant_rollback: true,
-  env,
-  ...extra,
-});
 
 const FILES = {
   'README.md': '# Harbor Cafe\n\nThe website of the cafe by the harbor.\n',
@@ -113,26 +92,6 @@ const stored = (key, size, type, extra = {}) => ({
 });
 
 export const seed = () => ({
-  pdEnvs: { prod: 'running', dev: 'running' },
-  pdDeploys: [
-    deploy(903, 'dev', { task_id: 41, task_title: 'Add the opening hours to the home page' }),
-    deploy(902, 'dev', {
-      status: 'failed',
-      error: 'The build stopped: a file it needs is missing.',
-      started_at: ago(20),
-      redeployable: false,
-    }),
-    deploy(901, 'prod', { trigger: 'promote', started_at: ago(70), finished_at: ago(69.9), commit_message: 'chore: the first version' }),
-    deploy(900, 'prod', {
-      status: 'superseded',
-      trigger: 'provision',
-      started_at: ago(400),
-      finished_at: ago(399.94),
-      commit_message: 'The template',
-    }),
-  ],
-  pdWaiting: [{ id: 41, title: 'Add the opening hours to the home page', test_live_at: ago(4.9) }],
-  pdGates: { require_green_verify: true, min_hours_on_test_copy: 0, require_manual_confirm: false, auto_promote_green: false },
   pdUpdates: true,
   pdUpgrade: null,
   pdFiles: { ...FILES },
@@ -271,36 +230,6 @@ export const seed = () => ({
 
 // ── the parts several routes say ────────────────────────────────────────────────────────────────────────────────
 
-const envOf = (state, env) => {
-  const prod = env === 'prod';
-  const url = prod ? 'https://harbor-cafe.orkosi.app' : 'https://harbor-cafe.dev.orkosi.app';
-  return {
-    id: prod ? '951' : '950',
-    env,
-    label: prod ? 'Production' : 'Development',
-    branch: prod ? 'main' : 'dev',
-    hostname: url.slice(8),
-    url,
-    custom_domain: null,
-    public_url: url,
-    status: state.pdEnvs[env],
-    health: 'healthy',
-    paused_reason: null,
-    current_deployment: state.pdDeploys.find((d) => d.env === env && d.status === 'live') || null,
-    active_deployment: null,
-  };
-};
-const started = (state, env, extra) => {
-  const made = deploy(904 + state.pdDeploys.length, env, {
-    status: 'building',
-    started_at: new Date().toISOString(),
-    finished_at: null,
-    duration_ms: null,
-    ...extra,
-  });
-  state.pdDeploys.unshift(made);
-  return made;
-};
 const commit = (state, subject, branch = 'dev') => {
   const id = `${state.pdVersions.length + 5}`.repeat(40).slice(0, 40);
   state.pdVersions.unshift({
@@ -332,60 +261,8 @@ const E = `${A}/editor`;
 const LR = '/apps/:id/launch-readiness';
 
 export const routes = {
-  // ── hosting ───────────────────────────────────────────────────────────────────────────────────────────────────
-  [`GET ${A}/hosting`]: ({ state }) => ({
-    data: {
-      app: { slug: 'harbor-cafe' },
-      entitlement: { allowed: true, reason: null },
-      environments: [envOf(state, 'dev'), envOf(state, 'prod')],
-    },
-  }),
-  [`GET ${A}/hosting/pending-promote`]: ({ state }) => ({
-    data: {
-      count: state.pdWaiting.length,
-      total: state.pdWaiting.length,
-      line: state.pdWaiting.length ? '1 change is ready on the test copy.' : 'Everything on the test copy is live.',
-      tasks: state.pdWaiting,
-      prod_url: 'https://harbor-cafe.orkosi.app',
-      in_flight: null,
-      checks: { pending: 0, line: null, task_ids: [] },
-      not_built: { count: 0, parts: [], line: null },
-      edits: [],
-      platform_updates: [],
-    },
-  }),
-  [`POST ${A}/hosting/promote`]: ({ body, state }) => {
-    if (!body.confirm) throw refuse(400, 'CONFIRM', 'Say yes first');
-    state.pdWaiting = [];
-    return [202, { data: { merged: true, deployment: started(state, 'prod', { trigger: 'promote' }), task_id: null } }];
-  },
-  [`GET ${A}/hosting/environments/:env/deployments`]: ({ params, state }) => ({
-    data: state.pdDeploys.filter((d) => d.env === params.env),
-  }),
-  [`GET ${A}/hosting/deployments/:deploy`]: ({ params, state }) => {
-    const d = state.pdDeploys.find((x) => x.id === params.deploy) || refuseNow(404, 'NOT_FOUND', 'Deployment not found');
-    return { data: { ...d, build_log: '08:00:01 Building this version\n08:03:20 The site answers\n08:03:34 Live' } };
-  },
-  [`POST ${A}/hosting/environments/:env/deploy`]: ({ params, state }) => [202, { data: started(state, params.env, { trigger: 'manual' }) }],
-  [`POST ${A}/hosting/environments/:env/deployments/:deploy/rollback`]: ({ params, state }) => [
-    202,
-    { data: started(state, params.env, { trigger: 'rollback' }) },
-  ],
-  [`POST ${A}/hosting/deployments/:deploy/cancel`]: ({ params, state }) => {
-    state.pdDeploys.find((x) => x.id === params.deploy).status = 'cancelled';
-    return { data: { cancelled: true } };
-  },
-  [`POST ${A}/hosting/environments/dev/reset-from-prod`]: ({ state }) => [202, { data: started(state, 'dev', { trigger: 'reset' }) }],
-  [`POST ${A}/hosting/environments/:env/pause`]: ({ params, state }) => (
-    (state.pdEnvs[params.env] = 'paused'),
-    { data: { status: 'paused' } }
-  ),
-  [`POST ${A}/hosting/environments/:env/resume`]: ({ params, state }) => (
-    (state.pdEnvs[params.env] = 'running'),
-    { data: { status: 'running' } }
-  ),
-  [`GET ${A}/pipeline/gates`]: ({ state }) => ({ data: { gates: state.pdGates, publishes_by_itself: state.pdGates.auto_promote_green } }),
-  [`PUT ${A}/pipeline/gates`]: ({ body, state }) => ({ data: { gates: Object.assign(state.pdGates, body) } }),
+  // (the environments, their deployments, the promotion, the reset and the gates are answered by hosting.mjs, the one
+  // home of those routes)
 
   // ── the template ──────────────────────────────────────────────────────────────────────────────────────────────
   [`GET ${A}/template/version`]: ({ state }) => ({
@@ -676,6 +553,8 @@ export const routes = {
       warn_count: 1,
       total: 7,
       ran_count: 6,
+      source: 'auto',
+      timing: { seconds: 34, bytes: 812000 },
       url: 'https://harbor-cafe.orkosi.app',
       site_online: true,
       paused: null,
@@ -700,7 +579,18 @@ export const routes = {
       seo_signals: {
         checked_at: ago(9),
         pagespeed: { status: 'ok', performance_score: 91, lcp_ms: 1900, cls: 0.02, inp_ms: 120 },
-        search_console: { status: 'ok', days: 28, clicks: 84, impressions: 2310, ctr: 0.036, position: 11.2 },
+        search_console: {
+          status: 'ok',
+          days: 28,
+          clicks: 84,
+          impressions: 2310,
+          ctr: 0.036,
+          position: 11.2,
+          top_queries: [
+            { query: 'harbor cafe', clicks: 41, impressions: 300 },
+            { query: 'cafe by the harbor', clicks: 12, impressions: 410 },
+          ],
+        },
       },
       trend: [0, 1, 2, 3].map((i) => ({
         id: 70 - i,

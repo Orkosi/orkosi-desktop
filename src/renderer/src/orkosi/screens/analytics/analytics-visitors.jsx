@@ -1,9 +1,11 @@
 /**
- * Analytics › Visitors — who is visiting the product's site and what they look at: the totals of a period, visitors
- * and pageviews day by day, the most viewed pages, where people came from (with the signups each source brought),
- * their countries, and the events the site sends.
+ * Analytics › Visitors — who is visiting the product's site and what they look at: the totals of a period, each
+ * against the period before, visitors and pageviews day by day, the most viewed pages, where people came from (with
+ * the signups each source brought), their countries, devices and browsers, and the events the site sends.
  *
  *   GET /api/customer-apps/:appId/insights/traffic?range=7d|30d|90d
+ *   GET /api/customer-apps/:appId/insights/stats/overview?period=&compare=previous   the change, bounce rate, duration
+ *   GET /api/customer-apps/:appId/insights/stats/breakdown?dimension=device|browser  (_r2-ana-parts.jsx)
  *   GET /api/customer-apps/:appId/overview     only while nothing was counted: is the site hosted by Orkosi at all?
  *   (which app is the product's: _parts.jsx)
  */
@@ -13,7 +15,9 @@ import { useOrkosi } from '../../context.js';
 import { Badge, Columns, Empty, Load, Page, Panel, Stats, Table, fmt, useLoad } from '../../kit.jsx';
 import { Plot } from './_plot.jsx';
 import { RangeSelect, Ranked, withApp } from './_parts.jsx';
-import { countryName, dayWords, rangeWords, short, sourceWords } from './_words.js';
+import { NumbersSkeleton, Shares, Since } from './_r2-ana-parts.jsx';
+import { countryName, dayWords, duration, percent, queryOf, rangeWords, short, sourceWords } from './_words.js';
+import { visitorTiles } from './r2-ana-model.js';
 
 const KINDS = { utm: 'Campaign', referrer: 'Referrer', direct: 'Direct' };
 
@@ -50,23 +54,36 @@ function whyNothing(traffic, overview) {
   };
 }
 
-function Traffic({ data, range, app }) {
+/** How a tile's figure is written: a count short, a share in percent, a visit's length in minutes and seconds. */
+const WRITE = { count: short, percent: (v) => percent(v, 1), duration };
+
+function Traffic({ data, range, app, compare, base }) {
   const { go } = useOrkosi();
   const counted = Boolean(data.tracking_installed);
   const overview = useLoad(() => api.get(`/customer-apps/${app.id}/overview`), [app.id], { skip: counted });
   const why = counted ? null : whyNothing(data, itemOf(overview.data));
-  const sum = (key) => (data.daily || []).reduce((n, day) => n + (Number(day[key]) || 0), 0);
-  const visitors = sum('visitors');
-  const pageviews = sum('pageviews');
-  const number = (value, hint) => (counted ? { value: short(value), hint } : { value: 'No signal', hint: why.waiting });
+  const tiles = visitorTiles(data, compare);
+  const visitors = tiles[0].value;
+  const pageviews = tiles[1].value;
+  const words = {
+    visitors: `Unique visitors, ${rangeWords(range)}`,
+    pageviews: `${visitors ? (pageviews / visitors).toFixed(1) : '0'} pages per visitor`,
+    sessions: `Visits, ${rangeWords(range)}`,
+    bounce_rate: 'Visits of one page only',
+    visit_duration: 'Average length of a visit',
+  };
+  // (a tile is a figure the server gave and its change against the period before; nothing counted says so)
+  const tile = (t) => ({
+    label: t.label,
+    value: counted && t.value !== null ? WRITE[t.kind](t.value) : counted ? 'Not measured' : 'No signal',
+    hint: counted ? <Since delta={t.delta} range={range} bad={t.bad} words={words[t.key]} compared={Boolean(compare)} /> : why.waiting,
+  });
   const acquisition = data.acquisition || [];
   return (
     <>
       <Stats
         items={[
-          { label: 'Visitors', ...number(visitors, `Unique visitors, ${rangeWords(range)}`) },
-          { label: 'Pageviews', ...number(pageviews, `${visitors ? (pageviews / visitors).toFixed(1) : '0'} pages per visitor`) },
-          { label: 'Sessions', ...number(data.sessions, `Visits, ${rangeWords(range)}`) },
+          ...tiles.map(tile),
           {
             label: 'Signups',
             value: short(data.signups),
@@ -140,6 +157,24 @@ function Traffic({ data, range, app }) {
         </Panel>
       </Columns>
       <Columns>
+        <Shares
+          base={base}
+          dimension="device"
+          title="Devices"
+          hint="Phone, desktop or tablet, by visitors"
+          range={range}
+          empty={counted ? 'No device data in this period.' : 'Devices show here after the first visit.'}
+        />
+        <Shares
+          base={base}
+          dimension="browser"
+          title="Browsers"
+          hint="By visitors"
+          range={range}
+          empty={counted ? 'No browser data in this period.' : 'Browsers show here after the first visit.'}
+        />
+      </Columns>
+      <Columns>
         <Panel title="Countries" hint="Where your visitors are">
           <Ranked
             label="Countries"
@@ -164,9 +199,20 @@ function Traffic({ data, range, app }) {
 function Visitors({ app, base }) {
   const [range, setRange] = useState('30d');
   const traffic = useLoad(() => api.get(`${base}/traffic`, { range }), [base, range], { every: 60000 });
+  // the same period against the one before it, from the overview of the visits (the server's own percentages);
+  // a comparison that fails leaves the tiles their counts
+  const compare = useLoad(
+    () => api.get(`${base}/stats/overview`, queryOf({ period: range, compare: 'previous', filters: [] })),
+    [base, range],
+    { every: 60000 },
+  );
   return (
     <Page actions={<RangeSelect value={range} onChange={setRange} />}>
-      <Load state={traffic}>{(body) => <Traffic data={itemOf(body)} range={itemOf(body).range || range} app={app} />}</Load>
+      <Load state={traffic} skeleton={<NumbersSkeleton tiles={6} />}>
+        {(body) => (
+          <Traffic data={itemOf(body)} range={itemOf(body).range || range} app={app} base={base} compare={itemOf(compare.data) || null} />
+        )}
+      </Load>
     </Page>
   );
 }

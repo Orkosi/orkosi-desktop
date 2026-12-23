@@ -8,6 +8,7 @@
  */
 import { refuse } from './index.mjs';
 import { sentenceOf } from './ads-b.mjs';
+import { adsOverviewOf } from './ads-econ.mjs';
 
 const HOUR = 3600000;
 const ago = (hours) => new Date(Date.now() - hours * HOUR).toISOString();
@@ -1803,7 +1804,8 @@ const ads = {
     cta_types: ['LEARN_MORE', 'BOOK_TRAVEL', 'SHOP_NOW', 'NO_BUTTON'],
     limits: { headline: 40, primary_text: 125, description: 30, max_creatives_per_batch: 10 },
   }),
-  'GET /marketing/ads/metrics/overview': ({ query }) => (here(query) ? { totals: TOTALS, series: METRICS } : { totals: {}, series: [] }),
+  // (the real shape: from, to, totals, the series of the window asked for, and the sums per campaign: ads-econ.mjs)
+  'GET /marketing/ads/metrics/overview': ({ query, state }) => adsOverviewOf(query, state),
   'GET /marketing/ads/creatives': ({ query, state }) => items(here(query) ? state.saCreatives : []),
   'POST /marketing/ads/creatives': ({ body, state }) => {
     const made = creative(next(state), body.headline, body.primary_text, body);

@@ -1,0 +1,81 @@
+/* r2-brand-creative.css — the run of a piece as stages, the words over the pieces, and tiles in their own frame.
+   Round two of the creative pages (branch r2-brand); `.r2-` is theirs. Tokens of orkosi.css only. */
+
+/* the stages of a run: a rail of marks and words */
+.r2-stages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.r2-stages.is-small {
+  gap: 2px 8px;
+  font-size: 11.5px;
+}
+.r2-stage {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.r2-stage[data-state='done'] {
+  color: var(--ok);
+}
+.r2-stage[data-state='live'] {
+  color: var(--text);
+  font-weight: 600;
+}
+.r2-stage + .r2-stage::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 1px;
+  margin-right: 7px;
+  background: var(--border);
+}
+.r2-stages.is-small .r2-stage + .r2-stage::before {
+  width: 6px;
+  margin-right: 3px;
+}
+.r2-stage[data-state='done'] + .r2-stage::before,
+.r2-stage[data-state='live'] + .r2-stage::before {
+  background: var(--ok);
+}
+.r2-stage[data-state='live'] + .r2-stage::before {
+  background: var(--border);
+}
+
+/* the run on a piece's own page */
+.r2-run {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.r2-run-words {
+  margin: 0;
+  font-size: 13px;
+}
+
+/* the words over the pieces */
+.r2-summary {
+  margin: 0;
+  font-size: 13.5px;
+}
+
+/* a tile drawn in the frame its piece takes: wide, square or tall, never one crop for all */
+.cr-tile .cr-tile-picture.r2-framed {
+  aspect-ratio: var(--r2-frame, 16 / 10);
+  max-height: 300px;
+  background: var(--hover);
+}
+.cr-grid.r2-framed-grid {
+  align-items: start;
+}
+.r2-pieces-skeleton .ok-skeleton {
+  display: block;
+}

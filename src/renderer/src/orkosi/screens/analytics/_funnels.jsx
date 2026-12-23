@@ -8,7 +8,7 @@
  */
 import { useState } from 'react';
 import { api, itemOf } from '../../api.js';
-import { Empty, Field, Icon, Load, Modal, Panel, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { Empty, Field, Icon, Load, Modal, Panel, Skeleton, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { Choose } from './_parts.jsx';
 import { percent, plural } from './_words.js';
 
@@ -182,7 +182,9 @@ export function Funnels({ stats, query, definitions, onSaved }) {
       }
     >
       {current ? (
-        <Load state={read}>{(body) => <Funnel funnel={itemOf(body).funnel} />}</Load>
+        <Load state={read} skeleton={<Skeleton rows={3} cols={2} />}>
+          {(body) => <Funnel funnel={itemOf(body).funnel} />}
+        </Load>
       ) : (
         <Empty icon="funnel" title="No funnels yet" action={canEdit && add}>
           {canEdit

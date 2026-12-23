@@ -9,7 +9,7 @@
 import { useState } from 'react';
 import { api, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Empty, Field, Icon, Load, Modal, Panel, Table, Toggle, fmt, toneOf, useAct, useLoad } from '../../kit.jsx';
+import { Badge, Empty, Field, Icon, Load, Modal, Panel, Skeleton, Table, Toggle, fmt, toneOf, useAct, useLoad } from '../../kit.jsx';
 
 /** What can have a limit, and the unit it is told in. */
 const MEASURES = {
@@ -87,6 +87,7 @@ export function Alerts({ base }) {
       <Panel title="Active alerts" flush>
         <Load
           state={alerts}
+          skeleton={<Skeleton rows={2} cols={3} />}
           isEmpty={(body) => !listOf(body).length}
           empty={
             <Empty icon="shield-check" title="No alerts">
@@ -100,7 +101,16 @@ export function Alerts({ base }) {
               rows={listOf(body)}
               cols={[
                 { key: 'severity', label: 'How bad', render: (a) => <Badge tone={toneOf(a.severity)}>{fmt.words(a.severity)}</Badge> },
-                { key: 'message', label: 'What happened', render: (a) => a.message || fmt.words(a.alert_type) },
+                {
+                  key: 'message',
+                  label: 'What happened',
+                  render: (a) => (
+                    <span className="an-plan">
+                      <span>{nameOf(a.alert_type)}</span>
+                      {a.message && <span className="muted">{a.message}</span>}
+                    </span>
+                  ),
+                },
                 { key: 'at', label: 'When', render: (a) => fmt.ago(a.created_at) },
               ]}
             />
@@ -110,6 +120,7 @@ export function Alerts({ base }) {
       <Panel title="Alert thresholds" hint="The limits that raise an alert" flush actions={known.length > 0 && add}>
         <Load
           state={limits}
+          skeleton={<Skeleton rows={3} cols={3} />}
           isEmpty={() => !known.length}
           empty={
             <Empty icon="trending-up" title="No thresholds configured" action={add}>

@@ -6,7 +6,7 @@
  */
 import { useState } from 'react';
 import { api, itemOf, listOf } from '../../api.js';
-import { Badge, Copy, Icon, Load, Panel, Rows, fmt, useAct, useLoad } from '../../kit.jsx';
+import { Badge, Copy, Icon, Load, Panel, Rows, Skeleton, fmt, useAct, useLoad } from '../../kit.jsx';
 import { FormModal, Pick, dayOf } from './_parts.jsx';
 import { dueOf, recordKey } from './_crm-forms.jsx';
 
@@ -19,6 +19,14 @@ const SOURCES = {
   chats: 'chats',
   campaigns: 'campaigns',
   bookings: 'bookings',
+};
+/** The badge of a timeline entry: where it lives (the website's sourceName). */
+const WHERE = { crm: 'Logged here', mailbox: 'E-mail', inbox: 'Inbox', chats: 'Site chat', campaigns: 'Campaign', bookings: 'Appointment' };
+/** Who and with whom, under an entry: the one who logged it here, or the person the conversation was with. */
+const byline = (e) => {
+  const who = e.source === 'crm' ? e.actor?.name || (e.actor?.kind === 'agent' ? 'The assistant' : '') : '';
+  const about = e.person?.name || e.person?.email || '';
+  return [who, about && e.source !== 'crm' ? `with ${about}` : ''].filter(Boolean).join(' · ');
 };
 
 export function FollowUps({ base, record, onChanged }) {
@@ -42,7 +50,7 @@ export function FollowUps({ base, record, onChanged }) {
         </button>
       }
     >
-      <Load state={list}>
+      <Load state={list} skeleton={<Skeleton rows={2} cols={3} />}>
         {(body) => (
           <Rows
             empty="Nothing to follow up."
@@ -140,7 +148,7 @@ export function Timeline({ base, record }) {
             Log it
           </button>
         </div>
-        <Load state={list}>
+        <Load state={list} skeleton={<Skeleton rows={4} cols={3} />}>
           {(body) => {
             const failed = Object.entries(body.meta?.sources || {}).filter(([, v]) => v === 'failed');
             return (
@@ -150,8 +158,15 @@ export function Timeline({ base, record }) {
                   items={listOf(body).map((e, n) => ({
                     id: `${e.source}${e.kind}${e.at}${n}`,
                     icon: ICON[e.kind] || 'circle-dot',
-                    title: e.title,
-                    sub: [e.detail, e.actor?.name].filter(Boolean).join(' · '),
+                    title: (
+                      <>
+                        <Badge tone={e.source === 'crm' ? 'info' : 'muted'} status={e.source}>
+                          {WHERE[e.source] || 'Elsewhere'}
+                        </Badge>{' '}
+                        {e.title}
+                      </>
+                    ),
+                    sub: [e.detail, byline(e)].filter(Boolean).join(' · '),
                     right: (
                       <>
                         {fmt.time(e.at)}

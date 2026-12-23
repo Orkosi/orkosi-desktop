@@ -6,7 +6,7 @@
  */
 import { useState } from 'react';
 import { api, itemOf } from '../../api.js';
-import { Failed, Icon, Loading, Panel, SearchBox } from '../../kit.jsx';
+import { Failed, Icon, Panel, SearchBox, Skeleton } from '../../kit.jsx';
 import { Log } from './_log.jsx';
 
 const MINUTES = 15;
@@ -63,7 +63,7 @@ export function UsageLogs({ base, env }) {
           {state.error ? (
             <Failed error={state.error} onRetry={() => read()} />
           ) : state.reading && !state.events.length ? (
-            <Loading />
+            <Skeleton lines={6} />
           ) : (
             <Log
               label="Runtime logs"

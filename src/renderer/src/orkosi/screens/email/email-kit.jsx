@@ -7,8 +7,25 @@
 import { useEffect, useState } from 'react';
 import { api, itemOf, listOf, seg } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Copy, Facts, Load, Page, Panel, Rows, Table, Tabs, Toggle, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
-import { MailText, Note, Pick, Text, WithHub } from './_parts.jsx';
+import {
+  Badge,
+  Copy,
+  Facts,
+  Load,
+  Page,
+  Panel,
+  Rows,
+  Skeleton,
+  Table,
+  Tabs,
+  Toggle,
+  fmt,
+  useAct,
+  useConfirm,
+  useLoad,
+} from '../../kit.jsx';
+import { Note, Pick, Text, WithHub } from './_parts.jsx';
+import { DeviceSwitch, MailFrame } from './_r2-send-frame.jsx';
 import {
   KIT_LANGUAGES,
   REQUEST_TABS,
@@ -74,7 +91,7 @@ function Kit({ hub, opened, onOpen }) {
     );
   return (
     <div className="ok-stack">
-      <Load state={connection}>
+      <Load state={connection} skeleton={<Skeleton card height={220} />}>
         {(body) => {
           const c = itemOf(body) || {};
           const words = connectionWords(c);
@@ -116,7 +133,7 @@ function Kit({ hub, opened, onOpen }) {
         }}
       </Load>
       <Panel title="Ready-made e-mails" hint="Your app sends one by its name with the values it needs." flush>
-        <Load state={templates}>
+        <Load state={templates} skeleton={<Skeleton rows={5} cols={2} />}>
           {(body) => (
             <Rows
               items={listOf(body).map((t) => ({
@@ -150,6 +167,7 @@ function KitTemplate({ template, meta, connection, scope, reload }) {
   const [subject, setSubject] = useState(stored.subject_override || '');
   const [intro, setIntro] = useState(stored.intro_override || '');
   const [language, setLanguage] = useState(startLanguage(meta.language));
+  const [device, setDevice] = useState('desktop');
   const [way, setWay] = useState('curl');
   const path = `${BASE}/templates/${seg(template.key)}`;
   const dirty = subject !== (stored.subject_override || '') || intro !== (stored.intro_override || '');
@@ -168,7 +186,14 @@ function KitTemplate({ template, meta, connection, scope, reload }) {
         : api.get(`${path}/preview`, { ...scope, language }),
     [language, draft.subject, draft.intro, stored.updated_at],
   );
-  const defaults = itemOf(preview.data)?.defaults || {};
+  // (a refused draft keeps the last picture: the words of the refusal go under the fields)
+  const [last, setLast] = useState(null);
+  const drawnMail = itemOf(preview.data);
+  useEffect(() => {
+    if (drawnMail) setLast(drawnMail);
+  }, [drawnMail]);
+  const mail = drawnMail || last;
+  const defaults = mail?.defaults || {};
 
   const put = async (body, done) => {
     if (await run(() => api.put(path, body, scope), done)) reload();
@@ -264,32 +289,44 @@ function KitTemplate({ template, meta, connection, scope, reload }) {
               }
             />
             {!mayChange && <p className="muted">Only an owner or an admin can change these words.</p>}
+            {preview.error && last && (
+              <Note tone="bad" title="These words could not be drawn.">
+                {preview.error.message}
+              </Note>
+            )}
           </div>
         </Panel>
         <Panel
-          title="How it reads"
-          hint="As text, with example values."
+          title="What the recipient sees"
+          hint={preview.loading ? 'Drawing…' : 'Shown with example values, in your product’s brand.'}
           actions={
-            <>
-              <Pick name="Language" value={language} onChange={setLanguage} options={KIT_LANGUAGES.map((l) => [l.code, l.name])} />
-              <button
-                type="button"
-                className="btn btn-sm"
-                disabled={busy || dirty}
-                title={dirty ? 'Save your words first' : ''}
-                onClick={test}
-              >
-                Send me a test
-              </button>
-            </>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={busy || dirty}
+              title={dirty ? 'Save your words first' : ''}
+              onClick={test}
+            >
+              Send me a test
+            </button>
           }
         >
-          <Load state={preview}>
-            {(body) => {
-              const mail = itemOf(body) || {};
-              return <MailText subject={mail.subject} text={mail.text} html={mail.html} />;
-            }}
-          </Load>
+          <div className="r2-frame-bar">
+            <Pick name="Language" value={language} onChange={setLanguage} options={KIT_LANGUAGES.map((l) => [l.code, l.name])} />
+            <DeviceSwitch value={device} onChange={setDevice} />
+          </div>
+          {mail ? (
+            <MailFrame
+              title={`The ${template.label} e-mail as the recipient sees it`}
+              subject={mail.subject}
+              html={mail.html}
+              device={device}
+            />
+          ) : (
+            <Load state={preview} skeleton={<Skeleton height={560} />}>
+              {() => null}
+            </Load>
+          )}
         </Panel>
       </div>
       <Panel title="The values it takes" flush>

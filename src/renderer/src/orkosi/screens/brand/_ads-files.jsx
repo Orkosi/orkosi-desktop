@@ -12,6 +12,7 @@ import { api, itemOf, seg } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { Field, Icon, Modal, Panel, Picture, useAct, useLoad } from '../../kit.jsx';
 import { PickFile, credits, useCanEdit } from './_parts.jsx';
+import { isDeleted } from './r2-brand-answers.js';
 
 /** @param {{ desk: any, busy: boolean, run: Function, confirm: Function, onDesk: (out: any) => void }} props */
 export function Files({ desk, busy, run, confirm, onDesk }) {
@@ -38,8 +39,12 @@ export function Files({ desk, busy, run, confirm, onDesk }) {
     );
   };
   const remove = async (file) => {
-    if (await confirm({ title: `Remove ${file.name}?`, body: 'The next ads are drawn without it.', yes: 'Remove', danger: true }))
-      onDesk(await run(() => api.del('/marketing/look/files', { product_slug: product.slug, key: file.key }), 'Removed.'));
+    if (!(await confirm({ title: `Remove ${file.name}?`, body: 'The next ads are drawn without it.', yes: 'Remove', danger: true })))
+      return;
+    const gone = await run(() => api.del('/marketing/look/files', { product_slug: product.slug, key: file.key }), 'Removed.');
+    if (!gone) return;
+    // (the server says only that the file is gone, `{ data: { id }, meta: { deleted } }`: the desk is read again)
+    onDesk(isDeleted(gone) ? await run(() => api.get('/marketing/look', { product_slug: product.slug })) : gone);
   };
   return (
     <Panel

@@ -7,10 +7,14 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { api, itemOf } from '../../api.js';
-import { Badge, Icon, Load, Modal, Out, Picture, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { useOrkosi } from '../../context.js';
+import { NetworkMark } from '../../NetworkMark.jsx';
+import { Badge, Icon, Load, Modal, Out, Picture, Skeleton, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { FileButton, More, Pick, Said, SentFile, Write, pressKey, usePages } from './_parts.jsx';
-import { INBOX, channelName, whoOf } from './_channels.js';
+import { INBOX, channelName } from './_channels.js';
 import { TemplateFields, useTemplates } from './_template.jsx';
+import { Stars } from './r2-inbox-bar.jsx';
+import { authorOf, contactReach, groupMembers, kindNoun, ratingOf, replyBoxState, senderOfThread, threadTitle } from './r2-inbox-model.js';
 
 const REACTION = {
   like: 'Like',
@@ -30,19 +34,12 @@ const STATE = {
   failed: 'Not sent',
 };
 
-function Bubble({ m, caps, onAct, onReply, busy }) {
+function Bubble({ m, caps, onAct, onReply, busy, rating }) {
   const comment = m.direction === 'inbound';
   return (
     <>
-      <span>
-        {comment
-          ? m.author_name || m.author_handle || 'Someone'
-          : m.automation_id
-            ? 'Sent by a rule'
-            : m.broadcast_id
-              ? 'Broadcast'
-              : 'You'}
-      </span>
+      <span>{authorOf(m)}</span>
+      {comment && <Stars n={rating} />}
       <span>{fmt.time(m.platform_created_at || m.created_at)}</span>
       {m.deleted ? <span>Deleted</span> : m.hidden ? <span>Hidden from everyone else</span> : null}
       {!comment && !m.deleted && <span className={m.status === 'failed' ? 'ok-field-error' : ''}>{STATE[m.status] || ''}</span>}
@@ -148,7 +145,8 @@ function SendTemplate({ channelId, onClose, onSend }) {
   );
 }
 
-export function Thread({ id, catalogue, onChanged, onContact }) {
+export function Thread({ id, catalogue, senders = [], onChanged, onContact }) {
+  const { go } = useOrkosi();
   const base = `${INBOX}/threads/${id}`;
   const thread = useLoad(() => api.get(base), [base], { every: 15000 });
   const said = usePages((page) => api.get(`${base}/messages`, page), [base], { every: 5000 });
@@ -217,26 +215,32 @@ export function Thread({ id, catalogue, onChanged, onContact }) {
   const patch = async (body, done) => (await run(() => api.patch(base, body), done)) && again();
 
   return (
-    <Load state={thread}>
+    <Load state={thread} skeleton={<Skeleton lines={5} />}>
       {() => {
         const caps = catalogue.find((c) => c.id === t.channel)?.capabilities || {};
         // (the page of messages is the newest ones, the oldest of them first; earlier pages go before it)
         const rows = [...said.rows].sort(
           (a, b) => Date.parse(a.platform_created_at || a.created_at) - Date.parse(b.platform_created_at || b.created_at),
         );
-        const late = !t.window_open && t.human_agent_open;
-        const closed = !t.can_reply || (!t.window_open && !late);
-        const canTemplate = caps.templates && t.channel_id;
+        // (the website's rules: a free answer, one written by hand after the window closed, a template only, or nothing)
+        const box = replyBoxState({ thread: t, capabilities: caps, sender: senderOfThread(senders, t), nameOf: channelName });
+        const closed = box.mode !== 'reply';
+        const canTemplate = caps.templates && t.channel_id && box.mode !== 'blocked';
         const isComment = t.kind === 'comment';
         return (
-          <section className="cm-talk" aria-label={`Conversation with ${whoOf(t)}`}>
+          <section className="cm-talk" aria-label={`Conversation with ${threadTitle(t, channelName)}`}>
             <header className="cm-talk-head">
               <div>
-                <h2>{whoOf(t)}</h2>
+                <h2>
+                  <NetworkMark id={t.channel} size={15} className="r2i-mark" />
+                  {threadTitle(t, channelName)}
+                </h2>
                 <span className="muted">
-                  {channelName(t.channel)} · {{ dm: 'Message', comment: 'Comments', review: 'Review' }[t.kind] || ''}
-                  {t.context?.rating ? ` · ${t.context.rating} of 5 stars` : ''}
+                  {channelName(t.channel)} · {kindNoun(t.kind, t)}
+                  {contactReach(t.contact) ? ` · ${contactReach(t.contact)}` : ''}
+                  {groupMembers(t)?.length ? ` · With ${groupMembers(t).join(', ')}` : ''}
                 </span>{' '}
+                {t.kind === 'review' && <Stars n={ratingOf(null, t)} />}{' '}
                 {t.status !== 'open' && <Badge tone={t.status === 'spam' ? 'bad' : 'muted'}>{fmt.words(t.status)}</Badge>}
               </div>
               <div className="cm-actions">
@@ -281,6 +285,7 @@ export function Thread({ id, catalogue, onChanged, onContact }) {
                     m={m}
                     caps={isComment ? caps : { reactions: caps.reactions }}
                     busy={busy}
+                    rating={t.kind === 'review' && m.direction === 'inbound' ? ratingOf(m, t) : null}
                     onAct={act}
                     onReply={isComment ? setTo : null}
                   />
@@ -294,13 +299,7 @@ export function Thread({ id, catalogue, onChanged, onContact }) {
               busy={busy}
               disabled={closed}
               ready={Boolean(text.trim()) || links.length > 0}
-              placeholder={
-                closed
-                  ? 'You can answer when this person writes to you again.'
-                  : t.kind === 'review'
-                    ? 'Answer the review, everyone can read it'
-                    : 'Write a reply'
-              }
+              placeholder={closed ? 'Nothing can be written here now.' : box.placeholder}
               tools={
                 <>
                   {caps.attachments && !closed && !isComment && (
@@ -312,7 +311,7 @@ export function Thread({ id, catalogue, onChanged, onContact }) {
                       onFiles={attach}
                     />
                   )}
-                  {canTemplate && (
+                  {canTemplate && box.mode !== 'template' && (
                     <button type="button" className="btn btn-sm" onClick={() => setTemplate(true)}>
                       Send a template
                     </button>
@@ -333,7 +332,26 @@ export function Thread({ id, catalogue, onChanged, onContact }) {
               }
             >
               {t.agent_draft && <Draft key={t.agent_draft.id || t.agent_draft.body} base={base} draft={t.agent_draft} onDone={again} />}
-              {late && <p className="muted">The time to answer freely has passed. This goes out as an answer a person wrote by hand.</p>}
+              {box.reason && (
+                <div className={`cm-note r2i-note-row ${box.mode === 'blocked' ? 'is-warn' : ''}`} role="status">
+                  <span>{box.reason}</span>
+                  {box.fix === 'reconnect' && (
+                    <button type="button" className="btn btn-sm btn-primary" onClick={() => go('social', { tab: 'accounts' })}>
+                      Reconnect the account
+                    </button>
+                  )}
+                  {box.fix === 'contact' && t.contact && onContact && (
+                    <button type="button" className="btn btn-sm btn-primary" onClick={() => onContact(t.contact)}>
+                      Open the contact
+                    </button>
+                  )}
+                  {box.mode === 'template' && canTemplate && (
+                    <button type="button" className="btn btn-sm btn-primary" onClick={() => setTemplate(true)}>
+                      Send a template
+                    </button>
+                  )}
+                </div>
+              )}
               {to && (
                 <p className="muted">
                   Replying to {to.author_name || 'a comment'}: {String(to.body || '').slice(0, 80)}{' '}

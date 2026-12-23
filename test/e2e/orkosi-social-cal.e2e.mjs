@@ -64,12 +64,20 @@ test('Social: the calendar in three views, a post moved, the posts list with its
     // ── the week and the day: hour by hour, the empty nights folded ────────────────────────────────────────────────
     await place.getByRole('tab', { name: 'Week' }).click();
     await calendar.locator('[data-view="week"]').waitFor();
-    await calendar.locator('[data-fold="0-7"]').waitFor();
+    // (which night hours fold depends on the hour the seeded posts fall in, and they are placed from now: the fold is
+    // read from the page, and the hours it holds have no row until all hours are asked for)
+    const fold = calendar.locator('[data-fold]').first();
+    await fold.waitFor();
+    const [foldFrom, foldTo] = (await fold.getAttribute('data-fold')).split('-').map(Number);
+    assert.ok(foldTo - foldFrom >= 2, `a fold holds two empty hours or more, this one is ${foldFrom}-${foldTo}`);
+    assert.ok(foldTo <= 7 || foldFrom >= 21, `only the night folds, this one is ${foldFrom}-${foldTo}`);
+    assert.equal(await calendar.locator(`[data-hour="${foldFrom}"]`).count(), 0, 'a folded hour has no row');
     await calendar.locator('[data-hour="7"]').waitFor();
     await look('light', 'calendar-week');
     await look('dark', 'calendar-week');
     await press('Show all hours', calendar);
-    await calendar.locator('[data-hour="0"]').waitFor();
+    await calendar.locator(`[data-hour="${foldFrom}"]`).first().waitFor();
+    assert.equal(await calendar.locator('[data-fold]').count(), 0, 'no fold is left with all hours shown');
     await press('Show fewer hours', calendar);
     await place.getByRole('tab', { name: 'Day' }).click();
     await calendar.locator('[data-view="day"]').waitFor();

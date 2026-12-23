@@ -7,13 +7,14 @@
  *   POST  /api/brand/logo                                { file_name, content_type, data_base64 } keeps a logo file
  *   GET   /api/customer-apps/:app/brand/logo-options     the uploaded logo and the one Orkosi drew
  *   POST  /api/customer-apps/:app/brand/logo-choice      { source } puts one of the two in use
- *   GET   /api/customer-apps/:app/brand/showcase         the latest picture, clip and ad made with the kit
+ *   and, for "Your brand, everywhere", the routes of r2-brand-everywhere.jsx
  */
 import { useState } from 'react';
 import { api, itemOf, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { Badge, Columns, Field, Icon, Load, Panel, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { ADMIN_ONLY, LogoTile, PickCards, PickFile, Swatch, TypeSample, isHex, readFile, useCanEdit } from './_parts.jsx';
+import { Everywhere } from './r2-brand-everywhere.jsx';
 
 const SAVED = 'Saved. Your brand kit and social cards use it now.';
 
@@ -36,7 +37,7 @@ export function Kit({ base }) {
               setSaved(true);
             }}
           />
-          <Showcase base={base} />
+          <Everywhere base={base} brand={b} />
         </>
       )}
     </Load>
@@ -277,28 +278,5 @@ function KitForm({ base, brand, saved, onSaved }) {
         )}
       </Panel>
     </>
-  );
-}
-
-const MADE = [
-  ['image', 'Latest picture', 'image-generation'],
-  ['video', 'Latest clip', 'video-generation'],
-  ['converts', 'Latest ad', 'brand-converts'],
-];
-/** What was drawn with the kit lately. A product with nothing drawn yet shows no panel: the pages to make it are in the bar. */
-function Showcase({ base }) {
-  const { go } = useOrkosi();
-  const made = useLoad(() => api.get(`${base}/brand/showcase`).then(itemOf), [base]);
-  const items = MADE.filter(([key]) => made.data?.[key]?.src).map(([key, label, page]) => ({
-    id: page,
-    label,
-    picture: made.data[key].poster || made.data[key].src,
-    hint: 'Make another',
-  }));
-  if (!items.length) return null;
-  return (
-    <Panel title="Made with your brand">
-      <PickCards label="Made with your brand" items={items} onPick={(page) => go(page)} />
-    </Panel>
   );
 }

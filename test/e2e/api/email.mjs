@@ -308,17 +308,59 @@ export const seed = () => ({
       created_at: EARLIER,
     },
   ],
+  // (app_email_sends rows, routes/customer-apps/email.js: the last 50 test sends in every state the table holds)
   emSends: [
     {
       id: 61,
+      template_id: 51,
       to_address: 'marta@example.com',
       from_address: 'harbor-cafe@orkosi.app',
       subject: 'Your order is ready',
       status: 'sent',
+      ses_message_id: '0102018c-7a1e-4d2b-9f1e-5c3a2b1d0e9f-000000',
       body_html: '<p>Your order is ready at the counter.</p>',
       error_message: null,
       sent_at: T,
       created_at: T,
+    },
+    {
+      id: 60,
+      template_id: null,
+      to_address: 'ana@harbor.test',
+      from_address: 'harbor-cafe@orkosi.app',
+      subject: 'Test e-mail',
+      status: 'delivered',
+      ses_message_id: '0102018c-6b0d-4c1a-8e0d-4b2a1c0d9e8f-000000',
+      body_html: '<p>Test</p>',
+      error_message: null,
+      sent_at: EARLIER,
+      created_at: EARLIER,
+    },
+    {
+      id: 59,
+      template_id: 51,
+      to_address: 'old-address@example.com',
+      from_address: 'harbor-cafe@orkosi.app',
+      subject: 'Your order is ready',
+      status: 'bounced',
+      ses_message_id: '0102018c-5a0c-4b09-7d0c-3a1908c0d7e0-000000',
+      body_html: '<p>Your order is ready at the counter.</p>',
+      error_message: 'The address does not exist.',
+      sent_at: EARLIER,
+      created_at: EARLIER,
+    },
+    {
+      id: 58,
+      template_id: null,
+      to_address: 'ana@harbor.test',
+      from_address: 'harbor-cafe@orkosi.app',
+      subject: 'Test e-mail',
+      status: 'failed',
+      ses_message_id: null,
+      body_html: '<p>Test</p>',
+      error_message: 'send failed',
+      sent_at: EARLIER,
+      created_at: EARLIER,
     },
   ],
   emKit: {},
@@ -521,16 +563,53 @@ const messagesOf = (t) => [
     written_by: null,
   },
 ];
+// (the records of a domain bought here, as services/domains/email-records.js publicRecords answers them)
+const MANAGED_DNS = [
+  {
+    purpose: 'dkim',
+    name: 'k1._domainkey.harborcoffee.example',
+    type: 'CNAME',
+    value: 'k1.dkim.mail.example',
+    state: 'published',
+    reason: null,
+  },
+  {
+    purpose: 'dkim',
+    name: 'k2._domainkey.harborcoffee.example',
+    type: 'CNAME',
+    value: 'k2.dkim.mail.example',
+    state: 'published',
+    reason: null,
+  },
+  {
+    purpose: 'spf',
+    name: 'harborcoffee.example',
+    type: 'TXT',
+    value: '',
+    state: 'conflict',
+    reason: 'A domain can have only one SPF record. Put everything in one value that starts with v=spf1.',
+  },
+  {
+    purpose: 'mail_from_mx',
+    name: 'bounce.harborcoffee.example',
+    type: 'MX',
+    value: '10 feedback.mail.example',
+    state: 'published',
+    reason: null,
+  },
+  { purpose: 'dmarc', name: '_dmarc.harborcoffee.example', type: 'TXT', value: 'v=DMARC1; p=none', state: 'existing', reason: null },
+];
 const senderOf = (state) => ({
   data: {
     identity: state.emSender && {
       ...state.emSender,
+      ...(state.emSender.dns_managed ? { managed_dns: MANAGED_DNS, dns_complete: true } : {}),
       dns_groups: [
         {
           key: 'signature',
           title: 'Signature',
           level: 'required',
-          state: 'waiting',
+          state: 'missing',
           summary: 'These records sign your e-mails as yours. Without them we cannot send as your address.',
           note: null,
           records: [
@@ -576,10 +655,23 @@ const TEMPLATE_META = {
   ],
   merge_fields: ['first_name', 'last_name', 'name', 'email', 'company'],
 };
+const campaignDoc = (subject, words) =>
+  '<!doctype html><html><head><meta charset="utf-8"></head>' +
+  '<body style="margin:0;padding:24px;background:#f4efe6;font-family:Georgia,serif;color:#1f1a14;">' +
+  '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;">' +
+  '<tr><td style="padding:24px 28px 8px 28px;font-size:20px;font-weight:700;color:#7a3e1d;">Harbor Cafe</td></tr>' +
+  `<tr><td style="padding:8px 28px 0 28px;"><h1 style="margin:0 0 16px 0;font-size:24px;line-height:1.3;font-weight:600;color:#1f1a14;">${subject}</h1>` +
+  `<p style="margin:0 0 16px 0;font-size:16px;line-height:1.6;color:#1f1a14;">${words}</p>` +
+  '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr>' +
+  '<td align="center" bgcolor="#7a3e1d" style="background:#7a3e1d;border-radius:8px;padding:12px 20px;">' +
+  '<a href="https://harbor-cafe.orkosi.app" style="color:#ffffff;text-decoration:none;font-weight:600;">See the menu</a></td></tr></table></td></tr>' +
+  '<tr><td style="padding:0 28px 24px 28px;font-size:12px;line-height:1.5;color:#6b6259;">Harbor Cafe · 1 Harbor Street, 1000 Lisbon, Portugal · Unsubscribe</td></tr>' +
+  '</table></body></html>';
 const drawn = (row) => ({
   data: {
     subject: String(row.subject || '').replace('{{company}}', 'Harbor Cafe'),
-    html: row.body_html || `<p>${row.body_source || ''}</p>`,
+    // (the server answers a whole document in the product's brand, colours inline: services/email-marketing/brand.js)
+    html: row.body_html || campaignDoc(String(row.subject || '').replace('{{company}}', 'Harbor Cafe'), row.body_source || ''),
     text:
       String(row.body_source || '')
         .replace('{{first_name|there}}', 'Marta')
@@ -619,11 +711,26 @@ const kitDrawn = (state, body = {}) => {
   const c = { ...kitTemplate(state).customisation, ...body };
   const subject = c.subject_override || 'Welcome to Harbor Cafe';
   const intro = c.intro_override || 'Your account is ready.';
+  // (a whole document in the product's brand, as services/product-email-kit/kit-render.js draws one: the colours
+  // are the product's own, inline, and belong to this e-mail alone)
+  const html =
+    '<!doctype html><html><head><meta charset="utf-8"></head>' +
+    '<body style="margin:0;padding:24px;background:#f4efe6;font-family:Georgia,serif;color:#1f1a14;">' +
+    '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;">' +
+    '<tr><td style="padding:24px 28px 8px 28px;font-size:20px;font-weight:700;color:#7a3e1d;">Harbor Cafe</td></tr>' +
+    `<tr><td style="padding:8px 28px 0 28px;"><h1 style="margin:0 0 16px 0;font-size:24px;line-height:1.3;font-weight:600;color:#1f1a14;">${subject}</h1>` +
+    `<p style="margin:0 0 16px 0;font-size:16px;line-height:1.6;color:#1f1a14;">Hello Marta,</p>` +
+    `<p style="margin:0 0 16px 0;font-size:16px;line-height:1.6;color:#1f1a14;">${intro}</p>` +
+    '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px 0;"><tr>' +
+    '<td align="center" bgcolor="#7a3e1d" style="background:#7a3e1d;border-radius:8px;padding:12px 20px;">' +
+    '<a href="https://harbor-cafe.orkosi.app/start" style="color:#ffffff;text-decoration:none;font-weight:600;">Get started</a></td></tr></table></td></tr>' +
+    '<tr><td style="padding:0 28px 24px 28px;font-size:12px;line-height:1.5;color:#6b6259;">Harbor Cafe · 1 Harbor Street, 1000 Lisbon, Portugal</td></tr>' +
+    '</table></body></html>';
   return {
     data: {
       template: 'welcome',
       subject,
-      html: `<p>${intro}</p>`,
+      html,
       text: `Hello Marta,\n\n${intro}`,
       language: body.language || 'en',
       defaults: { subject: 'Welcome to Harbor Cafe', intro: 'Your account is ready.' },
@@ -643,6 +750,9 @@ const providerOf = (state) => ({
     },
   },
 });
+const refuseNow = (status, code, message) => {
+  throw refuse(status, code, message);
+};
 const OUT = '/marketing/outbound';
 const BOX = '/apps/:appId/mailbox';
 const EM = '/email-marketing';
@@ -850,6 +960,9 @@ export const routes = {
           bounced: sent ? 2 : 0,
           complained: 0,
           unsubscribed: sent ? 1 : 0,
+          // (the opens and clicks in all, repeats included: services/email-marketing/campaigns.js opens_total, clicks_total)
+          opens_total: Math.round(sent * 0.6),
+          clicks_total: Math.round(sent * 0.16),
         },
         rates: { delivered_pct: 99.2, open_pct: 50, click_pct: 12.6, bounce_pct: 0.8, complaint_pct: 0, unsubscribe_pct: 0.4 },
       },
@@ -968,9 +1081,10 @@ export const routes = {
   }),
   [`PUT ${EM}/sender/details`]: ({ state, body }) => ({ data: Object.assign(state.emDetails, body) }),
   'GET /domain-purchases': () => page([{ id: 7, domain: 'harborcoffee.example', status: 'registered', dns_ready: true }]),
+  // (services/domains/purchase-email.js: the purchase's e-mail state, with the identity it made)
   'POST /domain-purchases/:id/email': ({ state, body }) => {
-    state.emSender = { ...state.emSender, ...body };
-    return senderOf(state);
+    state.emSender = { ...state.emSender, ...body, dns_managed: true, status: 'pending', verify_state: 'verifying' };
+    return { data: { domain: 'harborcoffee.example', available: true, enabled: true, identity: senderOf(state).data.identity } };
   },
 
   // ── the product's mailbox
@@ -1174,19 +1288,33 @@ export const routes = {
   [`DELETE ${BOX}/addresses/:id`]: ({ state, params }) => drop(state.emAddresses, params.id),
 
   // ── what the product sends itself
+  // (routes/customer-apps/email.js sendingState: with the workspace's own provider the limits are that provider's,
+  // the platform counts none, and both are null)
   'GET /customer-apps/:appId/email': ({ state }) => ({
     data: {
-      config: {
-        sender_email: 'harbor-cafe@orkosi.app',
-        recorded: true,
-        sending_mode: 'shared_domain',
-        sending_ready: true,
-        dkim_status: 'verified',
-        spf_status: 'verified',
-        verified: true,
-        daily_send_limit: 500,
-        sends_today: state.emSends.length,
-      },
+      config: state.emProvider
+        ? {
+            sender_email: state.emProvider.from_email || 'harbor-cafe@orkosi.app',
+            recorded: true,
+            sending_mode: 'own_provider',
+            sending_ready: state.emProvider.enabled !== false,
+            dkim_status: 'pending',
+            spf_status: 'pending',
+            verified: false,
+            daily_send_limit: null,
+            sends_today: null,
+          }
+        : {
+            sender_email: 'harbor-cafe@orkosi.app',
+            recorded: true,
+            sending_mode: 'shared_domain',
+            sending_ready: true,
+            dkim_status: 'verified',
+            spf_status: 'verified',
+            verified: true,
+            daily_send_limit: 500,
+            sends_today: state.emSends.length,
+          },
       templates: state.emOwnTemplates,
       sends: state.emSends,
     },
@@ -1206,17 +1334,20 @@ export const routes = {
       );
     const row = {
       id: next(state.emSends),
+      template_id: null,
       to_address: body.to,
       from_address: 'harbor-cafe@orkosi.app',
       subject: body.subject || 'Test e-mail',
       status: 'sent',
+      ses_message_id: `0102018c-test-${next(state.emSends)}-000000`,
       body_html: body.body_html || '<p>Test</p>',
       error_message: null,
       sent_at: T,
       created_at: T,
     };
     state.emSends.unshift(row);
-    return [201, { data: row }];
+    // (the row with the sending's own answer beside it, routes/customer-apps/email.js send-test)
+    return { data: { ...row, message_id: row.ses_message_id, provider: 'ses', error: null } };
   },
   [`GET ${EM}/transactional/connection`]: () => ({
     data: {
@@ -1259,6 +1390,8 @@ export const routes = {
 
   // ── prospects
   [`GET ${OUT}/overview`]: ({ state }) => ({
+    // (a run sets `state.emOverviewDown` to see the screen with its figures refused: the views stay usable)
+    ...(state.emOverviewDown ? refuseNow(503, 'UPSTREAM', 'The figures service did not answer.') : {}),
     data: {
       stats: {
         days: 30,

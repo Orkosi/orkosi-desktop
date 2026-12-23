@@ -12,7 +12,9 @@ import { api, itemOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { Badge, Empty, Failed, Icon, Loading, Page, Tabs, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { siteState } from './_words.js';
+import { LEVEL_CODE, LEVEL_WORD, markIn } from './r2-host-logs.js';
 import './hosting.css';
+import './r2-host.css';
 
 /** May the person change the workspace's settings (the server checks again). */
 export const useCanManage = () => ['owner', 'admin'].includes(useOrkosi().role);
@@ -154,29 +156,71 @@ export const Btn = ({ icon, kind = '', busy, children, ...rest }) => (
 
 /**
  * A log in a box of a fixed height. `lines`: `[{ t, level, message }]`, oldest first. It stays at the newest line
- * until the person scrolls up to read; then nothing moves under their eyes.
+ * until the person scrolls up to read; then nothing moves under their eyes, and a button leads back to the newest.
+ * `levels`: the level's own code in a fixed column (a server log); `mark`: the words to mark in each line.
  */
-export function LogBox({ lines, label, empty = 'Nothing was written here yet.', tall = false }) {
+export function LogBox({ lines, label, empty = 'Nothing was written here yet.', tall = false, levels = false, mark = '' }) {
   const box = useRef(null);
-  const atEnd = useRef(true);
+  const [atEnd, setAtEnd] = useState(true);
   useEffect(() => {
-    if (atEnd.current && box.current) box.current.scrollTop = box.current.scrollHeight;
-  }, [lines]);
+    if (atEnd && box.current) box.current.scrollTop = box.current.scrollHeight;
+  }, [lines, atEnd]);
   const watch = (e) => {
     const el = e.currentTarget;
-    atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
+    setAtEnd(el.scrollHeight - el.scrollTop - el.clientHeight < 30);
+  };
+  const newest = () => {
+    if (box.current) box.current.scrollTop = box.current.scrollHeight;
+    setAtEnd(true);
   };
   return (
-    <div className={`ho-log ${tall ? 'is-tall' : ''}`} ref={box} role="log" aria-label={label} tabIndex={0} onScroll={watch}>
-      {lines.length ? (
-        lines.map((line, n) => (
-          <div key={`${line.t || ''}-${n}`} className={`ho-line is-${line.level || 'info'}`}>
-            {line.t && <time>{clock(line.t)}</time>}
-            <span>{line.message}</span>
-          </div>
-        ))
-      ) : (
-        <p className="muted">{empty}</p>
+    <div className="ho-log-wrap">
+      <div
+        className={`ho-log ${tall ? 'is-tall' : ''} ${levels ? 'has-levels' : ''}`}
+        ref={box}
+        role="log"
+        aria-label={label}
+        tabIndex={0}
+        onScroll={watch}
+      >
+        {lines.length ? (
+          lines.map((line, n) => {
+            const cut = mark ? markIn(line.message, mark) : null;
+            return (
+              <div key={`${line.t || ''}-${n}`} className={`ho-line is-${line.level || 'info'}`}>
+                {line.t && <time>{clock(line.t)}</time>}
+                {levels && (
+                  <b
+                    className="ho-level"
+                    data-level={line.level || 'info'}
+                    title={LEVEL_WORD[line.level] || LEVEL_WORD.info}
+                    translate="no"
+                  >
+                    {LEVEL_CODE[line.level] || 'INFO'}
+                  </b>
+                )}
+                <span>
+                  {cut ? (
+                    <>
+                      {cut[0]}
+                      <mark>{cut[1]}</mark>
+                      {cut[2]}
+                    </>
+                  ) : (
+                    line.message
+                  )}
+                </span>
+              </div>
+            );
+          })
+        ) : (
+          <p className="muted">{empty}</p>
+        )}
+      </div>
+      {!atEnd && lines.length > 0 && (
+        <Btn icon="arrow-down-to-line" kind="ho-log-newest" onClick={newest}>
+          Newest line
+        </Btn>
       )}
     </div>
   );

@@ -12,12 +12,42 @@
 import { useRef, useState } from 'react';
 import { api, itemOf, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Load, Out, Page, Panel, Rows, Table, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { Badge, Load, Out, Page, Panel, Rows, Skeleton, Table, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { Btn, EnvTabs, HostingGate, Note, SiteBadge, WithApp, useAgain, useEnv, useHosting } from './_parts.jsx';
 import { CONFIRM, TRIGGERS, isMoving, startedBy, took, versionName, versionTitle } from './_words.js';
 import { DeployBadge, Deployment, canGoBack, useDeploymentActs } from './_deployment.jsx';
 import { Gates } from './_deploy-gates.jsx';
 import { DeployHooks } from './_deploy-hooks.jsx';
+import { recentVersions, rollbackHint } from './r2-host-deploy.js';
+import { RecentVersions, RowNote, Steps } from './r2-host-deploy.jsx';
+
+/** The last versions of production, each a press away from being live again. */
+function Recent({ app, environments, onChange, turn }) {
+  const { role } = useOrkosi();
+  const prod = environments.find((e) => e.env === 'prod');
+  const state = useLoad(
+    async () => (prod ? listOf(await api.get(`${app.hub}/hosting/environments/prod/deployments`, { limit: 30 })) : []),
+    [app.id, prod?.id, prod?.current_deployment?.id, turn],
+  );
+  const acts = useDeploymentActs(app, () => onChange());
+  if (!prod) return null;
+  return (
+    <>
+      {acts.asking}
+      <Load state={state} skeleton={<Skeleton tiles={5} />}>
+        {(rows) => (
+          <RecentVersions
+            versions={recentVersions(rows, prod.current_deployment?.id)}
+            onRollback={(d) => acts.rollback(d, prod)}
+            busy={acts.busy}
+            held={Boolean(prod.active_deployment)}
+            canAct={role !== 'viewer'}
+          />
+        )}
+      </Load>
+    </>
+  );
+}
 
 /** Why the test copy cannot be promoted right now; '' when it can. */
 function whyNot(dev, prod) {
@@ -164,14 +194,26 @@ function Versions({ app, env, onOpen, onChange, turn }) {
                       <span>{versionName(d)}</span>
                       <span className="muted">
                         #{d.id} <span className="mono">{d.commit_short?.slice(0, 7)}</span>
+                        {d.digest_short && <span className="mono"> @{d.digest_short.slice(0, 7)}</span>}
+                        {d.promoted_from && ` · from ${env.env === 'prod' ? 'development' : 'production'} #${d.promoted_from}`}
+                        {d.rollback_of && ` · back to #${d.rollback_of}`}
                       </span>
+                      <RowNote d={d} />
                     </span>
                   ),
                 },
                 {
                   key: 'status',
                   label: 'State',
-                  render: (d) => <DeployBadge status={d.id === env.current_deployment?.id ? 'live' : d.status} />,
+                  render: (d) =>
+                    isMoving(d) ? (
+                      <Steps d={d} small />
+                    ) : (
+                      <span className="row">
+                        <DeployBadge status={d.status} />
+                        {d.id === env.current_deployment?.id && <Badge>Current</Badge>}
+                      </span>
+                    ),
                 },
                 {
                   key: 'trigger',
@@ -195,7 +237,12 @@ function Versions({ app, env, onOpen, onChange, turn }) {
                         Cancel
                       </Btn>
                     ) : canGoBack(d, env) ? (
-                      <Btn icon="undo-2" busy={acts.busy} onClick={stop(() => acts.rollback(d, env))}>
+                      <Btn
+                        icon={d.instant_rollback ? 'zap' : 'undo-2'}
+                        busy={acts.busy}
+                        title={rollbackHint(d)}
+                        onClick={stop(() => acts.rollback(d, env))}
+                      >
                         Roll back
                       </Btn>
                     ) : null,
@@ -234,6 +281,7 @@ function Deploys({ app }) {
           return (
             <>
               <Waiting app={app} environments={environments} onChange={again} />
+              <Recent app={app} environments={environments} onChange={again} turn={turn} />
               <EnvTabs value={env.env} onChange={setWhich} />
               <Versions key={env.env} app={app} env={env} onOpen={setOpen} onChange={again} turn={turn} />
               <Gates app={app} />

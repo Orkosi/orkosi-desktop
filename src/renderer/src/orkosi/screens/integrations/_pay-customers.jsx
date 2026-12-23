@@ -14,6 +14,7 @@ import { Choice, Note } from './_app.jsx';
 import { Dispute } from './_pay-dispute.jsx';
 import * as M from './_pay-model.js';
 import { Links, Promos } from './_pay-selling.jsx';
+import { Dashboard } from './_r2-integ-pay-dash.jsx';
 
 const Who = ({ of, under }) => (
   <>
@@ -198,6 +199,7 @@ function Paid({ seller }) {
           onDone={() => {
             setRefunding(null);
             state.reload(true);
+            seller.changed?.();
           }}
         />
       )}
@@ -280,6 +282,7 @@ function Subscriptions({ seller }) {
           onDone={() => {
             setEnding(null);
             state.reload(true);
+            seller.changed?.();
           }}
         />
       )}
@@ -298,13 +301,22 @@ const TABS = [
 export function Customers({ base: app, overview }) {
   const base = `${app}/seller-payments`;
   const [tab, setTab] = useState('problems');
+  const [version, setVersion] = useState(0); // goes up when a list changed: the dashboard reads again
   const watch = useLoad(() => api.get(`${base}/watch`), [base]);
   const units = overview.money_units;
   const money = useMemo(() => M.moneyOf(units), [units]);
-  const seller = { base, units, money, product: overview.product, limited: overview.revenue_limit_applies === true };
+  const seller = {
+    base,
+    units,
+    money,
+    product: overview.product,
+    limited: overview.revenue_limit_applies === true,
+    changed: () => setVersion((v) => v + 1),
+  };
   const urgent = M.urgentCount(listOf(watch.data));
   return (
     <Panel title="Your customers' payments" hint={overview.whose_money}>
+      <Dashboard seller={seller} watch={watch} version={version} />
       <Tabs
         label="Payments of your customers"
         value={tab}

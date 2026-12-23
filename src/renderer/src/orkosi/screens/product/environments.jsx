@@ -97,6 +97,16 @@ function EnvironmentCard({ app, env, label, name, onDone, onOpen, mayAct }) {
             ['Last deploy', last && <DeployBadge status={last.status} />],
             ['When', last && fmt.ago(last.finished_at || last.started_at || last.created_at)],
             ['Branch', env?.branch && <span className="mono">{env.branch}</span>],
+            // (a newer deploy on its way is named apart, and only while it moves: the version above is what runs)
+            [
+              'Next version',
+              isMoving(env?.active_deployment?.status) && env.active_deployment.id !== last?.id && (
+                <span>
+                  <span className="mono">{(env.active_deployment.commit_short || env.active_deployment.commit_sha || '').slice(0, 7)}</span>{' '}
+                  <span className="muted">{fmt.words(env.active_deployment.status)}</span>
+                </span>
+              ),
+            ],
           ]}
         />
         {mayAct && env && (
