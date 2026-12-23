@@ -163,6 +163,32 @@ test('Paid Ads, the measuring side: budget, results, rules, comments', timeout, 
     await says('Goals saved.');
     asked('PUT /marketing/ads/business/goals');
 
+    // the ads of others: which library, how long one ran, its facts, a note with tags, one's own version
+    await tab('Competitors', 'competitors');
+    await place.getByText(/Had run for \d+ days when you saved it/).waitFor(); // (a kept ad was last seen when it was saved)
+    await place.getByText('A question first.').waitFor();
+    await press('Note and tags of the ad from Pier Kitchen');
+    await field('Tags').fill('question first, booking');
+    await modal.locator('button[type="submit"]').click();
+    await says('Saved.');
+    asked('PATCH /marketing/ads/competitors/saved/721');
+    await place.getByText('question first', { exact: true }).waitFor();
+    await place.getByLabel('Words in the ad').fill('bread');
+    await press('Search');
+    await place.getByText('Warm bread from seven in the morning.').waitFor();
+    await place
+      .getByText(/Running for \d+ days/)
+      .first()
+      .waitFor();
+    await place
+      .getByText(/Seen by 12,400 people/)
+      .first()
+      .waitFor();
+    await look('competitors-found');
+    await place.getByRole('button', { name: 'Make my own version' }).first().click();
+    await says(/Under Creatives, generate with this brief/);
+    await place.getByRole('tab', { name: 'Creatives', exact: true }).first().waitFor();
+
     // the comments: a row with its problem and the way to fix it, the guard, the look-again
     await tab('Comments', 'comments');
     await place.getByText('Comment guard', { exact: true }).first().waitFor();
