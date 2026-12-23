@@ -1,0 +1,366 @@
+/*
+ * social-auto.css: what the Analytics, Mentions, Automations and Settings tabs of Social have beyond the kit and
+ * comms.css: three measures side by side, a list of things with several lines and their buttons at the right, a
+ * mention with the mark of its network, the coloured dot of a tag and its swatches, and the week of posting times.
+ * Every colour is a token of orkosi.css.
+ */
+
+/* ── analytics ───────────────────────────────────────────────────────────────────────────────────────────────── */
+.sa-measures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.sa-measure {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+.sa-measure-label {
+  color: var(--muted);
+  font-size: 12px;
+}
+.sa-measure strong {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.sa-measure .ok-chart figcaption {
+  display: none;
+}
+.sa-account-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sa-account-head .muted {
+  font-weight: 400;
+}
+.sa-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.sa-thumb {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  flex: none;
+}
+.sa-post {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 360px;
+}
+.sa-post .ok-row-words {
+  min-width: 0;
+}
+.sa-post .ok-row-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sa-times-cell {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── a list of things with several lines: feeds, plugs, tags, signatures, runs, history ──────────────────────── */
+.sa-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sa-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+}
+.sa-item + .sa-item {
+  border-top: 1px solid var(--border);
+}
+.sa-item-words {
+  flex: 1 1 320px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+}
+.sa-item-words p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.sa-item-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-weight: 600;
+}
+.sa-item-words .muted {
+  font-size: 12.5px;
+}
+.sa-item-words .is-bad {
+  color: var(--danger);
+}
+.sa-item-url {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ok-modal-body .sa-list {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.ok-modal-body .sa-item {
+  padding: 10px 12px;
+}
+
+/* ── a mention ───────────────────────────────────────────────────────────────────────────────────────────────── */
+.sa-mention {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
+}
+.sa-mention + .sa-mention {
+  border-top: 1px solid var(--border);
+}
+.sa-mention.is-read {
+  opacity: 0.72;
+}
+.sa-mention-words {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.sa-mention-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.sa-mention-head strong {
+  color: var(--text);
+}
+.sa-mention-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.sa-unread {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--link);
+}
+
+/* ── tags: a coloured dot, named beside it, and the swatches to pick one ──────────────────────────────────────── */
+.sa-dot {
+  display: inline-block;
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.sa-dot.is-blue {
+  background: var(--link);
+}
+.sa-dot.is-orange {
+  background: var(--warn);
+}
+.sa-dot.is-green {
+  background: var(--ok);
+}
+.sa-dot.is-yellow {
+  background: color-mix(in srgb, var(--warn) 55%, var(--ok));
+}
+.sa-dot.is-pink {
+  background: color-mix(in srgb, var(--danger) 55%, var(--card));
+}
+.sa-dot.is-red {
+  background: var(--danger);
+}
+.sa-dot.is-violet {
+  background: color-mix(in srgb, var(--link) 50%, var(--danger));
+}
+.sa-dot.is-grey {
+  background: var(--muted);
+}
+.sa-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sa-swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+}
+.sa-swatch .sa-dot {
+  width: 16px;
+  height: 16px;
+}
+.sa-swatch[aria-pressed='true'] {
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--text);
+}
+
+/* ── the week of posting times ───────────────────────────────────────────────────────────────────────────────── */
+.sa-week {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.sa-week li {
+  display: flex;
+  align-items: center;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+}
+.sa-week li + li {
+  border-top: 1px solid var(--border);
+}
+.sa-week .cm-weekday {
+  font-weight: 500;
+}
+.sa-week .chip {
+  gap: 4px;
+  padding-right: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.sa-week .chip:hover {
+  color: var(--text);
+  border-color: var(--text);
+}
+.sa-add {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.sa-add .ok-field {
+  width: auto;
+}
+.sa-add .select,
+.sa-add .input {
+  width: auto;
+  min-width: 150px;
+}
+
+/* ── fields of a dialog that stand side by side, and a choice with its reason under it ────────────────────────── */
+.sa-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 12px;
+}
+.sa-with-button {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.sa-with-button .input {
+  flex: 1;
+}
+.sa-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sa-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+}
+.sa-choice input {
+  margin-top: 3px;
+}
+.sa-choice.is-off {
+  color: var(--muted);
+}
+.sa-choice-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sa-choice-words .muted {
+  font-size: 12px;
+}
+.sa-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+.sa-preview ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.sa-preview li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sa-preview .cm-note {
+  white-space: pre-wrap;
+}
+.sa-networks {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+}
+.sa-networks li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.sa-networks ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sa-status {
+  font-size: 12.5px;
+  color: var(--muted);
+}

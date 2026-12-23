@@ -452,19 +452,36 @@ export const seed = () => ({
       id: 1,
       platform: 'x',
       author: 'Quay Walks',
+      author_name: 'Quay Walks',
       author_handle: 'quaywalks',
       text: 'Harbor Cafe has the best view in town.',
       url: 'https://x.test/1',
       sentiment: 'positive',
+      matched_term: 'Harbor Cafe',
       status: 'new',
-      read: false,
+      is_read: false,
       published_at: ago(800),
       created_at: ago(790),
+    },
+    {
+      id: 2,
+      platform: 'instagram',
+      author: 'tiago.eats',
+      author_name: null,
+      author_handle: 'tiago.eats',
+      text: 'The flat white at @harborcafe was lukewarm today.',
+      url: 'https://instagram.test/p/9',
+      sentiment: 'negative',
+      matched_term: '@harborcafe',
+      status: 'new',
+      is_read: true,
+      published_at: ago(3000),
+      created_at: ago(2990),
     },
   ],
   cmSignatures: [],
   cmAccountSets: [],
-  cmTags: [{ id: 1, name: 'Beans', color: 'blue', posts: 1 }],
+  cmTags: [{ id: 1, name: 'Beans', color: 'blue', post_count: 1 }],
   cmFeeds: [],
   cmPilot: { enabled: false, posts_per_day: 1, approve_first: true, account_ids: [11], topics: '', avoid: '' },
   cmTimes: { product_slug: 'harbor-cafe', timezone: 'Europe/Lisbon', slots: [{ weekday: 1, time: '09:00' }] },
@@ -1004,30 +1021,82 @@ export const routes = {
     }
     return { from: query.from, to: query.to, days: Object.entries(days).map(([date, posts]) => ({ date, posts })) };
   },
-  [`GET ${SO}/analytics`]: ({ query }) => ({
-    from: query.from || dayAt(-29),
-    to: query.to || dayAt(0),
-    accounts: [
+  // (the shape of routes/marketing/social.js GET /analytics: one row per account with its daily series, the totals and the top posts)
+  [`GET ${SO}/analytics`]: ({ query }) => {
+    const series = [0, 1, 2, 3, 4, 5, 6].map((n) => ({
+      date: dayAt(n - 6),
+      followers: 1248 + n * 6,
+      impressions: 900 + n * 40,
+      reach: 700 + n * 30,
+      engagement: 60 + n * 5,
+    }));
+    const rows = [
       {
-        account: { id: 11, platform: 'instagram', handle: 'harborcafe', display_name: 'Harbor Cafe' },
-        latest: { followers: 1284, impressions: 9200, engagement: 610 },
+        account: { id: 16, platform: 'facebook', handle: 'harborcafe', display_name: 'Harbor Cafe' },
+        latest: series[series.length - 1],
         followers_delta: 36,
-        series: [0, 1, 2, 3, 4, 5, 6].map((n) => ({
-          date: dayAt(n - 6),
-          followers: 1248 + n * 6,
-          impressions: 900 + n * 40,
-          engagement: 60 + n * 5,
-        })),
+        series,
+        metrics_unsupported: null,
       },
-    ],
-    posts: [],
-  }),
-  [`GET ${SO}/mentions`]: ({ state }) => ({
-    items: state.cmMentions,
+      {
+        account: { id: 17, platform: 'x', handle: '@harborcafe', display_name: 'Harbor on X' },
+        latest: null,
+        followers_delta: 0,
+        series: [],
+        metrics_unsupported: 'X gives an app no numbers for an account on this plan.',
+      },
+    ].filter((r) => !query.account_id || String(r.account.id) === String(query.account_id));
+    const sum = (key) => rows.reduce((n, r) => n + r.series.reduce((m, s) => m + s[key], 0), 0);
+    return {
+      from: query.from || dayAt(-29),
+      to: query.to || dayAt(0),
+      accounts: rows,
+      totals: {
+        followers: rows.reduce((n, r) => n + (r.latest?.followers || 0), 0),
+        impressions: sum('impressions'),
+        reach: sum('reach'),
+        engagement: sum('engagement'),
+        accounts: rows.length,
+      },
+      posts: [
+        {
+          post_id: 2,
+          target_id: 20,
+          platform: 'facebook',
+          handle: 'harborcafe',
+          permalink: 'https://facebook.test/p/2',
+          published_at: ago(2900),
+          content: 'The terrace is open again',
+          media: [],
+          metrics: {
+            impressions: 1840,
+            reach: 1500,
+            likes: 96,
+            comments: 7,
+            shares: 4,
+            clicks: 12,
+            saves: 3,
+            video_views: 0,
+            engagement: 119,
+            engagement_rate: 0.065,
+          },
+        },
+      ],
+    };
+  },
+  [`GET ${SO}/mentions`]: ({ state, query }) => ({
+    items: state.cmMentions.filter(
+      (m) =>
+        (!query.platform || m.platform === query.platform) &&
+        (!(query.unread === 'true' || query.unread === true) || !m.is_read) &&
+        (!query.sentiment || m.sentiment === query.sentiment),
+    ),
     total: state.cmMentions.length,
-    unread: state.cmMentions.filter((m) => !m.read).length,
-    positive: 1,
-    negative: 0,
+    unread: state.cmMentions.filter((m) => !m.is_read).length,
+    positive: state.cmMentions.filter((m) => m.sentiment === 'positive').length,
+    negative: state.cmMentions.filter((m) => m.sentiment === 'negative').length,
+    limit: Number(query.limit || 50),
+    offset: Number(query.offset || 0),
   }),
   [`PATCH ${SO}/mentions/:row`]: ({ state, params, body }) => Object.assign(one(state.cmMentions, params.row), body),
   [`GET ${SO}/autopilot`]: ({ state }) => ({
@@ -1049,6 +1118,15 @@ export const routes = {
   [`PUT ${SO}/posting-times`]: ({ state, body }) => ({ data: Object.assign(state.cmTimes, body) }),
   ...crud(`${SO}/signatures`, 'cmSignatures'),
   ...crud(`${SO}/account-sets`, 'cmAccountSets'),
-  ...crud(`${SO}/tags`, 'cmTags'),
+  // (routes/marketing/social-tags.js: `meta` carries the colour keys and the limits; a row has `post_count`)
+  ...crud(`${SO}/tags`, 'cmTags', {
+    make: (b) => ({ post_count: 0, ...b }),
+    meta: {
+      colors: ['blue', 'orange', 'green', 'yellow', 'pink', 'red', 'violet', 'grey'],
+      max_name_length: 40,
+      max_tags: 100,
+      max_tags_per_post: 10,
+    },
+  }),
   ...crud(`${SO}/feeds`, 'cmFeeds', { make: (b) => ({ status: 'active', ...b }) }),
 };
