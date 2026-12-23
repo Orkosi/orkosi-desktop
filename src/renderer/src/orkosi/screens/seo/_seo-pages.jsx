@@ -169,7 +169,10 @@ export function PagesTab({ site }) {
                     key: 'description_length',
                     label: 'Description',
                     align: 'right',
-                    render: (p) => `${p.description_length ?? (p.description ? p.description.length : 0)} ch.`,
+                    render: (p) => {
+                      const len = p.description_length ?? (p.description ? p.description.length : 0);
+                      return len > 0 ? `${len} ch.` : <span className="se-bad se-note">Missing</span>;
+                    },
                   },
                   { key: 'h1_count', label: 'H1', align: 'right', render: (p) => p.h1_count ?? (p.h1 ? 1 : 0) },
                   { key: 'word_count', label: 'Words', align: 'right', render: (p) => numOr(p.word_count) },

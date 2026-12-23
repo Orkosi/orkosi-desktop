@@ -176,7 +176,7 @@ test('Organic SEO: the website, its articles and what is said about it', timeout
     await look('seo-new');
     await press(/Analyse the website/);
     await modal
-      .getByText(/from 75 credits/)
+      .getByText(/[Ff]rom 75 credits/)
       .first()
       .waitFor();
     await modal.locator('button[type="submit"]').click();

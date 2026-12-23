@@ -36,11 +36,12 @@ export function standingSentence(overview, { firstRun = false } = {}) {
   }
   const failing = Number(audit.failing) || 0;
   const pages = Number(audit.pages_crawled) || 0;
-  const onPages = `on ${num(pages)} ${plural(pages, 'page', 'pages')}`;
+  // (the pages are named only when the audit counted them: never "on 0 pages")
+  const onPages = pages > 0 ? ` on ${num(pages)} ${plural(pages, 'page', 'pages')}` : '';
   const health =
     failing > 0
-      ? `The website scores ${audit.score} out of 100, with ${num(failing)} failing ${plural(failing, 'check', 'checks')} ${onPages}`
-      : `The website scores ${audit.score} out of 100, with no failing checks ${onPages}`;
+      ? `The website scores ${audit.score} out of 100, with ${num(failing)} failing ${plural(failing, 'check', 'checks')}${onPages}`
+      : `The website scores ${audit.score} out of 100, with no failing checks${onPages}`;
   const total = Number(tracking?.keywords) || 0;
   if (!total) return `${health}, and no keywords are followed yet.`;
   if (!checkedKeywords(tracking))

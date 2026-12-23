@@ -84,6 +84,34 @@ const AUTHORITY_TILES = [
   },
 ];
 
+/** The Overview of a website that was analysed, as services/marketing/seo-overview.js writes it. */
+const overviewOf = (state) => ({
+  data: {
+    audit: { id: '31', score: state.saSites[0].last_score, change: 14, failing: 3, warnings: 5, finished_at: ago(50) },
+    tracking: {
+      keywords: 3,
+      average_position: 6,
+      visibility_pct: 21.4,
+      positions: { top_3: 0, top_10: 1, top_20: 1, not_ranking: 1 },
+      movement: { up: 1, down: 0 },
+    },
+    search: { connected: false },
+    quick_wins: {
+      total: 1,
+      source: 'tracking',
+      items: [{ keyword: 'harbor brunch menu', position: 11.4, impressions: 640, clicks: 9, potential_clicks: 38, action: 'move_up' }],
+    },
+    decay: { total: 0, items: [] },
+    backlinks: { authority: 12, backlinks: 41, referring_domains: 9, fetched_at: ago(300) },
+    authority: {
+      domain: 'harborcafe.test',
+      sources: AUTHORITY_TILES,
+      refresh: { available: true, connected: ['opr', 'moz'], next_at: null, fresh_days: 7 },
+    },
+    ai: { score: 34, answers: 2, mention_rate: 50, citation_rate: 0 },
+  },
+});
+
 const site = (id, slug, url, extra = {}) => ({
   id,
   product_slug: slug,
@@ -562,6 +590,7 @@ const seo = {
       last_audit_id: null,
       audits_count: 0,
       tracked_keywords: 0,
+      settings: { max_pages: 50, country: 'PT', language: 'en' },
       onboarding: {
         status: 'auditing',
         error: null,
@@ -675,32 +704,24 @@ const seo = {
     }
     return { data: state.saSchedules };
   },
-  [`GET ${S}/overview`]: ({ state }) => ({
-    data: {
-      audit: { id: '31', score: state.saSites[0].last_score, change: 14, failing: 3, warnings: 5, finished_at: ago(50) },
-      tracking: {
-        keywords: 3,
-        average_position: 6,
-        visibility_pct: 21.4,
-        positions: { top_3: 0, top_10: 1, top_20: 1, not_ranking: 1 },
-        movement: { up: 1, down: 0 },
-      },
-      search: { connected: false },
-      quick_wins: {
-        total: 1,
-        source: 'tracking',
-        items: [{ keyword: 'harbor brunch menu', position: 11.4, impressions: 640, clicks: 9, potential_clicks: 38, action: 'move_up' }],
-      },
-      decay: { total: 0, items: [] },
-      backlinks: { authority: 12, backlinks: 41, referring_domains: 9, fetched_at: ago(300) },
-      authority: {
-        domain: 'harborcafe.test',
-        sources: AUTHORITY_TILES,
-        refresh: { available: true, connected: ['opr', 'moz'], next_at: null, fresh_days: 7 },
-      },
-      ai: { score: 34, answers: 2, mention_rate: 50, citation_rate: 0 },
-    },
-  }),
+  [`GET ${S}/overview`]: ({ params, state }) => {
+    // (a website still in its first analysis has nothing yet: the dashboard waits, it does not show another site's figures)
+    const one = find(state.saSites, params.id, 'Site');
+    if (one.onboarding && one.onboarding.status !== 'done')
+      return {
+        data: {
+          audit: null,
+          tracking: { keywords: 0, positions: {}, movement: {} },
+          search: { connected: false },
+          quick_wins: { total: 0, items: [] },
+          decay: { total: 0, items: [] },
+          backlinks: null,
+          authority: { domain: one.url, sources: [], refresh: { available: false, connected: [] } },
+          ai: null,
+        },
+      };
+    return overviewOf(state);
+  },
   [`POST ${S}/authority/refresh`]: () => ({
     data: {
       results: [

@@ -30,12 +30,13 @@ export function scheduleWords(which, schedule, price, next) {
   if (which === 'positions') {
     if (!schedule?.on) return 'Off. Nothing is searched or charged by itself: positions are checked when you press Check now.';
     const every = EVERY[schedule.frequency] || 'every week';
-    const n = price?.count || 0;
+    const n = Number(price?.count) || 0;
+    const forWhom = n > 0 ? `for the ${n} ${n === 1 ? 'keyword' : 'keywords'} followed now` : 'for the keywords followed now';
     const said = !cost
       ? `Check positions ${every}: one search for each followed keyword each time, taken from your credits without asking again.`
       : price.free
         ? `Check positions ${every}: free while they come from your Search Console.`
-        : `Check positions ${every}: ${cost} each time for the ${n} ${n === 1 ? 'keyword' : 'keywords'} followed now, taken from your credits without asking again.`;
+        : `Check positions ${every}: ${cost} each time ${forWhom}, taken from your credits without asking again.`;
     return next ? `${said} Next check: ${next}.` : said;
   }
   if (which === 'audit') {
@@ -52,8 +53,9 @@ export function scheduleWords(which, schedule, price, next) {
   const days = `every ${d} ${d === 1 ? 'day' : 'days'}`;
   if (!cost || price.free)
     return `Asked again ${days}: one answer for each question and assistant each round, taken from your credits without asking again.`;
-  const n = price?.count || 0;
-  return `Asked again ${days}: ${cost} each round for the ${n} ${n === 1 ? 'answer' : 'answers'} of the questions watched now, taken from your credits without asking again.`;
+  const n = Number(price?.count) || 0;
+  const forWhat = n > 0 ? `for the ${n} ${n === 1 ? 'answer' : 'answers'} of the questions watched now` : 'for the questions watched now';
+  return `Asked again ${days}: ${cost} each round ${forWhat}, taken from your credits without asking again.`;
 }
 
 const ASKS = {
