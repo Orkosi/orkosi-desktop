@@ -122,3 +122,32 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
+
+/* a report the data source refused: its title, the calm words, a retry when one makes sense */
+.se-refused {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 13px;
+}
+.se-refused p {
+  margin: 0;
+}
+
+/* an AI assistant: its mark, then its name */
+.se-engine {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+/* the pages one answer cites, after the answer */
+.se-cites {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 6px 0 0;
+  font-size: 12px;
+}

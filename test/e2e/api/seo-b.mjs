@@ -7,13 +7,18 @@
  *
  * `state.saRun` is the position check seo-ads.mjs answers at GET …/keywords/refresh (null: none ran); a test sets it
  * to see the check running or ended: `{ id, status, active, total, done, charged_cents, since, finished_at, message, result }`.
+ * `state.saAiRun` is the AI visibility run under way (seo-ai-visibility.js GET /ai/sites/:id/run): null, or
+ * `{ status, total, done, started_at }`; POST …/run in seo-ads.mjs starts it, a test moves it on or ends it.
+ *
+ *   GET  /ai/sites/:id/run             → { data: { running } }
  */
 
 const S = '/marketing/seo/sites/:id';
 
-export const seed = () => ({ saRun: null });
+export const seed = () => ({ saRun: null, saAiRun: null });
 
 export const routes = {
+  'GET /marketing/seo/ai/sites/:id/run': ({ state }) => ({ data: { running: state.saAiRun || null } }),
   [`POST ${S}/keywords/metrics`]: ({ state }) => {
     const tracked = state.saKeywords.filter((k) => k.is_tracking !== false);
     for (const k of tracked) {

@@ -174,3 +174,98 @@ test('Organic SEO, Keywords: what is known of each, three ways to find more, pai
     await run.done();
   }
 });
+
+test(
+  'Organic SEO, the other research tabs: reports bought with a stated price, a comparison, the assistants asked, meta tags, site files',
+  timeout,
+  async () => {
+    const run = await signedIn({ name: 'seo-b-tabs' });
+    try {
+      const { shell, place, modal, press, says, look, tab, agree, asked, quiet } = hands(run);
+      const state = run.standIn.api.state;
+      await run.open('g-seo', 'seo');
+
+      // Backlinks: nothing is read until "Read it", which states its price; the kept report says when it was read
+      await tab('Backlinks', 'links-unread');
+      assert.equal(await place.locator('[data-state="empty"]').count(), 2, 'the summary and the first list are not read yet');
+      run.asked();
+      await press(/^Read it · 4 credits/);
+      await modal.getByText('You have 900 credits.').waitFor();
+      await run.shot('links-ask');
+      await agree('Cancel');
+      quiet();
+      await press(/^Read it · 4 credits/);
+      await agree(/^Read it/);
+      await says('Websites linking');
+      await look('links-summary');
+      assert.match(await place.innerText(), /Read (just now|a moment ago|\d+ seconds? ago)/);
+      assert.equal(await place.getByRole('button', { name: /^Read again · 4 credits/ }).count(), 1);
+      assert.equal(await place.locator('[data-state="empty"]').count(), 1, 'the list below is still not read');
+
+      // Competitors: Compare states two look-ups for each competitor, asks, then the keywords they have come with a Follow
+      await tab('Competitors', 'rivals');
+      run.asked();
+      await press(/^Compare · 8 credits/);
+      await modal.getByText(/Two look-ups for each competitor/).waitFor();
+      await run.shot('rivals-ask');
+      await agree(/^Compare/);
+      await says('pier brunch');
+      asked('POST /marketing/seo/explorer/gap');
+      await look('rivals-gap');
+
+      // AI visibility: the score is a share; Ask now re-reads the price, states the answers, and the run is followed only while it asks
+      await tab('AI visibility', 'ai');
+      const ai = await place.innerText();
+      assert.match(ai, /Visibility score\s+34%/, 'the score is a percentage, as the website prints it');
+      assert.ok((await place.locator('[data-mark]').count()) >= 2, 'each assistant has its mark');
+      run.asked();
+      await press(/^Ask now · (at most |up to )?12 credits/);
+      await modal.getByText(/4 answers/).waitFor();
+      await agree('Cancel');
+      quiet();
+      await press(/^Ask now/);
+      await agree(/^Ask now/);
+      await place.locator('[data-state="running"]').waitFor();
+      assert.match(await place.innerText(), /Asking the assistants: 0 of 4 answers read/);
+      assert.ok(await place.getByRole('button', { name: 'Asking now' }).isDisabled());
+      const sent = run.asked();
+      assert.ok(sent.includes('POST /marketing/seo/ai/sites/7/run'), sent.join(', '));
+      await run.shot('ai-running');
+      state.saAiRun = { ...state.saAiRun, done: 3 };
+      await place.getByText(/3 of 4 answers read/).waitFor({ timeout: 8000 });
+      state.saAiRun = null;
+      await place.locator('[data-state="running"]').waitFor({ state: 'detached', timeout: 8000 });
+      await shell.waitForTimeout(300);
+      run.asked(); // (the reads while it ran, and the reads of the summary and questions once it ended)
+      await shell.waitForTimeout(3500);
+      const after = run.asked().filter((r) => r.endsWith('/run'));
+      assert.deepEqual(after, [], 'the run is not read again once it ended');
+      await look('ai-done');
+
+      // the answers of one question, with the assistant's mark
+      await place.getByText('Where can I have brunch by the water?', { exact: true }).first().click();
+      await modal.getByText('What each assistant answered.').waitFor();
+      await run.shot('ai-answers');
+      await agree('Close');
+
+      // Meta tags: "Write for me" states its price on the button and in the dialog's own button; nothing is sent until it is pressed
+      await tab('Meta tags', 'meta');
+      run.asked();
+      await press(/^Write for me · about 2 credits|^Write for me · 2 credits/);
+      await modal.getByRole('button', { name: /^Write them · (about )?2 credits/ }).waitFor();
+      await run.shot('meta-write');
+      quiet();
+      await agree('Close');
+
+      // Sitemap and site files: one read, the sitemap, the score, who may read it
+      await tab('Sitemap and site files', 'files');
+      const files = await place.innerText();
+      assert.match(files, /sitemap\.xml/);
+      assert.match(files, /PerplexityBot/);
+      assert.equal(await place.locator('[data-status="blocked"]').count(), 1);
+      run.clean();
+    } finally {
+      await run.done();
+    }
+  },
+);

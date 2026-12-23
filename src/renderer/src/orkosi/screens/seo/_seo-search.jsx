@@ -15,7 +15,23 @@ import { api, itemOf, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { webPathOf } from '../../nav.js';
 import { call } from '../../../desktop.js';
-import { Badge, Chart, Empty, Icon, Load, Meter, Panel, Stats, Table, Tabs, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import {
+  Badge,
+  Chart,
+  Empty,
+  Icon,
+  Load,
+  Meter,
+  Panel,
+  Skeleton,
+  Stats,
+  Table,
+  Tabs,
+  fmt,
+  useAct,
+  useConfirm,
+  useLoad,
+} from '../../kit.jsx';
 import { numOr } from './_parts.jsx';
 
 const ACTION = {
@@ -34,6 +50,7 @@ export function OpportunitiesTab({ site, show }) {
       <Panel title="Within reach" hint="Searches where a small change can bring more people." flush>
         <Load
           state={wins}
+          skeleton={<Skeleton rows={5} cols={6} />}
           isEmpty={(b) => !listOf(b).length}
           empty={
             <Empty
@@ -80,6 +97,7 @@ export function OpportunitiesTab({ site, show }) {
       <Panel title="Losing people" hint="Pages that got fewer clicks in the last 28 days than in the 28 before." flush>
         <Load
           state={decay}
+          skeleton={<Skeleton rows={4} cols={4} />}
           isEmpty={(b) => !listOf(b).length}
           empty={<p className="ok-none muted">No page is losing clicks, or Search Console has not been read yet.</p>}
         >
@@ -101,6 +119,7 @@ export function OpportunitiesTab({ site, show }) {
       <Panel title="Who gets the clicks" hint="For the keywords you follow, from the results of the last check.">
         <Load
           state={voice}
+          skeleton={<Skeleton lines={5} />}
           isEmpty={(b) => !itemOf(b)?.domains?.length}
           empty={<p className="muted">Known once the positions of the followed keywords were checked.</p>}
         >
@@ -210,7 +229,7 @@ export function SearchConsoleTab({ site, onChanged }) {
           </>
         }
       >
-        <Load state={perf}>
+        <Load state={perf} skeleton={<Skeleton tiles={4} />}>
           {(body) => {
             const { points = [], totals, synced_at: at } = itemOf(body) || {};
             const now = totals?.current || {};
@@ -237,7 +256,7 @@ export function SearchConsoleTab({ site, onChanged }) {
         actions={<Tabs items={SEEN} value={seen} onChange={setSeen} label="Show" />}
         flush
       >
-        <Load state={rows}>
+        <Load state={rows} skeleton={<Skeleton rows={8} cols={5} />}>
           {(body) => (
             <Table
               label="Found on Google"

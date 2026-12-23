@@ -13,8 +13,28 @@
 import { useState } from 'react';
 import { api, itemOf, listOf, seg } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Columns, Copy, Empty, Field, Icon, Load, Modal, Out, Panel, Table, Tabs, fmt, useAct, useLoad } from '../../kit.jsx';
-import { RowButton, Score, inBrackets, useSeoPrices, useSpend } from './_parts.jsx';
+import {
+  Badge,
+  Columns,
+  Copy,
+  Empty,
+  Field,
+  Icon,
+  Load,
+  Modal,
+  Out,
+  Panel,
+  Skeleton,
+  Table,
+  Tabs,
+  fmt,
+  useAct,
+  useConfirm,
+  useLoad,
+} from '../../kit.jsx';
+import { RowButton, Score, useSeoPrices } from './_parts.jsx';
+import { PriceNote, PricedButton, usePricedPress } from './_price.jsx';
+import './seo-b.css';
 
 const ON_SITE = {
   not_sent: ['muted', 'Not on the website'],
@@ -64,23 +84,61 @@ function EditMeta({ site, tag, limits, onClose, onSaved }) {
   );
 }
 
+/** The page a draft is written for: the button that writes it states its price and is gated by it. */
+function Draft({ base, prices, onClose, onWritten }) {
+  const [path, setPath] = useState('/');
+  const { run, busy } = useAct();
+  const press = usePricedPress(prices, prices.action('meta_generate'));
+  const write = async () => {
+    if (!(await run(() => api.post(`${base}/generate`, { path }), 'Written. Read them before they go on the website.'))) return;
+    onWritten();
+    onClose();
+  };
+  return (
+    <Modal
+      title="Write the meta tags of a page"
+      hint="Orkosi reads the page and writes its title and description. They are kept here until you put them on the website."
+      onClose={onClose}
+      onSubmit={() => press.run(write)}
+      footer={
+        <div className="row end">
+          <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
+            Close
+          </button>
+          <PricedButton
+            type="submit"
+            press={press}
+            label="Write them"
+            icon="sparkles"
+            primary
+            small={false}
+            disabled={busy || !path.startsWith('/')}
+          />
+        </div>
+      }
+    >
+      <Field label="Page" hint="Its address on the website, starting with /.">
+        <input className="input" autoFocus value={path} onChange={(e) => setPath(e.target.value)} />
+      </Field>
+      <PriceNote press={press} />
+    </Modal>
+  );
+}
+
 export function MetaTab({ site }) {
   const { go } = useOrkosi();
   const base = `/marketing/seo/sites/${site.id}/meta-tags`;
   const prices = useSeoPrices(site.id);
   const [editing, setEditing] = useState(null); // a saved tag, or 'new'
-  const [drafting, setDrafting] = useState(null); // the path a draft is written for
-  const [ask, asking, confirm] = useSpend();
+  const [drafting, setDrafting] = useState(false);
+  const [confirm, asking] = useConfirm();
   const { run, busy } = useAct();
   const read = useLoad(() => api.get(base), [site.id]);
   const rows = listOf(read.data);
   const price = prices.action('meta_generate');
   const waiting = rows.filter((t) => ['not_sent', 'changed', 'not_done'].includes(t.on_site?.state || 'not_sent')).length;
 
-  const draft = async () => {
-    if (!(await ask({ title: `Write the meta tags of ${drafting}?`, yes: 'Write them', price, balance: prices.balance }))) return;
-    if (!(await run(() => api.post(`${base}/generate`, { path: drafting }), 'Written. Read them before they go on the website.'))) return;
-    setDrafting(null);
+  const written = () => {
     read.reload(true);
     prices.reload(true);
   };
@@ -107,30 +165,21 @@ export function MetaTab({ site }) {
           onSaved={() => read.reload(true)}
         />
       )}
-      {drafting !== null && !asking && (
-        <Modal
-          title="Write the meta tags of a page"
-          hint="Orkosi reads the page and writes its title and description."
-          onClose={() => setDrafting(null)}
-          onSubmit={draft}
-          yes={`Write them${inBrackets(price)}`}
-          busy={busy}
-          disabled={!drafting.startsWith('/')}
-        >
-          <Field label="Page" hint="Its address on the website, starting with /.">
-            <input className="input" autoFocus value={drafting} onChange={(e) => setDrafting(e.target.value)} />
-          </Field>
-        </Modal>
-      )}
+      {drafting && <Draft base={base} prices={prices} onClose={() => setDrafting(false)} onWritten={written} />}
       <Panel
         title="Titles and descriptions"
         hint="What people read about each page in the search results."
         flush
         actions={
           <>
-            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setDrafting('/')}>
-              <Icon name="sparkles" /> Write for me
-            </button>
+            <PricedButton
+              prices={prices}
+              price={price}
+              label="Write for me"
+              icon="sparkles"
+              disabled={busy}
+              onPress={() => setDrafting(true)}
+            />
             <button type="button" className="btn btn-sm" onClick={() => setEditing('new')}>
               <Icon name="plus" /> Add a page
             </button>
@@ -144,6 +193,7 @@ export function MetaTab({ site }) {
       >
         <Load
           state={read}
+          skeleton={<Skeleton rows={4} cols={4} />}
           isEmpty={() => !rows.length}
           empty={
             <Empty icon="tag" title="No meta tags yet">
@@ -210,6 +260,13 @@ const FILES = [
   { id: 'humans_txt', label: 'humans.txt' },
 ];
 const SEVERITY = { high: 'bad', medium: 'warn', low: 'muted' };
+/** Whether one AI reader may read the website, as robots.txt says: allowed, blocked, or allowed in part. */
+const MAY_READ = {
+  allowed: ['ok', 'Yes'],
+  blocked: ['bad', 'No'],
+  partial: ['warn', 'In part'],
+};
+const mayRead = (status) => MAY_READ[status] || ['muted', 'Not known'];
 
 /** New files from what Orkosi knows and what is written here: text to copy, nothing is published. */
 function BuildFiles({ site, crawlers, onClose }) {
@@ -285,32 +342,42 @@ export function FilesTab({ site }) {
   return (
     <div className="ok-stack">
       {building && data && <BuildFiles site={site} crawlers={data.crawlers || []} onClose={() => setBuilding(false)} />}
-      <Panel
-        title="Sitemap"
-        hint="The list of pages search engines read first."
-        actions={
-          <button type="button" className="btn btn-sm" disabled={busy} onClick={crawl}>
-            <Icon name="refresh-cw" /> Find the pages again
-          </button>
+      <Load
+        state={read}
+        skeleton={
+          <>
+            <Panel title="Sitemap">
+              <Skeleton lines={2} />
+            </Panel>
+            <Panel title="Ready for search and for AI">
+              <Skeleton tiles={3} />
+            </Panel>
+          </>
         }
       >
-        <Load state={read}>
-          {() =>
-            data.robots?.sitemaps?.length ? (
-              data.robots.sitemaps.map((url) => (
-                <p key={url} className="se-line">
-                  <Out href={url}>{url}</Out>
-                </p>
-              ))
-            ) : (
-              <p className="muted">The website does not tell search engines where its sitemap is.</p>
-            )
-          }
-        </Load>
-      </Panel>
-      <Load state={read}>
         {() => (
           <>
+            <Panel
+              title="Sitemap"
+              hint="The list of pages search engines read first."
+              actions={
+                <button type="button" className="btn btn-sm" disabled={busy} onClick={crawl}>
+                  <Icon name="refresh-cw" /> Find the pages again
+                </button>
+              }
+            >
+              {data.robots?.sitemaps?.length ? (
+                data.robots.sitemaps.map((url) => (
+                  <p key={url} className="se-line">
+                    <Out href={url}>{url}</Out>
+                  </p>
+                ))
+              ) : (
+                <p className="muted" data-state="empty">
+                  The website does not tell search engines where its sitemap is. Write the files below: the robots.txt names it.
+                </p>
+              )}
+            </Panel>
             <Panel
               title="Ready for search and for AI"
               actions={
@@ -361,7 +428,14 @@ export function FilesTab({ site }) {
                       key: 'status',
                       label: 'May read',
                       align: 'right',
-                      render: (c) => <Badge tone={c.status === 'blocked' ? 'bad' : 'ok'}>{c.status === 'blocked' ? 'No' : 'Yes'}</Badge>,
+                      render: (c) => {
+                        const [tone, words] = mayRead(c.status);
+                        return (
+                          <Badge tone={tone} status={c.status}>
+                            {words}
+                          </Badge>
+                        );
+                      },
                     },
                   ]}
                 />

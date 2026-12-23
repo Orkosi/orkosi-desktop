@@ -844,7 +844,13 @@ const seo = {
   ),
   'GET /marketing/seo/ai/sites/:id/prompts/:prompt/runs': () =>
     list([{ engine: 'chatgpt', run_date: day(1), mentioned: true, cited: false, answer: 'Try **Harbor Cafe**, right by the water.' }]),
-  'POST /marketing/seo/ai/sites/:id/run': () => [202, { data: { running: { total: 4, done: 0 } } }],
+  'POST /marketing/seo/ai/sites/:id/run': ({ body, state }) => {
+    if (!body || body.quoted_answers === undefined || body.quoted_credits === undefined)
+      throw refuse(400, 'VALIDATION_ERROR', 'quoted_answers and quoted_credits are required');
+    const joined = Boolean(state.saAiRun);
+    state.saAiRun = state.saAiRun || { status: 'running', total: 4, done: 0, started_at: ago(0) };
+    return [202, { data: { started: !joined, joined, answers: 4, engines: ['chatgpt', 'perplexity'], running: state.saAiRun } }];
+  },
   [`GET ${S}/meta-tags`]: ({ state }) => ({ items: state.saMeta, limits: { title: 70, description: 160 } }),
   [`PUT ${S}/meta-tags/:path`]: ({ params, body, state }) => {
     const was = state.saMeta.find((t) => t.path === params.path);
