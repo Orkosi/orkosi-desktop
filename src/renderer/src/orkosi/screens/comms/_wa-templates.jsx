@@ -10,6 +10,8 @@ import { Badge, Empty, Load, Modal, Panel, SearchBox, Table, fmt, useLoad } from
 import { Btn, FormModal, More, Pick, Two, useDo, usePages } from './_parts.jsx';
 import { WHATSAPP } from './_wa-senders.jsx';
 import { CATEGORIES, LANGUAGES, TemplateForm, TemplateLook, languageName } from './_wa-template-form.jsx';
+import { qualityOf, templatesFooter } from './r2-msg-wa.js';
+import './r2-msg.css';
 
 const BASE = `${WHATSAPP}/templates`;
 const STATUS = {
@@ -128,8 +130,10 @@ export function Templates({ sender }) {
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [category, setCategory] = useState('');
+  const [language, setLanguage] = useState('');
   const [open, setOpen] = useState(null);
   const [form, setForm] = useState(null);
+  const [synced, setSynced] = useState(null);
   const list = usePages(
     (page) =>
       api.get(BASE, {
@@ -138,14 +142,17 @@ export function Templates({ sender }) {
         q: q.trim() || undefined,
         status: status || undefined,
         category: category || undefined,
+        language: language || undefined,
       }),
-    [sender.id, q.trim(), status, category],
+    [sender.id, q.trim(), status, category, language],
     { every: 30000 },
   );
   const rules = useLoad(() => api.get(`${BASE}/rules`), []);
   const reload = () => list.reload(true);
   const { act, asking, busy } = useDo(reload);
-  const filtered = Boolean(q || status || category);
+  const filtered = Boolean(q || status || category || language);
+  // the languages the account has templates in (the list's own summary), else the ones of the rows read
+  const languages = list.meta.languages || [...new Set(list.rows.map((t) => t.language))];
   return (
     <Panel
       flush
@@ -156,7 +163,10 @@ export function Templates({ sender }) {
           <Btn
             icon="refresh-cw"
             disabled={busy}
-            onClick={() => act(() => api.post(`${BASE}/sync`, { channel_id: Number(sender.id) }), 'Read again from Meta.')}
+            onClick={async () => {
+              const out = await act(() => api.post(`${BASE}/sync`, { channel_id: Number(sender.id) }), 'Read again from Meta.');
+              if (out) setSynced(itemOf(out) || out);
+            }}
           >
             Read from Meta
           </Btn>
@@ -176,7 +186,20 @@ export function Templates({ sender }) {
           options={[{ id: '', label: 'Any state' }, ...Object.entries(STATUS).map(([id, [label]]) => ({ id, label }))]}
         />
         <Pick label="Kind" value={category} onChange={setCategory} options={[{ id: '', label: 'Any kind' }, ...CATEGORIES]} />
+        {languages.length > 1 && (
+          <Pick
+            label="Language"
+            value={language}
+            onChange={setLanguage}
+            options={[{ id: '', label: 'Any language' }, ...languages.map((id) => ({ id, label: languageName(id) }))]}
+          />
+        )}
       </div>
+      {synced && typeof synced.synced === 'number' && (
+        <p className="cm-note" role="status" data-r2="synced">
+          Read {fmt.num(synced.synced)} {synced.synced === 1 ? 'template' : 'templates'} from Meta.
+        </p>
+      )}
       <Load
         state={list}
         isEmpty={() => !list.rows.length}
@@ -193,18 +216,40 @@ export function Templates({ sender }) {
               rows={list.rows}
               onRow={setOpen}
               cols={[
-                { key: 'name', label: 'Template', render: (t) => <Two title={t.name} sub={t.content?.body?.text} /> },
+                {
+                  key: 'name',
+                  label: 'Template',
+                  render: (t) => <Two title={t.name} sub={t.unsent_changes ? 'Changes not sent to Meta yet' : t.content?.body?.text} />,
+                },
                 { key: 'category', label: 'Kind', render: (t) => catName(t.category) },
                 { key: 'language', label: 'Language', render: (t) => languageName(t.language) },
                 {
                   key: 'status',
                   label: 'State',
-                  render: (t) => <Badge tone={STATUS[t.status]?.[1]}>{STATUS[t.status]?.[0] || fmt.words(t.status)}</Badge>,
+                  render: (t) => (
+                    <span className="r2-state" data-status={t.status}>
+                      <Badge tone={STATUS[t.status]?.[1]} status={t.status}>
+                        {STATUS[t.status]?.[0] || fmt.words(t.status)}
+                      </Badge>
+                      {t.status === 'rejected' && t.rejected_reason && <span className="r2-blocker">{t.rejected_reason}</span>}
+                    </span>
+                  ),
+                },
+                {
+                  key: 'quality',
+                  label: 'Quality',
+                  render: (t) => {
+                    const quality = qualityOf(t.quality);
+                    return quality ? <Badge tone={quality.tone}>{quality.label}</Badge> : <span className="muted">Not rated yet</span>;
+                  },
                 },
                 { key: 'updated', label: 'Changed', align: 'right', render: (t) => fmt.ago(t.updated_at) },
               ]}
             />
             <More list={list} />
+            <p className="r2-foot muted" data-r2="templates-foot">
+              {templatesFooter(list.total, list.meta.synced_at, fmt.time)}
+            </p>
           </>
         )}
       </Load>

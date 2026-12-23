@@ -217,7 +217,7 @@ const line = {
   monthly_cents: 9900,
   renews_at: ahead(18),
   limits: { reply_window_hours: 24, daily_first_messages: 50, first_messages_today: 3, daily_follow_ups: 200, follow_ups_today: 8 },
-  audience: { active: 2, pending: 0, opted_out: 0 },
+  audience: 2,
   links: 1,
   can: { pause: true, resume: false, check: true, cancel: true },
 };
