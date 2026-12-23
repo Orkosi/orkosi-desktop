@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { api, itemOf, seg } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Copy, Facts, Icon, Load, Page, Panel, fmt, useAct, useLoad } from '../../kit.jsx';
+import { Badge, Copy, Facts, Icon, Load, Page, Panel, Skeleton, fmt, useAct, useLoad } from '../../kit.jsx';
 import { Note, Pick, PlainText, htmlToText } from './_parts.jsx';
 import { ACTION_LABELS, CHANGES, changeNotice, comingTime, threadActions } from './_mailbox-words.js';
 import { When } from './_mailbox-when.jsx';
@@ -18,7 +18,7 @@ const people = (list) => (Array.isArray(list) ? list : list ? [list] : []).map(p
 /** Whether a message opens unfolded: every one of a short conversation, else the last, the unread and the failed. */
 const startsOpen = (m, n, all) => all.length <= 3 || n === all.length - 1 || m.read === false || m.status === 'failed';
 
-export function Thread({ base, id, labels, onBack, onWrite, onDelete, asking }) {
+export function Thread({ base, id, labels, onBack, onWrite, onDelete, onUndoable, asking }) {
   const { run, busy } = useAct();
   const path = `${base}/threads/${seg(id)}`;
   // (reading a conversation marks it read at the server)
@@ -27,11 +27,16 @@ export function Thread({ base, id, labels, onBack, onWrite, onDelete, asking }) 
   const thread = data?.thread || data;
   const messages = data?.messages || [];
   const last = messages[messages.length - 1];
+  // (an answer from the Trash or Spam would go out from there: the website moves it out first, and so does this)
+  const canWrite = thread && !thread.trashed && !thread.spam;
 
   const change = async (body) => {
-    const said = changeNotice(body, 1)?.text;
-    const out = await run(() => api.patch(path, body), said ? `${said}.` : 'Saved.');
+    const notice = changeNotice(body, 1);
+    const said = notice?.text;
+    // (a change that can be taken back is said by the Mailbox with its Undo, once this page is left)
+    const out = await run(() => api.patch(path, body), notice?.undo ? undefined : said ? `${said}.` : 'Saved.');
     if (!out) return;
+    if (notice?.undo) onUndoable?.({ ...notice, ids: [thread.id] });
     if (said || body.read === false) onBack();
     else state.reload(true);
   };
@@ -50,23 +55,27 @@ export function Thread({ base, id, labels, onBack, onWrite, onDelete, asking }) 
       hint={people(thread?.counterpart)}
       back={{ label: 'Mailbox', onClick: onBack }}
       actions={
-        thread && (
-          <>
-            <button type="button" className="btn" disabled={busy} onClick={() => write('forward')}>
-              <Icon name="forward" /> Forward
-            </button>
-            <button type="button" className="btn" disabled={busy} onClick={() => write('reply_all')}>
-              <Icon name="reply-all" /> Reply to all
-            </button>
-            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => write('reply')}>
-              <Icon name="reply" /> Reply
-            </button>
-          </>
+        thread && !canWrite ? (
+          <span className="r2-no-reply">{thread.trashed ? 'Restore it from the Trash to answer.' : 'Move it out of Spam to answer.'}</span>
+        ) : (
+          thread && (
+            <>
+              <button type="button" className="btn" disabled={busy} onClick={() => write('forward')}>
+                <Icon name="forward" /> Forward
+              </button>
+              <button type="button" className="btn" disabled={busy} onClick={() => write('reply_all')}>
+                <Icon name="reply-all" /> Reply to all
+              </button>
+              <button type="button" className="btn btn-primary" disabled={busy} onClick={() => write('reply')}>
+                <Icon name="reply" /> Reply
+              </button>
+            </>
+          )
         )
       }
     >
       {asking}
-      <Load state={state}>
+      <Load state={state} skeleton={<Skeleton lines={8} />}>
         {() => (
           <div className="ok-stack">
             <div className="em-bar" role="toolbar" aria-label="This conversation">

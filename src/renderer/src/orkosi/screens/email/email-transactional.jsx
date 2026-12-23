@@ -8,6 +8,7 @@ import { api, itemOf, seg } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import {
   Badge,
+  Copy,
   Empty,
   Facts,
   Icon,
@@ -17,6 +18,8 @@ import {
   Page,
   Panel,
   Rows,
+  Skeleton,
+  Stats,
   Table,
   fmt,
   toneOf,
@@ -25,6 +28,8 @@ import {
   useLoad,
 } from '../../kit.jsx';
 import { MailText, Note, Pick, Text, WithHub } from './_parts.jsx';
+import { allowanceWords, mailCount, sendTiles } from './_r2-send-model.js';
+import './r2-send.css';
 
 const MODES = { shared_domain: 'Orkosi, from a shared address', own_provider: 'Your own e-mail provider' };
 
@@ -67,9 +72,20 @@ function Transactional({ hub }) {
   };
 
   return (
-    <Load state={state}>
+    <Load
+      state={state}
+      skeleton={
+        <div className="ok-stack">
+          <Skeleton card height={200} />
+          <Skeleton tiles={4} />
+          <Skeleton rows={4} cols={4} />
+        </div>
+      }
+    >
       {(body) => {
         const { config, templates = [], sends = [] } = itemOf(body) || {};
+        const allowance = allowanceWords(config, (n) => fmt.num(n));
+        const tiles = sendTiles(sends);
         if (!config)
           return (
             <>
@@ -104,6 +120,27 @@ function Transactional({ hub }) {
             {open?.mail && (
               <Modal title={open.mail.subject || 'E-mail'} wide onClose={() => setOpen(null)}>
                 {open.mail.error_message && <Note tone="bad">{open.mail.error_message}</Note>}
+                {open.mail.status && (
+                  <Facts
+                    items={[
+                      [
+                        'State',
+                        <Badge key="s" tone={toneOf(open.mail.status)} status={open.mail.status}>
+                          {fmt.words(open.mail.status)}
+                        </Badge>,
+                      ],
+                      ['When', fmt.time(open.mail.sent_at || open.mail.created_at)],
+                      [
+                        'Message id',
+                        open.mail.ses_message_id && (
+                          <span key="id" className="em-badges">
+                            <span className="r2-log-id">{open.mail.ses_message_id}</span> <Copy text={open.mail.ses_message_id} />
+                          </span>
+                        ),
+                      ],
+                    ]}
+                  />
+                )}
                 <MailText from={open.mail.from_address} to={open.mail.to_address} subject={open.mail.subject} html={open.mail.body_html} />
               </Modal>
             )}
@@ -132,16 +169,13 @@ function Transactional({ hub }) {
                   ['Sent through', MODES[config.sending_mode] || fmt.words(config.sending_mode)],
                   ['Signature (DKIM)', config.dkim_status && fmt.words(config.dkim_status)],
                   ['Allowed senders (SPF)', config.spf_status && fmt.words(config.spf_status)],
-                  [
-                    'Sent today',
-                    config.daily_send_limit
-                      ? `${fmt.num(config.sends_today || 0)} of ${fmt.num(config.daily_send_limit)}`
-                      : fmt.num(config.sends_today || 0),
-                  ],
+                  ['Daily limit', allowance.limit],
+                  ['Sent in the last 24 hours', allowance.sent],
                 ]}
               />
-              {config.daily_send_limit > 0 && <Meter value={config.sends_today || 0} of={config.daily_send_limit} />}
+              {allowance.meter && <Meter value={allowance.meter.value} of={allowance.meter.of} />}
             </Panel>
+            {tiles && <Stats items={tiles.map((t) => ({ ...t, value: fmt.num(t.value) }))} />}
             <Panel
               title="Your templates"
               flush
@@ -164,19 +198,45 @@ function Transactional({ hub }) {
                 empty="No template of your own yet. The ready-made ones are in Transactional kit."
               />
             </Panel>
-            <Panel title="Sent lately" flush>
-              <Table
-                label="Sent lately"
-                rows={sends}
-                onRow={(mail) => setOpen({ mail })}
-                empty="Nothing was sent yet."
-                cols={[
-                  { key: 'to_address', label: 'To' },
-                  { key: 'subject', label: 'Subject' },
-                  { key: 'status', label: 'State', render: (r) => <Badge tone={toneOf(r.status)}>{fmt.words(r.status)}</Badge> },
-                  { key: 'sent_at', label: 'When', render: (r) => fmt.ago(r.sent_at || r.created_at) },
-                ]}
-              />
+            <Panel
+              title="Sent lately"
+              hint="The last 50 test e-mails of this product."
+              flush
+              actions={sends.length > 0 && <span className="muted">{mailCount(sends.length)}</span>}
+            >
+              {sends.length ? (
+                <Table
+                  label="Sent lately"
+                  rows={sends}
+                  onRow={(mail) => setOpen({ mail })}
+                  cols={[
+                    { key: 'to_address', label: 'To' },
+                    { key: 'subject', label: 'Subject' },
+                    {
+                      key: 'status',
+                      label: 'State',
+                      render: (r) => (
+                        <Badge tone={toneOf(r.status)} status={r.status}>
+                          {fmt.words(r.status)}
+                        </Badge>
+                      ),
+                    },
+                    { key: 'sent_at', label: 'When', render: (r) => fmt.ago(r.sent_at || r.created_at) },
+                  ]}
+                />
+              ) : (
+                <Empty
+                  icon="send"
+                  title="Nothing was sent yet"
+                  action={
+                    <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setOpen('test')}>
+                      Send a test e-mail
+                    </button>
+                  }
+                >
+                  A test e-mail shows up here with its state.
+                </Empty>
+              )}
             </Panel>
           </div>
         );
