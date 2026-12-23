@@ -89,8 +89,21 @@ test('Phone numbers, WhatsApp and iMessage as screens of the app', { timeout: 18
     await run.shot('phone-number');
     await one.getByRole('button', { name: 'Close' }).click();
 
-    // ── WhatsApp > Templates: quality, the rejected reason, the footer, and a template as a phone shows it ──────
+    // ── WhatsApp > Overview: the senders with their mark, limit, account ID and the filters ────────────────────
     await run.open('g-comms', 'marketing-whatsapp');
+    const senders = place.getByRole('table', { name: 'WhatsApp senders' }).locator('tbody tr');
+    assert.equal(await senders.count(), 2, 'the shared test number and the number of your own');
+    const own = senders.filter({ hasText: 'Harbor Cafe' });
+    assert.match(await own.innerText(), /Business[\s\S]*On[\s\S]*High[\s\S]*1,000 people a day[\s\S]*Live[\s\S]*20777/);
+    assert.equal((await own.locator('.r2-sender svg, .r2-sender img').count()) > 0, true, 'the mark of WhatsApp');
+    assert.match(await place.locator('[data-r2="senders-foot"]').innerText(), /^1 number of your own$/);
+    await place.getByLabel('Type of sender').selectOption('sandbox');
+    assert.equal(await senders.count(), 1);
+    assert.match(await senders.first().innerText(), /Shared test number/);
+    await place.getByLabel('Type of sender').selectOption('');
+    await look('wa-senders');
+
+    // ── WhatsApp > Templates: quality, the rejected reason, the footer, and a template as a phone shows it ──────
     await tab('Templates');
     const templates = place.getByRole('table', { name: 'Templates' }).locator('tbody tr');
     assert.equal(await templates.count(), 3);

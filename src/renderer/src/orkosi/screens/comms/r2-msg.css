@@ -282,3 +282,18 @@
 .r2-meter-head strong {
   white-space: nowrap;
 }
+
+/* ── the WhatsApp senders ───────────────────────────────────────────────────────────────────────────────────────── */
+
+.r2-sender {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.r2-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}

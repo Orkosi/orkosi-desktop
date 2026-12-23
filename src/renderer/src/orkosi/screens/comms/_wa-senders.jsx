@@ -8,8 +8,11 @@
 import { useState } from 'react';
 import { api, itemOf, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Copy, Facts, Icon, Load, Modal, Out, Panel, Table, fmt, useAct, useLoad } from '../../kit.jsx';
-import { Bin, BrowserStep, Btn, FileButton, FormModal, Said, Two, Write, useDo } from './_parts.jsx';
+import { Badge, Copy, Facts, Icon, Load, Modal, Out, Panel, SearchBox, Table, fmt, useAct, useLoad } from '../../kit.jsx';
+import { NetworkMark } from '../../NetworkMark.jsx';
+import { Bin, BrowserStep, Btn, FileButton, FormModal, Pick, Said, Two, Write, useDo } from './_parts.jsx';
+import { SENDER_STATES, SENDER_TYPES, accountEventsOf, limitOf, nameStateOf, qualityOf, senderMatches, stateDetail } from './r2-msg-wa.js';
+import './r2-msg.css';
 
 export const WHATSAPP = '/marketing/whatsapp';
 const STATE = {
@@ -20,14 +23,16 @@ const STATE = {
   disconnected: ['Disconnected', 'bad'],
   unavailable: ['Not available', 'muted'],
 };
-const QUALITY = { GREEN: ['High', 'ok'], YELLOW: ['Medium', 'warn'], RED: ['Low', 'bad'] };
-const TIER = { TIER_50: '50', TIER_250: '250', TIER_1K: '1,000', TIER_10K: '10,000', TIER_100K: '100,000' };
 const VERTICALS =
   'OTHER:Other,AUTO:Automotive,BEAUTY:Beauty and spa,APPAREL:Clothing,EDU:Education,ENTERTAIN:Entertainment,EVENT_PLAN:Event planning,FINANCE:Finance and banking,GROCERY:Food and grocery,GOVT:Public service,HOTEL:Hotel and lodging,HEALTH:Medical and health,NONPROFIT:Non-profit,PROF_SERVICES:Professional services,RETAIL:Shopping and retail,TRAVEL:Travel and transport,RESTAURANT:Restaurant'
     .split(',')
     .map((s) => ({ id: s.split(':')[0], label: s.split(':')[1] }));
-const tierWords = (t) => (t === 'TIER_UNLIMITED' ? 'No limit' : TIER[t] ? `${TIER[t]} people a day` : null);
-const State = ({ s }) => <Badge tone={STATE[s]?.[1]}>{STATE[s]?.[0] || fmt.words(s)}</Badge>;
+const State = ({ s }) => (
+  <Badge tone={STATE[s]?.[1]} status={s}>
+    {STATE[s]?.[0] || fmt.words(s)}
+  </Badge>
+);
+const Word = ({ of }) => (of ? <Badge tone={of.tone}>{of.label}</Badge> : null);
 
 const PIN = [{ key: 'pin', label: 'PIN of 6 digits', required: true, max: 6, placeholder: '000000' }];
 
@@ -61,8 +66,14 @@ function Sender({ id, onClose, onDone }) {
                   ['Number', s.number],
                   ['State', <State key="s" s={s.state} />],
                   ['Why', s.state_reason],
-                  ['Quality', QUALITY[s.quality_rating]?.[0]],
-                  ['You can start with', tierWords(s.messaging_limit_tier)],
+                  ['Name shown', <Word key="n" of={nameStateOf(s.name_status)} />],
+                  ['Quality', qualityOf(s.quality_rating) && `${qualityOf(s.quality_rating).label}. ${qualityOf(s.quality_rating).note}`],
+                  ['You can start with', limitOf(s.messaging_limit_tier)],
+                  [
+                    'Events from Meta',
+                    accountEventsOf(s.account_events) &&
+                      `${accountEventsOf(s.account_events).label}. ${accountEventsOf(s.account_events).note}`,
+                  ],
                   ['Calls', s.calling && (s.calling === 'enabled' ? 'On' : 'Off')],
                   ['PIN', s.pin_enabled === null || s.pin_enabled === undefined ? null : s.pin_enabled ? 'Set' : 'Not set'],
                   ['Business account', s.account_id],
@@ -333,6 +344,11 @@ export function Senders({ rows, gate, onDone }) {
   const [open, setOpen] = useState(null);
   const [connect, setConnect] = useState(false);
   const [test, setTest] = useState(false);
+  const [q, setQ] = useState('');
+  const [type, setType] = useState('');
+  const [state, setState] = useState('');
+  const shown = rows.filter((s) => senderMatches(s, { q, type, state }));
+  const mine = rows.filter((s) => !s.sandbox).length;
   return (
     <>
       {gate.soon && <p className="cm-note">{gate.soon_reason || gate.reason}</p>}
@@ -346,32 +362,63 @@ export function Senders({ rows, gate, onDone }) {
           </Btn>
         }
       >
+        {rows.length > 1 && (
+          <div className="cm-filters">
+            <SearchBox value={q} onChange={setQ} placeholder="Search senders" />
+            <Pick label="Type of sender" value={type} onChange={setType} options={SENDER_TYPES} />
+            <Pick label="Status of the sender" value={state} onChange={setState} options={SENDER_STATES} />
+          </div>
+        )}
         <Table
-          label="WhatsApp numbers"
-          rows={rows}
-          empty="No number yet."
+          label="WhatsApp senders"
+          rows={shown}
+          empty={rows.length ? 'No sender matches. Try another search.' : 'No number yet.'}
           onRow={(s) => (s.sandbox ? setTest(true) : setOpen(s.id))}
           cols={[
-            { key: 'name', label: 'Number', render: (s) => <Two title={s.name || s.number} sub={s.number || s.subline} /> },
-            { key: 'kind', label: 'Kind', render: (s) => s.subline || (s.sandbox ? 'Shared test number' : 'Business number') },
             {
-              key: 'quality',
-              label: 'Quality',
-              render: (s) => QUALITY[s.quality_rating] && <Badge tone={QUALITY[s.quality_rating][1]}>{QUALITY[s.quality_rating][0]}</Badge>,
-            },
-            { key: 'tier', label: 'Limit', render: (s) => tierWords(s.messaging_limit_tier) },
-            {
-              key: 'state',
-              label: 'State',
+              key: 'name',
+              label: 'Sender',
               render: (s) => (
-                <span title={s.state_reason || undefined}>
-                  <State s={s.state} />
+                <span className="r2-sender">
+                  <NetworkMark id="whatsapp" tile size={28} />
+                  <Two title={s.name || s.number} sub={s.subline || (s.sandbox ? 'Shared test number' : 'Business number')} />
                 </span>
               ),
+            },
+            { key: 'number', label: 'Number', render: (s) => s.number && <span className="mono">{s.number}</span> },
+            { key: 'type', label: 'Type', render: (s) => <Badge>{s.sandbox ? 'Test' : 'Business'}</Badge> },
+            { key: 'calling', label: 'Calling', render: (s) => (s.calling ? (s.calling === 'enabled' ? 'On' : 'Off') : '') },
+            { key: 'quality', label: 'Quality', render: (s) => <Word of={qualityOf(s.quality_rating)} /> },
+            { key: 'tier', label: 'Limit', render: (s) => limitOf(s.messaging_limit_tier) },
+            {
+              key: 'state',
+              label: 'Status',
+              render: (s) => (
+                <span className="r2-state">
+                  <State s={s.state} />
+                  {stateDetail(s) && <span className="r2-blocker">{stateDetail(s)}</span>}
+                </span>
+              ),
+            },
+            {
+              key: 'account_id',
+              label: 'Account ID',
+              render: (s) =>
+                s.account_id ? (
+                  <span className="r2-copy" onClick={(e) => e.stopPropagation()} role="presentation">
+                    <span className="mono">{s.account_id}</span>
+                    <Copy text={s.account_id} label="Copy" />
+                  </span>
+                ) : (
+                  ''
+                ),
             },
             { key: 'go', label: '', align: 'right', render: () => <Icon name="chevron-right" /> },
           ]}
         />
+        <p className="r2-foot muted" data-r2="senders-foot">
+          {mine} {mine === 1 ? 'number' : 'numbers'} of your own
+        </p>
       </Panel>
       {open && <Sender id={open} onClose={() => setOpen(null)} onDone={onDone} />}
       {test && <Sandbox onClose={() => setTest(false)} />}

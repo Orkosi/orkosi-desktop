@@ -117,3 +117,26 @@ export function templatesFooter(total, syncedAt, when = (d) => String(d)) {
   const n = Number(total) || 0;
   return `${n} ${n === 1 ? 'template' : 'templates'}${syncedAt ? `. Last read from Meta on ${when(syncedAt)}` : '. Not read from Meta yet'}.`;
 }
+
+export const SENDER_TYPES = [
+  { id: '', label: 'All types' },
+  { id: 'sandbox', label: 'Test number' },
+  { id: 'business', label: 'Business number' },
+];
+export const SENDER_STATES = [
+  { id: '', label: 'Any status' },
+  { id: 'live', label: 'Live' },
+  { id: 'connecting', label: 'Connecting' },
+  { id: 'name_review', label: 'Name in review' },
+  { id: 'restricted', label: 'Restricted' },
+  { id: 'disconnected', label: 'Disconnected' },
+];
+
+/** Does a sender match the search and the two filters of the list (the same narrowing GET /senders takes)? */
+export function senderMatches(sender, { q = '', type = '', state = '' } = {}) {
+  if (type && (type === 'sandbox') !== Boolean(sender.sandbox)) return false;
+  if (state && sender.state !== state) return false;
+  const words = str(q).trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const text = [sender.name, sender.number, sender.subline, sender.account_id].filter(Boolean).join(' ').toLowerCase();
+  return words.every((w) => text.includes(w));
+}

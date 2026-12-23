@@ -83,3 +83,23 @@ test('the footer under the templates says how many and when they were last read 
     '3 templates. Last read from Meta on day 2026-12-22.',
   );
 });
+
+test('the senders list narrows on the search, the type and the state', async () => {
+  const { senderMatches } = await load();
+  const s = {
+    name: 'Harbor Cafe',
+    number: '+351210000000',
+    subline: 'Business number',
+    account_id: '20777',
+    sandbox: false,
+    state: 'live',
+  };
+  assert.ok(senderMatches(s, {}));
+  assert.ok(senderMatches(s, { q: 'harbor 2077' }));
+  assert.ok(!senderMatches(s, { q: 'bakery' }));
+  assert.ok(senderMatches(s, { type: 'business' }));
+  assert.ok(!senderMatches(s, { type: 'sandbox' }));
+  assert.ok(senderMatches({ ...s, sandbox: true }, { type: 'sandbox' }));
+  assert.ok(senderMatches(s, { state: 'live' }));
+  assert.ok(!senderMatches(s, { state: 'restricted' }));
+});
