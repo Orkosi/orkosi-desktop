@@ -1,0 +1,168 @@
+/**
+ * orkosi-r2-brand.e2e.mjs — round two of Brand, Creative and Files as screens of the app, against the local stand-in:
+ * the Files page as a library (kinds with their counts, tiles, the level's words, a document's note), the pieces of
+ * Image generation in their own frame with the run as stages, the Brand kit's "Your brand, everywhere" tiles, and a
+ * file of the ads' look removed without the desk going away.
+ *
+ *   node --test test/e2e/orkosi-r2-brand.e2e.mjs      SHOTS=<dir> keeps pictures; SCHEME=dark takes them dark
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { signedIn } from './orkosi-helper.mjs';
+
+const PNG = {
+  name: 'gull.png',
+  mimeType: 'image/png',
+  buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'),
+};
+const press = (at, name, exact = true) => at.getByRole('button', { name, exact }).first().click();
+const yes = (run, name) => run.shell.locator('[role="dialog"]').last().getByRole('button', { name, exact: true }).click();
+const has = (asked, route) =>
+  assert.ok(
+    asked.some((a) => a.startsWith(route)),
+    `${route} was asked: ${asked.join(', ')}`,
+  );
+
+test('files: kinds, tiles, the words of the level, a document', { timeout: 180000 }, async () => {
+  const run = await signedIn({ name: 'r2-files' });
+  const { shell } = run;
+  const says = (words) => shell.waitForSelector(`text=${words}`, { timeout: 15000 });
+  try {
+    const page = await run.open('g-files', 'files');
+    // the kinds of file at this level, each with its count; the list is the first view
+    const kinds = page.getByRole('tablist', { name: 'Kind of file' });
+    await kinds.getByRole('tab', { name: /^All/ }).waitFor();
+    assert.match(await kinds.innerText(), /Pictures\s*1/);
+    assert.match(await kinds.innerText(), /Documents\s*1/);
+    await says('1 folder, 2 files at this level');
+    assert.equal(await page.getByRole('row', { name: /menu-winter\.pdf/ }).count(), 1);
+    assert.match(await page.getByRole('row', { name: /menu-winter\.pdf/ }).innerText(), /PDF/);
+    await run.shot('r2-files-list');
+    // as tiles: the folder, the picture in its frame, the document with its glyph
+    await press(page, 'Show as tiles');
+    await page.locator('.r2f-tile').first().waitFor();
+    assert.equal(await page.locator('.r2f-tile').count(), 3);
+    await page.locator('.r2f-tile .r2f-face .ok-picture').first().waitFor();
+    await run.shot('r2-files-tiles');
+    // one kind: only its files, and the folders step aside
+    await kinds.getByRole('tab', { name: /^Documents/ }).click();
+    assert.equal(await page.locator('.r2f-tile').count(), 1);
+    assert.match(await page.locator('.r2f-tile').first().innerText(), /menu-winter\.pdf/);
+    await kinds
+      .getByRole('tab', { name: /^Clips/ })
+      .count()
+      .then((n) => assert.equal(n, 0, 'a kind with no file is not offered'));
+    // a document says how it opens
+    await page.locator('.r2f-tile').first().click();
+    await says('A PDF opens on this computer once it is saved here.');
+    await run.shot('r2-files-document');
+    await press(page, 'Files');
+    // back on the level, the kind chosen stays until All is pressed; a folder opens as its own level
+    assert.equal(await page.locator('.r2f-tile').count(), 1);
+    await kinds.getByRole('tab', { name: /^All/ }).click();
+    await page.locator('.r2f-tile', { hasText: 'Reports' }).click();
+    await says('1 file at this level');
+    has(run.asked(), 'GET /customer-files');
+    run.clean();
+  } finally {
+    await run.done();
+  }
+});
+
+test('creative: the pieces in their frame, the run as stages, the words of the list', { timeout: 180000 }, async () => {
+  const run = await signedIn({ name: 'r2-creative' });
+  const { shell } = run;
+  const says = (words) => shell.waitForSelector(`text=${words}`, { timeout: 15000 });
+  try {
+    let page = await run.open('g-creative', 'image-generation');
+    await page.getByRole('tab', { name: /^Pictures made/ }).click();
+    await says('2 pictures');
+    // the finished piece is drawn in its own frame, the output's own size
+    const framed = page.locator('.cr-tile .cr-tile-picture.r2-framed').first();
+    await framed.waitFor();
+    assert.equal(
+      await page
+        .locator('.cr-tile')
+        .first()
+        .evaluate((el) => el.style.getPropertyValue('--r2-frame')),
+      '1600 / 900',
+    );
+    await run.shot('r2-pictures-made');
+    // a new one: the price first, then the run followed as stages
+    await page.getByRole('tab', { name: 'New picture' }).click();
+    await says('Costs up to');
+    await page.getByLabel('Brief').fill('A cup by the window');
+    await press(page, /^Create /, false);
+    await yes(run, 'Create');
+    await says('Your picture is being made');
+    await page.locator('.r2-stages .r2-stage[data-state="live"]').first().waitFor();
+    assert.match(await page.locator('.r2-stages').first().innerText(), /In line\s*Generating\s*Saving/);
+    await run.shot('r2-picture-run');
+    await shell.waitForSelector('.cr-output .cr-full', { timeout: 20000 });
+    has(run.asked(), 'POST /creative/images');
+    await press(page, 'All pictures');
+    await says('3 pictures');
+    run.clean();
+
+    page = await run.open('g-creative', 'video-generation');
+    await page.getByRole('tab', { name: /^Clips made/ }).click();
+    await says('1 clip');
+    await page.locator('.cr-tile .cr-tile-picture.r2-framed').first().waitFor();
+    assert.equal(
+      await page
+        .locator('.cr-tile')
+        .first()
+        .evaluate((el) => el.style.getPropertyValue('--r2-frame')),
+      '1280 / 720',
+    );
+    await run.shot('r2-clips-made');
+    run.clean();
+  } finally {
+    await run.done();
+  }
+});
+
+test('brand: your brand everywhere, and a file of the ads look removed', { timeout: 180000 }, async () => {
+  const run = await signedIn({ name: 'r2-brand' });
+  const { shell } = run;
+  const says = (words) => shell.waitForSelector(`text=${words}`, { timeout: 15000 });
+  try {
+    const page = await run.open('g-brand', 'brand');
+    await says('Your brand, everywhere');
+    const tiles = page.locator('.r2b-tile');
+    await tiles.nth(3).waitFor();
+    assert.equal(await tiles.count(), 4);
+    // the kit tile carries the colour, the heading face and the look; the picture drawn from the kit is not a tool's piece
+    const kit = page.locator('.r2b-tile[data-tile="kit"]');
+    assert.match(await kit.innerText(), /#0B4F6C/);
+    await shell.waitForSelector('.r2b-tile[data-tile="image"][data-render="none"]');
+    assert.match(await page.locator('.r2b-tile[data-tile="image"]').innerText(), /No picture made yet[\s\S]*Make the first picture/);
+    assert.match(await page.locator('.r2b-tile[data-tile="video"]').innerText(), /No clip made yet/);
+    assert.match(await page.locator('.r2b-tile[data-tile="converts"]').innerText(), /No ad made yet/);
+    await page.locator('.r2b-tiles').scrollIntoViewIfNeeded();
+    await run.shot('r2-brand-everywhere');
+    has(run.asked(), 'GET /customer-apps/');
+    // the way to the first picture opens its studio
+    await page.locator('.r2b-tile[data-tile="image"]').getByRole('button', { name: 'Make the first picture' }).click();
+    await shell.waitForSelector('[data-screen="image-generation"]');
+
+    // a file of the ads' look is added, then removed: the desk stays, read again
+    const brand = await run.open('g-brand', 'brand');
+    await brand.getByRole('tab', { name: 'Look for ads' }).click();
+    await brand.locator('input[type="file"]').setInputFiles(PNG);
+    await says('gull.png');
+    run.asked();
+    await press(brand, 'Remove');
+    await yes(run, 'Remove');
+    await says('Removed.');
+    await brand.locator('.bk-media', { hasText: 'gull.png' }).waitFor({ state: 'detached' });
+    await brand.getByLabel('Kind of file').waitFor();
+    const asked = run.asked();
+    has(asked, 'DELETE /marketing/look/files');
+    has(asked, 'GET /marketing/look');
+    await run.shot('r2-brand-ads-removed');
+    run.clean();
+  } finally {
+    await run.done();
+  }
+});

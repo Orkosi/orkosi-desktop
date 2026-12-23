@@ -72,7 +72,10 @@
   background: var(--hover);
   border-bottom: 1px solid var(--border);
 }
+/* (the picture fills the frame the face keeps, whatever its own shape) */
 .r2f-face .ok-picture {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   border-radius: 0;

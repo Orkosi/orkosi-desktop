@@ -1,6 +1,7 @@
 /* r2-brand-brand.css — "Your brand, everywhere" on the Brand kit: four tiles, the kit's and one per tool. Round two
-   (branch r2-brand); `.r2b-` is its. The customer's own colour and logo are painted only inside `.r2b-face`, a
-   preview box like brand.css's; everything around it keeps the app's tokens. */
+   (branch r2-brand); `.r2b-` is its. The customer's own colour and logo are painted only inside `.r2b-face` (a
+   preview box like brand.css's) and the `.r2b-dot` swatch (as `.bk-swatch-colour`); everything around them keeps
+   the app's tokens. */
 
 .r2b-tiles {
   display: grid;
