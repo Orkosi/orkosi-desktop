@@ -256,3 +256,37 @@ test('Blog: the calendar, the autopilot and where articles go', timeout, async (
     await run.done();
   }
 });
+
+test('Blog: how they are written keeps to the limits and names the accounts that share', timeout, async () => {
+  const run = await signedIn({ name: 'blog-settings' });
+  const { place, shell, press, field, tab, asked, look } = hands(run);
+  try {
+    await run.open('g-seo', 'blog');
+    await tab('How they are written', 'blog-settings');
+    await place.getByText('33 of 4,000').waitFor();
+    await field('Name of the blog').fill('Harbor notes');
+    await place.getByText('12 of 120').waitFor();
+    await place.getByText('Changes not saved yet.').waitFor();
+
+    // sharing: the accounts are listed, one that must be reconnected cannot be ticked, none ticked is refused here
+    await place.getByText('Draft social posts').click();
+    await place.getByText('Facebook', { exact: true }).waitFor();
+    assert.equal(await place.getByText('@harborcafe', { exact: true }).count(), 2, 'both accounts are named by their handle');
+    await place.getByText('X, reconnect it in Social first').waitFor();
+    const expired = place.locator('.bl-account.is-off input');
+    assert.equal(await expired.isDisabled(), true);
+    await press('Save');
+    await place.getByText('Tick at least one account, or switch this off.').waitFor();
+    assert.ok(!run.asked().includes('PUT /marketing/blog/settings'), 'nothing is sent while the form has a problem');
+    await run.shot('blog-settings-problem');
+    await place.locator('.bl-account:not(.is-off) input').first().check();
+    await place.getByText('Tick at least one account, or switch this off.').waitFor({ state: 'hidden' });
+    await press('Save');
+    await shell.getByText('Saved.').first().waitFor();
+    asked('PUT /marketing/blog/settings');
+    await place.getByText(/^Saved /).waitFor();
+    await look('blog-settings-saved');
+  } finally {
+    await run.done();
+  }
+});

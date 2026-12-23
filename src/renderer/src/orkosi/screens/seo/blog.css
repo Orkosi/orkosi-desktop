@@ -695,3 +695,58 @@
   font-size: 12px;
   overflow-wrap: anywhere;
 }
+
+/* ── how they are written ──────────────────────────────────────────────────────────────────────────────────────── */
+.bl-count {
+  align-self: flex-end;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.bl-count.is-over {
+  color: var(--danger);
+}
+.bl-accounts-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bl-accounts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.bl-account + .bl-account {
+  border-top: 1px solid var(--border);
+}
+.bl-account > .se-inline {
+  padding: 8px 12px;
+  align-items: center;
+}
+.bl-account.is-off {
+  color: var(--muted);
+}
+.bl-account-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 13px;
+}
+.bl-account-words > .muted {
+  font-size: 12px;
+}
+.bl-save-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
