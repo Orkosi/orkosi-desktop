@@ -275,3 +275,8 @@
 .ok-skeleton.rm-inline .ok-bone {
   width: 100%;
 }
+/* the templates gallery: wider cards, so a card's buttons sit on one or two lines */
+.em-cards.rm-cards {
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 14px;
+}

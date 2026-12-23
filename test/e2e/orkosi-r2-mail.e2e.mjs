@@ -131,8 +131,9 @@ test('Email (marketing): overview dashboard, campaigns, a report, contacts, temp
     run.asked();
     await place.getByRole('button', { name: /^Risky/ }).click();
     asked('GET /email-marketing/contacts');
+    await place.getByText('marta@example.com').waitFor({ state: 'detached' });
     await place.getByText('info@example.org').waitFor();
-    assert.equal(await place.getByText('marta@example.com').count(), 0, 'only the risky address is shown');
+    assert.equal(await place.locator('tbody tr').count(), 1, 'only the risky address is shown');
     await place.getByRole('button', { name: /^Risky/ }).click();
     await place.getByText('marta@example.com').waitFor();
     await place.getByRole('button', { name: /^Events/ }).click();

@@ -124,7 +124,7 @@ export default function EmailTemplates() {
   );
   const shelf = (state, rows, empty) => (
     <Load state={state} skeleton={<Skeleton tiles={3} />}>
-      {() => (rows.length ? <div className="em-cards">{rows.map(card)}</div> : empty)}
+      {() => (rows.length ? <div className="em-cards rm-cards">{rows.map(card)}</div> : empty)}
     </Load>
   );
   const ownRows = listOf(own.data).filter(matches);
