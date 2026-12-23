@@ -217,3 +217,31 @@ test('social: the set as slots with their sizes, one drawn from an empty slot, t
     await run.done();
   }
 });
+
+test('look: Now and With the look, side by side, from the estimate', { timeout: 180000 }, async () => {
+  const run = await signedIn({ name: 'r2-look' });
+  const { shell } = run;
+  try {
+    const page = await run.open('g-brand', 'brand');
+    await page.getByRole('tab', { name: 'Look of the site' }).click();
+    await shell.waitForSelector('.bk-sample');
+    await page.getByRole('group', { name: 'Look' }).getByRole('button').nth(1).click();
+    const dialog = shell.locator('[role="dialog"]').last();
+    // two scenes: the look worn now and the one picked, each a preview box with its typefaces under it
+    await dialog.locator('.r2c-scene[data-scene="next"]').waitFor();
+    assert.equal(await dialog.locator('[data-state="loading"]').count(), 0);
+    assert.match(await dialog.locator('.r2c-scene[data-scene="now"]').innerText(), /Now[\s\S]*Manrope \/ Inter/);
+    assert.match(await dialog.locator('.r2c-scene[data-scene="next"]').innerText(), /With Canopy[\s\S]*Young Serif \/ Nunito Sans/);
+    assert.match(await dialog.innerText(), /What changes: the ground, the button colour and the typefaces/);
+    // the person's own typefaces kept: the new scene wears them, and the words say so
+    await dialog.getByRole('switch', { name: /Keep my typefaces/ }).check({ force: true });
+    assert.match(await dialog.locator('.r2c-scene[data-scene="next"]').innerText(), /Manrope \/ Inter/);
+    assert.match(await dialog.innerText(), /What changes: the ground and the button colour\./);
+    await run.shot('r2-brand-look-compare');
+    has(run.asked(), 'POST /customer-apps/');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    run.clean();
+  } finally {
+    await run.done();
+  }
+});

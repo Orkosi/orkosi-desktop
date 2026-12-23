@@ -13,6 +13,7 @@ import { api, itemOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { Badge, Icon, Load, Modal, Panel, Picture, Toggle, useAct, useLoad } from '../../kit.jsx';
 import { ADMIN_ONLY, LookSample, PickCards, credits, taskPrice, useCanEdit } from './_parts.jsx';
+import { Compare, confidenceWords } from './r2-brand-compare.jsx';
 
 const listed = (list) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
 const faces = (t) => [...new Set([t?.heading, t?.body].filter(Boolean))].join(' and ');
@@ -87,6 +88,7 @@ function Look({ base, onTask }) {
         <ChangeLook
           base={base}
           look={next}
+          worn={look.data}
           onClose={() => setNext(null)}
           onDone={(task) => {
             setNext(null);
@@ -99,7 +101,8 @@ function Look({ base, onTask }) {
   );
 }
 
-function ChangeLook({ base, look, onClose, onDone }) {
+/** `worn`: the look the site wears now and the ones on offer (GET …/brand/look), for the Now scene beside the new one */
+function ChangeLook({ base, look, worn, onClose, onDone }) {
   const { product } = useOrkosi();
   const { run, busy } = useAct();
   const [redraw, setRedraw] = useState(false);
@@ -128,12 +131,14 @@ function ChangeLook({ base, look, onClose, onDone }) {
       disabled={same || price.loading}
       onClose={onClose}
       onSubmit={send}
+      wide
     >
       {look.reason && <p className="muted">{look.reason}</p>}
       {same ? (
         <p>This is the look your site already wears. Nothing changes.</p>
       ) : (
         <>
+          <Compare look={worn} picked={look} estimate={e} keeping={differ && keeping} loading={price.loading} />
           <p>
             The whole look of {product.name} changes to {look.name}. Your logo, your words, your pictures and the layout of your pages stay
             as they are. Your site takes the new look when it is published again, a few minutes after you confirm.
@@ -155,7 +160,13 @@ function ChangeLook({ base, look, onClose, onDone }) {
                   ? `Draw the ${pictures === 1 ? 'picture' : `${pictures} pictures`} of my pages again`
                   : 'Draw the pictures of my pages again'
               }
-              hint={`A picture keeps the colours it was drawn in. Drawing them again is a task of its own. ${taskPrice(e)}`}
+              hint={[
+                `A picture keeps the colours it was drawn in. Drawing them again is a task of its own.`,
+                taskPrice(e),
+                confidenceWords(e),
+              ]
+                .filter(Boolean)
+                .join(' ')}
               checked={redraw}
               onChange={setRedraw}
             />

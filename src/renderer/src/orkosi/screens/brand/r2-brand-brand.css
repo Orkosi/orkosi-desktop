@@ -99,3 +99,30 @@
 .r2b-intro {
   margin: 0 0 12px;
 }
+
+/* Now and With <look>, side by side in the dialog that changes the look (r2-brand-compare.jsx); the look's own
+   colours and typefaces are painted only inside the .bk-sample preview box of each scene */
+.r2c-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.r2c-scene {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  min-width: 0;
+}
+.r2c-scene .bk-sample {
+  min-height: 118px;
+}
+.r2c-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12.5px;
+}
+.r2c-caption .muted {
+  font-size: 12px;
+}
