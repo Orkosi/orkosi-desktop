@@ -144,6 +144,31 @@ test('the Inbox: the channel bar, the counts, a conversation in the website word
     await says('First reply', side);
     await says('Not yet', side);
     await look('chats-conversation');
+
+    // ── Leads: a badge only once something was done with it; a filter with nothing behind it offers all ────────
+    await run.open('g-comms', 'leads');
+    const joana = place.getByRole('row', { name: /Joana Pires/ });
+    assert.equal(await joana.locator('.ok-badge').count(), 0, 'a new lead wears no badge');
+    await look('leads');
+    await place.getByLabel('Status').selectOption('archived');
+    await says('No leads match this filter');
+    await press('Show all leads');
+    await joana.waitFor();
+
+    // ── Knowledge base: how many are published, what readers said, and that searches are not kept yet ──────────
+    await run.open('g-comms', 'knowledge-base');
+    await says('1 of 2 published');
+    await says('9 found it helpful · 1 did not');
+    await says(/Nobody has rated it yet/);
+    await says(/does not keep what readers searched for yet/);
+    await look('knowledge-base');
+
+    // ── the comment guard: the website's tiles of the last 7 days ───────────────────────────────────────────────
+    await run.open('g-comms', 'marketing-inbox');
+    await place.getByRole('tab', { name: 'Comment guard' }).click();
+    await says('Hidden under your ads');
+    await says('Could not be hidden');
+    await look('guard');
     run.clean();
   } catch (err) {
     await run.shot('zz-failed-inbox');

@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { call } from '../../../desktop.js';
 import { api, itemOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Empty, Facts, Icon, Load, Page, Panel, Table, Tabs, fmt, useAct, useConfirm } from '../../kit.jsx';
+import { Badge, Empty, Facts, Icon, Load, Page, Panel, Skeleton, Table, Tabs, fmt, useAct, useConfirm } from '../../kit.jsx';
 import { More, Pick, usePages, useSave, withApp } from './_parts.jsx';
 import { PersonButton } from './_person.jsx';
 
@@ -45,7 +45,7 @@ function why(meta, filtered) {
     ],
   };
   if (by[meta.state]) return by[meta.state];
-  if (filtered) return ['No leads match this filter', 'Choose another status, or show all of them.'];
+  if (filtered) return ['No leads match this filter', 'Choose another status, or show all of them.', 'all'];
   if (meta.form_refuses)
     return [
       'Your contact form is not keeping messages',
@@ -54,7 +54,8 @@ function why(meta, filtered) {
   if (meta.source === 'tag')
     return [
       'No leads yet',
-      'Switch on the contact form under Integrations and place it on a page of your website. Every message a visitor sends lands here and you get a notification.',
+      'Switch on the contact form under Connections and place it on a page of your website. Every message a visitor sends lands here and you get a notification.',
+      'form',
     ];
   return [
     'No leads yet',
@@ -63,7 +64,7 @@ function why(meta, filtered) {
 }
 
 function Leads({ app }) {
-  const { product } = useOrkosi();
+  const { product, go } = useOrkosi();
   const [status, setStatus] = useState('');
   const [unread, setUnread] = useState('all');
   const [open, setOpen] = useState(null);
@@ -149,7 +150,10 @@ function Leads({ app }) {
       >
         {asking}
         <Panel title="Message">
-          <p className="cm-text">{open.message || 'No message text'}</p>
+          <p className="cm-text">{open.message || 'This message has no text that can be shown.'}</p>
+          {!canMail(open.email) && (
+            <p className="cm-note">This lead has no e-mail address that can be written to, so it cannot be answered by e-mail.</p>
+          )}
           {open.unreadable?.length > 0 && (
             <p className="cm-note is-warn">
               Some of what this visitor sent could not be read: {open.unreadable.map(fmt.words).join(', ')}.
@@ -177,7 +181,24 @@ function Leads({ app }) {
       </Page>
     );
 
-  const [title, words] = why(list.meta, Boolean(status) || unread === 'unread');
+  const [title, words, next] = why(list.meta, Boolean(status) || unread === 'unread');
+  const nextAction =
+    next === 'all' ? (
+      <button
+        type="button"
+        className="btn btn-sm"
+        onClick={() => {
+          setStatus('');
+          setUnread('all');
+        }}
+      >
+        Show all leads
+      </button>
+    ) : next === 'form' ? (
+      <button type="button" className="btn btn-sm btn-primary" onClick={() => go('marketing-connections')}>
+        Set up the contact form
+      </button>
+    ) : null;
   return (
     <Page
       actions={
@@ -209,9 +230,10 @@ function Leads({ app }) {
       </div>
       <Load
         state={list}
+        skeleton={<Skeleton rows={3} cols={4} />}
         isEmpty={() => !list.rows.length}
         empty={
-          <Empty icon="contact" title={title}>
+          <Empty icon="contact" title={title} action={nextAction}>
             {words}
           </Empty>
         }
@@ -237,7 +259,13 @@ function Leads({ app }) {
                 {
                   key: 'status',
                   label: 'Status',
-                  render: (l) => <Badge tone={TONE[l.status]}>{STATUS[l.status] || fmt.words(l.status)}</Badge>,
+                  // (as on the website: a badge only once something was done with it)
+                  render: (l) =>
+                    l.status === 'replied' || l.status === 'archived' ? (
+                      <Badge tone={TONE[l.status]}>{STATUS[l.status]}</Badge>
+                    ) : l.status === 'new' || l.status === 'read' ? null : (
+                      <Badge tone="muted">{fmt.words(l.status)}</Badge>
+                    ),
                 },
                 { key: 'created_at', label: 'Received', align: 'right', render: (l) => fmt.ago(l.created_at) },
               ]}

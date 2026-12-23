@@ -221,3 +221,85 @@ export function helpfulWords(a) {
 
 /** Two ids the server may answer as a number or as a string (BIGSERIAL through node-postgres) are the same. */
 export const sameId = (a, b) => a !== null && a !== undefined && b !== null && b !== undefined && String(a) === String(b);
+
+// ── the reply box of the inbox ─────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * What the reply box can do for a conversation (the website's inbox-helpers.js replyBoxState):
+ *   mode 'reply'    a free answer goes out (`asPerson`: written by hand after the window closed)
+ *   mode 'template' the window closed and the channel has approved templates: only one of them can go out
+ *   mode 'blocked'  nothing can be sent from here; `reason` says why, `fix` the way out ('reconnect' | 'contact')
+ * @param {{ thread?: any, capabilities?: any, sender?: any, nameOf?: (id: string) => string }} input
+ */
+export function replyBoxState({ thread, capabilities, sender, nameOf = String } = {}) {
+  const caps = capabilities || {};
+  const blocked = (reason, fix = null) => ({ mode: 'blocked', reason, attachments: false, placeholder: '', fix });
+  if (!thread) return blocked('Pick a conversation to answer.');
+  const channel = nameOf(thread.channel);
+  if (caps.can_send === false || thread.can_reply === false) {
+    return blocked(`You can read this here, but answering on ${channel} is not available yet.`);
+  }
+  if (sender && sender.status && sender.status !== 'active') {
+    return blocked(
+      sender.source === 'channel'
+        ? 'This number is not active, so nothing can be sent from it.'
+        : `The ${channel} account needs reconnecting before you can answer.`,
+      sender.source === 'channel' ? null : 'reconnect',
+    );
+  }
+  const optedOut = thread.contact?.opted_out_channels;
+  if (thread.kind === 'dm' && Array.isArray(optedOut) && optedOut.includes(thread.channel)) {
+    return blocked(`This person asked not to be contacted on ${channel}. You can change that on their contact card.`, 'contact');
+  }
+  if (thread.window_open === false) {
+    const hours = Number(thread.window_hours ?? caps.window_hours) || null;
+    const since = hours ? `more than ${hours} hours ago` : 'too long ago';
+    if (caps.templates) {
+      return {
+        mode: 'template',
+        reason: `This person last wrote ${since}. ${channel} only lets you send an approved template now. A normal reply opens again when they write back.`,
+        attachments: false,
+        placeholder: '',
+        fix: null,
+      };
+    }
+    if (thread.kind === 'dm' && thread.human_agent_open === true) {
+      const days = Math.round(Number(caps.human_agent_hours) / 24) || 7;
+      return {
+        mode: 'reply',
+        asPerson: true,
+        reason: `This person last wrote ${since}. ${channel} still lets a person answer by hand for up to ${days} days after their last message. Write this answer yourself: it must not be an advert.`,
+        attachments: caps.attachments === true,
+        placeholder: 'Write your answer',
+        fix: null,
+      };
+    }
+    return blocked(`This person last wrote ${since}. ${channel} lets you answer when they write to you again.`);
+  }
+  const placeholder =
+    thread.kind === 'comment'
+      ? 'Write a public reply to this comment'
+      : thread.kind === 'review'
+        ? 'Write a public reply to this review'
+        : 'Write a reply';
+  return {
+    mode: 'reply',
+    reason: null,
+    attachments: caps.attachments === true,
+    placeholder,
+    fix: null,
+    canUseTemplate: thread.kind === 'dm' && caps.templates === true,
+  };
+}
+
+/** The connected account or number a conversation goes through, among sendersOf(). */
+export function senderOfThread(senders, thread) {
+  if (!thread) return null;
+  return (
+    (senders || []).find((s) =>
+      thread.channel_id
+        ? s.source === 'channel' && sameId(s.id, thread.channel_id)
+        : s.source === 'account' && sameId(s.id, thread.account_id),
+    ) || null
+  );
+}

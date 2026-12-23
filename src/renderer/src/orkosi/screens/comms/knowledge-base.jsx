@@ -6,8 +6,26 @@
 import { useState } from 'react';
 import { api, itemOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Columns, Empty, Icon, Load, Page, Panel, Prose, Rows, SearchBox, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import {
+  Badge,
+  Columns,
+  Empty,
+  Icon,
+  Load,
+  Page,
+  Panel,
+  Prose,
+  Rows,
+  SearchBox,
+  Skeleton,
+  useAct,
+  useConfirm,
+  useLoad,
+} from '../../kit.jsx';
 import { Fields, FormModal, withApp } from './_parts.jsx';
+import { helpfulWords, publishedLine, sameId } from './r2-inbox-model.js';
+
+const NO_SEARCHES = 'The help center does not keep what readers searched for yet, so there is no list of missed questions to show.';
 
 const byOrder = (a, b) => a.sort_order - b.sort_order || a.id - b.id;
 
@@ -21,7 +39,13 @@ function Article({ base, article, collections, onSaved, onBack }) {
       title: values.title.trim(),
       body_md: values.body_md,
       published: Boolean(values.published),
-      collection_id: values.collection_id === '' ? null : Number(values.collection_id),
+      // (an id the server numbered is sent back as a number; one it wrote as words goes back as it came)
+      collection_id:
+        values.collection_id === ''
+          ? null
+          : Number.isFinite(Number(values.collection_id))
+            ? Number(values.collection_id)
+            : values.collection_id,
       ...(values.slug?.trim() ? { slug: values.slug.trim() } : {}),
       ...(article.id ? {} : { sort_order: article.sort_order }),
     };
@@ -36,7 +60,7 @@ function Article({ base, article, collections, onSaved, onBack }) {
       title={article.id ? article.title : 'New article'}
       hint={
         article.id
-          ? `/help/${article.slug} · ${fmt.num(article.helpful_yes || 0)} helpful · ${fmt.num(article.helpful_no || 0)} not`
+          ? `/help/${article.slug} · ${helpfulWords(article) || 'Nobody has rated it yet'}`
           : 'Written once, read by everyone who asks.'
       }
       back={{ label: 'Knowledge base', onClick: onBack }}
@@ -113,7 +137,7 @@ function KnowledgeBase({ app }) {
   const { collections = [], articles = [] } = itemOf(help.data) || {};
   const groups = [...collections].sort(byOrder);
   const inside = articles
-    .filter((a) => (at === 'all' ? true : at === 'none' ? !a.collection_id : a.collection_id === at))
+    .filter((a) => (at === 'all' ? true : at === 'none' ? !a.collection_id : sameId(a.collection_id, at)))
     .filter((a) => !q || `${a.title} ${a.body_md}`.toLowerCase().includes(q.toLowerCase()))
     .sort(byOrder);
 
@@ -133,6 +157,7 @@ function KnowledgeBase({ app }) {
       if (kind === 'collections') setAt('all');
     }
   };
+  const countIn = (c) => articles.filter((a) => sameId(a.collection_id, c.id)).length;
   const moves = (kind, rows, n) => (
     <>
       <button
@@ -170,7 +195,7 @@ function KnowledgeBase({ app }) {
     );
   const write = () =>
     setArticle({
-      collection_id: typeof at === 'number' ? at : null,
+      collection_id: at !== 'all' && at !== 'none' ? at : null,
       title: '',
       sort_order: Math.max(0, ...articles.map((a) => a.sort_order + 1)),
     });
@@ -192,6 +217,7 @@ function KnowledgeBase({ app }) {
       {asking}
       <Load
         state={help}
+        skeleton={<Skeleton rows={5} cols={2} />}
         isEmpty={() => !collections.length && !articles.length}
         empty={
           <Empty
@@ -212,7 +238,7 @@ function KnowledgeBase({ app }) {
       >
         {() => (
           <Columns>
-            <Panel title="Collections" flush>
+            <Panel title="Collections" hint={publishedLine(articles)} flush>
               <Rows
                 current={at}
                 onOpen={(row) => setAt(row.id)}
@@ -222,19 +248,20 @@ function KnowledgeBase({ app }) {
                     id: c.id,
                     title: c.title,
                     icon: 'folder',
-                    right: articles.filter((a) => a.collection_id === c.id).length,
+                    right: countIn(c),
                   })),
                   { id: 'none', title: 'No collection', icon: 'file', right: articles.filter((a) => !a.collection_id).length },
                 ]}
               />
-              {typeof at === 'number' && canWrite && (
+              <p className="cm-more muted">{NO_SEARCHES}</p>
+              {at !== 'all' && at !== 'none' && canWrite && (
                 <div className="cm-more cm-actions">
                   {moves(
                     'collections',
                     groups,
-                    groups.findIndex((c) => c.id === at),
+                    groups.findIndex((c) => sameId(c.id, at)),
                   )}
-                  <button type="button" className="btn btn-sm" onClick={() => setCollection(groups.find((c) => c.id === at))}>
+                  <button type="button" className="btn btn-sm" onClick={() => setCollection(groups.find((c) => sameId(c.id, at)))}>
                     Rename
                   </button>
                   <button
@@ -243,7 +270,7 @@ function KnowledgeBase({ app }) {
                     onClick={() =>
                       remove(
                         'collections',
-                        groups.find((c) => c.id === at),
+                        groups.find((c) => sameId(c.id, at)),
                         'Its articles stay, without a collection.',
                       )
                     }
@@ -265,7 +292,7 @@ function KnowledgeBase({ app }) {
                   ) : (
                     a.title
                   ),
-                  sub: `/help/${a.slug} · ${fmt.num(a.helpful_yes || 0)} helpful · ${fmt.num(a.helpful_no || 0)} not`,
+                  sub: `/help/${a.slug} · ${helpfulWords(a) || 'Nobody has rated it yet'}`,
                   right: (
                     <>
                       <Badge tone={a.published ? 'ok' : 'warn'}>{a.published ? 'Published' : 'Draft'}</Badge>

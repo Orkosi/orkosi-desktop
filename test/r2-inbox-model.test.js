@@ -160,3 +160,73 @@ test('the knowledge base: how many are published, what readers said, ids as numb
   assert.equal(m.sameId(null, null), false);
   assert.equal(m.sameId(7, 8), false);
 });
+
+test('the reply box: free, by hand, a template only, or blocked with its reason and the way out', async () => {
+  const m = await load();
+  const nameOf = (id) => ({ instagram: 'Instagram', whatsapp: 'WhatsApp' })[id] || id;
+  const caps = { can_send: true, attachments: true, window_hours: 24, templates: false, human_agent_hours: 168 };
+  assert.equal(m.replyBoxState({}).mode, 'blocked');
+  const free = m.replyBoxState({ thread: { kind: 'dm', channel: 'instagram', window_open: true }, capabilities: caps, nameOf });
+  assert.deepEqual(free, {
+    mode: 'reply',
+    reason: null,
+    attachments: true,
+    placeholder: 'Write a reply',
+    fix: null,
+    canUseTemplate: false,
+  });
+  assert.equal(
+    m.replyBoxState({ thread: { kind: 'review', channel: 'instagram' }, capabilities: caps }).placeholder,
+    'Write a public reply to this review',
+  );
+  const off = m.replyBoxState({ thread: { kind: 'dm', channel: 'instagram', can_reply: false }, capabilities: caps, nameOf });
+  assert.equal(off.mode, 'blocked');
+  assert.match(off.reason, /answering on Instagram is not available yet/);
+  const stale = m.replyBoxState({
+    thread: { kind: 'dm', channel: 'instagram' },
+    capabilities: caps,
+    sender: { source: 'account', status: 'disconnected' },
+    nameOf,
+  });
+  assert.equal(stale.fix, 'reconnect');
+  assert.match(stale.reason, /needs reconnecting/);
+  const dead = m.replyBoxState({
+    thread: { kind: 'dm', channel: 'whatsapp' },
+    capabilities: caps,
+    sender: { source: 'channel', status: 'inactive' },
+  });
+  assert.equal(dead.fix, null);
+  assert.match(dead.reason, /number is not active/);
+  const no = m.replyBoxState({
+    thread: { kind: 'dm', channel: 'whatsapp', contact: { opted_out_channels: ['whatsapp'] } },
+    capabilities: caps,
+    nameOf,
+  });
+  assert.equal(no.fix, 'contact');
+  assert.match(no.reason, /asked not to be contacted on WhatsApp/);
+  const tpl = m.replyBoxState({
+    thread: { kind: 'dm', channel: 'whatsapp', window_open: false },
+    capabilities: { ...caps, templates: true },
+    nameOf,
+  });
+  assert.equal(tpl.mode, 'template');
+  assert.match(tpl.reason, /more than 24 hours ago\. WhatsApp only lets you send an approved template now/);
+  const hand = m.replyBoxState({
+    thread: { kind: 'dm', channel: 'instagram', window_open: false, human_agent_open: true },
+    capabilities: caps,
+    nameOf,
+  });
+  assert.equal(hand.mode, 'reply');
+  assert.equal(hand.asPerson, true);
+  assert.match(hand.reason, /up to 7 days/);
+  const late = m.replyBoxState({ thread: { kind: 'dm', channel: 'instagram', window_open: false }, capabilities: caps, nameOf });
+  assert.equal(late.mode, 'blocked');
+  assert.match(late.reason, /when they write to you again/);
+  const senders = [
+    { source: 'account', id: 11, channel: 'instagram', status: 'active' },
+    { source: 'channel', id: 62, channel: 'sms', status: 'active' },
+  ];
+  assert.equal(m.senderOfThread(senders, { account_id: '11' }).id, 11);
+  assert.equal(m.senderOfThread(senders, { channel_id: 62 }).id, 62);
+  assert.equal(m.senderOfThread(senders, { account_id: 99 }), null);
+});
