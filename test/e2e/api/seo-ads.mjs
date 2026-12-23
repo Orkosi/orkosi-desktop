@@ -648,21 +648,58 @@ const seo = {
   }),
   [`POST ${S}/authority/refresh`]: () => ({ data: { refreshed: true } }),
   [`GET ${S}/keywords`]: ({ state }) => items(state.saKeywords),
+  // (as the real route: a keyword kept already, a suggestion not followed, is followed from now on, not added twice)
   [`POST ${S}/keywords`]: ({ body, state }) => {
-    const made = body.keywords.map((k) => keyword(next(state), k));
-    state.saKeywords.push(...made);
+    const made = body.keywords.map((k) => {
+      const have = state.saKeywords.find((row) => row.keyword === k);
+      if (have) return Object.assign(have, { is_tracking: true });
+      const fresh = keyword(next(state), k);
+      state.saKeywords.push(fresh);
+      return fresh;
+    });
     return [201, items(made)];
   },
+  // (as the real route: the suggestions are kept as keywords not followed, `recommended` ones first; nothing is followed by itself)
   [`POST ${S}/keywords/discover`]: ({ state }) => {
-    state.saKeywords.push(keyword(next(state), 'cafe with a view'));
-    return { items: [{ keyword: 'cafe with a view' }], tracked: 1 };
+    const found = [
+      {
+        keyword: 'cafe with a view',
+        intent: 'local',
+        difficulty: 25,
+        search_volume: null,
+        recommended: true,
+        reason: 'The pages talk about the view',
+      },
+      {
+        keyword: 'harbor coffee roastery',
+        intent: 'commercial',
+        difficulty: 50,
+        search_volume: null,
+        recommended: false,
+        reason: 'Named on two pages',
+      },
+    ].map((it) => {
+      const have = state.saKeywords.find((k) => k.keyword === it.keyword);
+      if (!have)
+        state.saKeywords.push(keyword(next(state), it.keyword, { is_tracking: false, source: 'discovery', difficulty: it.difficulty }));
+      return { ...it, source: 'discovery', is_tracking: Boolean(have?.is_tracking) };
+    });
+    return { items: found, country: 'pt', language: 'en', tracked: 0, cost_cents: 600, waived: false };
   },
-  [`POST ${S}/keywords/ideas`]: ({ body }) =>
-    items([
-      { keyword: `${body.seed} for two`, search_volume: 210, difficulty: 12, tracked: false },
-      { keyword: `${body.seed} by the harbor`, search_volume: 320, difficulty: 18, tracked: true },
-    ]),
-  [`GET ${S}/keywords/refresh`]: () => ({ data: { run: null } }),
+  [`POST ${S}/keywords/ideas`]: ({ body }) => {
+    const from = body.seed || body.domain;
+    return {
+      data: {
+        items: [
+          { keyword: `${from} for two`, search_volume: 210, difficulty: 12, cpc_cents: 45, intent: 'commercial', tracked: false },
+          { keyword: `${from} by the harbor`, search_volume: 320, difficulty: 18, cpc_cents: null, intent: 'local', tracked: true },
+        ],
+        country: 'pt',
+        language: 'en',
+      },
+    };
+  },
+  [`GET ${S}/keywords/refresh`]: ({ state }) => ({ data: { run: state.saRun || null } }),
   [`POST ${S}/keywords/refresh`]: () => {
     throw refuse(402, 'INSUFFICIENT_CREDITS', 'Insufficient credits to check the positions');
   },
@@ -674,12 +711,17 @@ const seo = {
     keyword: null,
     items: lastDays(6, (d, i) => ({ date: day(d * 7), position: 14 - i })),
   }),
-  'GET /marketing/seo/keywords/:id/detail': () => ({
+  'GET /marketing/seo/keywords/:id/detail': ({ params, state }) => ({
     data: {
+      keyword: state.saKeywords.find((k) => k.id === params.id) || null,
+      trend: Array.from({ length: 12 }, (_v, i) => ({ month: day(30 * (11 - i)).slice(0, 7), search_volume: 240 + ((i * 37) % 90) })),
+      trend_change: 0.12,
       top_results: [
         { position: 1, url: 'https://pier-kitchen.test/brunch', domain: 'pier-kitchen.test', title: 'Brunch at the pier', own: false },
         { position: 6, url: 'https://harborcafe.test/', domain: 'harborcafe.test', title: 'Harbor Cafe', own: true },
       ],
+      results_date: day(1),
+      history: [],
     },
   }),
   [`GET ${S}/quick-wins`]: () =>
@@ -817,7 +859,13 @@ const seo = {
   ),
   'GET /marketing/seo/ai/sites/:id/prompts/:prompt/runs': () =>
     list([{ engine: 'chatgpt', run_date: day(1), mentioned: true, cited: false, answer: 'Try **Harbor Cafe**, right by the water.' }]),
-  'POST /marketing/seo/ai/sites/:id/run': () => [202, { data: { running: { total: 4, done: 0 } } }],
+  'POST /marketing/seo/ai/sites/:id/run': ({ body, state }) => {
+    if (!body || body.quoted_answers === undefined || body.quoted_credits === undefined)
+      throw refuse(400, 'VALIDATION_ERROR', 'quoted_answers and quoted_credits are required');
+    const joined = Boolean(state.saAiRun);
+    state.saAiRun = state.saAiRun || { status: 'running', total: 4, done: 0, started_at: ago(0) };
+    return [202, { data: { started: !joined, joined, answers: 4, engines: ['chatgpt', 'perplexity'], running: state.saAiRun } }];
+  },
   [`GET ${S}/meta-tags`]: ({ state }) => ({ items: state.saMeta, limits: { title: 70, description: 160 } }),
   [`PUT ${S}/meta-tags/:path`]: ({ params, body, state }) => {
     const was = state.saMeta.find((t) => t.path === params.path);
