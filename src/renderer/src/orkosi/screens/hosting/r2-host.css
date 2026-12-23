@@ -1,0 +1,228 @@
+/* r2-host.css — what round two added to the pages of Hosting: the usage dashboard's chart cards and stacked bars,
+   the step strip of a deployment, the meters of a table and a database. Tokens of orkosi.css only. */
+
+/* the six figures of Usage in one row where the window is wide, three and three where it is not */
+.r2h-tiles .ok-stats {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+@media (max-width: 1180px) {
+  .r2h-tiles .ok-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .r2h-tiles .ok-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.r2h-tiles .ok-stat strong .r2h-word {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 29px;
+}
+
+/* ── the four charts of Usage ─────────────────────────────────────────────────────────────────────────────────── */
+.r2h-charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 1000px) {
+  .r2h-charts {
+    grid-template-columns: 1fr;
+  }
+}
+.r2h-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px 14px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+.r2h-chart > header {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.r2h-chart > header > .px-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.r2h-chart h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.r2h-chart > header p {
+  margin: 2px 0 0;
+  font-size: 12px;
+}
+.r2h-chart-none {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 150px;
+  text-align: center;
+}
+.r2h-chart-none strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+.r2h-chart-none .muted {
+  max-width: 34ch;
+  font-size: 12px;
+}
+
+/* stacked bars: what went well under what did not */
+.r2h-bar.is-ok {
+  fill: var(--primary);
+  opacity: 0.85;
+}
+.r2h-bar.is-warn {
+  fill: var(--warn);
+}
+.r2h-bar.is-bad {
+  fill: var(--danger);
+}
+.r2h-stack g.is-at .r2h-bar {
+  opacity: 1;
+}
+.r2h-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.r2h-key::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--primary);
+}
+.r2h-key.is-warn::before {
+  background: var(--warn);
+}
+.r2h-key.is-bad::before {
+  background: var(--danger);
+}
+
+/* ── the steps of a deployment: Queued › Build › Push › Roll out › Verify › Live ──────────────────────────────── */
+.r2h-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+.r2h-steps li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.r2h-steps li + li::before {
+  content: '›';
+  color: var(--muted);
+}
+.r2h-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.r2h-step.is-done {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  color: var(--ok);
+}
+.r2h-step.is-now {
+  border-color: var(--primary);
+  color: var(--text);
+}
+.r2h-step.is-failed {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+.r2h-steps.is-small {
+  font-size: 11px;
+}
+.r2h-steps.is-small .r2h-step {
+  padding: 0 6px;
+}
+
+/* a short line under a row of a table: an error, what is waited for */
+.r2h-row-note {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.r2h-row-note.is-bad {
+  color: var(--danger);
+}
+
+/* the recent versions of production, as cards in a row */
+.r2h-recent {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px;
+}
+.r2h-recent-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+.r2h-recent-card.is-live {
+  border-color: var(--primary);
+}
+.r2h-recent-card > strong {
+  font-size: 13px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.r2h-recent-card .muted {
+  font-size: 12px;
+}
+.r2h-recent-card .ok-actions {
+  margin-top: auto;
+}
+
+/* ── a share drawn beside its figure: the size of a table, the storage of a database ─────────────────────────── */
+.r2h-share {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.r2h-share .ok-meter {
+  flex: 1;
+  min-width: 60px;
+}
+.r2h-share > span:last-child {
+  flex: none;
+  min-width: 5.5ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
