@@ -167,3 +167,17 @@ export function mailboxShare(box, limits) {
   if (!Number.isFinite(sent) || !Number.isFinite(of) || of <= 0) return null;
   return { value: sent, of };
 }
+
+// ── the workspace's own provider ──────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * The one word of where the workspace's e-mail stands (pages/Settings/EmailTab.jsx StatusPill): Orkosi sends for
+ * it, the provider is paused, the last send failed, it is active, or it is saved and waits for a test.
+ */
+export function providerState(config) {
+  if (!config) return { words: 'Orkosi sends for you', tone: 'muted', status: 'orkosi' };
+  if (!config.enabled) return { words: 'Paused, Orkosi sends for you', tone: 'muted', status: 'paused' };
+  if (config.last_test_ok === false) return { words: 'Last send failed', tone: 'bad', status: 'failed' };
+  if (config.verified_at || config.last_test_ok) return { words: 'Active', tone: 'ok', status: 'active' };
+  return { words: 'Saved, send a test to verify', tone: 'warn', status: 'saved' };
+}

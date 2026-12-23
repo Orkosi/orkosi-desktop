@@ -179,3 +179,10 @@
   color: var(--muted);
   font-size: 13px;
 }
+.r2-frame-bar {
+  justify-content: flex-start;
+}
+.r2-frame-bar .select {
+  width: auto;
+  flex: none;
+}

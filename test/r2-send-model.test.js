@@ -119,3 +119,13 @@ test('the two ratios of Prospects are null when the server did not answer both s
   assert.equal(mailboxShare({ sent_today: 12 }, {}), null);
   assert.equal(mailboxShare({}, { max_daily_per_mailbox: 50 }), null);
 });
+
+test('the one word of the workspace provider follows the website rule', async () => {
+  const { providerState } = await load();
+  assert.equal(providerState(null).status, 'orkosi');
+  assert.equal(providerState({ enabled: false, last_test_ok: true }).status, 'paused');
+  assert.equal(providerState({ enabled: true, last_test_ok: false }).status, 'failed');
+  assert.equal(providerState({ enabled: true, last_test_ok: true }).status, 'active');
+  assert.equal(providerState({ enabled: true, verified_at: '2026-12-01T00:00:00Z' }).status, 'active');
+  assert.deepEqual(providerState({ enabled: true }), { words: 'Saved, send a test to verify', tone: 'warn', status: 'saved' });
+});

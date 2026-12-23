@@ -79,7 +79,15 @@ test('E-mail: the sender, the send log, the kit frame and Prospects at the level
     assert.equal(await theirs.getByText(/^0 of/).count(), 0, 'no "0 of" nobody counted');
     assert.equal(await theirs.locator('[role="meter"]').count(), 0, 'no meter without a limit');
     await look('send-transactional-own-provider');
+    // the provider page says where the workspace's e-mail stands in one word
+    const provider = await run.open('g-email', 'settings:email-provider');
+    await provider.locator('.ok-badge[data-status="saved"]', { hasText: 'Saved, send a test to verify' }).waitFor();
+    await said('hello@harborcafe.example', provider);
+    await look('send-provider-saved');
     state.emProvider = null;
+    await run.open('g-email', 'email');
+    const noProvider = await run.open('g-email', 'settings:email-provider');
+    await noProvider.locator('.ok-badge[data-status="orkosi"]', { hasText: 'Orkosi sends for you' }).waitFor();
 
     // ── the kit: the e-mail drawn in its sandboxed frame, in the product's brand, on a computer and on a phone ─
     const kit = await run.open('g-email', 'email-kit');

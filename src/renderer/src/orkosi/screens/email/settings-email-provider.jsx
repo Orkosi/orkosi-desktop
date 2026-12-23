@@ -8,6 +8,7 @@ import { api, itemOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { Badge, Facts, Icon, Load, Page, Panel, Toggle, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { DnsTable, Note, Pick, Text } from './_parts.jsx';
+import { providerState } from './_r2-send-model.js';
 
 const PROVIDERS = {
   ses: ['Amazon SES (your AWS account)', 'IAM access key with ses:SendEmail. Verify your domain in SES or use "Verify domain" below.'],
@@ -122,28 +123,39 @@ function Provider({ data, reload }) {
       <Panel
         title="In use now"
         actions={
-          config &&
-          mayChange && (
-            <>
-              <button type="button" className="btn btn-sm" disabled={busy} onClick={test}>
-                <Icon name="send" /> Send a test
-              </button>
-              {config.provider === 'ses' && (
-                <button type="button" className="btn btn-sm" disabled={busy} onClick={verify}>
-                  Verify domain
+          <>
+            {(() => {
+              const standing = providerState(config);
+              return (
+                <Badge tone={standing.tone} status={standing.status}>
+                  {standing.words}
+                </Badge>
+              );
+            })()}
+            {config && mayChange && (
+              <>
+                <button type="button" className="btn btn-sm" disabled={busy} onClick={test}>
+                  <Icon name="send" /> Send a test
                 </button>
-              )}
-              <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={remove}>
-                Remove
-              </button>
-            </>
-          )
+                {config.provider === 'ses' && (
+                  <button type="button" className="btn btn-sm" disabled={busy} onClick={verify}>
+                    Verify domain
+                  </button>
+                )}
+                <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={remove}>
+                  Remove
+                </button>
+              </>
+            )}
+          </>
         }
       >
         <Facts
           items={[
             ['E-mails go through', config?.enabled ? PROVIDERS[config.provider]?.[0] || fmt.words(config.provider) : 'Orkosi'],
             ['From', config?.enabled ? config.from_email : data.platform_fallback?.from_email],
+            ['From name', config?.enabled ? config.from_name : null],
+            ['Answers go to', config?.enabled ? config.reply_to : null],
             [
               'Last test',
               config?.last_test_at && (
@@ -155,7 +167,7 @@ function Provider({ data, reload }) {
             ],
           ]}
         />
-        {!config && data.platform_fallback?.note && <p className="muted">{data.platform_fallback.note}</p>}
+        {(!config || !config.enabled) && data.platform_fallback?.note && <p className="muted">{data.platform_fallback.note}</p>}
         {config?.last_error && <Note tone="bad">{config.last_error}</Note>}
         {config && (
           <Toggle
