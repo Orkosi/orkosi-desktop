@@ -1281,8 +1281,41 @@ const guide = (id, kind, label, extra = {}) => ({
 });
 
 const ads = {
+  // (as the real list answers each row: why it has no numbers, its pacing against its limit, whether it was imported)
   'GET /marketing/ads/campaigns': ({ query, state }) =>
-    list(here(query) ? state.saCampaigns.filter((c) => !query.status || c.status === query.status) : []),
+    list(
+      (here(query)
+        ? state.saCampaigns.filter(
+            (c) => (!query.status || c.status === query.status) && (!query.provider || c.provider === query.provider),
+          )
+        : []
+      ).map((c) => ({
+        ...c,
+        imported: c.imported === true,
+        metrics_status: !c.external_id
+          ? 'not_published'
+          : c.sync_status === 'error' && c.sync_error
+            ? 'sync_error'
+            : !c.last_synced_at
+              ? 'never_synced'
+              : 'ok',
+        budget: {
+          budget: {
+            daily_cents: c.daily_budget_cents,
+            lifetime_cents: c.lifetime_budget_cents,
+            type: c.daily_budget_cents > 0 ? 'daily' : c.lifetime_budget_cents > 0 ? 'lifetime' : 'none',
+          },
+          spend_cap_cents: c.spend_cap_cents,
+          budget_alert_pct: c.budget_alert_pct || 80,
+          auto_pause_at_cap: c.auto_pause_at_cap !== false,
+          spent_total_cents: c.external_id ? 13440 : 0,
+          pct_of_cap: c.spend_cap_cents > 0 && c.external_id ? Math.round((13440 / c.spend_cap_cents) * 100) : null,
+          cap_reached: Boolean(c.spend_cap_cents > 0 && c.external_id && 13440 >= c.spend_cap_cents),
+          alerts: [],
+        },
+        ad_set_budgets: null,
+      })),
+    ),
   'POST /marketing/ads/campaigns': ({ body, state }) => {
     const made = campaign(next(state), body.name, 'draft', { ...body, provider: 'google', currency: 'EUR' });
     state.saCampaigns.unshift(made);

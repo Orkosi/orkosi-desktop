@@ -1,0 +1,347 @@
+/* ads-a.css — what the making side of Paid Ads (campaigns, creatives, audiences, accounts) adds to ads.css; `.ada-` is its. */
+
+/* the first cell of a campaign's row: the mark of its network, its name, what it is for, and why it has no numbers */
+.ada-name {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+.ada-name .ok-mark-tile {
+  flex: none;
+  margin-top: 1px;
+}
+.ada-name .ad-two {
+  flex: 1;
+}
+.ada-name strong {
+  font-weight: 500;
+}
+.ada-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: normal;
+}
+.ada-hint.is-warn {
+  color: var(--warn);
+}
+.ada-hint.is-bad {
+  color: var(--danger);
+}
+.ada-hint button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+/* the spend against the limit: the two amounts, then the bar */
+.ada-cap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 128px;
+  font-size: 12px;
+}
+.ada-cap-words {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.ada-cap .ok-meter {
+  width: 100%;
+}
+
+/* a row's actions, in a small menu at its right */
+.ada-menu {
+  position: relative;
+  display: inline-flex;
+}
+.ada-menu .ok-menu {
+  left: auto;
+  right: 0;
+  min-width: 240px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  text-align: left;
+  font-weight: 400;
+}
+.ada-menu .ok-menu-row {
+  font-size: 13px;
+}
+.ada-menu .ok-menu-row.is-danger {
+  color: var(--danger);
+}
+.ada-menu .ok-menu-row:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.ada-menu .ok-menu-note {
+  white-space: normal;
+}
+
+/* the steps of a dry run */
+.ada-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ada-step {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.ada-step summary {
+  padding: 8px 10px;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.ada-step summary code {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.ada-step pre {
+  margin: 0;
+  padding: 0 10px 10px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+}
+
+/* three small charts side by side */
+.ada-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+.ada-chart {
+  padding: 10px 12px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.ada-chart-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ada-chart-head strong {
+  font-size: 14px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.ada-chart .ok-chart figcaption {
+  display: none;
+}
+
+/* a creative in its real frame */
+.ada-frame {
+  position: relative;
+  width: 100%;
+  background: var(--hover);
+  overflow: hidden;
+}
+.ada-frame.is-square {
+  aspect-ratio: 1 / 1;
+}
+.ada-frame.is-portrait {
+  aspect-ratio: 9 / 16;
+  max-height: 320px;
+  margin: 0 auto;
+}
+.ada-frame.is-landscape {
+  aspect-ratio: 16 / 9;
+}
+.ada-frame .ok-picture,
+.ada-frame video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  background: var(--hover);
+}
+.ada-frame .ok-picture.is-none {
+  flex-direction: column;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ada-formats {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: flex;
+  gap: 4px;
+}
+.ada-formats button {
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.ada-formats button[aria-pressed='true'] {
+  color: var(--text);
+  border-color: var(--primary);
+}
+.ada-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ada-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 6px 6px;
+  margin-top: auto;
+}
+.ada-card-foot .ok-out {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+/* chips: the countries and the interests chosen */
+.ada-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ada-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  font-size: 12.5px;
+}
+.ada-chip button {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.ada-chip button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.ada-pick {
+  position: relative;
+}
+.ada-pick .ok-menu {
+  top: calc(100% + 2px);
+  max-height: 240px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.ada-pick .ok-menu-row {
+  font-size: 13px;
+}
+.ada-pick .ok-menu-row .muted {
+  font-size: 11.5px;
+}
+
+/* a section of a long form */
+.ada-section {
+  margin: 4px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* the line above the ads of a running campaign: what is not live yet */
+.ada-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  font-size: 13px;
+}
+.ada-line .ad-two {
+  flex: 1;
+}
+.ada-reason {
+  margin: 0;
+  padding: 0 16px 10px;
+  font-size: 12px;
+  color: var(--danger);
+  white-space: normal;
+}
+.ada-filter {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.ada-filter .ok-search {
+  flex: 1;
+  min-width: 160px;
+}
+
+/* a network's row under Ad accounts, with its accounts set in under it */
+.ada-accounts {
+  margin: 8px 0 0;
+  padding: 0 0 0 12px;
+  list-style: none;
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ada-account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.ada-account .mono {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.ada-account .ad-inline {
+  margin-left: auto;
+}
