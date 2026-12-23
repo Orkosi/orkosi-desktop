@@ -76,7 +76,11 @@ test('Social: the accounts, one post and the autopilot', { timeout: 240000 }, as
     await look('autopilot-ran');
 
     // ── the page of a published post: the result per network with its numbers, the follow-up retried ───────────
-    await place.getByRole('row', { name: /The terrace is open again/ }).click();
+    await place
+      .getByRole('list', { name: 'Posts' })
+      .getByRole('button', { name: /The terrace is open again/ })
+      .first()
+      .click();
     await place.getByRole('heading', { name: 'The terrace is open again' }).waitFor();
     await settled();
     const targets = place.getByRole('region', { name: 'Where it went', exact: true });
@@ -91,7 +95,8 @@ test('Social: the accounts, one post and the autopilot', { timeout: 240000 }, as
       .getByRole('region', { name: 'Plugs', exact: true })
       .getByText(/When a post reaches 50 likes within 24 hours/)
       .waitFor();
-    await place.getByRole('region', { name: 'Plugs', exact: true }).getByText('Commented').waitFor();
+    // (the runs of this post: its own plug's and the account-wide plugs' of api/social-auto.mjs)
+    await place.getByRole('region', { name: 'Plugs', exact: true }).getByText('Commented').first().waitFor();
     asked('GET /marketing/social/post-tags');
     await look('post-published');
     await press('Try the failed ones again', targets);
@@ -112,7 +117,11 @@ test('Social: the accounts, one post and the autopilot', { timeout: 240000 }, as
     // ── a scheduled post offers its own actions: publish, edit, move, cancel, a review link ──────────────────────
     await press('Social');
     await place.getByRole('tab', { name: /^Posts/ }).click();
-    await place.getByRole('row', { name: /New beans this week/ }).click();
+    await place
+      .getByRole('list', { name: 'Posts' })
+      .getByRole('button', { name: /New beans this week/ })
+      .first()
+      .click();
     await place.getByRole('heading', { name: /New beans this week/ }).waitFor();
     await settled();
     for (const words of ['Publish now', 'Edit', 'Move', 'Cancel it', 'Make a review link', 'Duplicate', 'Delete'])

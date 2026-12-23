@@ -25,7 +25,6 @@ const CAP = (thread, max) => ({
 });
 
 export const seed = () => ({
-  scPlugs: [],
   scLinks: 0,
 });
 

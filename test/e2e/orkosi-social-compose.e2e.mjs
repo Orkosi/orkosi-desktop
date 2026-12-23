@@ -176,9 +176,10 @@ test('Social: the composer as a screen of the app', { timeout: 240000 }, async (
       'the plug is saved once the post exists',
     );
     const { state } = run.standIn.api;
-    assert.equal(state.scPlugs.length, 1);
-    assert.equal(state.scPlugs[0].post_id, state.cmPosts[0].id, 'the plug names the post it watches');
-    assert.equal(state.scPlugs[0].comment_text, 'Thanks, everyone! More beans next week.');
+    // (the plugs are kept by api/social-auto.mjs, the newest first)
+    const made = state.saPlugs[0];
+    assert.equal(made.post_id, state.cmPosts[0].id, 'the plug names the post it watches');
+    assert.equal(made.comment_text, 'Thanks, everyone! More beans next week.');
     await run.shot('compose-saved');
 
     // (the composer's own routes are all answered; what the page that opens after asks is its own business)
