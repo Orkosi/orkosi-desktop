@@ -81,3 +81,40 @@
 .ra-range {
   margin: 0;
 }
+
+/* the Plan overview: what the plan allows, one row per allowance with its figure, meter and words */
+.ra-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px 28px;
+}
+.ra-row {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.ra-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+.ra-row-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.ra-row-head strong {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.ra-row-words {
+  font-size: 12.5px;
+  display: grid;
+  gap: 4px;
+}
+.ra-row-words p {
+  margin: 0;
+}

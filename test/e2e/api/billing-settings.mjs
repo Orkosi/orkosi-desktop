@@ -992,7 +992,15 @@ export const routes = {
       query,
     ),
   'GET /billing/dashboard/invoices/:id/pdf': () => file('application/pdf', 'HARBOR-0012.pdf', '%PDF-1.4\n% a test\n'),
-  'GET /billing/dashboard/balance': ({ state }) => ({ data: { current_month_spend_cents: 1840, subscription: state.bsSub } }),
+  'GET /billing/dashboard/balance': ({ state }) => ({
+    data: {
+      current_month_spend_cents: 1840,
+      subscription: state.bsSub,
+      plan_active: true,
+      period_from: state.bsSub.current_period_start,
+      period_kind: 'subscription',
+    },
+  }),
   'GET /billing/payments': ({ state }) => ({
     data: { payments: state.bsPayments, guarantee: { open: true, until: at(2) }, refreshing: false, pending: false },
   }),

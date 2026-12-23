@@ -18,12 +18,16 @@ import './r2-acct.css';
 const DAYS = ['7', '30', '90'].map((d) => ({ id: d, label: `${d} days` }));
 
 /** The maker's mark beside a model (when the app has it), a plain icon beside a kind of work. */
-export function ModelName({ model, vendor, label, work, refund = false }) {
+export function ModelMark({ model, vendor, work, refund = false }) {
   const id = String(vendor || '').toLowerCase();
   const icon = refund ? 'undo-2' : work || !model ? 'layers' : 'cpu';
+  return model && markKeyOf(id) ? <NetworkMark id={id} size={14} /> : <Icon name={icon} size={13} />;
+}
+
+export function ModelName({ model, vendor, label, work, refund = false }) {
   return (
     <span className="ra-model">
-      {model && markKeyOf(id) ? <NetworkMark id={id} size={14} /> : <Icon name={icon} size={13} />}
+      <ModelMark model={model} vendor={vendor} work={work} refund={refund} />
       <span>{label || model || 'AI model'}</span>
     </span>
   );
@@ -104,7 +108,7 @@ function Dashboard({ data, days }) {
         <div>
           <h3>Usage by model</h3>
           {models.length ? (
-            <Shares rows={models} markOf={(r) => <ModelName model={r.group.model} vendor={r.group.vendor} work={r.group.work} />} />
+            <Shares rows={models} markOf={(r) => <ModelMark model={r.group.model} vendor={r.group.vendor} work={r.group.work} />} />
           ) : (
             <p className="ok-none muted">No model named yet.</p>
           )}

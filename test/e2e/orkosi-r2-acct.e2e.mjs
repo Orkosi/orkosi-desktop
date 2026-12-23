@@ -97,3 +97,35 @@ test('credits: the period, where the month is heading, the breakdowns and the AI
     await run.done();
   }
 });
+
+test('plan: the overview tiles and what the plan allows', { timeout: 240000 }, async () => {
+  const run = await signedIn({ name: 'r2-acct-plan' });
+  try {
+    const page = await run.open('g-billing', 'plan');
+    const over = page.getByTestId('plan-overview');
+    // the balance in credits, its worth and what was received; the window the "used" tile counts from
+    await over.getByText('Credit balance').waitFor();
+    await over.getByText('48,200', { exact: true }).waitFor();
+    await over.getByText('Worth $482.00 · 52,000 credits received to date').waitFor();
+    await over.getByText(/^Used since /).waitFor();
+    await over.getByText("Credits used since your plan's current period began").waitFor();
+    await over.getByText('1,840', { exact: true }).waitFor();
+    // the plan from every product's own line, never one name for two products
+    await over.getByText('2 products on a plan').waitFor();
+    await over.getByText(/^1 on Starter, 1 on Free · \$25\.00 a month in total · renews /).waitFor();
+    await over.getByText('Visa ···· 4242').waitFor();
+    await over.getByText('Expires 12/2028').waitFor();
+    // what the plan allows: the products on a paid plan and the one that is not; the open tasks against no limit
+    const products = over.getByTestId('plan-products');
+    await products.getByText('1 product is on a paid plan and adds monthly credits.').waitFor();
+    await products.getByText('Not on a paid plan, so it adds no monthly credits: Quay Books.').waitFor();
+    const tasks = over.getByTestId('plan-open-tasks');
+    await tasks.getByText('3', { exact: true }).waitFor();
+    await tasks.getByText(/^This workspace has no limit on how many agent tasks are open at once/).waitFor();
+    assert.equal(await tasks.getByRole('meter').count(), 0, 'no meter without a limit');
+    await look(run, 'plan-overview');
+    run.clean();
+  } finally {
+    await run.done();
+  }
+});

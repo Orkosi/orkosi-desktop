@@ -2,8 +2,8 @@
  * Billing › Plan: the plan in force and what it gives, the plans on sale, each product's own subscription, the
  * spending budget and what the plan's allowances have used. Prices, limits and allowances are the server's.
  * Paying is the payment provider's page: it opens in the person's browser and the screen looks again after it.
- * Routes: GET /billing/subscription, /billing/plan-summary, /billing/payment-method, /pricing, /billing/tiers,
- * /billing/change-plan/preview; POST /billing/change-plan, /billing/resume-subscription, /billing/portal,
+ * Routes: GET /billing/subscription, /billing/plan-summary, /billing/payment-method, /billing/dashboard/balance,
+ * /billing/products, /credits/balance, /pricing, /billing/tiers, /billing/change-plan/preview; POST /billing/change-plan, /billing/resume-subscription, /billing/portal,
  * /billing/payment-method/setup. The tabs' own routes are named in _products.jsx, _budgets.jsx, _meter.jsx, _cancel.jsx.
  */
 import { useEffect, useState } from 'react';
@@ -20,7 +20,7 @@ import {
   Page,
   Panel,
   Failed,
-  Stats,
+  Skeleton,
   Tabs,
   fmt,
   toneOf,
@@ -33,7 +33,8 @@ import { changeBlocker, changeButton, changeRows } from './_change-words.js';
 import { Allowances } from './_meter.jsx';
 import { Note, Pick, usePayPage } from './_parts.jsx';
 import { Products } from './_products.jsx';
-import { cap, cardWords, count, plural, usd } from './_words.js';
+import { cap, cardWords, plural, usd } from './_words.js';
+import { Overview } from './r2-acct-plan.jsx';
 
 const TABS = [
   { id: 'plans', label: 'Plans' },
@@ -43,12 +44,22 @@ const TABS = [
 ];
 
 async function readPlan() {
-  const [sub, summary, card] = await Promise.all([
+  const [sub, summary, card, balance, lines, creditBalance] = await Promise.all([
     api.get('/billing/subscription'),
     api.get('/billing/plan-summary').catch(() => null),
     api.get('/billing/payment-method').catch(() => null),
+    api.get('/billing/dashboard/balance').catch(() => null),
+    api.get('/billing/products').catch(() => null),
+    api.get('/credits/balance').catch(() => null),
   ]);
-  return { sub: itemOf(sub) || {}, summary: itemOf(summary), card: itemOf(card) };
+  return {
+    sub: itemOf(sub) || {},
+    summary: itemOf(summary),
+    card: itemOf(card),
+    balance: itemOf(balance),
+    lines: itemOf(lines),
+    creditBalance: itemOf(creditBalance),
+  };
 }
 
 export default function Plan() {
@@ -97,7 +108,9 @@ export default function Plan() {
       }
     >
       {pay.waiting}
-      <Load state={state}>{(data) => <Now data={data} ending={ending} live={live} pay={pay} />}</Load>
+      <Load state={state} skeleton={<Skeleton tiles={4} />}>
+        {(data) => <Now data={data} ending={ending} live={live} pay={pay} />}
+      </Load>
       <Tabs items={TABS} value={tab} onChange={setTab} label="Billing section" />
       {tab === 'plans' && sub && <Plans key={`p${turn}`} sub={sub} live={live} pay={pay} onChanged={again} />}
       {tab === 'products' && <Products key={`r${turn}`} onChanged={again} onCancel={(id) => setCancel({ product: id })} />}
@@ -119,10 +132,9 @@ export default function Plan() {
 
 /** The plan in force, when it renews, the card that pays. */
 function Now({ data, ending, live, pay }) {
-  const { sub, summary, card } = data;
+  const { sub, summary, card, balance, lines, creditBalance } = data;
   const ended = !live && sub.paid_ended_at;
   const renews = fmt.date(sub.current_period_end);
-  const tasks = summary?.usage?.open_tasks;
   const allowance = sub.credit_allowance;
   const booked = sub.pending_downgrade;
   return (
@@ -147,25 +159,15 @@ function Now({ data, ending, live, pay }) {
           {`It starts ${fmt.date(booked.effective_at || booked.at) ? `on ${fmt.date(booked.effective_at || booked.at)}` : 'at the end of the billing period'}. Pick your current plan again to keep it.`}
         </Note>
       )}
-      <Stats
-        items={[
-          {
-            label: 'Plan',
-            value: ended && !sub.plan_active ? 'No active plan' : sub.tier_name || cap(sub.tier),
-            hint: sub.price_label || '',
-          },
-          {
-            label: 'Credits',
-            value: Number(allowance?.credits_per_month) > 0 ? count(allowance.credits_per_month) : '0',
-            hint: allowance?.label || sub.credits_label || '',
-          },
-          { label: 'Products', value: count(summary?.usage?.products?.current), hint: 'each on its own plan' },
-          {
-            label: 'Open tasks',
-            value: count(tasks?.current),
-            hint: tasks ? (tasks.unlimited || !tasks.limit ? 'no limit' : `of ${count(tasks.limit)}`) : '',
-          },
-        ]}
+      <Overview
+        sub={sub}
+        summary={summary}
+        card={card}
+        balance={balance}
+        lines={lines}
+        creditBalance={creditBalance}
+        live={live}
+        ending={ending}
       />
       <Panel
         title="Subscription"
