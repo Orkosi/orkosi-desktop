@@ -14,6 +14,8 @@ import { useOrkosi } from '../../context.js';
 import { Badge, Empty, Facts, Icon, Load, Meter, Out, Page, Panel, Table, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { Lines, Note, WithApp, countOf, creditWords, hostOf, useApp } from './_parts.jsx';
 import { FIRST_TASK, RUN_WORDS, STAGE_LOOK, lasted, placeOfStep, stagesOf, standing } from './_setup.js';
+import { etaSentence, splitFirstTasks } from './r2-acct-setup.js';
+import { ChooseNext, PausedNote, useLiveEta } from './r2-acct-setup.jsx';
 
 export default function Setup() {
   const app = useApp();
@@ -41,6 +43,8 @@ function Stages({ app }) {
     [number],
     { every: moving ? 5000 : 30000, skip: !number },
   );
+  // the seconds move between reads while the setup runs or waits (r2-acct-setup.jsx)
+  const eta = useLiveEta(read.data?.eta, moving);
   return (
     <Load
       state={number ? read : about}
@@ -51,16 +55,20 @@ function Stages({ app }) {
         </Empty>
       }
     >
-      {(status) => status.steps && <Standing status={status} number={number} address={about.data.live_url} reload={read.reload} />}
+      {(status) =>
+        status.steps && <Standing status={status} eta={eta} number={number} address={about.data.live_url} reload={read.reload} />
+      }
     </Load>
   );
 }
 
-function Standing({ status, number, address, reload }) {
+function Standing({ status, eta, number, address, reload }) {
   const { role, go, reloadProducts } = useOrkosi();
   const { run, busy } = useAct();
   const [confirm, asking] = useConfirm();
-  const now = standing(status);
+  const live = { ...status, eta }; // the status as it reads now: the time left ticks down between reads
+  const now = standing(live);
+  const timeLeft = now.moving ? etaSentence(eta, { lasted, time: fmt.time }) : '';
   const canEdit = role === 'owner' || role === 'admin';
   const progress = now.done ? 100 : Number(status.progress) || 0;
   // (the platform repairs a stopped setup by itself first; the person decides only when it cannot)
@@ -85,7 +93,7 @@ function Standing({ status, number, address, reload }) {
     await reloadProducts();
     go('products');
   };
-  const first = status.first_tasks?.items || [];
+  const { choice, items: first } = splitFirstTasks(status.first_tasks);
   return (
     <>
       {asking}
@@ -96,10 +104,22 @@ function Standing({ status, number, address, reload }) {
             <Meter value={progress} of={100} tone={now.stopped ? 'bad' : 'ok'} />
             <span className="muted">{progress}%</span>
           </div>
-          {now.done && <p className="muted">Next: tasks you create are built, reviewed, merged and deployed to this app automatically.</p>}
-          {status.eta?.waiting?.reason && <p className="muted">{status.eta.waiting.reason}</p>}
+          {now.done && !now.paused && (
+            <p className="muted">Next: tasks you create are built, reviewed, merged and deployed to this app automatically.</p>
+          )}
+          {timeLeft && (
+            <p className="muted ra-eta" data-testid="setup-time-left">
+              <Icon name="clock" size={13} /> {timeLeft}
+            </p>
+          )}
+          {status.provisioning_status === 'running' && eta?.next && (
+            <p className="muted" data-testid="setup-next">
+              {eta.next}
+            </p>
+          )}
         </div>
       </Panel>
+      {now.paused && <PausedNote paused={now.paused} />}
       {heals && (
         <Note tone="warn" title={heals.headline || 'Orkosi is repairing the setup'}>
           {heals.message}
@@ -128,7 +148,7 @@ function Standing({ status, number, address, reload }) {
       <Panel title="Stages" flush>
         <Lines
           label="Setup stages"
-          items={stagesOf(status).map((s) => {
+          items={stagesOf(live).map((s) => {
             const look = STAGE_LOOK[s.status] || STAGE_LOOK.pending;
             return {
               id: s.key,
@@ -163,6 +183,7 @@ function Standing({ status, number, address, reload }) {
           />
         </Panel>
       )}
+      <ChooseNext items={choice} onChanged={() => reload(true)} />
       {first.length > 0 && (
         <Panel title="First tasks" hint="The work Orkosi planned for this product when it was set up." flush>
           <Lines

@@ -1,0 +1,6 @@
+/* r2-acct.css (account) — the setup's time left beside its clock. */
+.ra-eta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

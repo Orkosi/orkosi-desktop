@@ -35,6 +35,24 @@ async function askedSoon(run, route) {
   assert.fail(`${route} was asked: ${seen.join(', ')}`);
 }
 
+/** The locator's text reads as the pattern within a moment (a figure that moves every second is read, not waited on). */
+async function textSoon(locator, pattern) {
+  let text = '';
+  for (let n = 0; n < 50; n += 1) {
+    text = (
+      (await locator
+        .first()
+        .textContent()
+        .catch(() => '')) || ''
+    )
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (pattern.test(text)) return;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  assert.fail(`${pattern} was read: "${text}"`);
+}
+
 test('credits: the period, where the month is heading, the breakdowns and the AI usage', { timeout: 240000 }, async () => {
   const run = await signedIn({ name: 'r2-acct' });
   const { shell } = run;
@@ -171,6 +189,149 @@ test(
       await page.getByRole('button', { name: 'Save limit' }).click();
       await page.getByText('Enter a dollar amount, or leave it empty for the plan default.').waitFor();
       assert.ok(!run.asked().some((r) => /PUT/.test(r)), 'a wrong word is not sent');
+      run.clean();
+    } finally {
+      await run.done();
+    }
+  },
+);
+
+const SETUP_STAGES = ['database', 'code_repo', 'website_copy', 's3_storage', 'dns', 'hosting', 'env_vars', 'verify', 'activate'];
+const setupStages = (until) =>
+  Object.fromEntries(
+    SETUP_STAGES.map((key, n) => [
+      key,
+      {
+        number: n + 1,
+        label: key,
+        status: n < until ? 'done' : n === until ? 'running' : 'pending',
+        error: null,
+        started_at: n <= until ? new Date(Date.now() - (400 - n) * 60000).toISOString() : null,
+        completed_at: n < until ? new Date(Date.now() - (399 - n) * 60000).toISOString() : null,
+        details: {},
+      },
+    ]),
+  );
+
+test(
+  'setup: a paused product is not live; the time left ticks; what to build next is started by its owner',
+  { timeout: 240000 },
+  async () => {
+    const run = await signedIn({ name: 'r2-acct-setup' });
+    const { shell } = run;
+    const state = run.standIn.api.state;
+    const says = (words) => shell.getByText(words).first().waitFor({ timeout: 15000 });
+    try {
+      // a finished setup whose site is paused since the paid plan ended: Paused, with the way back
+      state.accountSetup.paused = { kind: 'plan_ended', since: '2026-12-20', until: '2027-01-19', at: '2026-12-20T09:00:00Z' };
+      let page = await run.open('g-settings', 'setup');
+      await page.getByText('Paused', { exact: true }).waitFor();
+      assert.equal(await page.getByText('Live', { exact: true }).count(), 0, 'a paused product never reads Live');
+      await page
+        .getByText(/^Your paid plan ended on 20 Dec 2026\. Visitors see a holding page instead of your site\./)
+        .first()
+        .waitFor();
+      await page.getByRole('button', { name: 'Pick a plan' }).waitFor();
+      await look(run, 'setup-paused');
+
+      // a setup that runs: the stage's "so far" moves between reads, the time left counts down, the next step is named
+      state.accountSetup = {
+        provisioning_status: 'running',
+        progress: 55,
+        steps: setupStages(5),
+        setup: { state: 'running', message: null, reason: null, retry_at: null, attempts: 1, max_attempts: 3 },
+        current_step: { key: 'hosting', number: 6, label: 'Hosting', doing: 'Building and deploying your app' },
+        setup_phase: { phase: 'running', steps_done: 5, steps_total: 9, current_step: { number: 6, label: 'Hosting' } },
+        eta: {
+          remaining_seconds: 300,
+          sample_runs: 12,
+          current_step_elapsed_seconds: 95,
+          current_step_expected_seconds: 231,
+          next: 'Then the configuration is written and the deployment verified.',
+          per_step: { database: 1, code_repo: 49, hosting: 231, activate: 105 },
+        },
+        first_tasks: {
+          items: [
+            {
+              key: 'landing',
+              label: 'Landing page for your business',
+              purpose: 'The first page visitors see.',
+              task_id: '505',
+              status: 'in_progress',
+              state: 'working',
+            },
+            {
+              key: 'brand',
+              label: 'Logo and brand kit',
+              task_id: '503',
+              state: 'stopped',
+              waits_for: 'choice',
+              estimated_credits: 300,
+              covered: true,
+              starts_after_landing: true,
+            },
+            {
+              key: 'booking',
+              label: 'Booking page',
+              task_id: '507',
+              state: 'stopped',
+              waits_for: 'choice',
+              estimated_credits: 900,
+              covered: false,
+              credit_action: 'buy_credits',
+            },
+            {
+              key: 'menu',
+              label: 'Menu page',
+              task_id: '506',
+              state: 'stopped',
+              waits_for: 'choice',
+              estimated_credits: 400,
+              covered: true,
+              needs_first: [{ label: 'Logo and brand kit' }],
+            },
+          ],
+        },
+        paused: null,
+      };
+      page = await run.open('g-settings', 'setup');
+      await page.getByText('In progress', { exact: true }).first().waitFor();
+      const left = page.getByTestId('setup-time-left');
+      await textSoon(left, /^About 4 min \d+ s left · based on the last 12 setups$/);
+      const first = (await left.textContent()).trim();
+      await page.getByTestId('setup-next').getByText('Then the configuration is written and the deployment verified.').waitFor();
+      await textSoon(
+        page.getByText('Hosting', { exact: true }).locator('..'),
+        /Building and deploying your app · 1 min \d+ s so far · usually about 3 min 51 s/,
+      );
+      await shell.waitForFunction((was) => document.querySelector('[data-testid="setup-time-left"]')?.textContent.trim() !== was, first, {
+        timeout: 5000,
+      });
+      await look(run, 'setup-running');
+
+      // choose what to build next: three rows, one started by its owner, one offered credits, one that waits for another
+      const choose = page.getByTestId('setup-choose-next');
+      await choose.getByText('Logo and brand kit', { exact: true }).waitFor();
+      await choose.getByText('About 300 credits. Starts after your landing page.').waitFor();
+      await choose.getByText('About 400 credits. Start Logo and brand kit first.').waitFor();
+      await choose.getByRole('button', { name: 'Buy credits to start Booking page' }).waitFor();
+      assert.equal(await choose.getByText('Not started').count(), 3);
+      assert.equal(await page.getByText('Landing page for your business').count(), 1, 'a started first task stays in its own list');
+      await look(run, 'setup-choose-next', choose);
+      run.asked();
+      await choose.getByRole('button', { name: 'Start Logo and brand kit' }).click();
+      await says('Logo and brand kit is started.');
+      await askedSoon(run, /POST \/customer\/tasks\/503\/resume/);
+      await choose.getByText('Started', { exact: true }).waitFor();
+      assert.equal(await choose.getByText('Not started').count(), 2);
+
+      // a retry the platform booked is not a failure
+      state.accountSetup.provisioning_status = 'failed';
+      state.accountSetup.setup = { state: 'retrying', retry_at: new Date(Date.now() + 600000).toISOString(), attempts: 2, max_attempts: 3 };
+      page = await run.open('g-settings', 'setup');
+      await page.getByText('Retrying', { exact: true }).waitFor();
+      await page.getByText(/^Orkosi retries by itself at .*\. Nothing to do on your side\.$/).waitFor();
+      assert.equal(await page.getByText('Setup needs a decision').count(), 0);
       run.clean();
     } finally {
       await run.done();

@@ -1,5 +1,6 @@
 /** _setup.js — the words of a product's setup: its stages, where it stands, how long a stage takes. */
 import { fmt } from '../../kit.jsx';
+import { runningStepWords, standingOf } from './r2-acct-setup.js';
 
 /** The stages in their order: what each one is called, does, and is for. */
 export const STAGES = [
@@ -40,15 +41,15 @@ export function lasted(seconds) {
 const between = (from, to) => (from && to ? (new Date(to).getTime() - new Date(from).getTime()) / 1000 : null);
 
 /** The stages of this setup: the ones that never apply to it are left out. */
-export function stagesOf(status) {
-  const usual = status.eta?.per_step || {};
+export function stagesOf(status, eta = status.eta) {
+  const usual = eta?.per_step || {};
   return STAGES.map((stage) => ({ ...stage, ...(status.steps?.[stage.key] || { status: 'pending' }), label: stage.label }))
     .filter(
       (s) => !(s.key === 'website_copy' && ['skipped', 'pending'].includes(s.status)) && !(s.status === 'done' && s.details?.deferred_to),
     )
-    .map((s) => ({ ...s, line: lineOf(s, usual[s.key]) }));
+    .map((s) => ({ ...s, line: lineOf(s, usual[s.key], eta) }));
 }
-function lineOf(step, usual) {
+function lineOf(step, usual, eta) {
   if (step.status === 'done') {
     const took = between(step.started_at, step.completed_at);
     return `Finished ${fmt.time(step.completed_at)}${took !== null && took >= 0 ? `, took ${lasted(took)}` : ''}`.trim();
@@ -57,7 +58,13 @@ function lineOf(step, usual) {
   if (step.status === 'skipped') return 'Not needed for this product.';
   const seconds = Number(usual);
   const about = seconds > 0 ? ` Usually about ${lasted(seconds)}.` : '';
-  return step.status === 'running' ? `${step.doing}.${about}` : `${step.why}${about}`;
+  // the stage that runs now: the live clock's "so far" and the server's "usually about" (r2-acct-setup.js)
+  if (step.status === 'running') {
+    return Number(eta?.current_step_expected_seconds) > 0
+      ? runningStepWords(step.doing, eta, lasted)
+      : `${runningStepWords(step.doing, eta, lasted)}.${about}`;
+  }
+  return `${step.why}${about}`;
 }
 export const STAGE_LOOK = {
   done: { icon: 'circle-check', tone: 'ok', word: 'Done' },
@@ -67,41 +74,12 @@ export const STAGE_LOOK = {
   pending: { icon: 'circle', tone: '', word: 'Waiting' },
 };
 
-/** Where the setup stands, in one word and one sentence. */
+/**
+ * Where the setup stands, in one word and one sentence (r2-acct-setup.js standingOf: a paused product is read
+ * before a finished setup, so it is never "Live"; a booked retry before a failed run).
+ */
 export function standing(status) {
-  const setup = status.setup || {};
-  if (status.provisioning_status === 'done' || setup.state === 'done')
-    return { word: 'Live', tone: 'ok', line: 'Setup finished. Your app is live.', done: true };
-  if (setup.cancelled) return { word: 'Cancelled', tone: 'bad', line: setup.message || 'The copy of your website was cancelled.' };
-  if (status.paused) return { word: 'Paused', tone: 'warn', line: status.paused.note || setup.message || 'The setup is paused.' };
-  if (setup.state === 'failed' || status.provisioning_status === 'failed')
-    return { word: 'Failed', tone: 'bad', line: setup.message || setup.reason || 'The setup did not finish.', stopped: true };
-  if (setup.state === 'retrying')
-    return {
-      word: 'Retrying',
-      tone: 'warn',
-      line: `Orkosi retries by itself${setup.retry_at ? ` at ${fmt.time(setup.retry_at)}` : ''}. Nothing to do on your side.`,
-      moving: true,
-    };
-  if (setup.state === 'queued_stuck')
-    return { word: 'Delayed', tone: 'warn', line: setup.message || 'The setup waits longer than usual to begin.', moving: true };
-  if (status.provisioning_status === 'running') {
-    const left = Number(status.eta?.remaining_seconds);
-    return {
-      word: 'In progress',
-      tone: 'info',
-      line: `${status.current_step?.doing || 'Setting up your product'}.${left > 0 ? ` About ${lasted(left)} left.` : ''}`,
-      moving: true,
-    };
-  }
-  if (setup.state === 'queued')
-    return {
-      word: 'Queued',
-      tone: 'warn',
-      line: status.queue_position > 0 ? `Waiting for a setup slot, number ${status.queue_position} in line.` : 'Waiting for a setup slot.',
-      moving: true,
-    };
-  return { word: 'Not started', tone: 'muted', line: 'Setup starts automatically when the product is launched.' };
+  return standingOf(status, { time: fmt.time, day: fmt.date, lasted });
 }
 
 export const RUN_WORDS = {
