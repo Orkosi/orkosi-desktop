@@ -226,3 +226,40 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+/* ── the server log as a log viewer: the level's code in its column, the match marked, the way to the newest ─── */
+.ho-log-wrap {
+  position: relative;
+}
+.ho-level {
+  flex: none;
+  width: 44px;
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  user-select: none;
+}
+.ho-line.is-error .ho-level {
+  color: var(--danger);
+}
+.ho-line.is-warn .ho-level {
+  color: var(--warn);
+}
+.ho-log mark {
+  padding: 0 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--warn) 28%, transparent);
+  color: inherit;
+}
+.ho-log-newest {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+}
+.r2h-log-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

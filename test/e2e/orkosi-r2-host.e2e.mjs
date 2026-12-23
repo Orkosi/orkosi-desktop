@@ -106,6 +106,26 @@ test('Hosting read as dashboards: usage, deploys, the database', timeout, async 
     await first.getByText('318 rows').waitFor();
     assert.equal(await first.getByRole('meter').getAttribute('aria-valuenow'), '100', 'the largest table fills its meter');
     await look('database');
+
+    // ── logs: a log viewer with the level in its column, a search that marks its hit, the window's word ────────
+    await open('logs');
+    await says('GET /menu 200');
+    await place.locator('.ok-badge[data-status="live"]').waitFor();
+    // (the stand-in's log answers two lines here, an INIT_START note and one request: api/analytics.mjs answers
+    // this route before api/hosting.mjs by name; the level codes of errors and warnings are proven in the unit test)
+    assert.ok((await place.locator('.ho-level[data-level="info"]').count()) >= 1, 'a line carries its level code');
+    const before = Number(await place.locator('[data-log-count]').getAttribute('data-log-count'));
+    assert.ok(before >= 1, `the lines are counted (${before})`);
+    await look('logs');
+    await place.getByLabel('Find in the log').fill('MENU');
+    await place.locator('.ho-log mark').first().waitFor();
+    assert.equal(await place.locator('.ho-log mark').first().innerText(), 'menu', 'the hit is marked as written, whatever the case typed');
+    await place.getByLabel('Find in the log').fill('soup');
+    await says('No line holds those words.');
+    await place.getByLabel('Find in the log').fill('');
+    await look('logs-search');
+    await place.getByRole('button', { name: 'Pause', exact: true }).click();
+    await place.locator('.ok-badge[data-status="paused"]').waitFor();
   } catch (err) {
     await run.shot('failed');
     throw err;
