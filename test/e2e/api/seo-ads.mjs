@@ -1434,21 +1434,130 @@ const ads = {
     };
   },
   'PUT /marketing/ads/business/goals': ({ body, state }) => ({ goals: Object.assign(state.saGoals, body) }),
-  'GET /marketing/ads/budget': ({ query, state }) => ({
-    currency: 'EUR',
-    totals: { spent_today_cents: 910, spent_period_cents: 13440, projected_spend_cents: 21000, daily_budget_cents: 1500 },
-    items: (here(query) ? state.saCampaigns : []).map((c) => ({
-      id: c.id,
-      name: c.name,
-      status: c.status,
-      currency: c.currency,
-      budget: { daily_cents: c.daily_budget_cents, lifetime_cents: c.lifetime_budget_cents },
-      spend_cap_cents: c.spend_cap_cents,
-      auto_pause_at_cap: c.auto_pause_at_cap,
-      spent_total_cents: c.external_id ? 13440 : 0,
-    })),
-    events: [],
-  }),
+  // (the shape of services/marketing/budget.js overview(): pacing per campaign, totals per currency, the accounts, the events)
+  'GET /marketing/ads/budget': ({ query, state }) => {
+    const mine = here(query) ? state.saCampaigns : [];
+    const items = mine.map((c) => {
+      const live = Boolean(c.external_id);
+      const total = live ? 13440 : 0;
+      const cap = c.spend_cap_cents ?? null;
+      const alerts = [];
+      if (cap && total >= (cap * (c.budget_alert_pct || 80)) / 100 && total < cap)
+        alerts.push({ kind: 'cap_near', message: `${Math.round((total / cap) * 100)}% of the spend cap used` });
+      if (c.paused_reason === 'spend_cap') alerts.push({ kind: 'paused_by_cap', message: 'Paused automatically at the spend cap' });
+      return {
+        id: c.id,
+        name: c.name,
+        status: c.status,
+        paused_reason: c.paused_reason || null,
+        objective: c.objective,
+        product_slug: c.product_slug,
+        sync_status: live ? 'synced' : null,
+        sync_error: null,
+        external_id: c.external_id,
+        start_at: c.start_at,
+        end_at: c.end_at,
+        last_synced_at: c.last_synced_at,
+        budget_alert_sent_at: null,
+        currency: c.currency,
+        ad_account_id: '11',
+        ad_account_name: 'Harbor Cafe',
+        ad_account_is_platform_default: false,
+        tracking_pixel_id: live ? '801' : null,
+        tracking_pixel_external_id: live ? '100200300400500' : null,
+        tracking_pixel_name: live ? 'Harbor website' : null,
+        budget: {
+          type: c.daily_budget_cents > 0 ? 'daily' : c.lifetime_budget_cents > 0 ? 'lifetime' : null,
+          daily_cents: c.daily_budget_cents || 0,
+          lifetime_cents: c.lifetime_budget_cents || 0,
+        },
+        spend_cap_cents: cap,
+        budget_alert_pct: c.budget_alert_pct || 80,
+        auto_pause_at_cap: c.auto_pause_at_cap !== false,
+        spent_total_cents: total,
+        spent_today_cents: live ? 910 : 0,
+        spent_period_cents: live ? 6240 : 0,
+        pct_of_cap: cap ? Math.round((total / cap) * 100) : null,
+        pct_of_lifetime: null,
+        remaining_to_cap_cents: cap ? Math.max(0, cap - total) : null,
+        days_running: live ? 17 : 0,
+        days_remaining: c.end_at ? 12 : null,
+        run_rate_cents_per_day: live ? 790 : 0,
+        projected_spend_cents: live ? 23700 : null,
+        projection_basis: live ? '30d' : null,
+        alert_basis: cap ? { kind: 'cap', cents: cap } : null,
+        alert_pct_now: cap ? Math.round((total / cap) * 100) : null,
+        cap_reached: Boolean(cap && total >= cap),
+        alerts,
+        events: [],
+      };
+    });
+    const sum = (key) => items.reduce((n, c) => n + Number(c[key] || 0), 0);
+    const totals = mine.length
+      ? {
+          currency: 'EUR',
+          campaigns: items.length,
+          active: items.filter((c) => c.status === 'active').length,
+          paused_by_cap: items.filter((c) => c.paused_reason === 'spend_cap').length,
+          capped: items.filter((c) => c.spend_cap_cents > 0).length,
+          spent_total_cents: sum('spent_total_cents'),
+          spent_today_cents: sum('spent_today_cents'),
+          spent_period_cents: sum('spent_period_cents'),
+          projected_spend_cents: sum('projected_spend_cents'),
+          daily_budget_cents: items.filter((c) => c.status === 'active').reduce((n, c) => n + c.budget.daily_cents, 0),
+          spend_cap_cents: sum('spend_cap_cents'),
+        }
+      : null;
+    return {
+      from: query.from || day(6),
+      to: query.to || day(0),
+      as_of: ago(0),
+      currency: mine.length ? 'EUR' : null,
+      totals_by_currency: totals ? { EUR: totals } : {},
+      totals,
+      accounts: mine.length
+        ? [
+            {
+              id: '11',
+              name: 'Harbor Cafe',
+              external_id: 'act_11',
+              is_platform_default: false,
+              status: 'active',
+              currency: 'EUR',
+              balance_cents: 48200,
+              amount_spent_cents: 151800,
+              spend_cap_cents: null,
+              account_synced_at: ago(2),
+            },
+          ]
+        : [],
+      items,
+      events: mine.length
+        ? [
+            {
+              id: 'e1',
+              campaign_id: '201',
+              campaign_name: 'Spring brunch',
+              kind: 'alert',
+              details: { pct: 82, basis: 'cap', spent_total_cents: 24600, basis_cents: 30000, threshold_pct: 80, currency: 'EUR' },
+              created_at: ago(30),
+            },
+            {
+              id: 'e2',
+              campaign_id: '201',
+              campaign_name: 'Spring brunch',
+              kind: 'cap_changed',
+              details: {
+                before: { spend_cap_cents: 20000, budget_alert_pct: 80, auto_pause_at_cap: true },
+                after: { spend_cap_cents: 30000, budget_alert_pct: 80, auto_pause_at_cap: true },
+                actor: 'Ana',
+              },
+              created_at: ago(70),
+            },
+          ]
+        : [],
+    };
+  },
   'GET /marketing/ads/rules': ({ state }) => list(state.saRules),
   'POST /marketing/ads/rules': ({ body, state }) => {
     const made = {
