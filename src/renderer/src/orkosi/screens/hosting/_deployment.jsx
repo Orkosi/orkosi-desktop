@@ -13,6 +13,8 @@ import { useOrkosi } from '../../context.js';
 import { Badge, Facts, Load, Panel, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { Btn, LogBox, Note, useAgain } from './_parts.jsx';
 import { CONFIRM, DEPLOY_STATES, TRIGGERS, isMoving, readLine, startedBy, took, versionName } from './_words.js';
+import { errorLine, queueWaitWords, rollbackHint } from './r2-host-deploy.js';
+import { Steps } from './r2-host-deploy.jsx';
 
 export function DeployBadge({ status }) {
   const [word, tone] = DEPLOY_STATES[status] || [fmt.words(status), 'muted'];
@@ -92,7 +94,12 @@ export function Deployment({ app, id, environments, onChange }) {
                     </Btn>
                   )}
                   {env && canGoBack(d, env) && (
-                    <Btn icon="undo-2" busy={acts.busy} onClick={() => acts.rollback(d, env)}>
+                    <Btn
+                      icon={d.instant_rollback ? 'zap' : 'undo-2'}
+                      busy={acts.busy}
+                      title={rollbackHint(d)}
+                      onClick={() => acts.rollback(d, env)}
+                    >
                       Roll back to this
                     </Btn>
                   )}
@@ -100,7 +107,16 @@ export function Deployment({ app, id, environments, onChange }) {
               }
             >
               <div className="ok-stack">
-                {d.error && <Note tone="bad">{d.error}</Note>}
+                <Steps d={d} />
+                {d.status === 'queued' && queueWaitWords(d.queue) && <Note icon="clock">{queueWaitWords(d.queue)}</Note>}
+                {d.error && (
+                  <Note tone="bad">
+                    <p>
+                      <strong>{errorLine(d.error)}</strong>
+                    </p>
+                    {errorLine(d.error) !== String(d.error).trim() && <p className="ho-value muted">{d.error}</p>}
+                  </Note>
+                )}
                 {isMoving(d) && d.status !== 'queued' && (
                   <Note>
                     Only a deployment that is still waiting can be cancelled. One that has already started will finish, and you can roll

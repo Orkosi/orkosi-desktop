@@ -42,7 +42,7 @@ function hands(run) {
 test('Hosting read as dashboards: usage, deploys, the database', timeout, async () => {
   const run = await signedIn({ name: 'r2-host' });
   try {
-    const { place, says, look, tab, open } = hands(run);
+    const { shell, place, says, look, tab, open } = hands(run);
 
     // ── hosting: six figures, none a zero nobody measured, and four charts ───────────────────────────────────────
     await open('hosting');
@@ -69,7 +69,32 @@ test('Hosting read as dashboards: usage, deploys, the database', timeout, async 
     );
     await usage.scrollIntoViewIfNeeded();
     await look('usage-7d');
-    void tab;
+
+    // ── deploys: the recent versions of production, a failed version's steps and its one line, a queued one ─────
+    await open('deploys');
+    const recent = place.getByRole('region', { name: 'Recent production versions' });
+    await says('Roll back to any of the last 2 in one press.', recent);
+    assert.equal(await recent.locator('.r2h-recent-card').count(), 2);
+    assert.equal(await recent.locator('.r2h-recent-card.is-live').count(), 1, 'the live version is marked');
+    await recent.getByRole('button', { name: 'Roll back, instant' }).waitFor();
+    await look('deploys');
+    await tab('Development');
+    const failed = place.getByRole('row', { name: /Add prices/ });
+    await says('The build stopped: a file the menu page needs is missing.', failed);
+    await failed.click();
+    await place.getByRole('list', { name: 'Steps of the deployment' }).waitFor();
+    assert.equal(await place.locator('.r2h-step[data-state="failed"]').count(), 1);
+    await says('Failed');
+    await look('deployment-failed');
+    await place.getByRole('button', { name: 'All deploys', exact: true }).click();
+    await tab('Development');
+    await place.getByRole('button', { name: 'Deploy the latest code', exact: true }).click();
+    await shell.getByRole('dialog').last().getByRole('button', { name: 'Deploy', exact: true }).click();
+    await says('The deploy has started.', shell);
+    const queued = place.locator('.r2h-steps.is-small').first();
+    await queued.waitFor();
+    assert.equal(await queued.locator('[data-step="queued"][data-state="now"]').count(), 1, 'a queued version stands at its first step');
+    await look('deploys-queued');
   } catch (err) {
     await run.shot('failed');
     throw err;
