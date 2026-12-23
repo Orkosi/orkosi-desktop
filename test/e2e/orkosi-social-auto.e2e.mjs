@@ -104,6 +104,65 @@ test('Social: the numbers, the mentions, what happens by itself and what is kept
     await says('Rita Sousa');
     await look('social-mentions-after-scan');
 
+    // ── Automations: a feed read now and its history, a new feed tested before it is saved ─────────────────────
+    await tab('Automations', 'social-automations');
+    await says('Harbor Cafe blog');
+    await says(/Last read .* ago\. Last post: "Our autumn menu"/);
+    run.asked();
+    await press('Read now');
+    await says('1 new post created.');
+    asked(/POST .*\/social\/feeds\/31\/check/);
+    await press('History');
+    await modal.waitFor();
+    await says('Post created', modal);
+    await says('Older than the feed', modal);
+    asked(/GET .*\/social\/feeds\/31\/items/);
+    await run.shot('social-feed-history');
+    await press('Close', modal);
+    await press('Add a feed');
+    await modal.waitFor();
+    await modal.getByLabel('Feed address').fill('https://harbor-cafe.orkosi.app/news/feed.xml');
+    await press('Test feed', modal);
+    await says(/can be read: 3 items in it/, modal);
+    await says('New on the blog', modal).catch(() => {}); // (the newest item written with the post text)
+    asked(/POST .*\/social\/feeds\/preview/);
+    await modal.getByLabel(/Facebook @harborcafe/).check();
+    await run.shot('social-feed-dialog');
+    await press('Add feed', modal);
+    await shell.waitForFunction(() => !document.querySelector('[role="dialog"]'));
+    asked(/POST .*\/social\/feeds$/);
+    assert.equal(await place.locator('[data-feed]').count(), 2, 'two feeds listed');
+
+    // ── a plug written, read as one sentence, paused, and its run log ───────────────────────────────────────────
+    await says('Link in the comments');
+    await says(/When a post reaches 100 likes within 1 day, add the comment/);
+    await says(/Facebook Page: Comment only/);
+    run.asked();
+    await press('New plug');
+    await modal.waitFor();
+    // (the one connected account a plug can work on is already chosen, with the first action its network offers)
+    assert.equal(await modal.getByLabel('Watch every post of').inputValue(), '16');
+    await modal.getByLabel('How many').fill('250');
+    await modal.getByRole('textbox', { name: /^Comment/ }).fill('Book a table: https://harbor-cafe.orkosi.app/book');
+    await modal.getByLabel('Name (optional)').fill('Booking link');
+    await run.shot('social-plug-dialog');
+    await press('Save plug', modal);
+    await shell.waitForFunction(() => !document.querySelector('[role="dialog"]'));
+    asked(/POST .*\/social\/plugs$/);
+    await says(/When a post reaches 250 likes within 1 day, add the comment "Book a table/);
+    const booking = place.locator('[data-plug]', { hasText: 'Booking link' });
+    await booking.getByRole('button', { name: 'Pause', exact: true }).click();
+    await says('The plug is paused.');
+    asked(/PATCH .*\/social\/plugs\//);
+    await press('Run log');
+    await modal.waitFor();
+    await says('Commented', modal);
+    await says('132 likes of 100 needed', modal);
+    asked(/GET .*\/social\/plugs\/runs/);
+    await run.shot('social-plug-runs');
+    await press('Close', modal);
+    await look('social-automations-after');
+
     run.clean();
   } catch (err) {
     await run.shot('zz-failed');

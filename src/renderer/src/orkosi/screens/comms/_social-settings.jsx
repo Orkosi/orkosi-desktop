@@ -1,16 +1,19 @@
 /**
- * _social-settings.jsx: what happens to the posts by itself (the autopilot, a feed turned into posts) and what is kept
- * ready for them (posting times, signatures, account sets, tags).
- * Routes (`/marketing/social`): GET/PUT /autopilot, POST /autopilot/run-now, GET/POST /feeds, PATCH/DELETE /feeds/:id,
- * POST /feeds/:id/check, GET/PUT /posting-times, GET/POST/PATCH/DELETE /signatures, /account-sets and /tags.
+ * _social-settings.jsx: what happens to the posts by itself (the autopilot; a feed turned into posts and the plugs
+ * are in _social-feeds.jsx and _social-plugs.jsx) and what is kept ready for them (posting times, signatures,
+ * account sets, tags).
+ * Routes (`/marketing/social`): GET/PUT /autopilot, POST /autopilot/run-now, GET/PUT /posting-times,
+ * GET/POST/PATCH/DELETE /signatures, /account-sets and /tags.
  */
 import { useState } from 'react';
 import { api, itemOf, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Facts, Field, Icon, Load, Panel, Rows, Toggle, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { Facts, Field, Icon, Load, Panel, Rows, Toggle, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { Checks, FormModal, Pick } from './_parts.jsx';
 import { channelName } from './_threads.jsx';
 import { SOCIAL } from './_social-compose.jsx';
+import { Feeds } from './_social-feeds.jsx';
+import { Plugs } from './_social-plugs.jsx';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const accountChoices = (accounts) =>
@@ -223,54 +226,8 @@ export function Automations({ accounts }) {
   return (
     <>
       <Autopilot accounts={accounts} />
-      <Kept
-        title="Feeds"
-        hint="A blog, a podcast or any RSS feed: each new entry becomes a post."
-        path="feeds"
-        one="feed"
-        lineOf={(f) =>
-          `${f.mode === 'schedule' ? 'Posts by itself' : 'Makes a draft'}${f.last_checked_at ? `, looked ${fmt.ago(f.last_checked_at)}` : ''}${f.last_error ? `. ${f.last_error}` : ''}`
-        }
-        fields={() => [
-          { key: 'url', label: 'Address of the feed', type: 'url', required: true, placeholder: 'https://' },
-          { key: 'name', label: 'Name', max: 120 },
-          { key: 'account_ids', label: 'Post on', type: 'checks', options: accountChoices(accounts), none: 'Connect an account first.' },
-          {
-            key: 'mode',
-            label: 'A new entry',
-            type: 'select',
-            options: [
-              { id: 'draft', label: 'Becomes a draft' },
-              { id: 'schedule', label: 'Goes out at the next posting time' },
-            ],
-          },
-          { key: 'template', label: 'Words of the post', type: 'area', rows: 3, hint: 'You can write {title} and {link}.', empty: '' },
-          { key: 'include_image', label: 'With the picture of the entry', type: 'toggle' },
-        ]}
-        extra={(f, { run, busy, reload }) => (
-          <>
-            <Badge tone={f.status === 'active' ? 'ok' : 'warn'}>{f.status === 'active' ? 'On' : fmt.words(f.status)}</Badge>
-            <button
-              type="button"
-              className="btn btn-sm"
-              disabled={busy}
-              onClick={async () =>
-                (await run(() => api.patch(`${SOCIAL}/feeds/${f.id}`, { status: f.status === 'active' ? 'paused' : 'active' }))) && reload()
-              }
-            >
-              {f.status === 'active' ? 'Pause' : 'Resume'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
-              disabled={busy}
-              onClick={async () => (await run(() => api.post(`${SOCIAL}/feeds/${f.id}/check`), 'Looked for new entries.')) && reload()}
-            >
-              Look now
-            </button>
-          </>
-        )}
-      />
+      <Feeds accounts={accounts} />
+      <Plugs accounts={accounts} />
     </>
   );
 }
