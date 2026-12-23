@@ -19,6 +19,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { builderArgs, macSigning, says } from './mac-signing.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const release = path.join(root, 'release');
@@ -88,12 +89,19 @@ function dropElectronArchives() {
 
 const files = () => (fs.existsSync(release) ? fs.readdirSync(release).filter((n) => fs.statSync(path.join(release, n)).isFile()) : []);
 
+// the Mac build: with the Developer ID of this computer, and Apple's check, when they are there (mac-signing.mjs)
+const signing = system === 'mac' ? macSigning() : { identity: null, profile: '', notary: false };
+const signArgs = builderArgs(signing.identity, signing.notary);
+// (electron-builder's notary step reads the profile's name from here)
+const signEnv = signing.notary ? { ...process.env, APPLE_KEYCHAIN_PROFILE: signing.profile } : process.env;
+if (system === 'mac') console.log(says(signing));
+
 run('npx', ['vite', 'build']);
 for (const arch of archs) {
   onlyPty(SYSTEMS[system], arch);
   // 1. the unpacked app (on a Mac: not signed by electron-builder, see 2)
   needFree(450, 'Putting the app together');
-  run('npx', ['electron-builder', `--${system}`, `--${arch}`, '--dir', '--publish', 'never', '-c.mac.identity=null']);
+  run('npx', ['electron-builder', `--${system}`, `--${arch}`, '--dir', '--publish', 'never', ...signArgs], { env: signEnv });
   if (lowDisk) dropElectronArchives();
   const unpacked = unpackedDir(arch);
   const app =
@@ -103,10 +111,11 @@ for (const arch of archs) {
           fs.readdirSync(unpacked).find((n) => n.endsWith('.app')),
         )
       : unpacked;
-  // 2. the local seal: Apple silicon runs nothing without one, and a broken one stops the app from opening
+  // 2. the local seal, when there is no Developer ID: Apple silicon runs nothing without one, and a broken one
+  //    stops the app from opening. With a Developer ID electron-builder signed the app in step 1 (and Apple checked it).
   if (system === 'mac') {
     if (process.platform !== 'darwin') throw new Error('The Mac installer is built on a Mac (its seal is made by macOS).');
-    run('codesign', ['--force', '--deep', '--sign', '-', app]);
+    if (!signing.identity) run('codesign', ['--force', '--deep', '--sign', '-', app]);
     run('codesign', ['--verify', '--deep', '--strict', app]);
   }
   const each = (full) => lowDisk && process.env.ORKOSI_DIST_EACH && run('sh', ['-c', process.env.ORKOSI_DIST_EACH, 'dist-each', full]);
@@ -122,7 +131,10 @@ for (const arch of archs) {
       const named = path.join(release, name);
       fs.renameSync(unpacked, named);
       const out = system === 'linux' ? `${name}.tar.gz` : `${name}.zip`;
-      if (system === 'linux') run('tar', ['-czf', out, name], { cwd: release });
+      // (packed on a Mac, tar would write the Mac's own file notes into the archive, and every Linux tar then
+      // warns about each one while unpacking: COPYFILE_DISABLE and --no-xattrs keep them out)
+      if (system === 'linux')
+        run('tar', ['--no-xattrs', '-czf', out, name], { cwd: release, env: { ...process.env, COPYFILE_DISABLE: '1' } });
       else run('zip', ['-r', '-q', '-X', out, name], { cwd: release });
       fs.renameSync(named, unpacked);
       each(path.join(release, out));
@@ -141,13 +153,26 @@ for (const arch of archs) {
       app,
       '--publish',
       'never',
-      '-c.mac.identity=null',
+      // (the app is signed already: only the installer is made here)
+      ...(signing.identity ? signArgs.map((a) => (a.startsWith('-c.mac.notarize=') ? '-c.mac.notarize=false' : a)) : signArgs),
     ]);
     for (const name of files()) {
       if (before.has(name)) continue;
       const full = path.join(release, name);
-      if (/\.(blockmap|yml|yaml)$/.test(name)) fs.rmSync(full);
-      else each(full);
+      if (/\.(blockmap|yml|yaml)$/.test(name)) {
+        fs.rmSync(full);
+        continue;
+      }
+      // the disk image itself is signed and checked too, and carries Apple's answer: it opens with no network
+      if (system === 'mac' && name.endsWith('.dmg') && signing.identity) {
+        run('codesign', ['--force', '--timestamp', '--sign', signing.identity.name, full]);
+        if (signing.notary) {
+          run('xcrun', ['notarytool', 'submit', full, '--keychain-profile', signing.profile, '--wait']);
+          run('xcrun', ['stapler', 'staple', full]);
+          run('spctl', ['--assess', '--type', 'open', '--context', 'context:primary-signature', '--verbose', full]);
+        }
+      }
+      each(full);
     }
   }
   fs.rmSync(unpacked, { recursive: true, force: true });
