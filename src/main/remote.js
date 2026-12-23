@@ -19,7 +19,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const { remoteOf, REMOTE_LINE } = require('./machine');
 const path = require('node:path');
-const { listenersOfLsof, foldersOfLsof, listenersOfSs } = require('./ports');
+const { listenersOfLsof, foldersOfLsof, listenersOfSs, nameOf } = require('./ports');
 
 // a host as ssh takes it: a name of the person's config, a machine, or user@machine. Never starts with a dash,
 // so it can never be read as an option of ssh.
@@ -286,7 +286,9 @@ const portsLine = (dir) =>
   `${cdTo(dir)} && echo ${PORTS} && pwd -P && s=$(command -v ss 2>/dev/null || ls /usr/sbin/ss /sbin/ss 2>/dev/null | head -n 1); ` +
   `l=$(command -v lsof 2>/dev/null || ls /usr/sbin/lsof /usr/bin/lsof 2>/dev/null | head -n 1); ` +
   `if [ -n "$s" ]; then echo ss; "$s" -H -ltnp 2>/dev/null; echo ${FOLDERS}; ` +
-  `for p in $("$s" -H -ltnp 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u); do echo "$p $(readlink /proc/$p/cwd 2>/dev/null)"; done; ` +
+  // (one line with the folder a program runs in, one with the program's own file: ports.js nameOf says why)
+  `for p in $("$s" -H -ltnp 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2 | sort -u); do echo "$p $(readlink /proc/$p/cwd 2>/dev/null)"; ` +
+  `echo "file $p $(readlink /proc/$p/exe 2>/dev/null)"; done; ` +
   `elif [ -n "$l" ]; then echo lsof; "$l" -b -w -nP -iTCP -sTCP:LISTEN -F pcn 2>/dev/null; echo ${FOLDERS}; ` +
   `pids=$("$l" -b -w -nP -iTCP -sTCP:LISTEN -F p 2>/dev/null | sed -n 's/^p//p' | sort -u | paste -sd, -); ` +
   `if [ -n "$pids" ]; then "$l" -b -w -a -p "$pids" -d cwd -Fn 2>/dev/null; fi; ` +
@@ -311,12 +313,15 @@ function portsOf(out) {
   const rest = text.slice(m + FOLDERS.length);
   let listeners;
   let folders;
+  const files = new Map();
   if (how.trim() === 'ss') {
     listeners = listenersOfSs(said.join('\n'));
     folders = new Map();
     for (const line of rest.split('\n')) {
       const found = /^(\d+) (\/.*)$/.exec(line.trim());
       if (found) folders.set(Number(found[1]), found[2]);
+      const file = /^file (\d+) (\/.*)$/.exec(line.trim());
+      if (file) files.set(Number(file[1]), file[2]);
     }
   } else {
     listeners = listenersOfLsof(said.join('\n'));
@@ -329,7 +334,7 @@ function portsOf(out) {
     const at = folders.get(l.pid);
     if (!at || !inside(at) || seen.has(l.port)) continue;
     seen.add(l.port);
-    ports.push({ port: l.port, command: String(l.command || '').slice(0, 60) });
+    ports.push({ port: l.port, command: nameOf(String(l.command || ''), files.get(l.pid)).slice(0, 60) });
   }
   return ports.sort((a, b) => a.port - b.port).slice(0, 40);
 }

@@ -14,7 +14,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
 
-const { createPorts, listenersOfLsof, foldersOfLsof, listenersOfSs, placeOf } = require('../src/main/ports');
+const { createPorts, listenersOfLsof, foldersOfLsof, listenersOfSs, placeOf, nameOf } = require('../src/main/ports');
 const { createStore } = require('../src/main/store');
 const { createGit } = require('../src/main/git');
 const { createWorkspaces } = require('../src/main/workspaces');
@@ -119,6 +119,40 @@ test('a program belongs to the folder it runs in: never to another, and not to a
   // a system that does not say: not offered
   const windows = createPorts({ env: async () => process.env, platform: 'win32' });
   assert.deepEqual(await windows.of(site), { supported: false, ports: [] });
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('Linux: a listener the system only calls "MainThread" is named by its own program file', async () => {
+  // (Node 23 and later name their first thread so, and ss reads the name of that thread)
+  assert.equal(nameOf('MainThread', '/usr/bin/node'), 'node');
+  assert.equal(nameOf('MainThread', '/home/ana/.nvm/versions/node/v24.11.1/bin/node (deleted)'), 'node');
+  assert.equal(nameOf('MainThread', null), 'MainThread', 'a file that cannot be read: what the system said');
+  assert.equal(nameOf('next-server', '/usr/bin/node'), 'next-server', 'a name a program gave itself stays');
+  assert.equal(nameOf('python3', '/usr/bin/python3.12'), 'python3');
+  const dir = tmp();
+  const said = [
+    'LISTEN 0 511 127.0.0.1:3000 0.0.0.0:* users:(("MainThread",pid=10,fd=20))',
+    'LISTEN 0 511 127.0.0.1:3001 0.0.0.0:* users:(("next-server",pid=11,fd=21))',
+    'LISTEN 0 511 127.0.0.1:3002 0.0.0.0:* users:(("MainThread",pid=12,fd=22))',
+  ].join('\n');
+  const asked = [];
+  const ports = createPorts({
+    env: async () => process.env,
+    platform: 'linux',
+    run: (file, args, options, done) => done(null, file === 'ss' ? said : '', ''),
+    own: 99,
+    folderOf: async () => dir,
+    fileOf: async (pid) => {
+      asked.push(pid);
+      return pid === 10 ? '/usr/local/bin/node' : null;
+    },
+  });
+  assert.deepEqual((await ports.of(dir, [])).ports, [
+    { port: 3000, pid: 10, command: 'node' },
+    { port: 3001, pid: 11, command: 'next-server' },
+    { port: 3002, pid: 12, command: 'MainThread' },
+  ]);
+  assert.deepEqual(asked, [10, 12], 'the file is read only for a name that says nothing');
   fs.rmSync(dir, { recursive: true, force: true });
 });
 

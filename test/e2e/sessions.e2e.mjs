@@ -202,14 +202,16 @@ test('an earlier conversation of a folder is found, read again and continued by 
     assert.deepEqual(there.labels.slice(-5), [null, 'Open Orkosi', 'Settings…', null, 'Quit Orkosi']);
     await shell.click('button[aria-label="Build"]');
     assert.equal(await app.evaluate(({ app: electron }) => electron.orkosiTray.press('Settings…')), true);
-    await shell.waitForSelector('[aria-label="Orkosi in the menu bar"]');
-    assert.equal(await shell.isChecked('[aria-label="Orkosi in the menu bar"]'), true);
-    await shell.click('[aria-label="Orkosi in the menu bar"]');
-    await shell.waitForFunction(() => !document.querySelector('[aria-label="Orkosi in the menu bar"]').checked);
+    // (the setting is named by where this system keeps such an item: Settings.jsx)
+    const inTray = `[aria-label="Orkosi in the ${process.platform === 'darwin' ? 'menu bar' : 'notification area'}"]`;
+    await shell.waitForSelector(inTray);
+    assert.equal(await shell.isChecked(inTray), true);
+    await shell.click(inTray);
+    await shell.waitForFunction((sel) => !document.querySelector(sel).checked, inTray);
     assert.equal((await tray()).shown, false);
     assert.equal(JSON.parse(fs.readFileSync(path.join(userData, 'settings.json'), 'utf8')).menuBar, false);
-    await shell.click('[aria-label="Orkosi in the menu bar"]');
-    await shell.waitForFunction(() => document.querySelector('[aria-label="Orkosi in the menu bar"]').checked);
+    await shell.click(inTray);
+    await shell.waitForFunction((sel) => document.querySelector(sel).checked, inTray);
     assert.equal((await tray()).shown, true);
     // a second account of Claude Code: a folder of its own, chosen for what starts from now on
     const account = 'select[aria-label="Account of Claude Code"]';

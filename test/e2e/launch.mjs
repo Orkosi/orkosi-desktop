@@ -3,6 +3,7 @@ import { _electron as electron } from 'playwright-core';
 import fs from 'node:fs';
 import path from 'node:path';
 import { watchContrast } from './contrast.mjs';
+import { sandboxArgs } from '../../scripts/linux-sandbox.mjs';
 
 export const root = path.resolve(import.meta.dirname, '..', '..');
 
@@ -24,7 +25,8 @@ export async function launch({ userData, stage = 'dev', env = {}, opens = 'termi
   const packaged = process.env.ORKOSI_DESKTOP_APP || null;
   const app = await electron.launch({
     ...(packaged ? { executablePath: packaged } : {}),
-    args: packaged ? [] : [root],
+    // (a packaged app starts through its own launcher; a checkout starts Electron the way this system allows)
+    args: packaged ? [] : [...sandboxArgs(), root],
     env: {
       ...process.env,
       ORKOSI_DESKTOP_USER_DATA: userData,

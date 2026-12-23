@@ -1,14 +1,31 @@
 /**
- * after-pack.cjs — Windows only: writes the Orkosi icon and name into the program itself.
+ * after-pack.cjs — what every build gets after electron-builder put the app together.
  *
- * electron-builder does this with a Windows tool (rcedit), which a Mac or Linux computer can only run through
- * Wine. This does the same in plain JavaScript (resedit), so every installer builds on any computer; the
- * electron-builder step is switched off in electron-builder.yml (`win.signAndEditExecutable: false`).
+ * Linux: the program is renamed orkosi-bin and `orkosi` becomes the small launcher build/linux-launcher.sh. A
+ * program a person unpacked into their own folder may not build the sandbox its windows run in on some systems
+ * (Ubuntu 24.04 and later) and stops before it shows anything; the launcher starts it in the way that system
+ * allows and says how to turn the sandbox on. Seen on a real Ubuntu 24.04 with the 0.13.2 archive.
+ *
+ * Windows: writes the Orkosi icon and name into the program itself. electron-builder does this with a Windows
+ * tool (rcedit), which a Mac or Linux computer can only run through Wine. This does the same in plain JavaScript
+ * (resedit), so every installer builds on any computer; the electron-builder step is switched off in
+ * electron-builder.yml (`win.signAndEditExecutable: false`).
  */
 const fs = require('node:fs');
 const path = require('node:path');
 
+/** Linux: `orkosi` → `orkosi-bin`, and the launcher in its place. @param {string} dir the unpacked app @param {string} name */
+function linuxLauncher(dir, name) {
+  const program = path.join(dir, name);
+  const real = path.join(dir, `${name}-bin`);
+  if (fs.existsSync(real)) return; // (a second pass over the same folder changes nothing)
+  fs.renameSync(program, real);
+  fs.copyFileSync(path.join(__dirname, '..', 'build', 'linux-launcher.sh'), program);
+  fs.chmodSync(program, 0o755);
+}
+
 exports.default = async function afterPack(context) {
+  if (context.electronPlatformName === 'linux') linuxLauncher(context.appOutDir, context.packager.executableName);
   if (context.electronPlatformName !== 'win32') return;
   const { NtExecutable, NtExecutableResource, Resource, Data } = await import('resedit');
   const info = context.packager.appInfo;
@@ -47,3 +64,4 @@ exports.default = async function afterPack(context) {
   res.outputResource(exe);
   fs.writeFileSync(file, Buffer.from(exe.generate()));
 };
+exports.linuxLauncher = linuxLauncher;

@@ -240,7 +240,7 @@ test('the files of a workspace: the list, a file with what it was, a saved edit,
   }
   assert.equal(fs.readFileSync(path.join(dir, 'secret.txt'), 'utf8'), 'not yours\n');
   assert.equal(fs.readFileSync(path.join(repo, '.git', 'config'), 'utf8'), config);
-  fs.rmSync(path.join(repo, 'inner'));
+  fs.unlinkSync(path.join(repo, 'inner')); // (a link is taken away as a link, on every system)
 
   // a file that is not text, and a folder with no history
   fs.writeFileSync(path.join(repo, 'logo.bin'), Buffer.from([0, 1, 2, 3]));

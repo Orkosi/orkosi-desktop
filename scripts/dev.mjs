@@ -2,12 +2,13 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'vite';
 import electron from 'electron';
+import { sandboxArgs } from './linux-sandbox.mjs';
 
 const server = await createServer({ configFile: new URL('../vite.config.mjs', import.meta.url).pathname });
 await server.listen();
 const url = server.resolvedUrls.local[0];
 
-const app = spawn(String(electron), ['.'], {
+const app = spawn(String(electron), [...sandboxArgs(), '.'], {
   stdio: 'inherit',
   env: { ...process.env, ORKOSI_DESKTOP_DEV_URL: url },
 });

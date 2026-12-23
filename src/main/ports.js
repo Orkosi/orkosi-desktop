@@ -72,6 +72,18 @@ function listenersOfSs(out) {
   return found;
 }
 
+/**
+ * Linux names a listener by its first thread, and Node (23 and later) calls that thread "MainThread": every plain
+ * Node server would be listed under a name that says nothing. For such a name the program's own file says it
+ * (/proc/<pid>/exe → "node"). A name a program gave itself ("next-server") stays.
+ */
+const SAYS_NOTHING = new Set(['MainThread']);
+/** @param {string} said what ss said @param {string|null|undefined} file the program's file, when it could be read */
+const nameOf = (said, file) => {
+  if (!SAYS_NOTHING.has(said) || !file) return said;
+  return path.posix.basename(String(file).replace(/ \(deleted\)$/, '')) || said;
+};
+
 const inside = (dir, folder) => folder === dir || folder.startsWith(dir.endsWith(path.sep) ? dir : dir + path.sep);
 const real = (dir) => {
   try {
@@ -83,8 +95,10 @@ const real = (dir) => {
 
 /**
  * @param {{ env: () => Promise<NodeJS.ProcessEnv>, platform?: string, run?: typeof execFile, own?: number,
- *   folderOf?: (pid: number) => Promise<string|null>, end?: (pid: number) => void }} deps
- *   `own`: the app itself, never listed; `folderOf`: where a program runs, on Linux; `end`: asks a program to stop
+ *   folderOf?: (pid: number) => Promise<string|null>, fileOf?: (pid: number) => Promise<string|null>,
+ *   end?: (pid: number) => void }} deps
+ *   `own`: the app itself, never listed; `folderOf`: where a program runs, on Linux; `fileOf`: the program's own
+ *   file, on Linux (asked only when the name ss gave says nothing); `end`: asks a program to stop
  */
 function createPorts({
   env,
@@ -92,6 +106,7 @@ function createPorts({
   run = execFile,
   own = process.pid,
   folderOf = (pid) => fs.promises.readlink(`/proc/${pid}/cwd`).catch(() => null),
+  fileOf = (pid) => fs.promises.readlink(`/proc/${pid}/exe`).catch(() => null),
   end = (pid) => process.kill(pid, 'SIGTERM'),
 }) {
   const supported = platform === 'darwin' || platform === 'linux';
@@ -121,8 +136,12 @@ function createPorts({
       }
       if (listeners) {
         const folders = new Map();
-        for (const pid of new Set(listeners.map((l) => l.pid))) folders.set(pid, await folderOf(pid));
-        return listeners.map((l) => ({ ...l, folder: folders.get(l.pid) || null }));
+        const files = new Map();
+        for (const l of listeners) {
+          if (!folders.has(l.pid)) folders.set(l.pid, await folderOf(l.pid));
+          if (SAYS_NOTHING.has(l.command) && !files.has(l.pid)) files.set(l.pid, await fileOf(l.pid));
+        }
+        return listeners.map((l) => ({ ...l, command: nameOf(l.command, files.get(l.pid)), folder: folders.get(l.pid) || null }));
       }
     }
     // -b -w: never wait on a disk that does not answer
@@ -193,4 +212,4 @@ function createPorts({
   };
 }
 
-module.exports = { createPorts, listenersOfLsof, foldersOfLsof, listenersOfSs, placeOf };
+module.exports = { createPorts, listenersOfLsof, foldersOfLsof, listenersOfSs, placeOf, nameOf };

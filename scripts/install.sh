@@ -140,19 +140,6 @@ fi
 
 need() { command -v "$1" >/dev/null 2>&1 || stop "this needs the program \"$1\", which is not on this computer"; }
 [ -n "$FROM" ] || need curl
-if [ "$system" = mac ]; then
-  need hdiutil
-  need ditto
-else
-  need tar
-fi
-if command -v shasum >/dev/null 2>&1; then
-  sum() { shasum -a 256 "$1" | cut -d' ' -f1; }
-elif command -v sha256sum >/dev/null 2>&1; then
-  sum() { sha256sum "$1" | cut -d' ' -f1; }
-else
-  stop 'this needs "shasum" or "sha256sum" to check the download, and neither is on this computer'
-fi
 
 # One release for both files: the newest one is looked up once, so the app and its checksums are of one version.
 if [ -n "$FROM" ]; then
@@ -177,6 +164,21 @@ fi
 
 ours "$app" || [ "$system" = mac ] || stop "$app holds something else. Choose an empty folder with --dir"
 running && stop 'Orkosi is open. Quit it first, then run this again'
+
+# What unpacks and checks the download (a dry run downloads nothing, so it asks for none of these).
+if [ "$system" = mac ]; then
+  need hdiutil
+  need ditto
+else
+  need tar
+fi
+if command -v shasum >/dev/null 2>&1; then
+  sum() { shasum -a 256 "$1" | cut -d' ' -f1; }
+elif command -v sha256sum >/dev/null 2>&1; then
+  sum() { sha256sum "$1" | cut -d' ' -f1; }
+else
+  stop 'this needs "shasum" or "sha256sum" to check the download, and neither is on this computer'
+fi
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/orkosi-install.XXXXXX")
 mounted=''
@@ -210,7 +212,10 @@ if [ "$system" = mac ]; then
 else
   rm -rf "$work/unpacked"
   mkdir "$work/unpacked"
-  tar -xzf "$work/$file" -C "$work/unpacked" --strip-components=1
+  # (an archive packed on a Mac carries the Mac's file notes; GNU tar would warn about each one, bsdtar says nothing)
+  quiet=''
+  if tar --version 2>/dev/null | grep -q 'GNU tar'; then quiet='--warning=no-unknown-keyword'; fi
+  tar $quiet -xzf "$work/$file" -C "$work/unpacked" --strip-components=1 || stop 'could not unpack the download'
   [ -x "$work/unpacked/orkosi" ] || stop 'the archive does not hold the program "orkosi"'
   rm -rf "$app"
   mv "$work/unpacked" "$app"
@@ -241,7 +246,9 @@ if [ "$system" = linux ]; then
     *":$bin:"*) say 'Start it with: orkosi' ;;
     *) say "Start it with: $bin/orkosi" ;;
   esac
-  say 'If it does not start on a system that restricts sandboxes (Ubuntu 24.04 and later): orkosi --no-sandbox'
+  # 0.13.3 and later start in the way the system allows by themselves (the launcher, build/linux-launcher.sh)
+  [ -e "$app/orkosi-bin" ] ||
+    say 'If it does not start on a system that restricts sandboxes (Ubuntu 24.04 and later): orkosi --no-sandbox'
 fi
 
 # A person in a terminal gets the app opened; a program that runs this (an agent, a script) does not.

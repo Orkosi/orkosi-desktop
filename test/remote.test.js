@@ -287,15 +287,28 @@ test('the ports that listen there: read from what Linux or macOS says, and only 
     'LISTEN 0 128 0.0.0.0:22 0.0.0.0:*',
     'LISTEN 0 511 127.0.0.1:8080 0.0.0.0:* users:(("python3",pid=43,fd=3))',
     'LISTEN 0 511 127.0.0.1:9000 0.0.0.0:* users:(("node",pid=44,fd=3))',
+    'LISTEN 0 511 127.0.0.1:4000 0.0.0.0:* users:(("MainThread",pid=45,fd=3))',
+    'LISTEN 0 511 127.0.0.1:4001 0.0.0.0:* users:(("MainThread",pid=46,fd=3))',
     'orkosi-folders:',
     '41 /srv/site',
+    'file 41 /usr/bin/node',
     '42 /srv/site/web',
+    'file 42 /usr/bin/node',
     '43 /srv/site-2',
+    'file 43 /usr/bin/python3.12',
     '44 ',
+    'file 44 ',
+    '45 /srv/site/api',
+    'file 45 /home/ana/.nvm/versions/node/v24.11.1/bin/node',
+    '46 /srv/site/jobs',
+    'file 46 ',
     '',
   ].join('\n');
+  // (a listener Linux only calls "MainThread" is named by its own file; one whose file cannot be read keeps the name)
   assert.deepEqual(portsOf(linux), [
     { port: 3000, command: 'next-server' },
+    { port: 4000, command: 'node' },
+    { port: 4001, command: 'MainThread' },
     { port: 5173, command: 'node' },
   ]);
   // macOS: lsof says both
