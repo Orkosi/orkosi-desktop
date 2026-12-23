@@ -7,6 +7,7 @@
  * `pdSocial`), which comes first by name.
  */
 import { refuse } from './index.mjs';
+import { sentenceOf } from './ads-b.mjs';
 
 const HOUR = 3600000;
 const ago = (hours) => new Date(Date.now() - hours * HOUR).toISOString();
@@ -458,7 +459,29 @@ export const seed = () => ({
       name: 'Stop what costs too much',
       enabled: false,
       summary: 'When a result costs more than 20.00 over the last 7 days, the campaign is paused.',
+      scope_type: 'all',
+      campaign_id: null,
+      network: null,
+      metric: 'cpa',
+      comparator: 'gt',
+      threshold: 2000,
+      time_window: 'last_7d',
+      min_spend_cents: null,
+      min_impressions: null,
       action: 'pause',
+      change_pct: null,
+      max_daily_budget_cents: null,
+      min_daily_budget_cents: null,
+      cooldown_hours: 24,
+      results_only: false,
+      tactic: null,
+      currency: 'EUR',
+      campaign_name: null,
+      campaign_network: null,
+      confirmed_at: '2026-12-01T09:00:00.000Z',
+      last_fired_at: null,
+      last_check: null,
+      runs_total: 0,
     },
   ],
   saIcps: [
@@ -1600,122 +1623,375 @@ const ads = {
     drop(state.saCreatives, params.id);
     return { deleted: true };
   },
-  'GET /marketing/ads/creatives/insights': ({ query, state }) => ({
-    currency: 'EUR',
-    best_id: '501',
-    creatives: here(query)
+  // (the shape of services/marketing/ads-creative-insights.js: each creative with its numbers, the best one, the groups, the totals)
+  'GET /marketing/ads/creatives/insights': ({ query, state }) => {
+    const mine = here(query);
+    const row = (id, over) => ({ ...state.saCreatives.find((c) => c.id === id), currency: 'EUR', ...over });
+    const creatives = mine
       ? [
-          {
-            ...state.saCreatives.find((c) => c.id === '501'),
-            spend_cents: 9800,
-            results: 12,
-            cost_per_result_cents: 816,
-            ctr: 3.8,
-            currency: 'EUR',
-            fatigue: { state: 'fresh' },
-          },
+          row('501', { spend_cents: 9800, results: 12, cost_per_result_cents: 816, roas: 3.5, ctr: 3.8, ads: 1, active_ads: 1, frequency_7d: 1.6, format: 'square', angle: 'social_proof', fatigue: { state: 'fresh', reasons: [] } }), // prettier-ignore
+          row('502', { spend_cents: 3640, results: 2, cost_per_result_cents: 1820, roas: null, ctr: 0.9, ads: 2, active_ads: 0, frequency_7d: 4.2, format: 'portrait', angle: 'offer', fatigue: { state: 'fatigued', reasons: ['frequency'] } }), // prettier-ignore
         ]
-      : [],
-    groups: [],
-  }),
+      : [];
+    return {
+      from: query.from || day(29),
+      to: query.to || day(0),
+      currency: 'EUR',
+      one_currency: true,
+      best_id: mine ? '501' : null,
+      creatives,
+      groups: mine
+        ? [
+            {
+              attribute: 'format',
+              label: 'Format',
+              values: [
+                { value: 'square', creatives: 1, spend_cents: 9800, results: 12, spend_share_pct: 72.9, result_share_pct: 85.7 },
+                { value: 'portrait', creatives: 1, spend_cents: 3640, results: 2, spend_share_pct: 27.1, result_share_pct: 14.3 },
+              ],
+            },
+          ]
+        : [],
+      totals: { spend_cents: 13440, results: 14, cost_per_result_cents: 960, roas: 2.55, ctr: 2.9 },
+      complete: true,
+    };
+  },
   'GET /marketing/ads/check': ({ query, state }) => ({ findings: here(query) ? state.saFindings : [] }),
   'POST /marketing/ads/check/dismiss': ({ body, state }) => (
     (state.saFindings = state.saFindings.filter((f) => f.key !== body.key)),
     { dismissed: true }
   ),
+  // (the shape of services/marketing/ads-business.js: the period and the one compared, both sides, the goals' progress)
   'GET /marketing/ads/business': ({ query, state }) => {
     const now = day(0).slice(0, 7);
     const mine = here(query);
+    const month = query.month || now;
+    const today = day(0);
+    const complete = month !== now;
+    const to = complete ? `${month}-28` : today;
+    const dayN = Number(to.slice(8, 10));
+    const before = `${month.slice(0, 4)}-${String(Number(month.slice(5, 7)) - 1 || 12).padStart(2, '0')}`;
+    const g = state.saGoals;
+    const progress = [];
+    if (mine && g.revenue_cents)
+      progress.push({ id: 'revenue_cents', kind: 'at_least', goal: g.revenue_cents, value: 218000, projected: Math.round((218000 * 30) / dayN), pct: Math.round((218000 / g.revenue_cents) * 1000) / 10, state: 'on_track' }); // prettier-ignore
+    if (mine && g.ad_spend_cents)
+      progress.push({ id: 'ad_spend_cents', kind: 'at_most', goal: g.ad_spend_cents, value: 13440, projected: Math.round((13440 * 30) / dayN), pct: Math.round((13440 / g.ad_spend_cents) * 1000) / 10, state: 'on_track' }); // prettier-ignore
+    if (mine && g.return_ratio)
+      progress.push({ id: 'return_ratio', kind: 'at_least', goal: g.return_ratio, value: 16.2, projected: null, pct: Math.round((16.2 / g.return_ratio) * 1000) / 10, state: 16.2 >= g.return_ratio ? 'reached' : 'off_track' }); // prettier-ignore
     return {
-      month: query.month || now,
+      product: 'harbor-cafe',
+      month,
       months: [now, day(35).slice(0, 7)],
+      period: { from: `${month}-01`, to, complete },
+      previous: { from: `${before}-01`, to: `${before}-${to.slice(8, 10)}` },
       currency: 'EUR',
-      revenue: mine ? { cents: 218000, payments: 64, currency: 'EUR' } : null,
-      spend: { cents: mine ? 13440 : 0, by_network: mine ? [{ provider: 'google', cents: 13440 }] : [] },
-      blended: { return_ratio: mine ? 16.2 : null, cost_per_new_customer_cents: mine ? 420 : null },
+      payments: { status: mine ? 'ok' : 'no_account', reason: null, mode: mine ? 'connect' : null, truncated: false },
+      revenue: mine
+        ? {
+            cents: 218000,
+            payments: 64,
+            customers: 51,
+            new_customers: 20,
+            unidentified_payments: 0,
+            partial: false,
+            new_customers_exact: true,
+            previous: { cents: 200000, payments: 58, customers: 47, new_customers: 25 },
+            other_currencies: [],
+          }
+        : null,
+      spend: {
+        cents: mine ? 13440 : 0,
+        previous_cents: mine ? 12000 : 0,
+        by_network: mine
+          ? [
+              { provider: 'google', cents: 10000 },
+              { provider: 'meta', cents: 3440 },
+            ]
+          : [],
+        other_currencies: [],
+        comparable: true,
+      },
+      blended: {
+        return_ratio: mine ? 16.2 : null,
+        cost_per_new_customer_cents: mine ? 672 : null,
+        after_ads_cents: mine ? 204560 : null,
+        previous: {
+          return_ratio: mine ? 16.7 : null,
+          cost_per_new_customer_cents: mine ? 480 : null,
+          after_ads_cents: mine ? 188000 : null,
+        },
+      },
       daily: mine ? lastDays(14, (d, i) => ({ date: day(d), revenue_cents: 9000 + (i % 4) * 2500, spend_cents: 700 + i * 40 })) : [],
-      goals: mine ? state.saGoals : {},
+      goals: mine ? g : {},
+      progress,
+      new_customer_lookback_days: 365,
+      generated_at: ago(0),
     };
   },
   'PUT /marketing/ads/business/goals': ({ body, state }) => ({ goals: Object.assign(state.saGoals, body) }),
-  'GET /marketing/ads/budget': ({ query, state }) => ({
-    currency: 'EUR',
-    totals: { spent_today_cents: 910, spent_period_cents: 13440, projected_spend_cents: 21000, daily_budget_cents: 1500 },
-    items: (here(query) ? state.saCampaigns : []).map((c) => ({
-      id: c.id,
-      name: c.name,
-      status: c.status,
-      currency: c.currency,
-      budget: { daily_cents: c.daily_budget_cents, lifetime_cents: c.lifetime_budget_cents },
-      spend_cap_cents: c.spend_cap_cents,
-      auto_pause_at_cap: c.auto_pause_at_cap,
-      spent_total_cents: c.external_id ? 13440 : 0,
-    })),
-    events: [],
-  }),
+  // (the shape of services/marketing/budget.js overview(): pacing per campaign, totals per currency, the accounts, the events)
+  'GET /marketing/ads/budget': ({ query, state }) => {
+    const mine = here(query) ? state.saCampaigns : [];
+    const items = mine.map((c) => {
+      const live = Boolean(c.external_id);
+      const total = live ? 13440 : 0;
+      const cap = c.spend_cap_cents ?? null;
+      const alerts = [];
+      if (cap && total >= (cap * (c.budget_alert_pct || 80)) / 100 && total < cap)
+        alerts.push({ kind: 'cap_near', message: `${Math.round((total / cap) * 100)}% of the spend cap used` });
+      if (c.paused_reason === 'spend_cap') alerts.push({ kind: 'paused_by_cap', message: 'Paused automatically at the spend cap' });
+      return {
+        id: c.id,
+        name: c.name,
+        status: c.status,
+        paused_reason: c.paused_reason || null,
+        objective: c.objective,
+        product_slug: c.product_slug,
+        sync_status: live ? 'synced' : null,
+        sync_error: null,
+        external_id: c.external_id,
+        start_at: c.start_at,
+        end_at: c.end_at,
+        last_synced_at: c.last_synced_at,
+        budget_alert_sent_at: null,
+        currency: c.currency,
+        ad_account_id: '11',
+        ad_account_name: 'Harbor Cafe',
+        ad_account_is_platform_default: false,
+        tracking_pixel_id: live ? '801' : null,
+        tracking_pixel_external_id: live ? '100200300400500' : null,
+        tracking_pixel_name: live ? 'Harbor website' : null,
+        budget: {
+          type: c.daily_budget_cents > 0 ? 'daily' : c.lifetime_budget_cents > 0 ? 'lifetime' : null,
+          daily_cents: c.daily_budget_cents || 0,
+          lifetime_cents: c.lifetime_budget_cents || 0,
+        },
+        spend_cap_cents: cap,
+        budget_alert_pct: c.budget_alert_pct || 80,
+        auto_pause_at_cap: c.auto_pause_at_cap !== false,
+        spent_total_cents: total,
+        spent_today_cents: live ? 910 : 0,
+        spent_period_cents: live ? 6240 : 0,
+        pct_of_cap: cap ? Math.round((total / cap) * 100) : null,
+        pct_of_lifetime: null,
+        remaining_to_cap_cents: cap ? Math.max(0, cap - total) : null,
+        days_running: live ? 17 : 0,
+        days_remaining: c.end_at ? 12 : null,
+        run_rate_cents_per_day: live ? 790 : 0,
+        projected_spend_cents: live ? 23700 : null,
+        projection_basis: live ? '30d' : null,
+        alert_basis: cap ? { kind: 'cap', cents: cap } : null,
+        alert_pct_now: cap ? Math.round((total / cap) * 100) : null,
+        cap_reached: Boolean(cap && total >= cap),
+        alerts,
+        events: [],
+      };
+    });
+    const sum = (key) => items.reduce((n, c) => n + Number(c[key] || 0), 0);
+    const totals = mine.length
+      ? {
+          currency: 'EUR',
+          campaigns: items.length,
+          active: items.filter((c) => c.status === 'active').length,
+          paused_by_cap: items.filter((c) => c.paused_reason === 'spend_cap').length,
+          capped: items.filter((c) => c.spend_cap_cents > 0).length,
+          spent_total_cents: sum('spent_total_cents'),
+          spent_today_cents: sum('spent_today_cents'),
+          spent_period_cents: sum('spent_period_cents'),
+          projected_spend_cents: sum('projected_spend_cents'),
+          daily_budget_cents: items.filter((c) => c.status === 'active').reduce((n, c) => n + c.budget.daily_cents, 0),
+          spend_cap_cents: sum('spend_cap_cents'),
+        }
+      : null;
+    return {
+      from: query.from || day(6),
+      to: query.to || day(0),
+      as_of: ago(0),
+      currency: mine.length ? 'EUR' : null,
+      totals_by_currency: totals ? { EUR: totals } : {},
+      totals,
+      accounts: mine.length
+        ? [
+            {
+              id: '11',
+              name: 'Harbor Cafe',
+              external_id: 'act_11',
+              is_platform_default: false,
+              status: 'active',
+              currency: 'EUR',
+              balance_cents: 48200,
+              amount_spent_cents: 151800,
+              spend_cap_cents: null,
+              account_synced_at: ago(2),
+            },
+          ]
+        : [],
+      items,
+      events: mine.length
+        ? [
+            {
+              id: 'e1',
+              campaign_id: '201',
+              campaign_name: 'Spring brunch',
+              kind: 'alert',
+              details: { pct: 82, basis: 'cap', spent_total_cents: 24600, basis_cents: 30000, threshold_pct: 80, currency: 'EUR' },
+              created_at: ago(30),
+            },
+            {
+              id: 'e2',
+              campaign_id: '201',
+              campaign_name: 'Spring brunch',
+              kind: 'cap_changed',
+              details: {
+                before: { spend_cap_cents: 20000, budget_alert_pct: 80, auto_pause_at_cap: true },
+                after: { spend_cap_cents: 30000, budget_alert_pct: 80, auto_pause_at_cap: true },
+                actor: 'Ana',
+              },
+              created_at: ago(70),
+            },
+          ]
+        : [],
+    };
+  },
   'GET /marketing/ads/rules': ({ state }) => list(state.saRules),
+  // (the shape of routes/marketing/ads/rules.js present(): the rule, its sentence, its currency and campaign, its checks)
   'POST /marketing/ads/rules': ({ body, state }) => {
+    const campaign = body.campaign_id ? state.saCampaigns.find((c) => String(c.id) === String(body.campaign_id)) : null;
     const made = {
       id: next(state),
       enabled: false,
-      summary: `When the number is reached, the rule does what "${body.name}" says.`,
       ...body,
+      summary: sentenceOf(body, campaign?.name),
+      currency: 'EUR',
+      campaign_name: campaign?.name || null,
+      campaign_network: campaign ? 'meta' : null,
+      confirmed_at: null,
+      last_fired_at: null,
+      last_check: null,
+      runs_total: 0,
     };
     state.saRules.push(made);
     return [201, { data: made }];
   },
   'DELETE /marketing/ads/rules/:id': ({ params, state }) => (drop(state.saRules, params.id), { data: { deleted: true } }),
+  // (the shape of GET /rules/options: every metric, what each network allows, the limits the server holds a rule to)
   'GET /marketing/ads/rules/options': () => ({
     data: {
       metrics: [
+        { id: 'spend', label: 'spend', unit: 'money' },
         { id: 'cpa', label: 'cost per result', unit: 'money' },
+        { id: 'cpc', label: 'cost per click', unit: 'money' },
         { id: 'ctr', label: 'click rate', unit: 'percent' },
+        { id: 'conversions', label: 'results', unit: 'count' },
+        { id: 'roas', label: 'return on ad spend', unit: 'ratio' },
       ],
       comparators: [
-        { id: 'gt', label: 'more than' },
-        { id: 'lt', label: 'less than' },
+        { id: 'gt', symbol: '>', label: 'more than' },
+        { id: 'lt', symbol: '<', label: 'less than' },
+        { id: 'gte', symbol: '>=', label: 'at least' },
+        { id: 'lte', symbol: '<=', label: 'at most' },
       ],
-      windows: [{ id: 'last_7d', label: 'over the last 7 days' }],
-      actions: ['pause', 'raise_budget', 'lower_budget', 'notify'],
+      windows: [
+        { id: 'today', days: 1, label: 'today' },
+        { id: 'last_3d', days: 3, label: 'over the last 3 days' },
+        { id: 'last_7d', days: 7, label: 'over the last 7 days' },
+        { id: 'last_14d', days: 14, label: 'over the last 14 days' },
+        { id: 'last_30d', days: 30, label: 'over the last 30 days' },
+      ],
+      actions: ['pause', 'raise_budget', 'lower_budget', 'notify', 'resume'],
+      networks: [
+        { id: 'meta', label: 'Meta', actions: ['pause', 'raise_budget', 'lower_budget', 'notify', 'resume'] },
+        { id: 'google', label: 'Google Ads', actions: ['notify'] },
+      ],
+      limits: {
+        max_raise_pct: 50,
+        max_change_pct: 90,
+        min_daily_budget_cents: 100,
+        default_cooldown_hours: 24,
+        stale_after_minutes: 60,
+        check_every_minutes: 15,
+        restart_spacing_hours: 72,
+        min_rest_hours: 24,
+        max_rules: 100,
+      },
     },
   }),
-  'GET /marketing/ads/rules/tactics': () => ({
-    data: {
-      tactics: [
-        {
-          key: 'stop_loss',
-          title: 'Stop a loss early',
-          what: 'Pauses a campaign that spent twice the usual with no result.',
-          available: true,
-          rules: 0,
-          rule: {
-            name: 'Stop a loss early',
-            scope_type: 'all',
-            metric: 'cpa',
-            comparator: 'gt',
-            threshold: 2068,
-            time_window: 'last_7d',
-            action: 'pause',
+  // (the shape of services/marketing/ads-rule-tactics-data.js: the baseline the numbers come from, each tactic with its group and basis)
+  'GET /marketing/ads/rules/tactics': ({ state }) => {
+    const made = (key) => state.saRules.filter((r) => r.tactic === key);
+    const use = (key) => ({ rules: made(key).length, switched_on: made(key).filter((r) => r.enabled).length });
+    return {
+      data: {
+        baseline: { days: 30, currency: 'EUR', usual: { cost_per_result_cents: 1034, click_rate_pct: 2.1, return: 3.5 }, results: 14, since: day(29), until: day(0), complete: true }, // prettier-ignore
+        tactics: [
+          {
+            key: 'stop_loss',
+            title: 'Stop a loss early',
+            what: 'Pauses a campaign that spent twice the usual with no result.',
+            group: 'protect',
+            available: true,
+            unavailable: null,
+            basis: 'A result usually costs you €10.34 over the last 30 days; the line is set at twice that.',
+            ...use('stop_loss'),
+            rule: { name: 'Stop a loss early', scope_type: 'all', campaign_id: null, network: null, metric: 'cpa', comparator: 'gt', threshold: 2068, time_window: 'last_7d', min_spend_cents: 2068, action: 'pause', cooldown_hours: 24, results_only: true, tactic: 'stop_loss' }, // prettier-ignore
           },
-        },
-      ],
-    },
-  }),
+          {
+            key: 'scale_winner',
+            title: 'Give a winner more budget',
+            what: 'Raises the daily budget of a campaign whose return beats what is usual for you.',
+            group: 'grow',
+            available: true,
+            unavailable: null,
+            basis: 'Your ads usually bring back 3.5x what they cost; this acts above 4.2x, with a ceiling of €30.00 a day.',
+            ...use('scale_winner'),
+            rule: { name: 'Give a winner more budget', scope_type: 'all', campaign_id: null, network: null, metric: 'roas', comparator: 'gte', threshold: 4.2, time_window: 'last_7d', min_spend_cents: 5000, action: 'raise_budget', change_pct: 20, max_daily_budget_cents: 3000, cooldown_hours: 24, results_only: true, tactic: 'scale_winner' }, // prettier-ignore
+          },
+          {
+            key: 'click_drought',
+            title: 'Tell me when nobody clicks',
+            what: 'Tells you when the click rate of a campaign falls well under what is usual for you.',
+            group: 'protect',
+            available: false,
+            unavailable: {
+              code: 'too_few_impressions',
+              message: 'Needs 1,000 impressions in the last 30 days to know your usual click rate; there were 640.',
+            },
+            basis: null,
+            ...use('click_drought'),
+            rule: null,
+          },
+        ],
+      },
+    };
+  },
   'POST /marketing/ads/rules/:id/enable': ({ params, body, state }) => {
     const one = find(state.saRules, params.id, 'Rule');
-    if (body.confirm_summary !== one.summary) throw refuse(409, 'RULE_CHANGED', 'The rule changed since you read it.');
-    return { data: Object.assign(one, { enabled: true }) };
+    if (body.confirm_summary !== one.summary) throw refuse(409, 'SUMMARY_MISMATCH', 'The rule changed since you read it.');
+    return { data: Object.assign(one, { enabled: true, confirmed_at: ago(0) }) };
   },
   'POST /marketing/ads/rules/:id/disable': ({ params, state }) => ({
     data: Object.assign(find(state.saRules, params.id, 'Rule'), { enabled: false }),
   }),
-  'POST /marketing/ads/rules/:id/dry-run': () => ({
-    data: {
-      would_act: 0,
-      results: [{ campaign_id: '201', campaign_name: 'Spring brunch', would: 'nothing', why: 'A result costs 10.34, under 20.00.' }],
-    },
-  }),
+  // (the shape of POST /rules/:id/dry-run: what the rule would do now, campaign by campaign, nothing changed)
+  'POST /marketing/ads/rules/:id/dry-run': ({ params, state }) => {
+    const one = find(state.saRules, params.id, 'Rule');
+    return {
+      data: {
+        rule_id: one.id,
+        summary: one.summary,
+        checked_at: ago(0),
+        dry_run: true,
+        would_act: 0,
+        results: [
+          { campaign_id: '201', campaign_name: 'Spring brunch', would: 'nothing', why: null, reason: 'condition_not_met', metric: one.metric, metric_value: 1034, currency: 'EUR', no_results_yet: false, totals: { spend_cents: 6240, conversions: 6 } }, // prettier-ignore
+          { campaign_id: '202', campaign_name: 'Christmas tables', would: 'nothing', why: null, reason: 'not_active', metric: one.metric, metric_value: null, currency: 'EUR', no_results_yet: true, totals: { spend_cents: 0, conversions: 0 } }, // prettier-ignore
+        ],
+      },
+    };
+  },
   'GET /marketing/ads/rules/:id/runs': () => list([]),
+  // (the shape of services/marketing/ad-comments.js summary(): the rows, the totals, the ad accounts looked at, the guard)
   'GET /marketing/ads/comments/summary': ({ query }) => {
     const rows = here(query)
       ? [
@@ -1725,24 +2001,42 @@ const ads = {
             campaign_name: 'Spring brunch',
             network: 'instagram',
             permalink: 'https://social.test/p/1',
+            own_account: true,
             connected: true,
+            social_account: { id: '41', name: 'harborcafe' },
+            thread_id: '3001',
             comments: 12,
             unanswered: 2,
             hidden: 1,
             last_comment_at: ago(4),
+          },
+          {
+            id: '2',
+            ad_name: 'A quiet table',
+            campaign_name: 'Spring brunch',
+            network: 'facebook',
+            permalink: 'https://social.test/p/2',
+            own_account: true,
+            connected: false,
+            social_account: null,
+            thread_id: null,
+            comments: 0,
+            unanswered: 0,
+            hidden: 0,
+            last_comment_at: null,
           },
         ]
       : [];
     const sum = (key) => rows.reduce((n, r) => n + r[key], 0);
     return list(rows, {
       meta: {
-        totals: { comments: sum('comments'), unanswered: sum('unanswered'), hidden: sum('hidden') },
-        accounts: rows.length,
-        guard: { enabled: true },
+        totals: { ads: rows.length, posts: rows.length, not_connected: rows.filter((r) => !r.connected).length, comments: sum('comments'), unanswered: sum('unanswered'), hidden: sum('hidden') }, // prettier-ignore
+        accounts: here(query) ? [{ id: '301', name: 'Harbor Cafe', own: true, page_id: '7001', page_name: 'Harbor Cafe', looked_at: ago(1), look_failed: false }] : [], // prettier-ignore
+        guard: { available: true, enabled: true, scope: 'ads', ai_enabled: true, days: 7, hidden: 1, judged: 14 },
       },
     });
   },
-  'POST /marketing/ads/comments/refresh': () => ({ data: { refreshed: 1 } }),
+  'POST /marketing/ads/comments/refresh': () => ({ data: { skipped: false, accounts: [{ id: '301', name: 'Harbor Cafe' }], running: 2, connected: 1, failed: 0 } }), // prettier-ignore
   'GET /marketing/ads/accounts/:id/remote-campaigns': () => list([{ id: 'r1', name: 'Autumn menu', imported: false }]),
   'POST /marketing/ads/accounts/:id/campaigns/import': ({ body, state }) => {
     state.saCampaigns.push(...body.campaign_ids.map((id) => campaign(next(state), `Autumn menu`, 'paused', { external_id: id })));

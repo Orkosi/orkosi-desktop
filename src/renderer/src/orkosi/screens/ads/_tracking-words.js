@@ -60,3 +60,47 @@ export const eventName = (name) => {
     .toLowerCase();
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
+
+/** Where one tag stands (GET /tracking/health `tags[].state`). */
+export const TAG_STATE = {
+  working: ['ok', 'Working'],
+  visits_only: ['warn', 'Visits only, no sale or lead'],
+  browser_only: ['warn', 'Not sent from the server'],
+  failing: ['bad', 'Refused by the network'],
+  silent: ['muted', 'Nothing received'],
+  off: ['muted', 'Switched off'],
+};
+const plural = (n, one, many = `${one}s`) => `${n} ${Number(n) === 1 ? one : many}`;
+
+/** "12 conversions, 83% sent from the server, 75% matched to a person", or what stands in for it. */
+export function tagNumbers(tag) {
+  if (!tag?.conversions) return tag?.events ? `${plural(tag.events, 'event')}, no sale or lead among them` : '';
+  const parts = [plural(tag.conversions, 'conversion')];
+  if (tag.delivered_pct !== null && tag.delivered_pct !== undefined) parts.push(`${tag.delivered_pct}% sent from the server`);
+  if (tag.identified_pct !== null && tag.identified_pct !== undefined) parts.push(`${tag.identified_pct}% matched to a person`);
+  return parts.join(', ');
+}
+/** The signals worth a line: only when the tag has conversions to speak of. */
+export const tagSignals = (tag) => (tag?.conversions ? (tag.signals || []).filter((s) => s.pct !== null && s.pct !== undefined) : []);
+
+/** Where an event came from, as one word: the ad network of its click id, else the site that sent the visitor. */
+export function sourceOf(attribution) {
+  const a = attribution || {};
+  if (a.fbclid) return 'Facebook';
+  if (a.ttclid) return 'TikTok';
+  if (a.gclid) return 'Google';
+  if (a.utm_source) return String(a.utm_source);
+  const host = String(a.referrer || '')
+    .replace(/^https?:\/\//, '')
+    .split('/')[0];
+  return host.replace(/^www\./, '') || 'Direct';
+}
+/** The path of the page an event was sent from; '' when none. */
+export const pathOf = (url) => String(url || '').replace(/^https?:\/\/[^/]+/, '');
+
+/** The events of the last days summed; null when nothing was ever received. */
+export function eventsTotal(stats) {
+  const series = stats?.series || [];
+  if (!series.length) return null;
+  return series.reduce((n, d) => n + (Number(d.events) || 0), 0);
+}

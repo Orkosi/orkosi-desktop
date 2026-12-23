@@ -11,36 +11,98 @@
 import { useState } from 'react';
 import { api, itemOf, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Empty, Field, Icon, Load, Modal, Out, Panel, Rows, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { Badge, Empty, Field, Icon, Load, Modal, Out, Panel, Rows, Skeleton, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { NetworkMark } from '../../NetworkMark.jsx';
 import { RowButton, costWords, count } from './_parts.jsx';
+import { advertiserName, factsOf, hasNoWords, ranLong, remixBrief, sourceName, statusOf, tagsToText, textToTags, textsOf } from './_competitors-model.js'; // prettier-ignore
+import './ads-b.css';
 
 const base = '/marketing/ads/competitors';
+const LONG_TEXT = 320;
 
-/** One ad of a library: its words, when it ran and where. A library gives no picture. */
-function AdCard({ ad, children }) {
-  const from = ad.started_at ? `Since ${fmt.date(ad.started_at)}` : '';
-  const until = ad.active === false && ad.stopped_at ? `until ${fmt.date(ad.stopped_at)}` : '';
+/** The words of an ad: the first headline and body, the rest behind "Show the whole text". */
+function Words({ ad }) {
+  const [open, setOpen] = useState(false);
+  const t = textsOf(ad);
+  if (hasNoWords(ad)) return <p className="muted">{sourceName(ad.source)} holds no words for this ad: it is a picture or a video on its own, so open it on its library to see it.</p>; // prettier-ignore
+  const others = t.otherBodies.length + t.otherHeadlines.length;
+  const canOpen = t.body.length > LONG_TEXT || others > 0;
   return (
-    <article className="ad-found">
+    <div className="ok-stack">
+      {t.headline && <strong>{t.headline}</strong>}
+      {t.body && <p className={open ? 'ad-wrap' : 'ad-clamp is-long'}>{t.body}</p>}
+      {t.description && <span className="muted">{t.description}</span>}
+      {open && others > 0 && (
+        <div className="ok-stack">
+          <span className="muted">Other versions of this ad</span>
+          {t.otherHeadlines.map((text) => (
+            <strong key={`h-${text}`}>{text}</strong>
+          ))}
+          {t.otherBodies.map((text) => (
+            <p key={`b-${text}`} className="ad-wrap">
+              {text}
+            </p>
+          ))}
+        </div>
+      )}
+      {canOpen && (
+        <button type="button" className="adb-link" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          {open
+            ? 'Show less'
+            : others > 0
+              ? `Show everything, with ${others} other ${others === 1 ? 'version' : 'versions'}`
+              : 'Show the whole text'}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** One ad of a library: which library, whether it runs and for how long, its facts, its words. A library gives no picture. */
+function AdCard({ ad, onMake, children }) {
+  const status = statusOf(ad);
+  const library = sourceName(ad.source);
+  const tags = Array.isArray(ad.tags) ? ad.tags : [];
+  return (
+    <article className="ad-found" data-source={ad.source || 'meta'}>
       <header className="ad-inline">
-        <strong>{ad.page_name || 'An advertiser'}</strong>
-        {ad.active && <Badge tone="ok">Running</Badge>}
-        <span className="muted">{[from, until].filter(Boolean).join(' ')}</span>
+        <NetworkMark id={ad.source || 'meta'} size={14} label={`From the ad library of ${library}`} />
+        <strong>{advertiserName(ad)}</strong>
+        {status && <Badge tone={status === 'running' ? 'ok' : 'muted'}>{status === 'running' ? 'Running' : 'Stopped'}</Badge>}
+        {ranLong(ad) && <Badge tone="info">{status === 'running' ? 'Running for months' : 'Ran for months'}</Badge>}
       </header>
-      {ad.titles?.[0] && <strong>{ad.titles[0]}</strong>}
-      <p className="ad-clamp is-long">{ad.bodies?.[0] || ad.topic || 'The library gives no words for this ad.'}</p>
-      {ad.note && <p className="ad-note">{ad.note}</p>}
+      <ul className="ad-notes muted">
+        {factsOf(ad, undefined, fmt.date).map((fact) => (
+          <li key={fact}>{fact}</li>
+        ))}
+      </ul>
+      <Words ad={ad} />
+      {(ad.note || tags.length > 0) && (
+        <div className="ad-note">
+          {ad.note && <p>{ad.note}</p>}
+          {tags.length > 0 && (
+            <span className="adb-tags" aria-label="Tags">
+              {tags.map((tag) => (
+                <Badge key={tag}>{tag}</Badge>
+              ))}
+            </span>
+          )}
+        </div>
+      )}
       <footer className="ad-inline">
-        {ad.platforms?.length > 0 && <span className="muted">{ad.platforms.map(fmt.words).join(', ')}</span>}
-        {ad.reach > 0 && <span className="muted">Seen by {count(ad.reach)}</span>}
-        {ad.url && <Out href={ad.url}>See it</Out>}
+        {onMake && (
+          <button type="button" className="btn btn-sm" disabled={hasNoWords(ad)} onClick={() => onMake(ad)}>
+            <Icon name="sparkles" /> Make my own version
+          </button>
+        )}
+        {ad.url && <Out href={ad.url}>See the ad on {library}</Out>}
         {children}
       </footer>
     </article>
   );
 }
 
-function Search({ status, follow, onKept, onFollowed }) {
+function Search({ status, follow, onKept, onFollowed, onMake }) {
   const { product } = useOrkosi();
   const sources = status.sources || [];
   const [form, setForm] = useState({
@@ -147,7 +209,7 @@ function Search({ status, follow, onKept, onFollowed }) {
         (found.ads.length ? (
           <div className="ad-board">
             {found.ads.map((ad) => (
-              <AdCard key={ad.library_id} ad={ad}>
+              <AdCard key={ad.library_id} ad={{ ...ad, source: ad.source || form.source }} onMake={onMake}>
                 <button type="button" className="btn btn-sm" disabled={busy || Boolean(ad.saved_id)} onClick={() => keep(ad)}>
                   {ad.saved_id ? 'Kept' : 'Keep'}
                 </button>
@@ -208,7 +270,7 @@ function Research({ slug, turn }) {
       }
     >
       {asking}
-      <Load state={read}>
+      <Load state={read} skeleton={<Skeleton lines={3} />}>
         {() =>
           latest ? (
             <div className="ok-stack">
@@ -250,23 +312,40 @@ function Research({ slug, turn }) {
 
 function Note({ ad, onClose, onSaved }) {
   const [note, setNote] = useState(ad.note || '');
+  const [tags, setTags] = useState(tagsToText(ad.tags));
   const { run, busy } = useAct();
   const save = async () => {
-    if (!(await run(() => api.patch(`${base}/saved/${ad.id}`, { note: note.trim() }), 'Saved.'))) return;
+    if (!(await run(() => api.patch(`${base}/saved/${ad.id}`, { note: note.trim(), tags: textToTags(tags) }), 'Saved.'))) return;
     onSaved();
     onClose();
   };
   return (
-    <Modal title={`Note on ${ad.page_name || 'this ad'}`} onClose={onClose} onSubmit={save} busy={busy}>
+    <Modal
+      title={`Note on the ad from ${advertiserName(ad)}`}
+      hint="What to learn from it, and the tags to find it by."
+      onClose={onClose}
+      onSubmit={save}
+      busy={busy}
+    >
       <Field label="Note">
         <textarea className="input" rows={4} autoFocus maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
+      </Field>
+      <Field label="Tags" hint="Separated by commas, such as: offer, question first.">
+        <input className="input" value={tags} onChange={(e) => setTags(e.target.value)} />
       </Field>
     </Modal>
   );
 }
 
-export default function CompetitorsTab() {
-  const { product } = useOrkosi();
+export default function CompetitorsTab({ show }) {
+  const { product, toast } = useOrkosi();
+  // ("Make my own version" opens the generator under Creatives with the brief in a toast: the generator takes no seed yet)
+  const make = show
+    ? (ad) => {
+        toast(`Under Creatives, generate with this brief: ${remixBrief(ad)}`, 'ok');
+        show('creatives');
+      }
+    : undefined;
   const slug = product.slug;
   const [note, setNote] = useState(null);
   const [turn, setTurn] = useState(0); // (the reading's terms change with what is kept and followed)
@@ -290,12 +369,15 @@ export default function CompetitorsTab() {
     <div className="ok-stack">
       {asking}
       {note && <Note ad={note} onClose={() => setNote(null)} onSaved={() => saved.reload(true)} />}
-      <Load state={status}>
-        {(body) => <Search status={itemOf(body)} follow={listOf(pages.data)} onKept={changed(saved)} onFollowed={changed(pages)} />}
+      <Load state={status} skeleton={<Skeleton card />}>
+        {(body) => (
+          <Search status={itemOf(body)} follow={listOf(pages.data)} onKept={changed(saved)} onFollowed={changed(pages)} onMake={make} />
+        )}
       </Load>
       <Panel title="Your board" hint="The ads you kept.">
         <Load
           state={saved}
+          skeleton={<Skeleton tiles={2} />}
           isEmpty={(b) => !listOf(b).length}
           empty={
             <Empty icon="bookmark" title="Nothing kept yet">
@@ -306,8 +388,8 @@ export default function CompetitorsTab() {
           {(body) => (
             <div className="ad-board">
               {listOf(body).map((ad) => (
-                <AdCard key={ad.id} ad={ad}>
-                  <RowButton icon="pencil" label="Write a note" onClick={() => setNote(ad)} />
+                <AdCard key={ad.id} ad={ad} onMake={make}>
+                  <RowButton icon="pencil" label={`Note and tags of the ad from ${advertiserName(ad)}`} onClick={() => setNote(ad)} />
                   <RowButton icon="trash-2" label="Take it off the board" disabled={busy} onClick={() => drop(ad)} />
                 </AdCard>
               ))}

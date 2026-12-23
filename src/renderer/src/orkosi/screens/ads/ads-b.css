@@ -1,0 +1,523 @@
+/* ads-b.css — what the measuring side of Paid Ads adds (Budget, Results, Rules, Comments, Pixel & tracking); `.adb-` is its own. */
+
+/* a row with a bar: its words at the left, the figure at the right, the bar under both */
+.adb-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+.adb-bar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.adb-bar-head .muted {
+  white-space: nowrap;
+}
+.adb-bar strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* the cards of the campaigns on the Budget tab */
+.adb-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.adb-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  text-align: left;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.adb-card.is-on {
+  border-color: var(--primary);
+}
+.adb-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.adb-card-head > div:first-child {
+  min-width: 0;
+}
+.adb-card-head strong {
+  display: block;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.adb-card-head .muted {
+  font-size: 12px;
+}
+.adb-card .ok-actions {
+  flex-wrap: nowrap;
+}
+.adb-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* small figures in a row: the word over the number */
+.adb-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px 12px;
+  font-size: 12px;
+}
+.adb-figures > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.adb-figures strong {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.adb-alerts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+.adb-alerts li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.adb-alerts li.is-bad {
+  color: var(--danger);
+}
+.adb-alerts li.is-warn {
+  color: var(--warn);
+}
+
+/* the accounts the campaigns run on, as cards */
+.adb-accounts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+.adb-account {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  font-size: 12px;
+}
+.adb-account > div {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* the timeline of what happened to a budget */
+.adb-events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.adb-events li {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+.adb-events li:first-child {
+  border-top: 0;
+}
+.adb-events-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.adb-events-head strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.adb-events-head .muted {
+  white-space: nowrap;
+}
+
+/* a figure's change against the days before */
+.adb-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.adb-delta.is-up {
+  color: var(--ok);
+}
+.adb-delta.is-down {
+  color: var(--danger);
+}
+.ok-stat .adb-sub {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.adb-summary {
+  margin: 0;
+  font-size: 14px;
+  max-width: 70ch;
+}
+.adb-notes {
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+}
+.adb-notes li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.adb-notes .ok-icon,
+.adb-notes svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+/* the goals of a month and the shares of a whole: a name, a bar, a figure */
+.adb-goals {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 720px;
+}
+.adb-goal {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.adb-goal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.adb-shares {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 720px;
+}
+.adb-share {
+  display: grid;
+  grid-template-columns: minmax(150px, 180px) 1fr minmax(72px, auto);
+  gap: 12px;
+  align-items: center;
+  font-size: 13px;
+}
+.adb-share > :first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.adb-share > :first-child span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.adb-share > :last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.adb-share.is-two {
+  grid-template-columns: minmax(150px, 180px) 1fr;
+}
+.adb-two-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.adb-two-bars > div {
+  display: grid;
+  grid-template-columns: 96px 1fr 48px;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+}
+.adb-two-bars > div > :last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* the best ad, first */
+.adb-best {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.adb-best > div:first-child {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+}
+.adb-best-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+}
+.adb-best-words .is-ok {
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+}
+.adb-best-words strong {
+  font-size: 14px;
+}
+.adb-thumb {
+  flex: none;
+  border-radius: 6px;
+  background: var(--hover);
+  overflow: hidden;
+}
+.adb-thumb.is-none {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+.adb-ad {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+.adb-ad > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.adb-ad .ad-inline {
+  font-size: 12px;
+}
+
+/* a list of rows with words at the left and buttons at the right (rules, running ads, tags) */
+.adb-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.adb-rows > li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+}
+.adb-rows > li:first-child {
+  border-top: 0;
+}
+.adb-rows-words {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+  font-size: 13px;
+}
+.adb-rows-words .ad-inline {
+  gap: 6px;
+}
+.adb-rows-words .muted {
+  font-size: 12px;
+}
+.adb-rows-words p {
+  margin: 0;
+}
+.adb-rows-side {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.adb-rows-with-mark {
+  display: flex;
+  gap: 12px;
+  min-width: 0;
+  flex: 1;
+}
+
+/* what a rule says, as it is typed */
+.adb-sentence {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--hover);
+  font-size: 13px;
+  min-height: 40px;
+}
+.adb-sentence.is-bad {
+  border-color: var(--danger);
+  background: var(--card);
+}
+.adb-section {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.adb-how {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  max-width: 80ch;
+}
+.adb-group-title {
+  padding: 10px 16px 0;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+/* a link that goes to another page of the app */
+.adb-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* the filters above a table */
+.adb-filters {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.adb-filters .select-sm {
+  min-width: 140px;
+}
+.adb-cell-path {
+  display: inline-block;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+.adb-cell-error {
+  display: block;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--danger);
+}
+.adb-score {
+  font-size: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.adb-score .muted {
+  font-size: 13px;
+  font-weight: 400;
+}
+.adb-clear {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--ok);
+}
+
+/* the ads of other companies: their facts and tags */
+.adb-facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  font-size: 12px;
+}
+.adb-facts dt {
+  color: var(--muted);
+}
+.adb-facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.adb-tags {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.adb-segments {
+  margin-bottom: 4px;
+}
+
+/* the tracking health: the score and its sentence beside the two shares */
+.adb-health {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) 1fr;
+  gap: 24px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .adb-health {
+    grid-template-columns: 1fr;
+  }
+}

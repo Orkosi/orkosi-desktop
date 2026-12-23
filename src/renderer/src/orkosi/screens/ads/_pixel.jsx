@@ -22,6 +22,7 @@ import {
   Modal,
   Page,
   Panel,
+  Skeleton,
   Stats,
   Table,
   Tabs,
@@ -80,7 +81,7 @@ function Events({ base, turn, start }) {
         />
       }
     >
-      <Load state={read}>
+      <Load state={read} skeleton={<Skeleton rows={4} cols={4} />}>
         {(body) => (
           <>
             <Table
@@ -205,15 +206,16 @@ export default function Pixel({ pixel, platforms, startWith = '', onBack, onChan
       {open === 'edit' && <PixelForm pixel={pixel} platforms={platforms} onClose={() => setOpen(null)} onSaved={changed} />}
       {open === 'test' && <TestEvent busy={busy} label={platform?.test_code_label} onClose={() => setOpen(null)} onSend={test} />}
       {pixel.last_error && <p className="ad-banner">{pixel.last_error}</p>}
-      <Load state={stats}>
+      <Load state={stats} skeleton={<Skeleton tiles={4} />}>
         {(s) => (
           <>
             <Stats
               items={[
                 { label: 'Events, 14 days', value: count((s.series || []).reduce((n, d) => n + Number(d.events || 0), 0)) },
                 { label: 'Conversions', value: count(s.conversions) },
-                { label: 'Worth', value: count(s.revenue) },
-                { label: 'Refused', value: count(s.by_status?.failed) },
+                // (the server gives the worth as a plain number in the workspace's currency, so the formatter's own is used)
+                { label: 'Worth', value: fmt.money(Math.round((Number(s.revenue) || 0) * 100)), hint: 'From the value of the purchases' },
+                { label: 'Refused', value: count(s.by_status?.failed), tone: s.by_status?.failed ? 'bad' : undefined },
               ]}
             />
             {s.series?.length > 1 && (
@@ -236,7 +238,7 @@ export default function Pixel({ pixel, platforms, startWith = '', onBack, onChan
           </button>
         }
       >
-        <Load state={install}>
+        <Load state={install} skeleton={<Skeleton lines={3} />}>
           {(i) => (
             <div className="ok-stack">
               <pre className="ad-snippet">{i.snippet_html}</pre>
