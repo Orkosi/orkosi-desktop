@@ -1,0 +1,124 @@
+/*
+ * r2-inbox.css: what the conversation screens (Inbox, Chats, Leads, Knowledge base) have beyond comms.css: the
+ * channel bar of the inbox, a count pill, the mark before a title, a review's stars, the small words under a row.
+ */
+.r2i-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+.r2i-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+}
+.r2i-chans {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.r2i-chan {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+.r2i-chan:hover {
+  background: var(--hover);
+}
+.r2i-chan[aria-pressed='true'] {
+  background: var(--active);
+  border-color: var(--primary);
+}
+.r2i-chan.is-off {
+  border-style: dashed;
+  color: var(--muted);
+}
+.r2i-chan.is-off .ok-mark {
+  opacity: 0.75;
+}
+.r2i-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.r2i-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px 14px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 12px;
+}
+/* the mark before the name of a row or a heading */
+.r2i-mark {
+  margin-right: 5px;
+  vertical-align: -2px;
+}
+/* a green dot: the person is on the site now */
+.r2i-online {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+/* the stars of a review */
+.r2i-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  color: var(--warn);
+}
+.r2i-stars .is-off {
+  color: var(--border);
+}
+/* the small words under a chat's row, with their dots */
+.r2i-meta {
+  display: inline-flex;
+  gap: 4px 6px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 12px;
+}
+.r2i-meta > * + *::before {
+  content: '·';
+  margin-right: 6px;
+}
+.r2i-sources {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.r2i-note-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  flex-wrap: wrap;
+}
+/* the inbox's split sits under the channel bar: it keeps to the window */
+.cm-split.has-bar {
+  height: max(440px, calc(100vh - 420px));
+}

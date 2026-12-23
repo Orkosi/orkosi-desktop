@@ -900,13 +900,43 @@ export const routes = {
     };
     return { data: { dm: of('dm'), comment: of('comment'), review: of('review') } };
   },
-  [`GET ${IN}/overview`]: () => ({ data: { channels: [{ channel: 'instagram', open_threads: 2, unread_threads: 1 }], audiences: [] } }),
+  // (services/marketing/inbox-live.js: one row per adapter with zeros included, and the two audiences)
+  [`GET ${IN}/overview`]: ({ state }) => {
+    const of = (list) => ({
+      threads: list.length,
+      open_threads: list.filter((t) => t.status === 'open').length,
+      unread_threads: list.filter((t) => t.unread_count).length,
+      unread_messages: list.reduce((n, t) => n + Number(t.unread_count || 0), 0),
+      last_message_at:
+        list
+          .map((t) => t.last_message_at)
+          .sort()
+          .at(-1) || null,
+    });
+    const rows = state.cmThreads.filter((t) => t.status !== 'spam');
+    const channels = ['instagram', 'google_business', 'sms', 'slack'].map((channel) => ({
+      channel,
+      audience: channel === 'slack' ? 'team' : 'client',
+      source: channel === 'sms' || channel === 'slack' ? 'channel' : 'social',
+      ...of(rows.filter((t) => t.channel === channel)),
+    }));
+    return {
+      data: {
+        channels,
+        audiences: {
+          client: { ...of(rows.filter((t) => t.channel !== 'slack')), channels: 3 },
+          team: { ...of(rows.filter((t) => t.channel === 'slack')), channels: 1 },
+        },
+      },
+    };
+  },
   [`GET ${IN}/channels`]: () => ({
     data: {
       catalogue: [
         {
           id: 'instagram',
           source: 'social',
+          audience: 'client',
           can_send: true,
           paid: false,
           capabilities: caps({ comments: true, moderate: true, like: true, window_hours: 24 }),
@@ -914,11 +944,23 @@ export const routes = {
         {
           id: 'google_business',
           source: 'social',
+          audience: 'client',
           can_send: true,
           paid: false,
           capabilities: caps({ dm: false, reviews: true, attachments: false }),
         },
-        { id: 'sms', source: 'channel', can_send: true, paid: true, capabilities: caps({ start_conversation: true }) },
+        { id: 'sms', source: 'channel', audience: 'client', can_send: true, paid: true, capabilities: caps({ start_conversation: true }) },
+        // (a channel the platform has switched off: `soon` and its sentence come from platform_settings)
+        {
+          id: 'slack',
+          source: 'channel',
+          audience: 'team',
+          can_send: true,
+          paid: false,
+          soon: true,
+          soon_reason: 'Slack is being finished. It will be here soon.',
+          capabilities: caps({ comments: false, reviews: false }),
+        },
       ],
       accounts: [{ id: 11, platform: 'instagram', handle: 'harborcafe', display_name: 'Harbor Cafe', status: 'active', inbox_error: null }],
       channels: [{ id: 62, kind: 'sms', address: '+351 210 000 000', display_name: 'Counter', status: 'active', last_error: null }],

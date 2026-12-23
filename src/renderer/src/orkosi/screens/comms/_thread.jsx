@@ -7,10 +7,13 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { api, itemOf } from '../../api.js';
-import { Badge, Icon, Load, Modal, Out, Picture, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { NetworkMark } from '../../NetworkMark.jsx';
+import { Badge, Icon, Load, Modal, Out, Picture, Skeleton, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { FileButton, More, Pick, Said, SentFile, Write, pressKey, usePages } from './_parts.jsx';
-import { INBOX, channelName, whoOf } from './_channels.js';
+import { INBOX, channelName } from './_channels.js';
 import { TemplateFields, useTemplates } from './_template.jsx';
+import { Stars } from './r2-inbox-bar.jsx';
+import { authorOf, contactReach, groupMembers, kindNoun, ratingOf, threadTitle } from './r2-inbox-model.js';
 
 const REACTION = {
   like: 'Like',
@@ -30,19 +33,12 @@ const STATE = {
   failed: 'Not sent',
 };
 
-function Bubble({ m, caps, onAct, onReply, busy }) {
+function Bubble({ m, caps, onAct, onReply, busy, rating }) {
   const comment = m.direction === 'inbound';
   return (
     <>
-      <span>
-        {comment
-          ? m.author_name || m.author_handle || 'Someone'
-          : m.automation_id
-            ? 'Sent by a rule'
-            : m.broadcast_id
-              ? 'Broadcast'
-              : 'You'}
-      </span>
+      <span>{authorOf(m)}</span>
+      {comment && <Stars n={rating} />}
       <span>{fmt.time(m.platform_created_at || m.created_at)}</span>
       {m.deleted ? <span>Deleted</span> : m.hidden ? <span>Hidden from everyone else</span> : null}
       {!comment && !m.deleted && <span className={m.status === 'failed' ? 'ok-field-error' : ''}>{STATE[m.status] || ''}</span>}
@@ -217,7 +213,7 @@ export function Thread({ id, catalogue, onChanged, onContact }) {
   const patch = async (body, done) => (await run(() => api.patch(base, body), done)) && again();
 
   return (
-    <Load state={thread}>
+    <Load state={thread} skeleton={<Skeleton lines={5} />}>
       {() => {
         const caps = catalogue.find((c) => c.id === t.channel)?.capabilities || {};
         // (the page of messages is the newest ones, the oldest of them first; earlier pages go before it)
@@ -229,14 +225,19 @@ export function Thread({ id, catalogue, onChanged, onContact }) {
         const canTemplate = caps.templates && t.channel_id;
         const isComment = t.kind === 'comment';
         return (
-          <section className="cm-talk" aria-label={`Conversation with ${whoOf(t)}`}>
+          <section className="cm-talk" aria-label={`Conversation with ${threadTitle(t, channelName)}`}>
             <header className="cm-talk-head">
               <div>
-                <h2>{whoOf(t)}</h2>
+                <h2>
+                  <NetworkMark id={t.channel} size={15} className="r2i-mark" />
+                  {threadTitle(t, channelName)}
+                </h2>
                 <span className="muted">
-                  {channelName(t.channel)} · {{ dm: 'Message', comment: 'Comments', review: 'Review' }[t.kind] || ''}
-                  {t.context?.rating ? ` · ${t.context.rating} of 5 stars` : ''}
+                  {channelName(t.channel)} · {kindNoun(t.kind, t)}
+                  {contactReach(t.contact) ? ` · ${contactReach(t.contact)}` : ''}
+                  {groupMembers(t)?.length ? ` · With ${groupMembers(t).join(', ')}` : ''}
                 </span>{' '}
+                {t.kind === 'review' && <Stars n={ratingOf(null, t)} />}{' '}
                 {t.status !== 'open' && <Badge tone={t.status === 'spam' ? 'bad' : 'muted'}>{fmt.words(t.status)}</Badge>}
               </div>
               <div className="cm-actions">
@@ -281,6 +282,7 @@ export function Thread({ id, catalogue, onChanged, onContact }) {
                     m={m}
                     caps={isComment ? caps : { reactions: caps.reactions }}
                     busy={busy}
+                    rating={t.kind === 'review' && m.direction === 'inbound' ? ratingOf(m, t) : null}
                     onAct={act}
                     onReply={isComment ? setTo : null}
                   />
