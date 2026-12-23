@@ -1,0 +1,404 @@
+/* social-compose.css — what the Social composer (_social-compose*.jsx) adds to the kit; `.sc-` is its own. Tokens only. */
+
+/* ── chips: the networks a post goes to, the tags, the network of a preview ─────────────────────────────────────── */
+.sc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.sc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.sc-chip:hover:not(:disabled) {
+  background: var(--hover);
+}
+.sc-chip.is-on {
+  border-color: var(--primary);
+  background: var(--active);
+}
+.sc-chip:disabled {
+  cursor: default;
+  color: var(--muted);
+}
+.sc-chip .ok-mark-letter {
+  font-size: 10px;
+}
+.sc-link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.sc-link:disabled {
+  color: var(--muted);
+  cursor: default;
+  text-decoration: none;
+}
+
+/* ── the live counter of each network ───────────────────────────────────────────────────────────────────────────── */
+.sc-counters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.sc-counter {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.sc-counter.is-off {
+  opacity: 0.5;
+}
+.sc-counter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sc-counter-head > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.sc-num {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.sc-num.is-over {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* ── a titled block of the composer (one network's own text, the thread, the plan, the plugs) ───────────────────── */
+.sc-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.sc-block-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+.sc-block-head h3 {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.sc-block-head .muted,
+.sc-help {
+  font-size: 12px;
+}
+.sc-rule {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.sc-problems {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--danger);
+  font-size: 12.5px;
+}
+.sc-problems li + li {
+  margin-top: 2px;
+}
+.sc-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+.sc-lines strong {
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* ── the preview: the post as one network gets it, in a plain frame ─────────────────────────────────────────────── */
+.sc-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+.sc-preview-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sc-preview-head .muted {
+  font-weight: 400;
+}
+.sc-preview-text {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--hover);
+  font-size: 13.5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.sc-preview-part {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.sc-preview-part .sc-preview-text {
+  background: transparent;
+  padding: 4px 0 0;
+}
+
+/* ── media: thumbnails, the rows of the list, the drop area, the library ────────────────────────────────────────── */
+.sc-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sc-thumb {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--hover);
+  color: var(--muted);
+  overflow: hidden;
+}
+.sc-thumb .ok-picture {
+  width: 100%;
+  height: 100%;
+}
+.sc-thumb.is-big {
+  width: 72px;
+  height: 72px;
+}
+.sc-place {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--card);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+}
+.sc-media-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sc-media-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.sc-media-row.is-target {
+  border-color: var(--primary);
+  background: var(--active);
+}
+.sc-media-row.is-draggable .sc-thumb {
+  cursor: grab;
+}
+.sc-media-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.sc-media-words .input {
+  width: 100%;
+}
+.sc-media-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+.sc-media-row.is-waiting .ok-skeleton {
+  flex: 1 1 auto;
+}
+.sc-drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: center;
+}
+.sc-drop.is-over {
+  border-color: var(--primary);
+  background: var(--active);
+}
+.sc-address {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.sc-address .input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.sc-lib {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+}
+.sc-lib button {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.sc-lib button:hover {
+  background: var(--hover);
+}
+.sc-lib .ok-picture {
+  width: 100%;
+  height: 80px;
+  border-radius: 6px;
+}
+.sc-lib span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── the plan: when it goes out ─────────────────────────────────────────────────────────────────────────────────── */
+.sc-seg {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.sc-seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 0;
+  border-left: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.sc-seg button:first-child {
+  border-left: 0;
+}
+.sc-seg button:hover {
+  background: var(--hover);
+}
+.sc-seg button.is-on {
+  background: var(--active);
+  color: var(--text);
+  font-weight: 600;
+}
+.sc-wait {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.sc-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+.sc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.sc-actions .muted {
+  margin-right: auto;
+  font-size: 12px;
+}
+.sc-marks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.sc-textarea-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sc-counter .ok-meter {
+  height: 3px;
+  border-radius: 2px;
+}

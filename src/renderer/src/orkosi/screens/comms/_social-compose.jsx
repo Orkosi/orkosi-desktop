@@ -1,331 +1,465 @@
 /**
- * _social-compose.jsx: writing a post for the connected accounts: the words (or a draft written by AI), pictures and
- * videos of this computer, and when it goes out: now, at a time, at the next free posting time, or kept as a draft.
- * Routes (`/marketing/social`): POST /posts, PATCH /posts/:id, POST /posts/generate, POST /media (a form with the
- * file), POST /queue/next-slot, GET /signatures, GET /account-sets; GET /marketing/prices for what publishing costs.
+ * _social-compose.jsx: writing a post for the connected networks: write once, publish to many. This file holds the
+ * state of the post being written and lays out its parts; each part is its own file:
+ *
+ *   _social-compose-networks.jsx   the networks it goes to (their marks), live counters, a different text or media
+ *                                  for one network, the preview of the post as each network gets it
+ *   _social-compose-media.jsx      upload, a public address or the product's library; alt text and order
+ *   _social-compose-thread.jsx     follow-up parts and a first comment, each with its wait
+ *   _social-compose-options.jsx    what the post asks of each network, tags, short links
+ *   _social-compose-plugs.jsx      a comment or a repost that follows once the post does well (saved after the post)
+ *   _social-compose-plan.jsx       draft / a time / the next posting time (shown live), repeat, approval
+ *
+ * The rules (what each network receives, the body sent) are in _social-platforms.js, _social-planning.js and
+ * _social-compose-rules.js. Routes (`/marketing/social`): POST /posts, PATCH /posts/:id, POST /posts/:id/publish,
+ * POST /posts/generate, GET /capabilities, GET /signatures, GET /account-sets, POST /plugs; GET /marketing/prices.
+ * A post that needs approval is never published right away: it is kept and goes out once approved.
  */
 import { useState } from 'react';
+import { NetworkMark } from '../../NetworkMark.jsx';
 import { api, itemOf, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Columns, Empty, Field, Icon, Panel, Picture, Toggle, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
-import { Checks, FileButton, FormModal, Pick, localInput, wordsOf } from './_parts.jsx';
-import { channelName } from './_threads.jsx';
+import { Empty, Field, Icon, Panel, Skeleton, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { FormModal, Pick, localInput } from './_parts.jsx';
+import { AccountPicks, NetworkChips, NetworkText, Preview } from './_social-compose-networks.jsx';
+import { MediaField } from './_social-compose-media.jsx';
+import { Thread } from './_social-compose-thread.jsx';
+import { NetworkOptions, ShortenLinks, Tags } from './_social-compose-options.jsx';
+import { Plugs } from './_social-compose-plugs.jsx';
+import { Plan, useNextSlot } from './_social-compose-plan.jsx';
+import { mediaIssues, platformLabel } from './_social-platforms.js';
+import {
+  TIMING,
+  accountIdsForPlatforms,
+  applyAccountSet,
+  buildPostBody,
+  draftFromPost,
+  mediaForNetwork,
+  networkCount,
+  partProblems,
+  previewNetwork,
+  publishOutcome,
+  signatureBodyFor,
+} from './_social-planning.js';
+import { attachPlugs, plugWarning, refusalWords } from './_social-compose-rules.js';
+import './social-compose.css';
 
 export const SOCIAL = '/marketing/social';
-const MEDIA = 'image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime';
 const EMPTY = {
   content: '',
-  media: [],
-  link_url: '',
+  link: '',
   hashtags: '',
-  account_ids: [],
-  first_comment: '',
-  signature_id: '',
-  needs_approval: false,
-  repeat_every_days: '',
-  own: {},
+  media: [],
+  parts: [],
+  firstComment: '',
+  firstCommentDelay: 0,
+  showFirstComment: false,
+  plugs: [],
+  overrides: {},
+  mediaOverrides: {},
+  signature: '',
+  pinnedAccountIds: [],
+  timing: TIMING.DRAFT,
+  when: '',
+  repeatDays: '',
+  repeatUntil: '',
+  needsApproval: false,
+  tagIds: [],
+  networkOptions: {},
 };
+const SUBMIT = {
+  [TIMING.DRAFT]: ['Save draft', 'save'],
+  [TIMING.SCHEDULE]: ['Schedule', 'calendar-clock'],
+  [TIMING.QUEUE]: ['Add to queue', 'list-ordered'],
+};
+const tagsOf = (text) =>
+  String(text || '')
+    .split(/[\s,]+/)
+    .map((h) => h.replace(/^#/, ''))
+    .filter(Boolean);
 
-const fromPost = (p) =>
-  p
-    ? {
-        ...EMPTY,
-        content: p.content || '',
-        media: p.media || [],
-        link_url: p.link_url || '',
-        hashtags: (p.hashtags || []).join(' '),
-        account_ids: (p.targets || []).map((t) => t.account_id).filter(Boolean),
-        first_comment: p.first_comment || '',
-        signature_id: p.signature_id ? String(p.signature_id) : '',
-        needs_approval: Boolean(p.needs_approval),
-        repeat_every_days: p.repeat_every_days || '',
-        own: Object.fromEntries(Object.entries(p.network_overrides || {}).map(([k, v]) => [k, v?.content || ''])),
-      }
-    : EMPTY;
-
-/** What the networks picked will not take, said before the post is sent. */
-function problems(v, networks, limitsOf) {
-  const out = [];
-  for (const id of networks) {
-    const limits = limitsOf(id);
-    const length = (v.own[id] || v.content).length;
-    if (limits.maxChars && length > limits.maxChars)
-      out.push(`${channelName(id)} takes ${fmt.num(limits.maxChars)} characters, this has ${fmt.num(length)}.`);
-    if (limits.requiresVideo && !v.media.some((m) => m.type === 'video')) out.push(`${channelName(id)} needs a video.`);
-    else if (limits.requiresMedia && !v.media.length) out.push(`${channelName(id)} needs a picture or a video.`);
-    if (limits.maxMedia && v.media.length > limits.maxMedia) out.push(`${channelName(id)} takes at most ${limits.maxMedia} files.`);
-    if (limits.noVideo && v.media.some((m) => m.type === 'video')) out.push(`${channelName(id)} takes no video here.`);
+/** The composer's state when it opens: a post being changed, a day of the calendar, or nothing yet. */
+function startOf(post, day) {
+  if (post) {
+    const from = draftFromPost(post);
+    return {
+      ...EMPTY,
+      ...from,
+      hashtags: (from.hashtags || []).join(' '),
+      showFirstComment: Boolean(from.firstComment),
+      pinnedAccountIds: (post.targets || []).map((t) => Number(t.account_id)).filter(Boolean),
+      timing: post.scheduled_at ? TIMING.SCHEDULE : TIMING.DRAFT,
+      when: post.scheduled_at ? localInput(post.scheduled_at) : '',
+    };
   }
-  return out;
+  if (day) return { ...EMPTY, timing: TIMING.SCHEDULE, when: `${day}T10:00` };
+  return EMPTY;
 }
 
-export function Compose({ accounts, platforms, post, day, onDone, onConnect }) {
-  const { product } = useOrkosi();
-  const [v, setV] = useState(() => fromPost(post));
-  const [when, setWhen] = useState(post?.scheduled_at || day ? 'time' : 'draft');
-  const [at, setAt] = useState(localInput(post?.scheduled_at || (day && `${day}T10:00:00`) || new Date(Date.now() + 3600e3)));
+/**
+ * @param {{ accounts: object[], platforms: object[], post?: object, day?: string, onDone: (post: any) => void, onConnect: () => void, onSettings?: () => void }} props
+ * `platforms` is the server's catalogue (GET /platforms); `onSettings`, when the host gives it, opens the posting times.
+ */
+export function Compose({ accounts, platforms: catalogue, post, day, onDone, onConnect, onSettings }) {
+  const { product, toast } = useOrkosi();
+  const active = accounts.filter((a) => a.status === 'active');
+  const connectedIds = [...new Set(active.map((a) => a.platform))];
+  const labelOf = (id) => catalogue.find((p) => p.id === id)?.label || platformLabel(id);
+  const connected = connectedIds.map((id) => ({ id, label: labelOf(id) }));
+  const offered = catalogue.filter((p) => !connectedIds.includes(p.id) && !p.soon_reason && !p.awaiting_review && p.configured !== false);
+  const [draft, setDraft] = useState(() => startOf(post, day));
+  const [selected, setSelected] = useState(() => {
+    const named = (post?.targets || []).map((t) => t.platform).filter((id) => connectedIds.includes(id));
+    return named.length ? [...new Set(named)] : connectedIds;
+  });
+  const [uploading, setUploading] = useState(0);
   const [writing, setWriting] = useState(false);
   const [ideas, setIdeas] = useState([]);
+  const [setNote, setSetNote] = useState('');
+  const [refusal, setRefusal] = useState('');
+  const [confirm, asking] = useConfirm();
+  const { run, busy } = useAct();
+  const set = (key) => (value) => setDraft((cur) => ({ ...cur, [key]: typeof value === 'function' ? value(cur[key]) : value }));
+  const onBusy = (delta) => setUploading((n) => Math.max(0, n + delta));
+
+  // each of these is help, not a gate: when one cannot be read the composer still posts, and the server checks
+  const caps = useLoad(() => api.get(`${SOCIAL}/capabilities`), []);
   const signatures = useLoad(() => api.get(`${SOCIAL}/signatures`, { product: product.slug }), [product.slug]);
   const sets = useLoad(() => api.get(`${SOCIAL}/account-sets`, { product: product.slug }), [product.slug]);
   const prices = useLoad(() => api.get('/marketing/prices'), []);
-  const [confirm, asking] = useConfirm();
-  const { run, busy } = useAct();
-  const set = (more) => setV((old) => ({ ...old, ...more }));
-  const limitsOf = (id) => platforms.find((p) => p.id === id)?.limits || {};
-  const ready = accounts.filter((a) => a.status === 'active');
-  const networks = [...new Set(accounts.filter((a) => v.account_ids.includes(a.id)).map((a) => a.platform))];
-  const wrong = problems(v, networks, limitsOf);
-  const price = listOf(prices.data).find((p) => p.key === 'social.publish')?.usd;
-  const cost = price > 0 ? ` It costs ${fmt.money(Math.round(price * 100 * v.account_ids.length), 'USD')} in credits.` : '';
-  const names = accounts
-    .filter((a) => v.account_ids.includes(a.id))
-    .map((a) => `${a.display_name || a.handle} on ${channelName(a.platform)}`)
-    .join(', ');
+  const capabilities = itemOf(caps.data);
+  const platforms = selected.filter((id) => connectedIds.includes(id));
 
-  const attach = async (files) => {
-    for (const file of files) {
-      const up = itemOf(await run(() => api.upload(`${SOCIAL}/media`, [{ field: 'file', file }], { product_slug: product.slug })));
-      if (up?.url) setV((old) => ({ ...old, media: [...old.media, { type: up.type, url: up.url }] }));
-    }
+  const accountIds = accountIdsForPlatforms(active, platforms, draft.pinnedAccountIds);
+  const accountIdsOf = (id) => {
+    const own = active.filter((a) => a.platform === id).map((a) => Number(a.id));
+    const pinned = own.filter((n) => draft.pinnedAccountIds.includes(n));
+    return pinned.length ? pinned : own.slice(0, 1);
   };
-  const save = async () => {
-    const own = Object.entries(v.own).filter(([id, text]) => text.trim() && networks.includes(id));
-    const body = {
-      content: v.content.trim(),
-      platforms: networks,
-      account_ids: v.account_ids,
-      media: v.media,
-      link_url: v.link_url.trim() || null,
-      hashtags: v.hashtags
-        .split(/[\s,]+/)
-        .map((h) => h.replace(/^#/, ''))
-        .filter(Boolean),
-      first_comment: v.first_comment.trim() || null,
-      signature_id: v.signature_id ? Number(v.signature_id) : null,
-      needs_approval: v.needs_approval,
-      ...(v.repeat_every_days ? { repeat_every_days: Number(v.repeat_every_days) } : {}),
-      ...(own.length ? { network_overrides: Object.fromEntries(own.map(([id, content]) => [id, { content }])) } : {}),
-    };
+  const accountOf = (id) => active.find((a) => Number(a.id) === accountIdsOf(id)[0]) || null;
+  const signatureFor = (id) => signatureBodyFor(listOf(signatures.data), draft.signature, accountIdsOf(id));
+  const shape = { content: draft.content, link_url: draft.link, hashtags: tagsOf(draft.hashtags) };
+  const overLimit = platforms.some(
+    (id) => networkCount(shape, id, { override: draft.overrides[id], signature: signatureFor(id), catalogue }).over,
+  );
+  const issues = platforms.flatMap((id) =>
+    mediaIssues(id, mediaForNetwork(draft.media, draft.mediaOverrides, id), catalogue).map((m) => `${labelOf(id)} ${m}.`),
+  );
+  const threadBlocked =
+    partProblems(draft.firstComment, platforms, capabilities).length > 0 ||
+    draft.parts.some((p) => partProblems(p.text, platforms, capabilities).length > 0);
+  const repeatBlocked =
+    draft.repeatDays !== '' &&
+    draft.timing !== TIMING.DRAFT &&
+    !(Number.isInteger(Number(draft.repeatDays)) && Number(draft.repeatDays) >= 1);
+  const queue = useNextSlot({
+    enabled: draft.timing === TIMING.QUEUE && platforms.length > 0,
+    accountIds: accountIds || platforms.flatMap(accountIdsOf),
+    excludePostId: post?.id,
+  });
+  const price = listOf(prices.data).find((p) => p.key === 'social.publish')?.usd;
+  const cost = price > 0 ? ` It costs ${fmt.money(Math.round(price * 100 * Math.max(1, platforms.length)), 'USD')} in credits.` : '';
+  const names = platforms.map(labelOf).join(', ');
+
+  const hasBody = draft.content.trim().length > 0 || draft.media.length > 0;
+  const ready = hasBody && platforms.length > 0 && !overLimit && !issues.length && !threadBlocked && !repeatBlocked && uploading === 0;
+  const canSave =
+    ready &&
+    (draft.timing !== TIMING.SCHEDULE || Boolean(draft.when)) &&
+    (draft.timing !== TIMING.QUEUE || Boolean(itemOf(queue.data) && !queue.error && !queue.loading));
+  const canPublishNow = ready && draft.timing === TIMING.DRAFT && !draft.needsApproval;
+  const [submitLabel, submitIcon] = SUBMIT[draft.timing] || SUBMIT[TIMING.DRAFT];
+
+  const save = async (timing) => {
     const words = {
-      draft: null,
-      now: { title: 'Publish it now?', body: `It goes to ${names} right away, for everyone to see.${cost}`, yes: 'Publish now' },
-      queue: {
+      [TIMING.NOW]: { title: 'Publish it now?', body: `It goes to ${names} right away, for everyone to see.${cost}`, yes: 'Publish now' },
+      [TIMING.QUEUE]: {
         title: 'Add it to the queue?',
         body: `It goes out at your next free posting time, to ${names}.${cost}`,
         yes: 'Add to queue',
       },
-      time: { title: 'Schedule it?', body: `It goes to ${names} on ${fmt.time(at)}.${cost}`, yes: 'Schedule' },
-    }[when];
+      [TIMING.SCHEDULE]: { title: 'Schedule it?', body: `It goes to ${names} on ${fmt.time(draft.when)}.${cost}`, yes: 'Schedule' },
+    }[timing];
     if (words && !(await confirm(words))) return;
-    if (when === 'time') body.scheduled_at = new Date(at).toISOString();
-    if (when === 'now' && !post) body.publish_now = true;
-    if (when === 'queue') body.add_to_queue = true;
-    const done = { draft: 'Draft saved.', now: 'Published.', queue: 'Added to the queue.', time: 'Scheduled.' }[when];
+    setRefusal('');
+    // "Publish now" sends the post as it is: a repeat set up for a schedule does not ride along unseen
+    const body = buildPostBody({
+      ...draft,
+      hashtags: tagsOf(draft.hashtags),
+      timing,
+      repeatDays: timing === TIMING.NOW ? '' : draft.repeatDays,
+      platforms,
+      accountIds,
+      productSlug: product.slug,
+    });
     const out = await run(async () => {
-      if (!post) return api.post(`${SOCIAL}/posts`, { ...body, product_slug: product.slug });
-      const saved = await api.patch(`${SOCIAL}/posts/${post.id}`, body);
-      return when === 'now' ? api.post(`${SOCIAL}/posts/${post.id}/publish`) : saved;
-    }, done);
-    if (out) onDone(itemOf(out));
+      try {
+        if (!post) return await api.post(`${SOCIAL}/posts`, body);
+        const { publish_now: now, ...rest } = body;
+        const saved = await api.patch(`${SOCIAL}/posts/${post.id}`, {
+          ...rest,
+          ...(timing === TIMING.DRAFT ? { scheduled_at: null } : {}),
+        });
+        return now ? await api.post(`${SOCIAL}/posts/${post.id}/publish`) : saved;
+      } catch (err) {
+        // the refusal stays on the screen under the post, in the composer's words, with the step that follows
+        const words = refusalWords(err);
+        setRefusal(words);
+        throw new Error(words, { cause: err });
+      }
+    });
+    if (!out) return;
+    const created = itemOf(out);
+    // the plugs written with the post are saved now that it exists; one that is refused is said, not lost
+    const refused = await attachPlugs(
+      created?.id,
+      draft.plugs.filter((p) => platforms.includes(p.platform)),
+      (b) => api.post(`${SOCIAL}/plugs`, b),
+    );
+    const outcome = body.publish_now && Array.isArray(created?.targets) ? publishOutcome(created.targets) : null;
+    const said = [
+      outcome
+        ? outcome.ok
+          ? 'Published.'
+          : outcome.lines.join(' ')
+        : { [TIMING.DRAFT]: 'Draft saved.', [TIMING.QUEUE]: 'Added to the queue.', [TIMING.SCHEDULE]: 'Scheduled.' }[timing],
+      draft.needsApproval ? 'It waits for approval before it goes out.' : '',
+      plugWarning(refused) || '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    toast(said, outcome && !outcome.ok ? undefined : 'ok');
+    onDone(created);
   };
 
-  if (!ready.length && !post)
+  const pickSet = (id) => {
+    const picked = listOf(sets.data).find((s) => String(s.id) === id);
+    if (!picked) return;
+    const out = applyAccountSet(picked, accounts, draft.content);
+    setSelected(out.platforms);
+    setDraft((cur) => ({ ...cur, content: out.content, pinnedAccountIds: out.accountIds }));
+    setSetNote(
+      out.missing
+        ? `"${picked.name}" applied. ${out.missing} of its accounts ${out.missing === 1 ? 'is' : 'are'} no longer connected.`
+        : `"${picked.name}" applied.`,
+    );
+  };
+
+  if (!connected.length && !post)
     return (
       <Empty
         icon="at-sign"
-        title="Connect an account first"
+        title={offered.length ? 'Connect an account to start writing' : 'No network can be connected yet'}
         action={
-          <button type="button" className="btn btn-sm btn-primary" onClick={onConnect}>
-            Connect an account
-          </button>
+          <div className="ok-stack">
+            {offered.length > 0 && (
+              <div className="sc-marks" aria-label="Networks you can connect">
+                {offered.map((p) => (
+                  <NetworkMark key={p.id} id={p.id} size={18} tile label={p.label} />
+                ))}
+              </div>
+            )}
+            <button type="button" className="btn btn-sm btn-primary" onClick={() => onConnect()}>
+              Connect an account
+            </button>
+          </div>
         }
       >
-        Your posts go out through the social accounts you connect.
+        A post can only go to a network with a connected account.
+        {catalogue.some((p) => p.soon_reason || p.awaiting_review)
+          ? ' Some networks are marked Soon and cannot be connected yet: Accounts says what each one waits on.'
+          : ''}
       </Empty>
     );
+
   return (
     <>
       {asking}
-      <Columns wide>
-        <Panel
-          title={post ? 'Change the post' : 'Your post'}
-          actions={
-            <button type="button" className="btn btn-sm" onClick={() => setWriting(true)}>
-              <Icon name="sparkles" /> Write with AI
-            </button>
-          }
-        >
-          <div className="ok-stack">
-            {ideas.map((idea, n) => (
-              <div key={n} className="cm-note">
-                <p className="cm-text">
-                  <strong>{channelName(idea.platform)}</strong> {idea.caption}
-                </p>
-                <button
-                  type="button"
-                  className="btn btn-sm"
-                  onClick={() => {
-                    set({ content: idea.caption, hashtags: (idea.hashtags || []).join(' ') });
-                    setIdeas([]);
-                  }}
-                >
-                  Use this one
-                </button>
-              </div>
-            ))}
-            <Field label="Text" hint={`${fmt.num(v.content.length)} characters`}>
-              <textarea
-                className="textarea input"
-                rows={7}
-                value={v.content}
-                onChange={(e) => set({ content: e.target.value })}
-                placeholder="What do you want to say?"
-              />
-            </Field>
-            <div className="cm-media">
-              {v.media.map((m) => (
-                <button
-                  key={m.url}
-                  type="button"
-                  className="btn"
-                  aria-label="Take this file off"
-                  title="Take it off"
-                  onClick={() => set({ media: v.media.filter((x) => x !== m) })}
-                >
-                  {m.type === 'video' ? <Icon name="video" /> : <Picture src={m.url} size={72} />} <Icon name="x" size={11} />
-                </button>
-              ))}
-              <FileButton label="Add a picture or video" icon="image-plus" accept={MEDIA} multiple disabled={busy} onFiles={attach} />
-            </div>
-            <div className="ok-form-row">
-              <Field label="Link">
-                <input
-                  className="input"
-                  type="url"
-                  placeholder="https://"
-                  value={v.link_url}
-                  onChange={(e) => set({ link_url: e.target.value })}
-                />
-              </Field>
-              <Field label="Hashtags">
-                <input
-                  className="input"
-                  placeholder="coffee harbor"
-                  value={v.hashtags}
-                  onChange={(e) => set({ hashtags: e.target.value })}
-                />
-              </Field>
-            </div>
-            <Field label="First comment" hint="Posted by you under the post as soon as it is out, where the network allows it.">
-              <input className="input" value={v.first_comment} onChange={(e) => set({ first_comment: e.target.value })} />
-            </Field>
-            {networks.length > 1 && (
-              <details>
-                <summary>Other words for one network</summary>
-                <div className="ok-stack">
-                  {networks.map((id) => (
-                    <Field key={id} label={channelName(id)} hint="Empty, it gets the text above.">
-                      <textarea
-                        className="textarea input"
-                        rows={2}
-                        value={v.own[id] || ''}
-                        onChange={(e) => set({ own: { ...v.own, [id]: e.target.value } })}
-                      />
-                    </Field>
-                  ))}
-                </div>
-              </details>
-            )}
-          </div>
-        </Panel>
-        <Panel title="Where and when">
-          <div className="ok-stack">
+      <Panel
+        title={post ? 'Change the post' : 'Compose'}
+        hint="One post, every selected network. Publishing is charged per network."
+        actions={
+          <button type="button" className="btn btn-sm" disabled={!connected.length} onClick={() => setWriting(true)}>
+            <Icon name="sparkles" /> Write with AI
+          </button>
+        }
+      >
+        <NetworkChips
+          connected={connected}
+          offered={offered}
+          selected={platforms}
+          onToggle={(id) => setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))}
+          onConnect={onConnect}
+        />
+        <AccountPicks accounts={active} selected={platforms} pinned={draft.pinnedAccountIds} onPin={set('pinnedAccountIds')} />
+        {sets.loading || signatures.loading ? (
+          <Skeleton lines={1} />
+        ) : listOf(sets.data).length > 0 || listOf(signatures.data).length > 0 ? (
+          <div className="sc-two">
             {listOf(sets.data).length > 0 && (
-              <Pick
-                label="Account set"
-                value=""
-                onChange={(id) => {
-                  const s = listOf(sets.data).find((x) => String(x.id) === id);
-                  if (s) set({ account_ids: s.account_ids, content: v.content || s.caption_template || '' });
-                }}
-                options={[
-                  { id: '', label: 'Pick a set of accounts' },
-                  ...listOf(sets.data).map((s) => ({ id: String(s.id), label: s.name })),
-                ]}
-              />
+              <Field label="Saved set of accounts" hint={setNote || undefined}>
+                <Pick
+                  label="Saved set of accounts"
+                  value=""
+                  onChange={pickSet}
+                  options={[{ id: '', label: 'Pick a set' }, ...listOf(sets.data).map((s) => ({ id: String(s.id), label: s.name }))]}
+                />
+              </Field>
             )}
-            <Checks
-              value={v.account_ids}
-              onChange={(account_ids) => set({ account_ids })}
-              options={accounts.map((a) => ({
-                id: a.id,
-                label: `${channelName(a.platform)}: ${a.display_name || a.handle}`,
-                disabled: a.status !== 'active',
-              }))}
-            />
             {listOf(signatures.data).length > 0 && (
-              <Field label="Signature">
+              <Field label="Signature" hint="Added after the text on every network.">
                 <Pick
                   label="Signature"
-                  value={v.signature_id}
-                  onChange={(signature_id) => set({ signature_id })}
-                  options={[{ id: '', label: 'None' }, ...listOf(signatures.data).map((s) => ({ id: String(s.id), label: s.name }))]}
+                  value={draft.signature}
+                  onChange={set('signature')}
+                  options={[
+                    { id: '', label: "Each account's own" },
+                    { id: 'none', label: 'None' },
+                    ...listOf(signatures.data).map((s) => ({ id: String(s.id), label: s.name })),
+                  ]}
                 />
               </Field>
             )}
-            <Field label="When">
-              <Pick
-                label="When"
-                value={when}
-                onChange={setWhen}
-                options={[
-                  { id: 'draft', label: 'Keep it as a draft' },
-                  { id: 'now', label: 'Publish it now' },
-                  { id: 'time', label: 'At a time I choose' },
-                  { id: 'queue', label: 'At my next posting time' },
-                ]}
-              />
-            </Field>
-            {when === 'time' && (
-              <Field label="Day and time">
-                <input className="input" type="datetime-local" min={localInput()} value={at} onChange={(e) => setAt(e.target.value)} />
-              </Field>
-            )}
-            {(when === 'time' || when === 'queue') && (
-              <Field label="Repeat every (days)" hint="Empty, it goes out once.">
-                <input
-                  className="input"
-                  type="number"
-                  min={1}
-                  max={365}
-                  value={v.repeat_every_days}
-                  onChange={(e) => set({ repeat_every_days: e.target.value })}
-                />
-              </Field>
-            )}
-            <Toggle
-              checked={v.needs_approval}
-              label="Somebody approves it first"
-              hint="It waits, even past its time, until it is approved."
-              onChange={(needs_approval) => set({ needs_approval })}
-            />
-            {wrong.map((w) => (
-              <p key={w} className="cm-note is-warn">
-                {w}
-              </p>
-            ))}
+          </div>
+        ) : null}
+        {ideas.map((idea, n) => (
+          <div key={n} className="cm-note">
+            <p className="cm-text">
+              <strong>{labelOf(idea.platform)}</strong> {idea.caption || idea.content}
+            </p>
             <button
               type="button"
-              className="btn btn-primary"
-              disabled={busy || (!v.content.trim() && !v.media.length) || !v.account_ids.length || (when !== 'draft' && wrong.length > 0)}
-              onClick={save}
+              className="btn btn-sm"
+              onClick={() => {
+                setDraft((cur) => ({
+                  ...cur,
+                  content: idea.caption || idea.content || '',
+                  hashtags: (idea.hashtags || []).map((h) => String(h).replace(/^#/, '')).join(' ') || cur.hashtags,
+                }));
+                setIdeas([]);
+              }}
             >
-              {{ draft: 'Save draft', now: 'Publish now', time: 'Schedule', queue: 'Add to queue' }[when]}
+              Use this one
             </button>
           </div>
-        </Panel>
-      </Columns>
+        ))}
+        <Field label="Text">
+          <textarea
+            className="textarea input"
+            rows={6}
+            value={draft.content}
+            placeholder="What do you want to say?"
+            onChange={(e) => set('content')(e.target.value)}
+          />
+        </Field>
+        <NetworkText
+          connected={connected}
+          selected={platforms}
+          post={shape}
+          overrides={draft.overrides}
+          onOverride={(id, text) => set('overrides')((cur) => ({ ...cur, [id]: text }))}
+          mediaOverrides={draft.mediaOverrides}
+          onMediaOverride={(id, update) =>
+            set('mediaOverrides')((cur) => {
+              const next = { ...cur };
+              if (update === null) delete next[id];
+              else next[id] = update(cur[id] || []);
+              return next;
+            })
+          }
+          signatureFor={signatureFor}
+          catalogue={catalogue}
+          onBusy={onBusy}
+        />
+        <div className="sc-two">
+          <Field label="Link">
+            <input className="input" type="url" placeholder="https://" value={draft.link} onChange={(e) => set('link')(e.target.value)} />
+          </Field>
+          <Field label="Hashtags" hint="Separated by spaces or commas.">
+            <input className="input" placeholder="coffee harbor" value={draft.hashtags} onChange={(e) => set('hashtags')(e.target.value)} />
+          </Field>
+        </div>
+        <ShortenLinks draft={draft} onDraft={setDraft} />
+        <Tags value={draft.tagIds} onChange={set('tagIds')} />
+        <MediaField id="post-media" media={draft.media} onChange={set('media')} onBusy={onBusy} />
+        {issues.length > 0 && (
+          <ul className="sc-problems" role="alert">
+            {issues.map((i) => (
+              <li key={i}>{i}</li>
+            ))}
+          </ul>
+        )}
+        <Preview
+          networks={connected.filter((p) => platforms.includes(p.id))}
+          networkFor={(id) =>
+            previewNetwork(shape, id, {
+              override: draft.overrides[id],
+              signature: signatureFor(id),
+              media: draft.media,
+              mediaOverrides: draft.mediaOverrides,
+            })
+          }
+          accountOf={accountOf}
+          catalogue={catalogue}
+          capabilities={capabilities}
+          parts={draft.parts}
+          firstComment={draft.firstComment}
+        />
+        <NetworkOptions platforms={platforms} draft={draft} onChange={set('networkOptions')} accountIdOf={(id) => accountIdsOf(id)[0]} />
+        <Thread
+          parts={draft.parts}
+          onParts={set('parts')}
+          firstComment={draft.firstComment}
+          onFirstComment={set('firstComment')}
+          firstCommentDelay={draft.firstCommentDelay}
+          onFirstCommentDelay={set('firstCommentDelay')}
+          showFirstComment={draft.showFirstComment}
+          onShowFirstComment={set('showFirstComment')}
+          platforms={platforms}
+          capabilities={capabilities}
+          capsLoading={caps.loading}
+          onBusy={onBusy}
+        />
+        <Plugs
+          plugs={draft.plugs}
+          onPlugs={set('plugs')}
+          platforms={platforms}
+          accounts={active}
+          watchedAccountOf={(id) => accountIdsOf(id)[0] || null}
+        />
+        <Plan
+          timing={draft.timing}
+          onTiming={set('timing')}
+          when={draft.when}
+          onWhen={set('when')}
+          queue={queue}
+          onSettings={onSettings}
+          repeatDays={draft.repeatDays}
+          onRepeatDays={set('repeatDays')}
+          repeatUntil={draft.repeatUntil}
+          onRepeatUntil={set('repeatUntil')}
+          maxRepeatDays={capabilities?.max_repeat_days || 365}
+          needsApproval={draft.needsApproval}
+          onNeedsApproval={set('needsApproval')}
+        />
+        {refusal && (
+          <p className="cm-note is-bad" role="alert">
+            {refusal}
+          </p>
+        )}
+        <div className="sc-actions">
+          {draft.needsApproval && (
+            <span className="muted">A post that needs approval is not published right away: it goes out once it is approved.</span>
+          )}
+          {!platforms.length && connected.length > 0 && <span className="muted">Pick at least one network.</span>}
+          <button type="button" className="btn" disabled={!canSave || busy} onClick={() => save(draft.timing)}>
+            <Icon name={submitIcon} /> {submitLabel}
+          </button>
+          <button type="button" className="btn btn-primary" disabled={!canPublishNow || busy} onClick={() => save(TIMING.NOW)}>
+            <Icon name="send" /> Publish now
+          </button>
+        </div>
+      </Panel>
       {writing && (
         <FormModal
           title="Write with AI"
@@ -338,8 +472,8 @@ export function Compose({ accounts, platforms, post, day, onDone, onConnect }) {
           ]}
           onClose={() => setWriting(false)}
           onSave={async (f) => {
-            const body = { ...f, platforms: networks.length ? networks : wordsOf(ready[0]?.platform), product_slug: product.slug };
-            setIdeas(listOf(await api.post(`${SOCIAL}/posts/generate`, body)));
+            const body = { ...f, platforms: platforms.length ? platforms : connectedIds.slice(0, 1), product_slug: product.slug };
+            setIdeas(listOf(await api.post(`${SOCIAL}/posts/generate`, body, undefined, { slow: true })));
           }}
         />
       )}
