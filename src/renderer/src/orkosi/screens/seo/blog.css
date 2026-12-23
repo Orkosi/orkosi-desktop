@@ -1,0 +1,752 @@
+/* blog.css — what the Blog screens add to the kit and to seo.css; `.bl-` is theirs. Tokens of orkosi.css only. */
+
+/* the article editor: the text in the reading face, tall; one column of fields */
+.bl-editor .input {
+  width: 100%;
+}
+.bl-editor textarea.input {
+  resize: vertical;
+}
+.bl-editor .is-body {
+  min-height: 440px;
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.bl-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.bl-tool {
+  width: 30px;
+  padding: 0;
+  justify-content: center;
+}
+.bl-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bl-count {
+  font-weight: 400;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.bl-count.is-warn {
+  color: var(--warn);
+}
+.bl-count.is-bad {
+  color: var(--danger);
+}
+.bl-crumb {
+  margin: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.bl-crumb > span {
+  display: block;
+}
+.input.mono {
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+
+/* the score ring and the figures beside it */
+.bl-score {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+}
+.bl-ring {
+  width: 100px;
+  height: 100px;
+}
+.bl-ring-track {
+  fill: none;
+  stroke: var(--hover);
+  stroke-width: 8;
+}
+.bl-ring-fill {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 8;
+  stroke-linecap: butt;
+}
+.bl-ring-num {
+  fill: var(--text);
+  font-size: 30px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.bl-metrics {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+}
+.bl-metrics li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+.bl-metrics li:first-child {
+  border-top: 0;
+}
+.bl-metrics li > .px-icon {
+  flex: none;
+  color: var(--muted);
+}
+.bl-metrics li > span:not(.bl-dot) {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+}
+.bl-metrics strong {
+  font-variant-numeric: tabular-nums;
+}
+.bl-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.bl-dot.is-good {
+  background: var(--ok);
+}
+.bl-dot.is-warn {
+  background: var(--warn);
+}
+.bl-dot.is-bad {
+  background: var(--danger);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* where an article is published */
+.bl-where {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.bl-where-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.bl-where-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.bl-where-row .muted {
+  font-size: 12px;
+}
+.bl-where-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bl-where-name {
+  font-weight: 500;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* the cover */
+.bl-cover {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+.bl-cover-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 22px 12px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.bl-cover-slot:hover {
+  color: var(--text);
+  border-color: var(--muted);
+}
+
+/* sharing: the caption and the accounts */
+.bl-caption {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font: inherit;
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  max-height: 140px;
+  overflow: auto;
+}
+.bl-accounts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bl-account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 13px;
+  cursor: pointer;
+}
+.bl-account.is-off {
+  opacity: 0.6;
+  cursor: default;
+}
+.bl-account-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.bl-account-words .muted {
+  font-size: 12px;
+}
+.bl-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+
+/* the line above the articles: where they appear */
+.bl-line {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.bl-line.is-warn {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 14px;
+  border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warn) 6%, transparent);
+  color: var(--text);
+}
+.bl-line.is-warn .px-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warn);
+}
+.bl-line .bl-ways {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+/* the article list */
+.bl-articles,
+.bl-runs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.bl-articles.is-rereading {
+  opacity: 0.6;
+}
+.bl-runs-note {
+  margin: 0;
+  padding: 10px 16px 0;
+  font-size: 12.5px;
+}
+.bl-runs-note + .bl-runs .bl-run:first-child {
+  border-top: 0;
+}
+
+/* a row of the article list */
+.bl-article {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+}
+.bl-article:first-child {
+  border-top: 0;
+}
+.bl-article-cover {
+  flex: none;
+  width: 72px;
+  height: 44px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.bl-article-cover .ok-picture {
+  width: 72px;
+  height: 44px;
+}
+.bl-article-cover:has(> .px-icon) {
+  display: grid;
+  place-items: center;
+  background: var(--soft);
+  color: var(--muted);
+}
+.bl-article-words {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bl-article-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bl-article-title > button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.bl-article-title > button:hover {
+  text-decoration: underline;
+}
+.bl-article-words .muted {
+  font-size: 12.5px;
+}
+.bl-article-right {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.bl-score-pill {
+  font-variant-numeric: tabular-nums;
+}
+
+/* a run: an article being written */
+.bl-run {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.bl-run:first-child {
+  border-top: 0;
+}
+.bl-run-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bl-run-head strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bl-run-head .ok-badge {
+  flex: none;
+}
+.bl-run-head .btn {
+  margin-left: auto;
+}
+.bl-run-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bl-run-bar .ok-meter {
+  flex: 1;
+}
+.bl-run-bar span:last-child {
+  flex: none;
+  width: 36px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* the run stage of the generate window */
+.bl-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 0 6px;
+  text-align: center;
+}
+.bl-stage > .px-icon {
+  color: var(--muted);
+}
+.bl-stage.is-done > .px-icon {
+  color: var(--ok);
+}
+.bl-stage.is-failed > .px-icon {
+  color: var(--warn);
+}
+.bl-stage h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.bl-stage p {
+  margin: 0;
+  max-width: 420px;
+}
+.bl-stage .bl-run-bar {
+  width: 100%;
+}
+.bl-info-box {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-size: 13px;
+}
+.bl-info-box > strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.bl-info {
+  margin: 6px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+.bl-generate-note {
+  margin: 0;
+  font-size: 12.5px;
+}
+.bl-info > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.bl-info dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.bl-info dd {
+  margin: 0;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* the autopilot card above the list */
+.bl-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  font-size: 13px;
+}
+.bl-card > .px-icon {
+  flex: none;
+  color: var(--muted);
+}
+.bl-card-words {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bl-card-words h2 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.bl-card-words .muted {
+  font-size: 12.5px;
+}
+
+/* the calendar */
+.bl-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.bl-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.bl-mark {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.bl-mark.is-published {
+  background: var(--ok);
+}
+.bl-mark.is-scheduled {
+  background: var(--primary);
+}
+.bl-mark.is-planned {
+  background: transparent;
+  border: 1px dashed var(--muted);
+}
+.bl-month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.bl-month.is-rereading {
+  opacity: 0.6;
+}
+.bl-dow {
+  padding: 6px 8px;
+  font-size: 11.5px;
+  color: var(--muted);
+  background: var(--soft);
+}
+.bl-day {
+  min-height: 78px;
+  padding: 6px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  cursor: pointer;
+}
+.bl-day:nth-child(7n + 1) {
+  border-left: 0;
+}
+.bl-day:hover {
+  background: var(--hover);
+}
+.bl-day[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+.bl-day.is-other {
+  color: var(--muted);
+  background: var(--bg);
+}
+.bl-day-number {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.bl-day.is-today .bl-day-number {
+  color: var(--link);
+  font-weight: 600;
+}
+.bl-day-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.bl-day-item > span:last-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bl-day-head {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.bl-day-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.bl-day-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.bl-day-entry:first-child {
+  border-top: 0;
+}
+.bl-day-entry > .px-icon {
+  flex: none;
+  color: var(--muted);
+}
+
+/* the autopilot form */
+.bl-cost {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--soft);
+  font-size: 13px;
+}
+.bl-cost > .px-icon {
+  flex: none;
+  color: var(--muted);
+}
+
+/* where they go */
+.bl-catalogue h3 {
+  margin: 0;
+  padding: 10px 16px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.bl-catalogue ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.bl-place {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 16px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bl-place:hover {
+  background: var(--hover);
+}
+.bl-place > .se-two {
+  flex: 1;
+  min-width: 0;
+}
+.bl-place > .px-icon {
+  color: var(--muted);
+}
+.bl-secret {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--soft);
+  font-family: var(--mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* ── how they are written ──────────────────────────────────────────────────────────────────────────────────────── */
+.bl-count {
+  align-self: flex-end;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.bl-count.is-over {
+  color: var(--danger);
+}
+.bl-accounts-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bl-accounts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.bl-account + .bl-account {
+  border-top: 1px solid var(--border);
+}
+.bl-account > .se-inline {
+  padding: 8px 12px;
+  align-items: center;
+}
+.bl-account.is-off {
+  color: var(--muted);
+}
+.bl-account-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 13px;
+}
+.bl-account-words > .muted {
+  font-size: 12px;
+}
+.bl-save-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
