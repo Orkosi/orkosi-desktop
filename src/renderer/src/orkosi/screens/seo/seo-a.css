@@ -1,56 +1,5 @@
 /* seo-a.css — what the core SEO tabs (start, Overview, Audit, Plan, Pages, Settings) add to seo.css and the kit. */
 
-/* a paid button: its label, then its price as one piece that never breaks inside itself */
-.se-priced-words {
-  display: inline-flex;
-  flex-wrap: wrap;
-  column-gap: 4px;
-  min-width: 0;
-  text-align: left;
-}
-.se-priced-after {
-  white-space: nowrap;
-  opacity: 0.85;
-}
-.se-priced-unread {
-  color: var(--warn);
-}
-
-/* the question before a press that spends: what it does, what it costs, what is left */
-.se-effects {
-  margin: 0 0 12px;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 13px;
-}
-.se-cost {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 4px 14px;
-  margin: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg);
-  font-size: 13px;
-}
-.se-cost > div {
-  display: contents;
-}
-.se-cost dt {
-  color: var(--muted);
-}
-.se-cost dd {
-  margin: 0;
-}
-.se-cost-note {
-  grid-column: 1 / -1;
-  margin: 2px 0 0;
-  font-size: 12px;
-}
-
 /* the start of SEO: the website, the priced button and its options; what happens, numbered */
 .se-start {
   display: grid;

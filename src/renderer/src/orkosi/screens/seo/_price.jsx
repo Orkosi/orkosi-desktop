@@ -34,6 +34,7 @@ import { useCallback, useState } from 'react';
 import { useOrkosi } from '../../context.js';
 import { Icon, Modal } from '../../kit.jsx';
 import { NO_PRICE, askCost, balanceWords, buttonParts, priceGate, unreadPriceText } from './_price-words.js';
+import './price.css';
 
 /**
  * @param {{ loading?: boolean, failed?: boolean, rereading?: boolean, reload?: () => Promise<object|null> }|null} prices
