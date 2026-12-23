@@ -56,7 +56,11 @@ export function Dialog({ label, wide, onClose, onSubmit, children }) {
       aria-label={label}
       onClick={mine(onClose)}
       onSubmit={(e) => e.stopPropagation()}
-      onKeyDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        // (a key pressed in the dialog stays in it, so the window's listener above never hears Escape from here)
+        e.stopPropagation();
+        if (e.key === 'Escape' && !e.defaultPrevented) onClose();
+      }}
     >
       <Box className={`dialog ${wide ? 'dialog-wide' : ''}`} onSubmit={onSubmit ? mine(onSubmit) : undefined} onClick={mine()}>
         {children}
