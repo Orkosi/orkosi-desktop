@@ -1,15 +1,36 @@
 /**
- * _campaign-results.jsx: a campaign that left (or is leaving, waits, failed): how it was received, who got it, and
- * what was sent. Read again every few seconds while it is going out.
+ * _campaign-results.jsx: the report of a campaign that left (or is leaving, waits, failed): the funnel from the
+ * recipients to the clicks, the eight figures of the website's Results card, what came back, who received it with
+ * each one's outcome, and what was sent. Read again every few seconds while it is going out; a button reads it again
+ * at any time. The server answers one aggregate per campaign (GET …/stats): there is no series over time and no count
+ * per link to draw, so none is drawn.
  * Routes: GET /email-marketing/campaigns/:id/stats, …/recipients, …/preview, POST …/cancel,
  * POST /email-marketing/templates/from-campaign.
  */
 import { useState } from 'react';
 import { api, itemOf, listOf, seg, totalOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Facts, Icon, Load, Meter, Page, Panel, Stats, Table, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import {
+  Badge,
+  Columns,
+  Facts,
+  Icon,
+  Load,
+  Meter,
+  Page,
+  Panel,
+  Skeleton,
+  Stats,
+  Table,
+  fmt,
+  useAct,
+  useConfirm,
+  useLoad,
+} from '../../kit.jsx';
 import { MailText, Note, Pager, Pick, count } from './_parts.jsx';
-import { RECIPIENT_STATUS, campaignState, pauseNotice, trackingNotice } from './_words.js';
+import { campaignState, pauseNotice, trackingNotice } from './_words.js';
+import { Funnel, ReturnRates } from './r2-mail-dash.jsx';
+import { OUTCOME, RECIPIENT_FILTERS, campaignFunnel, leftOutSentence, outcomeOf, returnRates } from './r2-mail-model.js';
 
 const LIMIT = 50;
 
@@ -28,6 +49,10 @@ export default function CampaignResults({ campaign, onBack, reload }) {
   const now = { ...campaign, ...(itemOf(stats.data) || {}) };
   const [words, tone] = campaignState(now);
   const waits = pauseNotice(now);
+  const again = () => {
+    stats.reload(true);
+    people.reload(true);
+  };
 
   const cancel = async () => {
     const yes = await confirm({
@@ -46,7 +71,19 @@ export default function CampaignResults({ campaign, onBack, reload }) {
       back={{ label: 'Campaigns', onClick: onBack }}
       actions={
         <>
-          <Badge tone={tone}>{words}</Badge>
+          <Badge tone={tone} status={now.status}>
+            {words}
+          </Badge>
+          <button
+            type="button"
+            className="btn"
+            aria-label="Read the results again"
+            title="Read again"
+            onClick={again}
+            disabled={stats.loading}
+          >
+            <Icon name="refresh-cw" /> Read again
+          </button>
           <button
             type="button"
             className="btn"
@@ -81,7 +118,13 @@ export default function CampaignResults({ campaign, onBack, reload }) {
               )
             }
           >
-            {[waits.message, waits.next].filter(Boolean).join(' ')}
+            {[
+              waits.message,
+              waits.next,
+              now.warmup_state === 'waiting' && now.warmup_until ? `Next step after ${fmt.time(now.warmup_until)}.` : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
           </Note>
         )}
         {now.status === 'failed' && now.last_error && (
@@ -89,37 +132,72 @@ export default function CampaignResults({ campaign, onBack, reload }) {
             {now.last_error}
           </Note>
         )}
-        <Load state={stats}>
+        <Load state={stats} skeleton={<Skeleton tiles={4} />}>
           {(body) => {
             const s = itemOf(body) || {};
             const c = s.counts || {};
             const r = s.rates || {};
             const silent = trackingNotice(s);
-            const rate = (value) => (value === null || value === undefined ? undefined : fmt.pct(value, true));
+            const waiting = (c.queued || 0) + (c.sending || 0);
+            const measured = !s.tracking?.missing && c.sent > 0;
+            const rate = (value) => (measured && value !== null && value !== undefined ? fmt.pct(value, true) : undefined);
+            const left = leftOutSentence(s);
             return (
               <>
                 {silent && <Note tone="warn">{silent}</Note>}
                 {leaving && c.recipients > 0 && <Meter value={c.sent} of={c.recipients} tone="ok" />}
                 <Stats
                   items={[
-                    { label: 'Sent', value: fmt.num(c.sent || 0), hint: `of ${fmt.num(c.recipients || 0)} people` },
-                    { label: 'Delivered', value: fmt.num(c.delivered || 0), hint: rate(r.delivered_pct) },
-                    { label: 'Opened', value: fmt.num(c.opened || 0), hint: rate(r.open_pct) },
-                    { label: 'Clicked', value: fmt.num(c.clicked || 0), hint: rate(r.click_pct) },
-                    { label: 'Came back', value: fmt.num(c.bounced || 0), hint: rate(r.bounce_pct), tone: c.bounced ? 'warn' : undefined },
-                    { label: 'Unsubscribed', value: fmt.num(c.unsubscribed || 0), hint: rate(r.unsubscribe_pct) },
+                    {
+                      label: 'Recipients',
+                      value: fmt.num(c.recipients || 0),
+                      hint: waiting ? `${fmt.num(waiting)} still queued` : `${fmt.num(c.suppressed || 0)} suppressed`,
+                    },
+                    {
+                      label: 'Delivered',
+                      value: measured ? fmt.num(c.delivered || 0) : 'Not reported yet',
+                      hint: measured ? `${rate(r.delivered_pct)} of ${fmt.num(c.sent || 0)} sent` : `${fmt.num(c.sent || 0)} sent`,
+                    },
+                    {
+                      label: 'Opened',
+                      value: measured ? fmt.num(c.opened || 0) : 'Not reported yet',
+                      hint: measured ? `${rate(r.open_pct)} · ${count(c.opens_total, 'open', 'opens')}` : undefined,
+                    },
+                    {
+                      label: 'Clicked',
+                      value: measured ? fmt.num(c.clicked || 0) : 'Not reported yet',
+                      hint: measured ? `${rate(r.click_pct)} · ${count(c.clicks_total, 'click', 'clicks')}` : undefined,
+                    },
                   ]}
                 />
+                <Columns>
+                  <Panel title="From the recipients to the clicks" hint="Open and click rates are of the e-mails delivered.">
+                    <Funnel steps={campaignFunnel(c)} label="From the recipients to the clicks" />
+                  </Panel>
+                  <Panel title="What came back" hint="Each as a share of the e-mails sent. Unsubscribes are the ones this campaign caused.">
+                    {measured ? (
+                      <ReturnRates rates={returnRates(s)} />
+                    ) : (
+                      <p className="ok-none muted">Nothing is reported until the e-mails are delivered.</p>
+                    )}
+                  </Panel>
+                </Columns>
                 <Panel title="About this campaign">
                   <Facts
                     items={[
                       ['Sent to', campaign.list_name || 'Everyone subscribed'],
                       ['Started', fmt.time(campaign.started_at)],
                       ['Finished', fmt.time(campaign.completed_at)],
-                      ['Marked as spam', c.complained ? fmt.num(c.complained) : null],
                       ['Not sent', c.failed ? fmt.num(c.failed) : null],
-                      ['Left out', s.held_back ? `${fmt.num(s.held_back)} addresses not confirmed` : null],
-                      ['Cost', s.charged_credits ? count(s.charged_credits, 'credit', 'credits') : null],
+                      [
+                        'Credits',
+                        s.charged_credits
+                          ? `${count(s.charged_credits, 'credit', 'credits')} charged${s.estimated_credits ? ` (estimated ${fmt.num(s.estimated_credits)})` : ''}`
+                          : s.estimated_credits
+                            ? `Estimated ${count(s.estimated_credits, 'credit', 'credits')}; nothing charged yet`
+                            : null,
+                      ],
+                      ['Left out', left],
                     ]}
                   />
                 </Panel>
@@ -132,49 +210,46 @@ export default function CampaignResults({ campaign, onBack, reload }) {
           flush
           actions={
             <Pick
-              name="State"
+              name="Show"
               value={status}
               onChange={(v) => {
                 setStatus(v);
                 setOffset(0);
               }}
-              options={[['', 'Everyone'], ...Object.entries(RECIPIENT_STATUS).map(([id, [label]]) => [id, label])]}
+              options={RECIPIENT_FILTERS}
             />
           }
         >
-          <Load state={people}>
+          <Load state={people} skeleton={<Skeleton rows={4} cols={4} />}>
             {(body) => (
               <>
                 <Table
                   label="Who received it"
                   rows={listOf(body)}
-                  empty="Nobody in this state."
+                  empty="No recipient in this state."
                   cols={[
-                    { key: 'email', label: 'Address' },
+                    { key: 'email', label: 'Recipient' },
                     {
                       key: 'status',
-                      label: 'State',
+                      label: 'Outcome',
                       render: (row) => {
-                        const [label, t] = row.bounced_at
-                          ? ['Came back', 'bad']
-                          : row.complained_at
-                            ? ['Marked as spam', 'bad']
-                            : row.delivered_at
-                              ? ['Delivered', 'ok']
-                              : RECIPIENT_STATUS[row.status] || [fmt.words(row.status)];
+                        const outcome = outcomeOf(row);
+                        const [label, t] = OUTCOME[outcome] || [fmt.words(outcome), 'muted'];
                         return (
-                          <span className="em-cell">
-                            <span>
-                              <Badge tone={t}>{label}</Badge>
-                            </span>
-                            {row.error && <span className="muted">{row.error}</span>}
-                          </span>
+                          <Badge tone={t} status={outcome}>
+                            {label}
+                          </Badge>
                         );
                       },
                     },
-                    { key: 'sent_at', label: 'Sent', render: (row) => fmt.time(row.sent_at) },
-                    { key: 'opened_at', label: 'Opened', render: (row) => fmt.time(row.opened_at) || 'Not yet' },
-                    { key: 'clicked_at', label: 'Clicked', render: (row) => fmt.time(row.clicked_at) || 'Not yet' },
+                    { key: 'sent_at', label: 'Sent', render: (row) => fmt.time(row.sent_at) || '—' },
+                    { key: 'opened_at', label: 'Opened', render: (row) => fmt.time(row.opened_at) || '—' },
+                    { key: 'clicked_at', label: 'Clicked', render: (row) => fmt.time(row.clicked_at) || '—' },
+                    {
+                      key: 'detail',
+                      label: 'Detail',
+                      render: (row) => <span className="muted">{row.error || row.bounce_type || '—'}</span>,
+                    },
                   ]}
                 />
                 <Pager offset={offset} limit={LIMIT} shown={listOf(body).length} total={totalOf(body)} onOffset={setOffset} />
@@ -183,7 +258,7 @@ export default function CampaignResults({ campaign, onBack, reload }) {
           </Load>
         </Panel>
         <Panel title="What was sent" hint="As text, with the name of an example person.">
-          <Load state={preview}>
+          <Load state={preview} skeleton={<Skeleton lines={4} />}>
             {(body) => {
               const mail = itemOf(body) || {};
               return <MailText from={mail.from} subject={mail.subject} text={mail.text} html={mail.html} />;
