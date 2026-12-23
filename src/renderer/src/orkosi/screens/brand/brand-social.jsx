@@ -3,7 +3,8 @@
  * place to make more of them with the person's own words, and every picture kept for the product.
  *
  *   GET    /api/media?product_slug=&limit=200        every stored picture and clip, and what is out of date
- *   POST   /api/media/generate                       draws the set again (free); GET /api/media/jobs/:id follows a long one
+ *   GET    /api/media/variants                       the default set and the size of each card (r2-brand-slots.js lays it out as slots)
+ *   POST   /api/media/generate                       draws the set, one slot or what the Draw cards dialog asks (free); GET /api/media/jobs/:id follows a long one
  *   POST   /api/media/:id/remake · DELETE /api/media/:id
  *   POST   /api/media/upload                         a picture of the person's own in place of a drawn one
  *   GET    /api/media/studio/previews?set=looks · PATCH /api/customer-apps/:app/brand { social_style }
@@ -32,6 +33,8 @@ import {
 import { Download } from '../creative/_download.jsx';
 import { ADMIN_ONLY, PickCards, PickFile, WithBase, readFile, useCanEdit } from './_parts.jsx';
 import { CardStudio } from './_studio.jsx';
+import { GenerateDialog, Others, Slots, SlotsSkeleton, generateSaid } from './r2-brand-social.jsx';
+import { buildSlots } from './r2-brand-slots.js';
 
 const NAMES = {
   og: 'Link preview',
@@ -43,13 +46,9 @@ const NAMES = {
   thumbnail_wide: 'Wide thumbnail',
   favicon: 'App icon',
 };
-const GROUPS = [
-  { id: 'cards', label: 'Sharing cards', has: (m) => m.kind === 'og' || m.kind === 'social_card' },
-  { id: 'icons', label: 'Thumbnails and icon', has: (m) => m.kind === 'thumbnail' },
-  { id: 'made', label: 'Made by you', has: (m) => m.kind === 'generated' || m.kind === 'generated_video' },
-];
 const SET = ['og', 'x_card', 'linkedin_card', 'square', 'thumbnail', 'thumbnail_wide', 'favicon'];
 const isClip = (m) => m.kind === 'generated_video';
+const isMade = (m) => m.kind === 'generated' || m.kind === 'generated_video';
 const nameOf = (m) =>
   m.kind.startsWith('generated')
     ? m.title || m.alt_text || (isClip(m) ? 'Clip' : 'Picture')
@@ -59,6 +58,8 @@ export default function BrandSocial() {
   const { product } = useOrkosi();
   const [view, setView] = useState('cards');
   const media = useLoad(() => api.get('/media', { product_slug: product.slug, limit: 200 }), [product.slug]);
+  // the catalogue: the default set and each card's size; the slots are laid out from the kit's own copy until it answers
+  const catalogue = useLoad(() => api.get('/media/variants'), []);
   return (
     <Page>
       <Tabs
@@ -71,7 +72,11 @@ export default function BrandSocial() {
           { id: 'studio', label: 'Make a card' },
         ]}
       />
-      {view === 'cards' && <Load state={media}>{(b) => <Library body={b} reload={() => media.reload(true)} />}</Load>}
+      {view === 'cards' && (
+        <Load state={media} skeleton={<SlotsSkeleton />}>
+          {(b) => <Library body={b} catalogue={catalogue.data || null} reload={() => media.reload(true)} />}
+        </Load>
+      )}
       {view === 'look' && <WithBase>{(base) => <CardLook base={base} onChanged={() => media.reload(true)} />}</WithBase>}
       {view === 'studio' && (
         <CardStudio
@@ -85,14 +90,17 @@ export default function BrandSocial() {
   );
 }
 
-function Library({ body, reload }) {
+function Library({ body, catalogue, reload }) {
   const { product, origin, toast } = useOrkosi();
   const { run, busy } = useAct();
   const [confirm, asking] = useConfirm();
   const [job, setJob] = useState(body.regenerating?.job_id || null);
-  const [group, setGroup] = useState('cards');
+  const [drawing, setDrawing] = useState(null); // the slot being drawn, or 'all'
+  const [dialog, setDialog] = useState(false);
   const items = listOf(body, 'items');
   const subject = { type: 'product' };
+  const { others } = buildSlots(items, catalogue);
+  const made = items.filter(isMade);
 
   // a long redraw is a job: followed until it is done, then the cards are read again
   useEffect(() => {
@@ -101,6 +109,7 @@ function Library({ body, reload }) {
       const it = await api.get(`/media/jobs/${seg(job)}`).then(itemOf, () => null);
       if (!it || (it.status !== 'done' && it.status !== 'failed')) return;
       setJob(null);
+      setDrawing(null);
       if (it.status === 'failed') toast(it.last_error || 'The cards could not be drawn.');
       else toast('The cards were drawn again.', 'ok');
       reload();
@@ -109,7 +118,42 @@ function Library({ body, reload }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one follow for each job
   }, [job]);
 
+  // what a Generate answer asks of the page: follow the job, or say what was drawn and read the pictures again
+  const started = (out) => {
+    if (out?.job_id && !out?.items) return setJob(out.job_id);
+    setDrawing(null);
+    toast(generateSaid(out) || 'The cards were drawn.', 'ok');
+    return reload();
+  };
+  const drawOne = async (slot) => {
+    setDrawing(slot.id);
+    const out = await run(() =>
+      api.post(
+        '/media/generate',
+        { product_slug: product.slug, subject, variants: [slot.variant], theme: slot.theme || 'auto' },
+        undefined,
+        { slow: true },
+      ),
+    );
+    if (!out) return setDrawing(null);
+    return started(itemOf(out));
+  };
+  const uploadTo = async (slot, file) => {
+    const out = await run(
+      async () =>
+        api.post('/media/upload', {
+          product_slug: product.slug,
+          variant: slot.variant,
+          theme: slot.theme || 'light',
+          subject,
+          ...(await readFile(file)),
+        }),
+      'Your own picture is used now.',
+    );
+    if (out) reload();
+  };
   const drawAll = async () => {
+    setDrawing('all');
     const out = await run(async () => {
       const started = [];
       for (const theme of ['light', 'dark'])
@@ -120,11 +164,14 @@ function Library({ body, reload }) {
         );
       return started;
     });
-    if (!out) return;
-    const long = out.find((o) => o?.job_id);
+    if (!out) return setDrawing(null);
+    const long = out.find((o) => o?.job_id && !o?.items);
     if (long) setJob(long.job_id);
-    else toast('The cards were drawn again.', 'ok');
-    reload();
+    else {
+      setDrawing(null);
+      toast('The cards were drawn again.', 'ok');
+    }
+    return reload();
   };
   const remake = async (m) => {
     const out = await run(() => api.post(`/media/${seg(m.id)}/remake`, {}, undefined, { slow: true }));
@@ -152,10 +199,23 @@ function Library({ body, reload }) {
 
   const off = body.storage?.writable === false ? body.storage.message : body.brand?.resolvable === false ? body.brand.reason : '';
   const preview = `${origin}/api/media/og?product=${encodeURIComponent(product.slug)}&path=/`;
-  const shown = items.filter(GROUPS.find((g) => g.id === group).has);
+  const card = (m) => (
+    <Card key={m.id} media={m} busy={busy} onRemake={() => remake(m)} onRemove={() => remove(m)} onReplace={(f) => replace(m, f)} />
+  );
   return (
     <>
       {asking}
+      {dialog && (
+        <GenerateDialog
+          catalogue={catalogue}
+          onClose={() => setDialog(false)}
+          onDone={(out) => {
+            setDialog(false);
+            setDrawing('all');
+            started(itemOf(out));
+          }}
+        />
+      )}
       <Stats
         items={[
           { label: 'Pictures and clips', value: fmt.num(body.total ?? items.length) },
@@ -175,37 +235,38 @@ function Library({ body, reload }) {
         <span className="mono bk-note">{preview}</span>
       </Panel>
       <Panel
-        title="Everything kept"
-        hint={off || 'Drawing cards from your brand kit is free.'}
+        title="The set of cards"
+        hint={off || 'Every card a shared link or a listing can ask for, light and dark. Drawing them from your brand kit is free.'}
         actions={
-          <button type="button" className="btn btn-primary" disabled={busy || Boolean(job) || Boolean(off)} onClick={drawAll}>
-            <Icon name={job || busy ? 'loader-circle' : 'refresh-cw'} className={job || busy ? 'spin' : ''} />{' '}
-            {job ? 'Drawing the cards…' : 'Draw all cards again'}
-          </button>
+          <>
+            <button type="button" className="btn" disabled={busy || Boolean(job) || Boolean(off)} onClick={() => setDialog(true)}>
+              <Icon name="sparkles" /> Draw cards…
+            </button>
+            <button type="button" className="btn btn-primary" disabled={busy || Boolean(job) || Boolean(off)} onClick={drawAll}>
+              <Icon name={job || busy ? 'loader-circle' : 'refresh-cw'} className={job || busy ? 'spin' : ''} />{' '}
+              {job ? 'Drawing the cards…' : 'Draw all cards again'}
+            </button>
+          </>
         }
       >
-        <Tabs
-          label="Kind"
-          value={group}
-          onChange={setGroup}
-          items={GROUPS.map((g) => ({ id: g.id, label: g.label, count: items.filter(g.has).length }))}
+        <Slots
+          items={items}
+          catalogue={catalogue}
+          off={off}
+          busy={busy || Boolean(job)}
+          drawing={drawing}
+          onDraw={drawOne}
+          onUpload={uploadTo}
+          renderItem={card}
         />
-        {shown.length ? (
-          <div className="bk-cards">
-            {shown.map((m) => (
-              <Card
-                key={m.id}
-                media={m}
-                busy={busy}
-                onRemake={() => remake(m)}
-                onRemove={() => remove(m)}
-                onReplace={(f) => replace(m, f)}
-              />
-            ))}
-          </div>
+        <Others items={others} renderItem={card} />
+      </Panel>
+      <Panel title="Made by you" hint="Pictures and clips you created and kept with this product.">
+        {made.length ? (
+          <div className="bk-cards">{made.map(card)}</div>
         ) : (
-          <Empty icon="images" title="Nothing here yet">
-            {group === 'made' ? 'Pictures and clips you create and keep show up here.' : 'Draw the cards and they show up here.'}
+          <Empty icon="images" title="Nothing made yet">
+            Pictures and clips you create and keep show up here.
           </Empty>
         )}
       </Panel>

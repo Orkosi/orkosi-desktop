@@ -166,3 +166,54 @@ test('brand: your brand everywhere, and a file of the ads look removed', { timeo
     await run.done();
   }
 });
+
+test('social: the set as slots with their sizes, one drawn from an empty slot, the Draw cards dialog', { timeout: 180000 }, async () => {
+  const run = await signedIn({ name: 'r2-social' });
+  const { shell } = run;
+  const says = (words) => shell.waitForSelector(`text=${words}`, { timeout: 15000 });
+  try {
+    const page = await run.open('g-brand', 'brand-social');
+    // three groups, each with how many of its slots are filled; an empty slot states its size and the two ways to fill it
+    const group = (name) => page.getByRole('region', { name, exact: true });
+    await group('Link preview cards').waitFor();
+    assert.match(await group('Link preview cards').innerText(), /2 of 2/);
+    assert.match(await group('Social cards').innerText(), /2 of 6/);
+    assert.match(await group('Thumbnails and icon').innerText(), /1 of 3/);
+    const empty = page.locator('[data-slot="linkedin_card:dark"]');
+    assert.equal(await empty.getAttribute('data-filled'), 'false');
+    assert.match(await empty.innerText(), /LinkedIn card · Dark[\s\S]*Empty[\s\S]*1200 × 627/);
+    assert.equal(await page.locator('[data-slot][data-filled="false"]').count(), 6);
+    assert.equal(await page.locator('[data-slot][data-filled="true"]').count(), 5);
+    has(run.asked(), 'GET /media/variants');
+    await group('Social cards').scrollIntoViewIfNeeded();
+    await run.shot('r2-social-slots');
+    // drawing one empty slot asks for that card only and follows the job
+    run.asked();
+    await empty.getByRole('button', { name: 'Draw it' }).click();
+    await says('The cards were drawn again.');
+    let asked = run.asked();
+    has(asked, 'POST /media/generate');
+    has(asked, 'GET /media/jobs/');
+    // the dialog: a page needs a headline before the cards can be drawn; the default set is seven
+    await press(page, 'Draw cards…');
+    const dialog = shell.locator('[role="dialog"]').last();
+    await dialog.getByRole('button', { name: 'Draw 7 cards' }).waitFor();
+    await dialog.getByLabel('About').selectOption('page');
+    await says('A headline is needed for this subject.');
+    assert.equal(await dialog.getByRole('button', { name: 'Draw 7 cards' }).isDisabled(), true);
+    await dialog.getByLabel('Path of the page').fill('/menu');
+    await dialog.getByLabel('Headline').fill('The winter menu');
+    await dialog.getByLabel('Story').check();
+    await dialog.getByLabel('Theme').selectOption('dark');
+    await run.shot('r2-social-dialog');
+    run.asked();
+    await dialog.getByRole('button', { name: 'Draw 8 cards' }).click();
+    await dialog.waitFor({ state: 'detached' });
+    await says('The cards were drawn again.');
+    asked = run.asked();
+    has(asked, 'POST /media/generate');
+    run.clean();
+  } finally {
+    await run.done();
+  }
+});
