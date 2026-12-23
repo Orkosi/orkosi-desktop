@@ -11,8 +11,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, itemOf, listOf, seg } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Columns, Empty, Field, Icon, Load, Page, Panel, Toggle, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { Badge, Columns, Empty, Field, Icon, Load, Page, Panel, Skeleton, Toggle, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { Choice, Note, Snippet, WithApp, pageForPath, useApp } from '../integrations/_app.jsx';
+import { versionChip } from '../integrations/_r2-integ-catalogue.js';
 import '../integrations/integrations.css';
 import { Preview } from './_preview.jsx';
 import { describe, settingOf, settingsOf, staleLine, surfaceOf, usesLine, viewOf, waysOf } from './_words.js';
@@ -320,6 +321,12 @@ export function WidgetPage({ id, part, openLabel, extra }) {
       <WithApp app={app} none="Widgets appear once the product is set up.">
         <Load
           state={state}
+          skeleton={
+            <Columns wide>
+              <Skeleton card />
+              <Skeleton height={280} />
+            </Columns>
+          }
           isEmpty={() => !widget}
           empty={
             <Empty icon="blocks" title="Not on this product">
@@ -332,7 +339,15 @@ export function WidgetPage({ id, part, openLabel, extra }) {
               {stale && <Note icon="clock">{staleLine(stale)}</Note>}
               <Columns wide>
                 <div className="ok-stack">
-                  <Panel title="Overview" actions={<Badge tone={view.pill[1]}>{view.pill[0]}</Badge>}>
+                  <Panel
+                    title="Overview"
+                    actions={
+                      <div className="row">
+                        {versionChip(widget) && <Badge status="version">{versionChip(widget)}</Badge>}
+                        <Badge tone={view.pill[1]}>{view.pill[0]}</Badge>
+                      </div>
+                    }
+                  >
                     <p>{describe(widget)}</p>
                     <Toggle
                       checked={widget.enabled}
@@ -359,6 +374,7 @@ export function WidgetPage({ id, part, openLabel, extra }) {
                     <p className="muted wg-small">
                       {usesLine(widget.permissions)}.{' '}
                       {widget.shipping === 'built_in' ? 'Ships with your template.' : `Version ${widget.version || 'not known'}.`}
+                      {widget.embed ? ` Shown at ${String(widget.embed).replace(/^route:/, '')}.` : ''}
                     </p>
                   </Panel>
                   <Settings widget={widget} busy={busy} change={change} />

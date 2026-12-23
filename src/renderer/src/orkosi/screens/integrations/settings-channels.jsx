@@ -9,10 +9,15 @@ import { useState } from 'react';
 import { api, itemOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { Badge, Page, Panel, Tabs, useAct } from '../../kit.jsx';
+import { NetworkMark } from '../../NetworkMark.jsx';
 import { Note, Snippet } from './_app.jsx';
 import { ASSISTANTS, HOW, connectorPrompt } from './_assistants.js';
 import { OwnBot, Telegram, WhatsApp } from './_channels.jsx';
 import './integrations.css';
+import './r2-integ.css';
+
+/** The mark an assistant is drawn with where one exists (ChatGPT is OpenAI's); the others get their letter on a tile. */
+const MARK_OF = { chatgpt: 'openai' };
 
 const FEATURES = [
   'It knows your products, tasks, credits and plan',
@@ -32,13 +37,19 @@ function Assistants() {
   return (
     <>
       <Panel
-        title="AI assistants"
+        label="AI assistants"
+        title={
+          <span className="r2i-titled">
+            AI assistants <Badge>The workspace’s</Badge>
+          </span>
+        }
         hint="Build from the assistant you already use. It creates products and tasks, reads the code, the analytics and the reports, deploys, and does everything else you can do here, asking for your yes before a change."
       >
         <Snippet title="Give it this address, then follow the steps of your assistant." text={url} label="Copy the address" />
         <Tabs label="Your assistant" value={id} onChange={setId} items={ASSISTANTS.map((a) => ({ id: a.id, label: a.short || a.name }))} />
         <section className="ok-stack" aria-label={one.name}>
           <div className="row">
+            <NetworkMark id={MARK_OF[one.id] || one.id} tile size={16} label={one.short || one.name} />
             <strong>{one.name}</strong> <Badge>{HOW[one.how]}</Badge>
           </div>
           <ol className="in-steps">

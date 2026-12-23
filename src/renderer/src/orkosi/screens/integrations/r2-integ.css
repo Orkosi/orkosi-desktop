@@ -1,0 +1,125 @@
+/* r2-integ.css — what the second round adds to Integrations and Widgets: the dashboards over the lists, the marks
+   of the catalogues, the meters. `.r2i-` is theirs; the tokens are the kit's. */
+
+/* the figures over the customers' money */
+.r2i-dash {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 14px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.r2i-dash-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.r2i-dash-head .muted {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+.r2i-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.r2i-chart h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.r2i-small {
+  font-size: 12px;
+}
+
+/* a share drawn under its words: the rail's sales against the cap, the websites against their room */
+.r2i-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.r2i-meter-words {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+}
+.r2i-meter-words strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* a panel's title with the mark of its service */
+.r2i-titled {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* a catalogue: rows with the mark tile of each service, two columns when the window gives room */
+.r2i-catalogue {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.r2i-catalogue > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.r2i-catalogue > li > .ok-mark-tile,
+.r2i-catalogue > li > .px-icon {
+  flex: none;
+  margin-top: 1px;
+}
+.r2i-catalogue > li > .px-icon {
+  color: var(--muted);
+}
+.r2i-tile {
+  width: 30px;
+  height: 30px;
+  color: var(--muted);
+}
+.r2i-catalogue > li > .r2i-tile {
+  margin-top: 0;
+}
+.r2i-catalogue-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.r2i-catalogue-words .row {
+  gap: 8px;
+}
+.r2i-catalogue-words p {
+  margin: 0;
+  font-size: 12.5px;
+}
+.r2i-catalogue > li.is-press {
+  cursor: default;
+}
+.r2i-catalogue > li.is-press:hover {
+  background: var(--hover);
+}
+
+/* the figures over a list, inside a panel's body */
+.r2i-figures {
+  margin-bottom: 4px;
+}
+.r2i-pad {
+  padding: 8px 16px 14px;
+}

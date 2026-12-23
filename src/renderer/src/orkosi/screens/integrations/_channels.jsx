@@ -13,6 +13,8 @@ import { useEffect, useState } from 'react';
 import { call } from '../../../desktop.js';
 import { api, itemOf } from '../../api.js';
 import { Badge, Copy, Field, Icon, Load, Out, Panel, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { NetworkMark } from '../../NetworkMark.jsx';
+import './r2-integ.css';
 
 const WAIT = 5000;
 
@@ -77,7 +79,12 @@ export function Telegram() {
   const old = left === 'expired';
   return (
     <Panel
-      title="Telegram"
+      label="Telegram"
+      title={
+        <span className="r2i-titled">
+          <NetworkMark id="telegram" size={16} /> Telegram <Badge>Yours</Badge>
+        </span>
+      }
       hint={`Chat with your assistant from Telegram, create apps, check your tasks and get the updates you choose in Notifications. Same assistant and history as the web chat${bot ? `, through ${at(bot)}` : ''}.`}
       actions={
         state.data && (
@@ -172,7 +179,12 @@ export function WhatsApp() {
   };
   return (
     <Panel
-      title="WhatsApp"
+      label="WhatsApp"
+      title={
+        <span className="r2i-titled">
+          <NetworkMark id="whatsapp" size={16} /> WhatsApp <Badge>Yours</Badge>
+        </span>
+      }
       hint="The same assistant, commands and history as Telegram and the web chat, from WhatsApp. Link your number once with a code; messages you send are answered in the chat."
       actions={
         state.data && (
@@ -261,7 +273,12 @@ export function OwnBot() {
   };
   return (
     <Panel
-      title="Your own bot"
+      label="Your own bot"
+      title={
+        <span className="r2i-titled">
+          <NetworkMark id="telegram" size={16} /> Your own bot <Badge>The workspace’s</Badge>
+        </span>
+      }
       hint="Use a bot you created in @BotFather instead of the shared bot. Same assistant, your bot name and picture."
       actions={
         link && (
