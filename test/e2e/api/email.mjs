@@ -850,6 +850,9 @@ export const routes = {
           bounced: sent ? 2 : 0,
           complained: 0,
           unsubscribed: sent ? 1 : 0,
+          // (the opens and clicks in all, repeats included: services/email-marketing/campaigns.js opens_total, clicks_total)
+          opens_total: Math.round(sent * 0.6),
+          clicks_total: Math.round(sent * 0.16),
         },
         rates: { delivered_pct: 99.2, open_pct: 50, click_pct: 12.6, bounce_pct: 0.8, complaint_pct: 0, unsubscribe_pct: 0.4 },
       },

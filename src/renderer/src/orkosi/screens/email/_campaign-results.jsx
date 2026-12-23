@@ -74,14 +74,7 @@ export default function CampaignResults({ campaign, onBack, reload }) {
           <Badge tone={tone} status={now.status}>
             {words}
           </Badge>
-          <button
-            type="button"
-            className="btn"
-            aria-label="Read the results again"
-            title="Read again"
-            onClick={again}
-            disabled={stats.loading}
-          >
+          <button type="button" className="btn" onClick={again} disabled={stats.loading}>
             <Icon name="refresh-cw" /> Read again
           </button>
           <button
