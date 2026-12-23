@@ -10,11 +10,56 @@
  */
 import { useState } from 'react';
 import { api, itemOf, seg } from '../../api.js';
-import { Badge, Columns, Copy, Empty, Field, Load, Page, Panel, Toggle, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import {
+  Badge,
+  Columns,
+  Copy,
+  Empty,
+  Field,
+  Load,
+  Meter,
+  Page,
+  Panel,
+  Skeleton,
+  Stats,
+  Toggle,
+  fmt,
+  useAct,
+  useConfirm,
+  useLoad,
+} from '../../kit.jsx';
 import { Note, Snippet, WithApp, useApp } from './_app.jsx';
 import { Parts } from './_install-parts.jsx';
 import { guideFor, identityExample, platformOptions, siteState, sitesRoom } from './_install-words.js';
+import { sitesFigures } from './_r2-integ-catalogue.js';
 import './integrations.css';
+import './r2-integ.css';
+
+/** The figures of the tag: websites where it was seen, websites waiting, room left, parts switched on. */
+function Figures({ embed }) {
+  const f = sitesFigures(embed);
+  return (
+    <div className="ok-stack r2i-figures">
+      <Stats
+        items={[
+          {
+            label: 'Tag seen on',
+            value: `${f.seen} of ${f.total}`,
+            hint: f.total ? (f.waiting ? `${f.waiting} waiting` : 'every website') : 'no website yet',
+            tone: f.total && !f.waiting ? 'ok' : undefined,
+          },
+          {
+            label: 'Room for websites',
+            value: f.limit === null ? 'Not said' : fmt.num(f.left),
+            hint: f.limit === null ? 'the server gave no limit' : `of ${fmt.num(f.limit)} in all`,
+          },
+          { label: 'Parts on', value: `${f.partsOn} of ${f.parts}`, hint: 'analytics, chat, sign-up, contact' },
+        ]}
+      />
+      {f.limit !== null && <Meter value={f.total} of={f.limit} />}
+    </div>
+  );
+}
 
 const SAVED = 'Saved. Your website shows the change within 15 minutes.';
 
@@ -215,13 +260,22 @@ function Install({ base }) {
   const save = (body) => saved(() => api.patch(`${base}/embed/settings`, body));
   const saveChat = (body) => saved(() => api.patch(`${base}/widgets/messenger`, body));
   return (
-    <Load state={state}>
+    <Load
+      state={state}
+      skeleton={
+        <div className="ok-stack">
+          <Skeleton tiles={3} />
+          <Skeleton card />
+        </div>
+      }
+    >
       {(body) => {
         const embed = itemOf(body);
         const chosen = platform || embed.sites?.[0]?.platform || embed.platforms?.[0] || 'other';
         const own = { base, embed: { ...embed, sites: embed.sites || [] }, platform: chosen, busy, reload };
         return (
           <>
+            <Figures embed={own.embed} />
             <Columns>
               <Tag {...own} onPlatform={setPlatform} />
               <Sites {...own} />
