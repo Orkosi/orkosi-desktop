@@ -1,123 +1,23 @@
 /**
- * _seo-links.jsx — two tabs of SEO about the web around the website: Backlinks (who links to it) and Competitors
- * (who is found for the same searches, and the keywords they have that it does not). Each list is a report bought
- * once and kept: opening a tab reads what is kept, and only a press that states its price asks for a new one.
+ * _seo-links.jsx — the Backlinks tab of SEO (who links to the website), and the Competitors tab re-exported from
+ * ./_seo-rivals.jsx. Each list is a report bought once and kept (./_seo-report.jsx): opening a tab reads what is
+ * kept, and only a press that states its price asks for a new one.
  *
- *   GET    /api/marketing/seo/explorer/backlinks/{summary,referring-domains,links,anchors}?site_id=
- *   GET    /api/marketing/seo/explorer/organic/{overview,keywords,competitors}?site_id=
+ *   GET    /api/marketing/seo/explorer/backlinks/{summary,referring-domains,links,anchors}?site_id=&sort&status&limit&offset
+ *   GET    /api/marketing/seo/explorer/backlinks/history?months=3|6|12   `{ points: [{ date, new_backlinks, lost_backlinks }] }`
+ *   GET    /api/marketing/seo/explorer/backlinks/export?kind&format&min_spam_score   a file, kept on this computer
  *          `missing: true` when nothing is kept; `fetch=true` buys it, `refresh=true` buys it anew
- *   POST   /api/marketing/seo/explorer/gap                `{ site_id, competitors }` (spends)
- *   GET|POST /api/marketing/seo/sites/:id/competitors     DELETE …/competitors/:competitorId
- *   POST   /api/marketing/seo/sites/:id/keywords          follows a keyword of the comparison
  */
 import { useState } from 'react';
-import { api, itemOf, listOf } from '../../api.js';
-import {
-  Badge,
-  Empty,
-  Field,
-  Icon,
-  Load,
-  Modal,
-  Out,
-  Panel,
-  Skeleton,
-  Stats,
-  Table,
-  Tabs,
-  fmt,
-  useAct,
-  useConfirm,
-  useLoad,
-} from '../../kit.jsx';
-import { RowButton, numOr, useSeoPrices } from './_parts.jsx';
+import { api, itemOf, listOf, totalOf } from '../../api.js';
+import { useOrkosi } from '../../context.js';
+import { Badge, Chart, Out, Skeleton, Stats, Table, Tabs, fmt, useAct } from '../../kit.jsx';
+import { Choose, Pager } from '../analytics/_parts.jsx';
+import { numOr, useSeoPrices } from './_parts.jsx';
 import { PricedButton, usePaidAsk } from './_price.jsx';
-import { sumPrices, times } from './_price-words.js';
-import { MAX_COMPETITORS, REFUSAL_WORDS, dofollowPercent, errorKind, freshnessWords } from './_seo-explorer-model.js';
+import { PAGE_SIZE, dofollowPercent, historySeries } from './_seo-explorer-model.js';
+import { Report } from './_seo-report.jsx';
 import './seo-b.css';
-
-/** A report the data source refused: the calm words of that refusal, and a retry only when one makes sense. */
-function Refused({ error, onRetry }) {
-  const kind = errorKind(error);
-  const words = REFUSAL_WORDS[kind] || REFUSAL_WORDS.other;
-  return (
-    <div className="se-refused" role="alert" data-state="error" data-kind={kind}>
-      <p>
-        <strong>{words.title}</strong>
-      </p>
-      <p className="muted">{words.words || error?.message || 'Something went wrong while reading it.'}</p>
-      {words.retry && (
-        <button type="button" className="btn btn-sm" onClick={onRetry}>
-          <Icon name="refresh-cw" /> Try again
-        </button>
-      )}
-    </div>
-  );
-}
-
-/**
- * One bought report: what is kept of it, or the button that buys it. `children(body)` draws it. `prices` and `key`
- * name the price of a new read; the press re-reads the prices and asks with what it read.
- */
-function Report({ site, title, hint, path, prices, priceKey, flush = false, skeleton, children }) {
-  const read = useLoad(() => api.get(`/marketing/seo/explorer/${path}`, { site_id: site.id }), [site.id, path]);
-  const paid = usePaidAsk(prices);
-  const { run, busy } = useAct();
-  const meta = read.data?.meta || itemOf(read.data) || {};
-  const missing = Boolean(meta.missing || itemOf(read.data)?.missing);
-  const price = prices.report(priceKey);
-  const buy = async () => {
-    const what = missing ? 'fetch' : 'refresh';
-    const yes = await paid.askAtPress({
-      pick: (p) => p.reports?.[priceKey],
-      title: `Read ${title.toLowerCase()}?`,
-      yes: missing ? 'Read it' : 'Read again',
-      effects: [
-        'Orkosi asks its search data source once and keeps the answer',
-        missing ? 'Opening the report again later is free' : 'The kept report is replaced by the new one; opening it again later is free',
-      ],
-    });
-    if (!yes) return;
-    const out = await run(() => api.get(`/marketing/seo/explorer/${path}`, { site_id: site.id, [what]: true }));
-    if (!out) return;
-    read.setData(out);
-    prices.reload(true);
-  };
-  const old = freshnessWords(meta);
-  const when = meta.fetched_at ? `Read ${fmt.ago(meta.fetched_at)}.` : hint;
-  return (
-    <Panel
-      title={title}
-      hint={old ? `${when} ${old}` : when}
-      flush={flush && !missing && !read.error}
-      actions={
-        !missing &&
-        read.data !== undefined && (
-          <PricedButton prices={prices} price={price} label="Read again" icon="refresh-cw" disabled={busy} onPress={buy} />
-        )
-      }
-    >
-      {paid.asking}
-      {read.error ? (
-        <Refused error={read.error} onRetry={() => read.reload()} />
-      ) : (
-        <Load
-          state={read}
-          skeleton={skeleton}
-          isEmpty={() => missing}
-          empty={
-            <div className="se-buy" data-state="empty">
-              <p className="muted">Not read yet. Nothing is charged until you press the button.</p>
-              <PricedButton prices={prices} price={price} label="Read it" primary disabled={busy} onPress={buy} />
-            </div>
-          }
-        >
-          {children}
-        </Load>
-      )}
-    </Panel>
-  );
-}
 
 const LISTS = [
   { id: 'referring-domains', label: 'Websites', price: 'referring_domains' },
@@ -166,10 +66,199 @@ const LIST_COLS = {
   ],
 };
 
+const SORTS = {
+  'referring-domains': [
+    ['authority', 'Strongest first'],
+    ['backlinks', 'Most links first'],
+    ['newest', 'Newest first'],
+    ['spam', 'Highest spam score first'],
+  ],
+  links: [
+    ['authority', 'Strongest first'],
+    ['newest', 'Newest first'],
+    ['spam', 'Highest spam score first'],
+  ],
+  anchors: [
+    ['backlinks', 'Most links first'],
+    ['referring_domains', 'Most websites first'],
+  ],
+};
+const STATUSES = [
+  { id: 'all', label: 'All' },
+  { id: 'new', label: 'New' },
+  { id: 'lost', label: 'Lost' },
+];
+const EMPTY = {
+  all: 'No link was found. When another page links to this website, it shows here.',
+  new: 'No new link: nothing new has been seen since the last check.',
+  lost: 'No lost link: no link to this website has gone away recently.',
+};
+const MONTHS = [
+  { id: 3, label: '3 months' },
+  { id: 6, label: '6 months' },
+  { id: 12, label: '12 months' },
+];
+const SPAM_LEVELS = [
+  ['40', 'Spam score 40 or more'],
+  ['60', 'Spam score 60 or more'],
+  ['80', 'Spam score 80 or more'],
+];
+
+/** The lists as files: the websites or the links as a spreadsheet, and the disavow file Google accepts. */
+function Export({ site, prices }) {
+  const { toast } = useOrkosi();
+  const [level, setLevel] = useState('60');
+  const paid = usePaidAsk(prices);
+  const { run, busy } = useAct();
+  const save = async (what, label, priceKey) => {
+    const yes = await paid.askAtPress({
+      pick: (p) => p.reports?.[priceKey],
+      title: `Keep ${label} on this computer?`,
+      yes: 'Keep the file',
+      effects: [
+        'The full list is read from the data source, up to 1,000 rows',
+        'A list read lately is answered from what is kept, and nothing is charged for it',
+        'You choose where the file goes',
+      ],
+    });
+    if (!yes) return;
+    const day = new Date().toISOString().slice(0, 10);
+    const name = what.format === 'disavow' ? `disavow-${day}.txt` : `${what.kind.replace('_', '-')}-${day}.csv`;
+    const out = await run(() => api.save('/marketing/seo/explorer/backlinks/export', { site_id: site.id, ...what }, name));
+    if (out?.saved) toast('Saved on this computer.', 'ok');
+    prices.reload(true);
+  };
+  return (
+    <div className="se-export">
+      <span className="muted">Keep as a file</span>
+      <PricedButton
+        prices={prices}
+        price={prices.report('referring_domains')}
+        label="Websites (CSV)"
+        icon="download"
+        disabled={busy}
+        onPress={() => save({ kind: 'referring_domains', format: 'csv' }, 'the websites that link here', 'referring_domains')}
+      />
+      <PricedButton
+        prices={prices}
+        price={prices.report('backlinks')}
+        label="Links (CSV)"
+        icon="download"
+        disabled={busy}
+        onPress={() => save({ kind: 'links', format: 'csv' }, 'the links', 'backlinks')}
+      />
+      <span className="se-inline">
+        <Choose label="Which websites go into the disavow file" value={level} options={SPAM_LEVELS} onChange={setLevel} />
+        <PricedButton
+          prices={prices}
+          price={prices.report('referring_domains')}
+          label="Disavow file"
+          icon="download"
+          disabled={busy}
+          title="The file Google Search Console accepts: the websites with that spam score or more"
+          onPress={() =>
+            save({ kind: 'referring_domains', format: 'disavow', min_spam_score: Number(level) }, 'the disavow file', 'referring_domains')
+          }
+        />
+      </span>
+      {paid.asking}
+    </div>
+  );
+}
+
+/** Links gained and links lost over time, two lines on one axis. */
+function History({ site, prices }) {
+  const [months, setMonths] = useState(6);
+  return (
+    <Report
+      site={site}
+      title="New and lost links"
+      hint="How many links to this website appeared and how many went away, month by month."
+      path="backlinks/history"
+      query={{ months }}
+      prices={prices}
+      priceKey="backlinks_history"
+      skeleton={<Skeleton height={180} />}
+      actions={<Tabs items={MONTHS} value={months} onChange={setMonths} label="Period" />}
+    >
+      {(body) => {
+        const series = historySeries(itemOf(body)?.points);
+        if (series.empty) return <p className="muted">New and lost links show here once they have been seen for this website.</p>;
+        return (
+          <>
+            <p className="muted se-chart-name">
+              {fmt.num(series.gained)} new and {fmt.num(series.lost)} lost links in the last {months} months.
+            </p>
+            <Chart
+              label="New and lost links"
+              series={[
+                { label: 'New links', points: series.rows.map((r) => ({ x: r.date, y: r.new_backlinks })) },
+                { label: 'Lost links', points: series.rows.map((r) => ({ x: r.date, y: r.lost_backlinks })) },
+              ]}
+            />
+          </>
+        );
+      }}
+    </Report>
+  );
+}
+
+/** One of the three lists, sorted, filtered by state for the links, and paged by the server. */
+function List({ site, prices, list }) {
+  const chosen = LISTS.find((l) => l.id === list);
+  const [sort, setSortState] = useState(SORTS[list][0][0]);
+  const [status, setStatusState] = useState('all');
+  const [offset, setOffset] = useState(0);
+  const setSort = (next) => {
+    setSortState(next);
+    setOffset(0);
+  };
+  const setStatus = (next) => {
+    setStatusState(next);
+    setSortState(next === 'new' ? 'newest' : 'authority');
+    setOffset(0);
+  };
+  const query = { limit: PAGE_SIZE, offset, ...(list === 'links' ? { status } : {}), ...(status === 'lost' ? {} : { sort }) };
+  return (
+    <Report
+      site={site}
+      title={chosen.label}
+      hint={list === 'anchors' ? 'The words other websites use when they link here.' : 'Who links to this website.'}
+      path={`backlinks/${list}`}
+      query={query}
+      prices={prices}
+      priceKey={chosen.price}
+      skeleton={<Skeleton rows={6} cols={LIST_COLS[list].length} />}
+      actions={
+        <>
+          {list === 'links' && <Tabs items={STATUSES} value={status} onChange={setStatus} label="Which links" />}
+          {status !== 'lost' && <Choose label="Sort" value={sort} options={SORTS[list]} onChange={setSort} />}
+        </>
+      }
+      flush
+    >
+      {(body) => {
+        const rows = listOf(body);
+        return (
+          <>
+            <Table
+              label={chosen.label}
+              rows={rows}
+              keyOf={(r, n) => `${n}-${r.domain || r.source_url || r.anchor}`}
+              cols={LIST_COLS[list]}
+              empty={list === 'links' ? EMPTY[status] : EMPTY.all}
+            />
+            <Pager offset={offset} limit={PAGE_SIZE} total={totalOf(body)} shown={rows.length} onOffset={setOffset} thing="row" />
+          </>
+        );
+      }}
+    </Report>
+  );
+}
+
 export function BacklinksTab({ site }) {
   const prices = useSeoPrices(site.id);
   const [list, setList] = useState('referring-domains');
-  const chosen = LISTS.find((l) => l.id === list);
   return (
     <div className="ok-stack">
       <Report
@@ -185,291 +274,27 @@ export function BacklinksTab({ site }) {
           const s = itemOf(body);
           const followed = dofollowPercent(s);
           return (
-            <Stats
-              items={[
-                { label: 'Authority', value: numOr(s.authority, 'Not known') },
-                { label: 'Links', value: numOr(s.backlinks, 'Not known') },
-                { label: 'Websites linking', value: numOr(s.referring_domains, 'Not known') },
-                { label: 'Counted by Google', value: followed === null ? 'Not known' : fmt.pct(followed, true), hint: 'of the links' },
-                { label: 'Broken links', value: numOr(s.broken_backlinks, 'Not known') },
-                { label: 'Spam score', value: numOr(s.spam_score, 'Not known') },
-              ]}
-            />
+            <>
+              <Stats
+                items={[
+                  { label: 'Authority', value: numOr(s.authority, 'Not known'), hint: 'out of 100' },
+                  { label: 'Links', value: numOr(s.backlinks, 'Not known') },
+                  { label: 'Websites linking', value: numOr(s.referring_domains, 'Not known') },
+                  { label: 'Counted by Google', value: followed === null ? 'Not known' : fmt.pct(followed, true), hint: 'of the links' },
+                  { label: 'Broken links', value: numOr(s.broken_backlinks, 'Not known') },
+                  { label: 'Spam score', value: numOr(s.spam_score, 'Not known') },
+                ]}
+              />
+              <Export site={site} prices={prices} />
+            </>
           );
         }}
       </Report>
+      <History site={site} prices={prices} />
       <Tabs items={LISTS.map(({ id, label }) => ({ id, label }))} value={list} onChange={setList} label="Which list" />
-      <Report
-        key={list}
-        site={site}
-        title={chosen.label}
-        hint={list === 'anchors' ? 'The words other websites use when they link here.' : 'Who links to this website.'}
-        path={`backlinks/${list}`}
-        prices={prices}
-        priceKey={chosen.price}
-        skeleton={<Skeleton rows={6} cols={LIST_COLS[list].length} />}
-        flush
-      >
-        {(body) => (
-          <Table
-            label={chosen.label}
-            rows={listOf(body)}
-            keyOf={(r, n) => `${n}-${r.domain || r.source_url || r.anchor}`}
-            cols={LIST_COLS[list]}
-            empty="No link was found."
-          />
-        )}
-      </Report>
+      <List key={list} site={site} prices={prices} list={list} />
     </div>
   );
 }
 
-function AddCompetitor({ site, suggestions, onClose, onAdded }) {
-  const [domain, setDomain] = useState('');
-  const [name, setName] = useState('');
-  const { run, busy } = useAct();
-  const add = async () => {
-    const body = { domain: domain.trim(), ...(name.trim() ? { brand_name: name.trim() } : {}) };
-    if (!(await run(() => api.post(`/marketing/seo/sites/${site.id}/competitors`, body), 'Competitor added.'))) return;
-    onAdded();
-    onClose();
-  };
-  return (
-    <Modal title="Add a competitor" onClose={onClose} onSubmit={add} yes="Add" busy={busy} disabled={!domain.trim()}>
-      <Field label="Website" hint="Its address, like example.com.">
-        <input className="input" autoFocus value={domain} onChange={(e) => setDomain(e.target.value)} />
-      </Field>
-      <Field label="Name" hint="What people call it. The AI answers are searched for this name.">
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
-      </Field>
-      {suggestions.length > 0 && (
-        <div className="se-inline">
-          <span className="muted">Suggested:</span>
-          {suggestions.slice(0, 6).map((s) => (
-            <button
-              key={s.domain}
-              type="button"
-              className="btn btn-sm"
-              onClick={() => {
-                setDomain(s.domain);
-                setName(s.name || '');
-              }}
-            >
-              {s.domain}
-            </button>
-          ))}
-        </div>
-      )}
-    </Modal>
-  );
-}
-
-const SIDES = [
-  { id: 'missing', label: 'You are not found' },
-  { id: 'weak', label: 'You are lower' },
-];
-
-/** The keywords competitors are found for and this website is not, or lower: asked with a press. */
-/** The price of one comparison: two look-ups for each competitor, each at its own price. */
-const gapPrice = (reports, count) => times(sumPrices([reports?.gap_missing, reports?.gap_shared]), count);
-
-function Gap({ site, competitors, prices }) {
-  const [out, setOut] = useState(null);
-  const [side, setSide] = useState('missing');
-  const paid = usePaidAsk(prices);
-  const { run, busy } = useAct();
-  const names = competitors.slice(0, MAX_COMPETITORS).map((c) => c.domain);
-  const price = gapPrice(prices.data?.reports, names.length);
-  const compare = async () => {
-    const yes = await paid.askAtPress({
-      pick: (p) => gapPrice(p.reports, names.length),
-      title: 'Compare the keywords?',
-      yes: 'Compare',
-      effects: [
-        `Orkosi looks up what ${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} found for`,
-        'Two look-ups for each competitor: the keywords you are not found for, and the ones you are lower for',
-        'The answer is kept for a while, so comparing again soon is answered from it',
-      ],
-    });
-    if (!yes) return;
-    const found = await run(() => api.post('/marketing/seo/explorer/gap', { site_id: site.id, competitors: names }));
-    if (!found) return;
-    setOut(itemOf(found));
-    prices.reload(true);
-  };
-  const follow = (kw) =>
-    run(
-      () => api.post(`/marketing/seo/sites/${site.id}/keywords`, { keywords: [kw.keyword], source: 'research' }),
-      `"${kw.keyword}" is now followed.`,
-    );
-  const kept = out?.cached && out?.fetched_at ? ` Answered from the comparison kept ${fmt.ago(out.fetched_at)}.` : '';
-  return (
-    <Panel
-      title="Keywords they have and you do not"
-      hint={`Compared with the first ${MAX_COMPETITORS} competitors.${kept}`}
-      flush={Boolean(out)}
-      actions={
-        <PricedButton
-          prices={prices}
-          price={price}
-          label="Compare"
-          primary
-          disabled={busy || !names.length}
-          title={names.length ? undefined : 'Add a competitor first'}
-          onPress={compare}
-        />
-      }
-    >
-      {paid.asking}
-      {!out ? (
-        <p className="muted" data-state="empty">
-          {names.length ? 'Nothing is looked up until you press Compare.' : 'Add a competitor first.'}
-        </p>
-      ) : (
-        <>
-          <div className="se-pad">
-            <Tabs
-              items={SIDES.map((s) => ({ ...s, count: (out[s.id] || []).length }))}
-              value={side}
-              onChange={setSide}
-              label="Which keywords"
-            />
-          </div>
-          <Table
-            label="Keywords they have"
-            rows={out[side] || []}
-            keyOf={(r) => r.keyword}
-            empty="None were found."
-            cols={[
-              { key: 'keyword', label: 'Keyword' },
-              { key: 'search_volume', label: 'Searches a month', align: 'right', render: (r) => numOr(r.search_volume, 'Not known') },
-              { key: 'difficulty', label: 'Difficulty', align: 'right', render: (r) => numOr(r.difficulty) },
-              ...(side === 'weak' ? [{ key: 'site_position', label: 'You', align: 'right' }] : []),
-              { key: 'best', label: 'Them', render: (r) => (r.competitors || []).map((c) => `${c.domain} at ${c.position}`).join(', ') },
-              {
-                key: 'follow',
-                label: '',
-                align: 'right',
-                render: (r) => <RowButton icon="plus" label={`Follow ${r.keyword}`} disabled={busy} onClick={() => follow(r)} />,
-              },
-            ]}
-          />
-        </>
-      )}
-    </Panel>
-  );
-}
-
-export function CompetitorsTab({ site }) {
-  const prices = useSeoPrices(site.id);
-  const [adding, setAdding] = useState(false);
-  const [confirm, asking] = useConfirm();
-  const { run, busy } = useAct();
-  const read = useLoad(() => api.get(`/marketing/seo/sites/${site.id}/competitors`), [site.id]);
-  const rows = listOf(read.data);
-  const remove = async (c) => {
-    if (!(await confirm({ title: `Remove ${c.domain}?`, body: 'It is no longer compared with you.', yes: 'Remove', danger: true }))) return;
-    if (await run(() => api.del(`/marketing/seo/sites/${site.id}/competitors/${c.id}`), 'Competitor removed.')) read.reload(true);
-  };
-  return (
-    <div className="ok-stack">
-      {asking}
-      {adding && (
-        <AddCompetitor
-          site={site}
-          suggestions={read.data?.meta?.suggestions || []}
-          onClose={() => setAdding(false)}
-          onAdded={() => read.reload(true)}
-        />
-      )}
-      <Panel
-        title="Competitors"
-        hint={read.data?.meta?.max ? `Up to ${read.data.meta.max}.` : undefined}
-        flush
-        actions={
-          <button type="button" className="btn btn-sm btn-primary" onClick={() => setAdding(true)}>
-            <Icon name="plus" /> Add a competitor
-          </button>
-        }
-      >
-        <Load
-          state={read}
-          skeleton={<Skeleton rows={3} cols={3} />}
-          isEmpty={() => !rows.length}
-          empty={
-            <Empty icon="users" title="No competitor yet">
-              Add the websites that compete for the same customers, to compare keywords and AI answers with them.
-            </Empty>
-          }
-        >
-          {() => (
-            <Table
-              label="Competitors"
-              rows={rows}
-              cols={[
-                { key: 'domain', label: 'Website', render: (c) => <Out href={`https://${c.domain}`}>{c.domain}</Out> },
-                { key: 'brand_name', label: 'Name', render: (c) => c.brand_name || '' },
-                {
-                  key: 'x',
-                  label: '',
-                  align: 'right',
-                  render: (c) => <RowButton icon="trash-2" label={`Remove ${c.domain}`} disabled={busy} onClick={() => remove(c)} />,
-                },
-              ]}
-            />
-          )}
-        </Load>
-      </Panel>
-      <Gap site={site} competitors={rows} prices={prices} />
-      <Report
-        site={site}
-        title="Found for the same searches"
-        hint="Websites that show up in the same results as this one."
-        path="organic/competitors"
-        prices={prices}
-        priceKey="organic_competitors"
-        skeleton={<Skeleton rows={5} cols={4} />}
-        flush
-      >
-        {(body) => (
-          <Table
-            label="Found for the same searches"
-            rows={listOf(body)}
-            keyOf={(r) => r.domain}
-            cols={[
-              { key: 'domain', label: 'Website', render: (r) => <Out href={`https://${r.domain}`}>{r.domain}</Out> },
-              { key: 'shared_keywords', label: 'Keywords in common', align: 'right', render: (r) => numOr(r.shared_keywords) },
-              { key: 'keywords', label: 'Keywords', align: 'right', render: (r) => numOr(r.keywords) },
-              { key: 'traffic', label: 'Visits a month', align: 'right', render: (r) => numOr(r.traffic) },
-            ]}
-          />
-        )}
-      </Report>
-      <Report
-        site={site}
-        title="Everything you are found for"
-        hint="Every search this website shows up in, not only the ones you follow."
-        path="organic/keywords"
-        prices={prices}
-        priceKey="organic_keywords"
-        skeleton={<Skeleton rows={6} cols={4} />}
-        flush
-      >
-        {(body) => (
-          <Table
-            label="Everything you are found for"
-            rows={listOf(body)}
-            keyOf={(r) => r.keyword}
-            empty="It is not in any result yet."
-            cols={[
-              { key: 'keyword', label: 'Search' },
-              { key: 'position', label: 'Position', align: 'right', render: (r) => numOr(r.position) },
-              { key: 'search_volume', label: 'Searches a month', align: 'right', render: (r) => numOr(r.search_volume) },
-              { key: 'traffic', label: 'Visits a month', align: 'right', render: (r) => numOr(r.traffic) },
-            ]}
-          />
-        )}
-      </Report>
-    </div>
-  );
-}
+export { CompetitorsTab } from './_seo-rivals.jsx';

@@ -151,3 +151,308 @@
   margin: 6px 0 0;
   font-size: 12px;
 }
+
+/* the Search Console connection: the mark, the state and its line, the badge */
+.se-connection {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-size: 13px;
+}
+.se-connection > .se-two {
+  flex: 1;
+  min-width: 0;
+}
+.se-connection-note {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+}
+.se-connection-note .btn {
+  margin-left: 6px;
+}
+.ok-panel.is-flush .se-connection {
+  margin: 0 16px;
+}
+.ok-panel.is-flush .se-connection-note {
+  margin: 10px 16px 12px;
+}
+
+/* a list of rows with words on the left and a figure and a badge on the right */
+.se-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.se-list-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.se-list-row:first-child {
+  border-top: 0;
+}
+.se-list-row > .se-two {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.se-list-side {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
+.se-gain {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 11.5px;
+  line-height: 1.3;
+}
+.se-gain strong {
+  font-size: 14px;
+  color: var(--ok);
+  font-variant-numeric: tabular-nums;
+}
+.se-loss {
+  color: var(--danger);
+  font-variant-numeric: tabular-nums;
+}
+
+/* the name over a chart */
+.se-chart-name {
+  margin: 0 0 4px;
+  font-size: 12px;
+}
+
+/* the Competitors tab: the country, the suggestions, the overview's figures and spread, the chosen ones, the picks */
+.se-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.se-suggested {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 16px 4px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.se-suggested > .se-list .se-list-row {
+  padding-left: 0;
+  padding-right: 0;
+}
+.se-suggested > p {
+  margin: 0 0 8px;
+}
+.se-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.se-figures {
+  display: grid;
+  grid-template-columns: minmax(200px, 1.4fr) 1fr 1fr;
+  gap: 12px;
+}
+.se-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 13px;
+}
+.se-figure strong {
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.se-figure.is-lead {
+  background: var(--bg);
+}
+.se-figure.is-lead strong {
+  font-size: 36px;
+}
+.se-spread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 13px;
+}
+.se-spread ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.se-spread li {
+  display: grid;
+  grid-template-columns: minmax(0, 150px) minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 12px;
+}
+.se-spread li .se-num {
+  text-align: right;
+}
+.se-spread p {
+  margin: 0;
+}
+.se-standing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-size: 13px;
+}
+.se-standing > span {
+  flex: 1;
+}
+.se-chosen {
+  margin-bottom: 10px;
+}
+.se-unpick {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.se-totals {
+  margin: 0;
+  padding-top: 10px;
+  padding-bottom: 0;
+  list-style: none;
+  font-size: 12.5px;
+}
+.se-track {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 12.5px;
+}
+@media (max-width: 900px) {
+  .se-figures {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* the backlink lists as files: a row of buttons under the tiles */
+.se-export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+/* Sitemap and site files: what to change, the readers with their switches, the files written */
+.se-issues {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.se-readers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.se-readers li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.se-readers li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.se-readers li .ok-badge {
+  flex: none;
+  margin-top: 2px;
+}
+.se-write-foot {
+  display: flex;
+}
+.se-written {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.se-written .se-file {
+  margin: 0;
+}
+.se-written-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+}
+
+/* AI visibility: a notice after a press that asked nothing; questions added in place above the list */
+.se-notice {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+}
+.se-add {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 16px 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.se-add.muted {
+  font-size: 12.5px;
+}
+.se-add .se-choices {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.se-add .se-choices .muted {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+}
+.se-add-foot {
+  display: flex;
+  justify-content: flex-end;
+}

@@ -554,6 +554,13 @@ export const seed = () => ({
 
 // ── SEO ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** The AI readers a person may let in or keep out, with what each is for: the server's own list, cut to four. */
+const AI_CRAWLERS = [
+  { agent: 'GPTBot', operator: 'OpenAI', purpose: 'Trains the models behind ChatGPT' },
+  { agent: 'OAI-SearchBot', operator: 'OpenAI', purpose: 'Lets ChatGPT search show and link the site' },
+  { agent: 'ClaudeBot', operator: 'Anthropic', purpose: 'Trains and informs Claude' },
+  { agent: 'PerplexityBot', operator: 'Perplexity', purpose: 'Lets Perplexity answers cite the site' },
+];
 const price = (credits, extra = {}) => ({ credits, open: false, exact: true, free: false, ...extra });
 const PRICES = {
   data: {
@@ -603,7 +610,22 @@ const report =
   ({ query, state }) => {
     if (query.fetch || query.refresh) state.saReports[key] = ago(0);
     const at = state.saReports[key];
-    if (Array.isArray(data)) return { ...list(at ? data : []), meta: at ? { fetched_at: at } : { missing: true } };
+    if (Array.isArray(data)) {
+      if (!at) return { ...list([]), meta: { missing: true } };
+      let rows = data;
+      if (query.status === 'new') rows = rows.filter((r) => r.is_new);
+      if (query.status === 'lost') rows = rows.filter((r) => r.is_lost);
+      const by = { authority: 'authority', backlinks: 'backlinks', spam: 'spam_score', referring_domains: 'referring_domains' }[query.sort];
+      if (by) rows = [...rows].sort((a, b) => Number(b[by] ?? b.source_authority ?? 0) - Number(a[by] ?? a.source_authority ?? 0));
+      if (query.sort === 'newest') rows = [...rows].sort((a, b) => String(b.first_seen).localeCompare(String(a.first_seen)));
+      const limit = Number(query.limit) || 100;
+      const offset = Number(query.offset) || 0;
+      return {
+        data: rows.slice(offset, offset + limit),
+        page: { limit, offset, total: rows.length, has_more: offset + limit < rows.length },
+        meta: { fetched_at: at, total: rows.length, limit, offset },
+      };
+    }
     return { data: at ? { ...data, fetched_at: at } : { missing: true } };
   };
 
@@ -773,14 +795,19 @@ const seo = {
   [`GET ${S}/keywords`]: ({ state }) => items(state.saKeywords),
   // (as the real route: a keyword kept already, a suggestion not followed, is followed from now on, not added twice)
   [`POST ${S}/keywords`]: ({ body, state }) => {
+    let existing = 0;
     const made = body.keywords.map((k) => {
       const have = state.saKeywords.find((row) => row.keyword === k);
-      if (have) return Object.assign(have, { is_tracking: true });
+      if (have) {
+        existing += 1;
+        return Object.assign(have, { is_tracking: true });
+      }
       const fresh = keyword(next(state), k);
       state.saKeywords.push(fresh);
       return fresh;
     });
-    return [201, items(made)];
+    // (as services/marketing/seo-keyword-add.js answers: the rows, how many are new, how many were there)
+    return [201, { items: made, added: made.length - existing, existing, total: state.saKeywords.length }];
   },
   // (as the real route: the suggestions are kept as keywords not followed, `recommended` ones first; nothing is followed by itself)
   [`POST ${S}/keywords/discover`]: ({ state }) => {
@@ -847,41 +874,118 @@ const seo = {
       history: [],
     },
   }),
-  [`GET ${S}/quick-wins`]: () =>
-    list([{ keyword: 'harbor brunch menu', position: 11.4, impressions: 640, clicks: 9, potential_clicks: 38, action: 'move_up' }]),
-  [`GET ${S}/content-decay`]: () =>
-    list([{ key: 'https://harborcafe.test/menu', previous_clicks: 90, clicks: 51, change: -39, position: 8.2, severity: 'medium' }]),
+  [`GET ${S}/quick-wins`]: ({ state }) => {
+    const items = [
+      {
+        keyword: 'harbor brunch menu',
+        position: 11.4,
+        impressions: 640,
+        clicks: 9,
+        ctr: 0.014,
+        expected_ctr: 0.021,
+        potential_clicks: 38,
+        action: 'move_up',
+      },
+      {
+        keyword: 'brunch by the harbor',
+        position: 6,
+        impressions: 320,
+        clicks: 4,
+        ctr: 0.0125,
+        expected_ctr: 0.05,
+        potential_clicks: 20,
+        action: 'improve_snippet',
+      },
+    ];
+    return { data: { source: state.saSites[0].gsc?.connected ? 'gsc' : 'tracked', total: items.length, items } };
+  },
+  [`GET ${S}/content-decay`]: ({ query }) => {
+    const key = query.dimension === 'query' ? 'harbor cafe menu' : 'https://harborcafe.test/menu';
+    const items = [
+      {
+        key,
+        clicks: 51,
+        previous_clicks: 90,
+        change: -39,
+        change_pct: -0.433,
+        impressions: 900,
+        previous_impressions: 1100,
+        position: 8.2,
+        previous_position: 6.1,
+        severity: 'medium',
+      },
+    ];
+    return { data: { total: items.length, items } };
+  },
   [`GET ${S}/share-of-voice`]: () => ({
     data: {
+      keywords: 3,
+      counted: 2,
+      visibility_pct: 21,
+      average_position: 7.5,
+      positions: { top_3: 0, top_10: 1, top_20: 0, beyond: 0, not_ranking: 1 },
+      not_checked: 1,
+      has_results: true,
       domains: [
-        { domain: 'pier-kitchen.test', share_pct: 38, keywords: 3, own: false, competitor: true },
+        { domain: 'pier-kitchen.test', share_pct: 38, keywords: 2, own: false, competitor: true },
         { domain: 'harborcafe.test', share_pct: 21, keywords: 1, own: true, competitor: false },
       ],
     },
   }),
-  [`GET ${S}/performance`]: () => ({
-    data: {
-      connected: true,
-      days: 28,
-      synced_at: ago(5),
-      points: lastDays(28, (d, i) => ({ date: day(d), clicks: 3 + (i % 7) })),
-      totals: { current: { clicks: 168, impressions: 4210, ctr: 0.04, position: 9.6 } },
-    },
-  }),
-  [`GET ${S}/performance/rows`]: ({ query }) =>
-    list([
-      {
-        key: query.dimension === 'page' ? 'https://harborcafe.test/menu' : 'harbor cafe',
-        clicks: 72,
-        impressions: 610,
-        ctr: 0.118,
-        position: 1.4,
-        previous: null,
+  [`GET ${S}/performance`]: ({ query, state }) => {
+    const days = Number(query.days) || 28;
+    return {
+      data: {
+        connected: Boolean(state.saSites[0].gsc?.connected),
+        days,
+        synced_at: state.saSites[0].gsc?.last_sync_at || null,
+        points: lastDays(days, (d, i) => ({
+          date: day(d),
+          clicks: 3 + (i % 7),
+          impressions: 90 + ((i * 13) % 60),
+          ctr: 0.04,
+          position: 9.6,
+        })),
+        totals: {
+          current: { clicks: 168, impressions: 4210, ctr: 0.04, position: 9.6 },
+          previous: { clicks: 150, impressions: 4600, ctr: 0.033, position: 11 },
+          change: { clicks: 0.12, impressions: -0.085, ctr: 0.21, position: -1.4 },
+        },
       },
-    ]),
-  [`POST ${S}/performance/sync`]: () => ({ data: { synced: true } }),
+    };
+  },
+  [`GET ${S}/performance/rows`]: ({ query }) => {
+    const page = query.dimension === 'page';
+    const rows = Array.from({ length: 30 }, (_v, i) => ({
+      key: page
+        ? `https://harborcafe.test/${['', 'menu', 'brunch', 'about', 'book'][i % 5]}${i > 4 ? `-${i}` : ''}`
+        : `harbor cafe ${['', 'menu', 'brunch', 'hours', 'booking'][i % 5]}`.trim(),
+      clicks: 72 - i * 2,
+      impressions: 610 - i * 12,
+      ctr: 0.118 - i * 0.002,
+      position: 1.4 + i * 0.6,
+      previous: i % 3 ? { clicks: 70 - i * 2, impressions: 600 - i * 12, position: 1.6 + i * 0.6 } : null,
+    }));
+    if (query.sort === 'position') rows.sort((a, b) => a.position - b.position);
+    if (query.sort === 'change')
+      rows.sort((a, b) => a.clicks - (a.previous?.clicks ?? a.clicks) - (b.clicks - (b.previous?.clicks ?? b.clicks)));
+    const offset = Number(query.offset) || 0;
+    const limit = Number(query.limit) || 25;
+    return {
+      data: rows.slice(offset, offset + limit),
+      page: { limit, offset, total: rows.length, has_more: offset + limit < rows.length },
+    };
+  },
+  [`POST ${S}/performance/sync`]: ({ state }) => {
+    if (!state.saSites[0].gsc?.connected) throw refuse(409, 'GSC_NOT_CONNECTED', 'Search Console is not connected for this site');
+    state.saSites[0].gsc.last_sync_at = ago(0);
+    return { data: { days: 90, queries: 40, pages: 12, synced_at: ago(0) } };
+  },
   [`GET ${S}/gsc/connect`]: () => ({ url: 'https://consent.search.test/start' }),
-  [`DELETE ${S}/gsc`]: ({ state }) => ((state.saSites[0].gsc = { connected: false, property: null }), { ok: true }),
+  [`DELETE ${S}/gsc`]: ({ state }) => (
+    Object.assign(state.saSites[0], { gsc_connected: false, gsc: { connected: false, property: null } }),
+    { data: { id: state.saSites[0].id, gsc_connected: false } }
+  ),
   [`GET ${S}/competitors`]: ({ state }) => ({
     data: state.saRivals,
     meta: { max: 10, suggestions: [{ domain: 'dock-bakery.test', name: 'Dock Bakery' }] },
@@ -899,9 +1003,16 @@ const seo = {
     broken_backlinks: 1,
     spam_score: 3,
   }),
-  'GET /marketing/seo/explorer/backlinks/referring-domains': report('domains', [
-    { domain: 'morning.test', authority: 44, spam_score: 1, backlinks: 3, first_seen: ago(2000) },
-  ]),
+  'GET /marketing/seo/explorer/backlinks/referring-domains': report(
+    'domains',
+    Array.from({ length: 30 }, (_v, i) => ({
+      domain: i ? `site-${i}.test` : 'morning.test',
+      authority: 44 - i,
+      spam_score: (i * 7) % 90,
+      backlinks: 3 + ((i * 5) % 20),
+      first_seen: ago(2000 - i * 40),
+    })),
+  ),
   'GET /marketing/seo/explorer/backlinks/links': report('links', [
     {
       source_url: 'https://morning.test/91',
@@ -926,7 +1037,11 @@ const seo = {
   ]),
   'POST /marketing/seo/explorer/gap': ({ body }) => ({
     data: {
-      competitors: body.competitors,
+      competitors: body.competitors.map((domain) => ({ domain, missing_total: 48, shared_total: 14 })),
+      limit: 100,
+      fetched_at: ago(0),
+      cached: false,
+      stale: false,
       missing: [
         {
           keyword: 'pier brunch',
@@ -964,6 +1079,8 @@ const seo = {
         { date: day(1), mention_rate: 50 },
       ],
       sources: [{ domain: 'morning.test', share_pct: 50, own: false }],
+      available_engines: ['chatgpt', 'perplexity'],
+      max_prompts: 10,
       running: null,
     },
   }),
@@ -985,6 +1102,9 @@ const seo = {
   'POST /marketing/seo/ai/sites/:id/run': ({ body, state }) => {
     if (!body || body.quoted_answers === undefined || body.quoted_credits === undefined)
       throw refuse(400, 'VALIDATION_ERROR', 'quoted_answers and quoted_credits are required');
+    // nothing to ask: the press comes back with why, and nothing is charged
+    if (!state.saPrompts.some((p) => p.is_active))
+      return { data: { started: false, joined: false, answers: 0, engines: [], reason: 'no_prompts', running: null } };
     const joined = Boolean(state.saAiRun);
     state.saAiRun = state.saAiRun || { status: 'running', total: 4, done: 0, started_at: ago(0) };
     return [202, { data: { started: !joined, joined, answers: 4, engines: ['chatgpt', 'perplexity'], running: state.saAiRun } }];
@@ -1029,17 +1149,33 @@ const seo = {
     data: {
       origin: 'https://harborcafe.test',
       robots: { found: true, sitemaps: ['https://harborcafe.test/sitemap.xml'] },
-      crawlers: [
-        { agent: 'GPTBot', operator: 'OpenAI', purpose: 'training', status: 'allowed', rule: null },
-        { agent: 'PerplexityBot', operator: 'Perplexity', purpose: 'search', status: 'blocked', rule: '/' },
-      ],
-      llms: { found: false },
-      humans: { found: false },
+      crawlers: AI_CRAWLERS.map((c) => ({
+        ...c,
+        status: c.agent === 'PerplexityBot' ? 'blocked' : 'allowed',
+        rule: c.agent === 'PerplexityBot' ? 'own' : 'none',
+      })),
+      ai_crawlers: AI_CRAWLERS,
+      llms: { found: false, status: 404, bytes: 0 },
+      humans: { found: false, status: 404, bytes: 0 },
       score: 70,
-      issues: [{ id: 'llms', severity: 'medium', text: 'There is no llms.txt, so AI assistants guess what the website is about.' }],
+      issues: [{ id: 'llms_missing', severity: 'medium', text: 'The site has no llms.txt, the summary AI assistants read first.' }],
     },
   }),
-  [`POST ${S}/site-files/build`]: () => ({ data: { robots_txt: 'User-agent: *\nAllow: /', llms_txt: '# Harbor Cafe', humans_txt: 'Ana' } }),
+  // the files as the server writes them: the readers kept out get their own group of the robots.txt
+  [`POST ${S}/site-files/build`]: ({ body }) => {
+    const blocked = AI_CRAWLERS.map((c) => c.agent).filter((a) => body?.crawlers?.[a] === 'block');
+    const robots = ['# robots.txt', 'User-agent: *', 'Allow: /', ...blocked.flatMap((a) => [`User-agent: ${a}`, 'Disallow: /'])];
+    robots.push('Sitemap: https://harborcafe.test/sitemap.xml');
+    const llms = ['# Harbor Cafe', '', `> ${body?.summary || 'A cafe by the harbor.'}`];
+    return {
+      data: {
+        robots_txt: robots.join('\n'),
+        llms_txt: llms.join('\n'),
+        humans_txt: `/* TEAM */\nContact: ${body?.contact || 'Ana'}`,
+        pages: 14,
+      },
+    };
+  },
 };
 
 // ── the blog ──────────────────────────────────────────────────────────────────────────────────────────────────
