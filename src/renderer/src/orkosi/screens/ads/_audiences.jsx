@@ -10,8 +10,10 @@
 import { useState } from 'react';
 import { api, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Empty, Field, Icon, Load, Modal, Panel, Table, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { Badge, Empty, Field, Icon, Load, Modal, Panel, Skeleton, Table, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import NewAudience, { describe } from './_audience-form.jsx';
+import { GENDERS, countryName, genderOf } from './_campaign-model.js';
+import { CountryPicker } from './_campaign-pickers.jsx';
 import { RowButton, costWords, count, linesOf, usePrices } from './_parts.jsx';
 
 const LISTS = [
@@ -20,6 +22,16 @@ const LISTS = [
   ['goals', 'What they want'],
   ['objections', 'Why they hesitate'],
 ];
+/** Where an ideal customer is reached, as the server names the channels. */
+const CHANNELS = [
+  ['instagram', 'Instagram'],
+  ['facebook', 'Facebook'],
+  ['google', 'Google search'],
+  ['youtube', 'YouTube'],
+  ['linkedin', 'LinkedIn'],
+  ['tiktok', 'TikTok'],
+];
+const channelWords = (ids) => (ids || []).map((id) => CHANNELS.find((c) => c[0] === id)?.[1] || fmt.words(id)).join(', ');
 
 function EditIcp({ icp, onClose, onSaved }) {
   const { product } = useOrkosi();
@@ -29,19 +41,30 @@ function EditIcp({ icp, onClose, onSaved }) {
     summary: icp?.summary || '',
     from: d.age_min ? String(d.age_min) : '',
     to: d.age_max ? String(d.age_max) : '',
-    countries: (d.countries || []).join(', '),
+    countries: (d.countries || []).map((c) => String(c).toUpperCase()),
+    titles: (d.job_titles || []).join('\n'),
+    gender: genderOf(d.genders),
+    channels: icp?.channels || [],
+    tone: icp?.tone || '',
     ...Object.fromEntries(LISTS.map(([key]) => [key, (icp?.[key] || []).join('\n')])),
   });
   const { run, busy } = useAct();
   const put = (key) => (e) => setForm({ ...form, [key]: e.target.value });
   const save = async () => {
-    const demographics = { ...d, countries: linesOf(form.countries).map((c) => c.toUpperCase()) };
+    const demographics = {
+      ...d,
+      countries: form.countries,
+      job_titles: linesOf(form.titles),
+      genders: form.gender === 'all' ? [] : [form.gender],
+    };
     if (form.from) demographics.age_min = Number(form.from);
     if (form.to) demographics.age_max = Number(form.to);
     const body = {
       name: form.name.trim(),
       summary: form.summary.trim(),
       demographics,
+      channels: form.channels,
+      tone: form.tone.trim() || null,
       ...Object.fromEntries(LISTS.map(([key]) => [key, linesOf(form[key])])),
     };
     const send = icp
@@ -66,10 +89,42 @@ function EditIcp({ icp, onClose, onSaved }) {
         <Field label="To age">
           <input className="input" type="number" min={13} max={65} value={form.to} onChange={put('to')} />
         </Field>
-        <Field label="Countries" hint="Two letters each, with commas.">
-          <input className="input" value={form.countries} onChange={put('countries')} />
+        <Field label="Gender">
+          <select className="input select" value={form.gender} onChange={put('gender')}>
+            {GENDERS.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.label}
+              </option>
+            ))}
+          </select>
         </Field>
       </div>
+      <Field label="Countries" hint="Where they are.">
+        <CountryPicker value={form.countries} onChange={(v) => setForm({ ...form, countries: v })} />
+      </Field>
+      <div className="ok-form-row">
+        <Field label="Job titles" hint="One per line. For LinkedIn and the like.">
+          <textarea className="input" rows={3} value={form.titles} onChange={put('titles')} />
+        </Field>
+        <Field label="Tone" hint="How the ads written for them should sound.">
+          <input className="input" value={form.tone} onChange={put('tone')} placeholder="Warm and short" />
+        </Field>
+      </div>
+      <fieldset className="ada-chips ada-checks">
+        <legend className="ok-field-label">Where to reach them</legend>
+        {CHANNELS.map(([id, words]) => (
+          <label key={id} className="ad-inline">
+            <input
+              type="checkbox"
+              checked={form.channels.includes(id)}
+              onChange={() =>
+                setForm({ ...form, channels: form.channels.includes(id) ? form.channels.filter((c) => c !== id) : [...form.channels, id] })
+              }
+            />
+            {words}
+          </label>
+        ))}
+      </fieldset>
       <div className="ok-form-row">
         {LISTS.map(([key, label]) => (
           <Field key={key} label={label} hint="One per line.">
@@ -124,6 +179,7 @@ function Icps() {
       {open && <EditIcp icp={open === 'new' ? null : open} onClose={() => setOpen(null)} onSaved={() => read.reload(true)} />}
       <Load
         state={read}
+        skeleton={<Skeleton rows={2} cols={4} />}
         isEmpty={(b) => !listOf(b).length}
         empty={
           <Empty icon="users" title="No ideal customer yet">
@@ -152,7 +208,8 @@ function Icps() {
                 label: 'Ages',
                 render: (i) => (i.demographics?.age_min ? `${i.demographics.age_min} to ${i.demographics.age_max || 65}` : ''),
               },
-              { key: 'where', label: 'Where', render: (i) => (i.demographics?.countries || []).join(', ') },
+              { key: 'where', label: 'Where', render: (i) => (i.demographics?.countries || []).map((c) => countryName(c)).join(', ') },
+              { key: 'channels', label: 'Reached on', render: (i) => channelWords(i.channels) },
               {
                 key: 'x',
                 label: '',
@@ -168,8 +225,12 @@ function Icps() {
 }
 
 const STATE = { failed: ['bad', 'Did not work'], creating: ['info', 'Being made'], ready: ['ok', 'Ready'] };
-const stateOf = (a) =>
-  a.status === 'ready' && a.usable === false ? ['info', 'Not ready to use yet'] : STATE[a.status] || ['muted', fmt.words(a.status)];
+const stateOf = (a) => {
+  if (a.live === false || a.on_meta === false) return ['bad', 'Gone at Meta'];
+  if (a.status === 'ready' && a.usable === false) return ['info', 'Not ready to use yet'];
+  return STATE[a.status] || ['muted', fmt.words(a.status)];
+};
+const KIND = { website: 'Visited the website', engagement: 'Follow or wrote', customer_list: 'Your contacts', lookalike: 'Similar people' };
 
 function MetaAudiences({ account }) {
   const base = `/marketing/ads/accounts/${account.id}/audiences-made`;
@@ -202,12 +263,12 @@ function MetaAudiences({ account }) {
     >
       {asking}
       {making && <NewAudience account={account} onClose={() => setMaking(false)} onMade={() => read.reload(true)} />}
-      <Load state={read}>
+      <Load state={read} skeleton={<Skeleton rows={2} cols={4} />}>
         {(body) => (
           <Table
             label="Audiences"
             rows={listOf(body)}
-            empty="No audience yet."
+            empty="No audience yet. Make one: people who visited your website, wrote to you, or are like your customers."
             cols={[
               {
                 key: 'name',
@@ -219,7 +280,17 @@ function MetaAudiences({ account }) {
                   </span>
                 ),
               },
-              { key: 'status', label: 'State', render: (a) => <Badge tone={stateOf(a)[0]}>{stateOf(a)[1]}</Badge> },
+              { key: 'kind', label: 'Who', render: (a) => KIND[a.kind] || fmt.words(a.kind) },
+              {
+                key: 'status',
+                label: 'State',
+                render: (a) => (
+                  <span className="ad-two">
+                    <Badge tone={stateOf(a)[0]}>{stateOf(a)[1]}</Badge>
+                    {a.updated_at && <span className="muted">Updated {fmt.ago(a.updated_at)}</span>}
+                  </span>
+                ),
+              },
               {
                 key: 'size',
                 label: 'People',
@@ -258,20 +329,23 @@ export default function AudiencesTab({ show }) {
   return (
     <div className="ok-stack">
       <Icps />
-      <Load state={accounts}>
+      <Load state={accounts} skeleton={<Skeleton rows={2} cols={4} />}>
         {() =>
           own.length ? (
             own.map((a) => <MetaAudiences key={a.id} account={a} />)
           ) : (
             <Panel title="Audiences at Meta">
-              <p className="muted">
-                Connect your own Meta ad account to show ads to people who visited your website, wrote to you, or are like your customers.
-              </p>
-              <div>
-                <button type="button" className="btn btn-sm" onClick={() => show('accounts')}>
-                  Ad accounts
-                </button>
-              </div>
+              <Empty
+                icon="users"
+                title="No Meta ad account of your own yet"
+                action={
+                  <button type="button" className="btn btn-sm btn-primary" onClick={() => show('accounts')}>
+                    Connect an ad account
+                  </button>
+                }
+              >
+                Audiences are kept on your own Meta ad account: people who visited your website, wrote to you, or are like your customers.
+              </Empty>
             </Panel>
           )
         }

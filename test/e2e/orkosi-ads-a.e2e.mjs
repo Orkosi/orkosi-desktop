@@ -81,13 +81,71 @@ function metaCampaign(state) {
     sync_status: 'synced',
     tracking_pixel_name: 'Harbor website',
     ad_sets: [
-      { id: '303', name: 'Locals', status: 'active', external_id: 's-303', sync_status: 'synced', targeting: { countries: ['PT'], age_min: 25, age_max: 55 }, daily_budget_cents: null },
-      { id: '304', name: 'Visitors', status: 'draft', external_id: null, sync_status: 'error', sync_error: 'meta: The audience is too narrow.', targeting: { countries: ['ES'], age_min: 25, age_max: 55 }, daily_budget_cents: null },
+      {
+        id: '303',
+        name: 'Locals',
+        status: 'active',
+        external_id: 's-303',
+        sync_status: 'synced',
+        targeting: { countries: ['PT'], age_min: 25, age_max: 55 },
+        daily_budget_cents: null,
+      },
+      {
+        id: '304',
+        name: 'Visitors',
+        status: 'draft',
+        external_id: null,
+        sync_status: 'error',
+        sync_error: 'meta: The audience is too narrow.',
+        targeting: { countries: ['ES'], age_min: 25, age_max: 55 },
+        daily_budget_cents: null,
+      },
     ],
     ads: [
-      { id: '403', ad_set_id: '303', creative_id: '501', name: 'Brunch, locals', status: 'active', external_id: 'a-403', sync_status: 'synced', sync_error: null, creative_name: 'Brunch by the water', creative_headline: 'Brunch by the water', creative_image_url: from.ads[0].creative_image_url, metrics_7d: { clicks: 180 }, behind: true },
-      { id: '404', ad_set_id: '303', creative_id: '502', name: 'A quiet table, locals', status: 'disapproved', external_id: 'a-404', sync_status: 'synced', sync_error: null, review_feedback: 'The text claims a discount the page does not show.', creative_name: 'A quiet table', creative_headline: 'A quiet table', creative_image_url: null, metrics_7d: { clicks: 20 } },
-      { id: '405', ad_set_id: '304', creative_id: '501', name: 'Brunch, visitors', status: 'draft', external_id: null, sync_status: 'local', sync_error: null, creative_name: 'Brunch by the water', creative_headline: 'Brunch by the water', creative_image_url: from.ads[0].creative_image_url, metrics_7d: null },
+      {
+        id: '403',
+        ad_set_id: '303',
+        creative_id: '501',
+        name: 'Brunch, locals',
+        status: 'active',
+        external_id: 'a-403',
+        sync_status: 'synced',
+        sync_error: null,
+        creative_name: 'Brunch by the water',
+        creative_headline: 'Brunch by the water',
+        creative_image_url: from.ads[0].creative_image_url,
+        metrics_7d: { clicks: 180 },
+        behind: true,
+      },
+      {
+        id: '404',
+        ad_set_id: '303',
+        creative_id: '502',
+        name: 'A quiet table, locals',
+        status: 'disapproved',
+        external_id: 'a-404',
+        sync_status: 'synced',
+        sync_error: null,
+        review_feedback: 'The text claims a discount the page does not show.',
+        creative_name: 'A quiet table',
+        creative_headline: 'A quiet table',
+        creative_image_url: null,
+        metrics_7d: { clicks: 20 },
+      },
+      {
+        id: '405',
+        ad_set_id: '304',
+        creative_id: '501',
+        name: 'Brunch, visitors',
+        status: 'draft',
+        external_id: null,
+        sync_status: 'local',
+        sync_error: null,
+        creative_name: 'Brunch by the water',
+        creative_headline: 'Brunch by the water',
+        creative_image_url: from.ads[0].creative_image_url,
+        metrics_7d: null,
+      },
     ],
   };
 }
@@ -97,8 +155,33 @@ test('Paid Ads, the making side: the list, a campaign, its ads, the creatives, t
   try {
     const { state } = run.standIn.api;
     state.pdAds.push(
-      { id: 12, provider: 'meta', external_id: 'act_1', name: 'Harbor at Meta', currency: 'EUR', status: 'active', last_error: null, source: 'own', has_token: true, is_platform_default: false, can_import_campaigns: true, amount_spent_cents: '5400' },
-      { id: 13, provider: 'linkedin', external_id: '555001', name: 'Harbor on LinkedIn', currency: 'EUR', status: 'expired', last_error: 'The login is no longer accepted.', source: 'own', has_token: false, can_import_campaigns: true, amount_spent_cents: '900' },
+      {
+        id: 12,
+        provider: 'meta',
+        external_id: 'act_1',
+        name: 'Harbor at Meta',
+        currency: 'EUR',
+        status: 'active',
+        last_error: null,
+        source: 'own',
+        has_token: true,
+        is_platform_default: false,
+        can_import_campaigns: true,
+        amount_spent_cents: '5400',
+      },
+      {
+        id: 13,
+        provider: 'linkedin',
+        external_id: '555001',
+        name: 'Harbor on LinkedIn',
+        currency: 'EUR',
+        status: 'expired',
+        last_error: 'The login is no longer accepted.',
+        source: 'own',
+        has_token: false,
+        can_import_campaigns: true,
+        amount_spent_cents: '900',
+      },
     );
     state.saCampaigns.unshift(metaCampaign(state));
     state.saCreatives.push({ ...state.saCreatives[0], id: '503', parent_id: '501', format: 'portrait', headline: 'Brunch by the water' });
@@ -129,11 +212,10 @@ test('Paid Ads, the making side: the list, a campaign, its ads, the creatives, t
     await menu('Christmas tables', /Dry run/);
     await modal.getByText('Add at least one ad.').waitFor();
     await run.shot('a-dry-run');
-    quiet();
     assert.deepEqual(
       run.asked().filter((r) => !r.startsWith('GET')),
-      [],
-      'the dry run is read and nothing is changed',
+      ['POST /marketing/ads/campaigns/202/publish/preview'],
+      'the dry run is only the preview, which changes nothing',
     );
     await agree('Close');
     await menu('Spring brunch', 'Pause');
@@ -145,7 +227,7 @@ test('Paid Ads, the making side: the list, a campaign, its ads, the creatives, t
     asked('POST /marketing/ads/campaigns/201/sync');
     await place.getByRole('tab', { name: 'Drafts', exact: true }).click();
     await place.getByText('Christmas tables').waitFor();
-    assert.equal(await place.locator('tbody tr').count(), 1);
+    await shell.waitForFunction(() => document.querySelectorAll('.ok-place tbody tr').length === 1);
     await place.getByRole('tab', { name: 'All', exact: true }).click();
     await shell.selectOption('select[aria-label="Of which network"]', 'linkedin');
     await says(/No campaign of LinkedIn Ads here/);
@@ -155,6 +237,7 @@ test('Paid Ads, the making side: the list, a campaign, its ads, the creatives, t
     // a new campaign: the country by its name, the gender, an interest from Meta, the pixel, a start
     await press('New campaign');
     await field('Name').fill('Autumn tables');
+    await field('Ad account').selectOption({ label: 'Harbor at Meta (Meta, EUR)' });
     await field('Countries').fill('portu');
     await modal.getByRole('option', { name: /Portugal/ }).click();
     await modal.locator('[data-chip="PT"]').waitFor();
@@ -215,7 +298,7 @@ test('Paid Ads, the making side: the list, a campaign, its ads, the creatives, t
     await press('Duplicate Visitors from Spain');
     await says(/was copied as a draft/);
     asked('POST /marketing/ads/campaigns/203/adsets/304/duplicate');
-    await press('Put it live');
+    await press('Put them live');
     await modal.getByText(/these ads spend from its budget/).waitFor();
     await run.shot('a-ads-live');
     await agree('Cancel');
@@ -224,7 +307,7 @@ test('Paid Ads, the making side: the list, a campaign, its ads, the creatives, t
 
     // the campaign's own form reaches its targeting, and its pause says the way out
     await press('Edit');
-    await modal.getByText('Fixed on Meta once published.').waitFor();
+    await modal.getByText('Fixed on Meta once published.').first().waitFor();
     assert.ok(await field('Ad account').isDisabled());
     await modal.locator('[data-chip="PT"]').waitFor();
     await agree('Cancel');

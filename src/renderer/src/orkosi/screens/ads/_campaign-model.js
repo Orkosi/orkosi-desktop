@@ -28,7 +28,7 @@ const BUILDS_HERE = new Set(['meta', 'tiktok']);
 
 /** A campaign created on its network and brought in: its ads are managed there. The server says it (`imported`). */
 export const isImported = (c) =>
-  typeof c?.imported === 'boolean' ? c.imported : Boolean(c?.provider) && !BUILDS_HERE.has(String(c.provider));
+  typeof c?.imported === 'boolean' ? c.imported : Boolean(c?.external_id) && Boolean(c?.provider) && !BUILDS_HERE.has(String(c.provider));
 
 /** The row has numbers worth printing: the server's `metrics_status` is "ok" (or an older answer has none). */
 export const hasMetrics = (c) => !c?.metrics_status || c.metrics_status === 'ok';
@@ -200,7 +200,7 @@ function namerFor(locale) {
   if (!namers.has(key)) {
     let namer;
     try {
-      namer = new Intl.DisplayNames([key, 'en'], { type: 'region' });
+      namer = new Intl.DisplayNames([key, 'en'], { type: 'region', fallback: 'none' });
     } catch {
       namer = null; // a runtime without Intl.DisplayNames shows the code
     }
@@ -359,15 +359,23 @@ export function campaignBody(form, { productSlug, published = false, editing = f
   return body;
 }
 
-/** The form after an ideal customer filled it (GET /ads/icps/:id/targeting): its places, ages, gender and interests. */
+/**
+ * The form after an ideal customer filled it (GET /ads/icps/:id/targeting): its places and interests are added to
+ * those chosen, its ages are taken, and its gender only when it names one.
+ */
 export function applyIcpTargeting(form, picked) {
   const tg = picked?.targeting || {};
+  const countries = [...form.countries];
+  for (const c of tg.countries || []) if (!countries.includes(String(c).toUpperCase())) countries.push(String(c).toUpperCase());
+  const interests = [...form.interests];
+  for (const i of tg.interests || [])
+    if (!interests.some((x) => String(x.id) === String(i.id))) interests.push({ id: String(i.id), name: i.name });
   return {
     ...form,
-    countries: tg.countries ? tg.countries.map((c) => String(c).toUpperCase()) : form.countries,
+    countries,
     from: tg.age_min !== undefined && tg.age_min !== null ? String(tg.age_min) : form.from,
     to: tg.age_max !== undefined && tg.age_max !== null ? String(tg.age_max) : form.to,
-    gender: genderOf(tg.genders),
-    interests: (tg.interests || []).map((i) => ({ id: String(i.id), name: i.name })),
+    gender: Array.isArray(tg.genders) && tg.genders.length === 1 ? genderOf(tg.genders) : form.gender,
+    interests,
   };
 }

@@ -35,7 +35,7 @@ function Small({ chart, series, totals, currency }) {
         <span className="muted">{chart.label}</span>
         <strong>{total}</strong>
       </div>
-      <Chart label={`${chart.label} by day`} height={110} series={[{ label: chart.label, points }]} format={format} />
+      <Chart label={`${chart.label} by day`} height={140} series={[{ label: chart.label, points }]} format={format} />
     </div>
   );
 }
@@ -89,7 +89,7 @@ function AdNumbers({ campaign, range }) {
                         <td className="num">{count(r.conversions)}</td>
                         <td className="num">{r.cpa_cents > 0 ? money(r.cpa_cents, currency) : '—'}</td>
                         <td className="num">{returnWords(r.roas)}</td>
-                        <td className="num">{ctr === null ? '—' : fmt.pct(ctr)}</td>
+                        <td className="num">{ctr === null ? '—' : fmt.pct(ctr, true)}</td>
                         <td className="num">{seenWords(r.frequency_7d)}</td>
                         <td>
                           {r.quality_ranking ? (

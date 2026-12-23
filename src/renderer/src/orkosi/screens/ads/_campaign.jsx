@@ -87,17 +87,15 @@ export default function Campaign({ id, onBack, onOpen }) {
               <Icon name="flask-conical" /> Dry run
             </button>
           )}
-          {!imported && (
-            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setOpen('edit')}>
-              <Icon name="pencil" /> Edit
+          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setOpen('edit')}>
+            <Icon name="pencil" /> Edit
+          </button>
+          {live ? (
+            <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={pause}>
+              <Icon name="pause" /> Pause
             </button>
-          )}
-          {!imported &&
-            (live ? (
-              <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={pause}>
-                <Icon name="pause" /> Pause
-              </button>
-            ) : (
+          ) : (
+            (resumes || !imported) && (
               <button
                 type="button"
                 className="btn btn-sm btn-primary"
@@ -106,7 +104,8 @@ export default function Campaign({ id, onBack, onOpen }) {
               >
                 <Icon name="play" /> {resumes ? 'Resume' : 'Publish'}
               </button>
-            ))}
+            )
+          )}
         </>
       }
     >

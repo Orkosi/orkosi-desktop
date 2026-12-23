@@ -216,7 +216,7 @@ export default function CampaignForm({ campaign = null, onClose, onSaved }) {
 
       <p className="ada-section">Who sees it</p>
       {listOf(icps.data).length > 0 && (
-        <Field label="Ideal customer" hint="Choosing one fills the countries, ages, gender and interests below.">
+        <Field label="Ideal customer" hint="Choosing one fills the fields below from it.">
           <select className="input select" value={form.icp} onChange={(e) => fillFromIcp(e.target.value)} disabled={busy}>
             <option value="">Nobody in particular</option>
             {listOf(icps.data).map((i) => (

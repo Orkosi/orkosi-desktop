@@ -6,6 +6,7 @@
  * The campaigns and creatives themselves live in the state seo-ads.mjs seeds (`saCampaigns`, `saCreatives`).
  */
 import { refuse } from './index.mjs';
+import { routes as product } from './product.mjs';
 
 const find = (rows, id, what) => {
   const one = rows.find((r) => String(r.id) === String(id));
@@ -115,7 +116,16 @@ const INTERESTS = [
   },
 ];
 
+/** The price list with the picture's price added: the real server lists it, product.mjs does not. */
+const prices = (ctx) => {
+  const out = product['GET /marketing/prices'](ctx);
+  out.items.push({ key: 'ads.creative_image', label: 'Ad picture', usd: 0.12 });
+  return out;
+};
+prices.adds = true;
+
 export const routes = {
+  'GET /marketing/prices': prices,
   [`POST ${C}/publish/preview`]: ({ params, state }) => dryRun(find(state.saCampaigns, params.id, 'Campaign')),
   [`GET ${C}/metrics/breakdown`]: ({ params, query, state }) => {
     const one = find(state.saCampaigns, params.id, 'Campaign');

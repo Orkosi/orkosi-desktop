@@ -164,7 +164,8 @@
 }
 .ada-frame.is-portrait {
   aspect-ratio: 9 / 16;
-  max-height: 320px;
+  width: auto;
+  height: 320px;
   margin: 0 auto;
 }
 .ada-frame.is-landscape {
@@ -214,7 +215,7 @@
 .ada-card-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 6px;
   padding: 0 6px 6px;
   margin-top: auto;
@@ -355,4 +356,65 @@
 /* the network's reason under an ad's name */
 .ada-reason-words {
   color: var(--danger);
+}
+
+/* the menu of a row opens over the rows under it: the cell and the table stop clipping while it is open */
+.ok-table td:has(> .ada-menu) {
+  overflow: visible;
+}
+.ok-table-wrap:has(.ada-menu .ok-menu) {
+  overflow: visible;
+}
+
+/* the channels of an ideal customer, ticked */
+.ada-checks {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: 6px 14px;
+}
+.ada-checks legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+
+/* an account's id on its network */
+.ada-id {
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+
+/* the campaigns table: the name takes the room, the numbers stay on one line */
+.ada-table td:not(:first-child),
+.ada-table th:not(:first-child) {
+  white-space: nowrap;
+}
+.ada-table .ada-name {
+  min-width: 220px;
+}
+.ada-table td:first-child {
+  max-width: none;
+  overflow: visible;
+}
+
+/* the creatives as cards: wide enough for a frame and its words */
+.ad-creatives.is-cards {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+.ad-creatives.is-cards .ok-out {
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* an account's row: the mark beside the name, never above it */
+.ada-account-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.ada-account-cell .ok-mark-tile {
+  flex: none;
 }

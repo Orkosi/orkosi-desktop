@@ -231,7 +231,7 @@ export default function CreativesTab() {
           }
         >
           {(body) => (
-            <div className="ad-creatives">
+            <div className="ad-creatives is-cards">
               {groupFamilies(listOf(body)).map((family) => (
                 <CreativeCard key={family.master.id} family={family} busy={busy} onEdit={setOpen} onRemake={remake} onDelete={remove} />
               ))}

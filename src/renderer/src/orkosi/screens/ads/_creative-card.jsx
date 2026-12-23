@@ -63,6 +63,7 @@ export function CreativeCard({ family, busy = false, onEdit, onRemake, onDelete 
         <span className="ad-clamp">{master.primary_text}</span>
         {master.description && <span className="muted ad-clamp">{master.description}</span>}
         <span className="muted">{ctaLabel(master.cta)}</span>
+        {master.destination_url && <Out href={master.destination_url}>{master.destination_url.replace(/^https?:\/\//, '')}</Out>}
         {badges.length > 0 && (
           <div className="ada-badges">
             {badges.map((b) => (
@@ -74,7 +75,6 @@ export function CreativeCard({ family, busy = false, onEdit, onRemake, onDelete 
         )}
       </div>
       <footer className="ada-card-foot">
-        {master.destination_url ? <Out href={master.destination_url}>{master.destination_url.replace(/^https?:\/\//, '')}</Out> : <span />}
         <span className="ad-inline">
           <RowButton icon="pencil" label={`Change the words of ${name}`} disabled={busy} onClick={() => onEdit(master)} />
           {!isVideoCreative(master) && (

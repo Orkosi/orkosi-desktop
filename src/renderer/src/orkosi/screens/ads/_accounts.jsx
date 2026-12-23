@@ -14,7 +14,8 @@ import { api, itemOf, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { webPathOf } from '../../nav.js';
 import { call } from '../../../desktop.js';
-import { Badge, Field, Icon, Load, Modal, Out, Panel, Table, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { Badge, Field, Icon, Load, Modal, Out, Panel, Skeleton, Table, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { NetworkMark } from '../../NetworkMark.jsx';
 import { RowButton, count, money, networkWords } from './_parts.jsx';
 
 /** A network that connects with a key instead of a sign-in. */
@@ -119,6 +120,8 @@ export default function AccountsTab() {
     networks.reload(true);
   };
 
+  /** The network an account is on, as the list knows it (or as much as its id says). */
+  const networkOf = (a) => list.find((n) => n.id === a.provider) || { id: a.provider, label: networkWords(a.provider), connect: 'oauth' };
   const connect = async (network) => {
     if (network.connect === 'api_key') return setOpen({ kind: 'key', network });
     const query = { product_slug: slug, return_to: webPathOf(page, product) };
@@ -203,7 +206,7 @@ export default function AccountsTab() {
         </p>
       )}
       <Panel title="Ad accounts" hint="The accounts your campaigns run on." flush>
-        <Load state={accounts}>
+        <Load state={accounts} skeleton={<Skeleton rows={3} cols={4} />}>
           {() => (
             <Table
               label="Ad accounts"
@@ -214,10 +217,15 @@ export default function AccountsTab() {
                   key: 'name',
                   label: 'Account',
                   render: (a) => (
-                    <span className="ad-two">
-                      <span>{a.name}</span>
-                      <span className="muted">
-                        {networkWords(a.provider)}, {a.source === 'platform' ? 'paid with your credits' : 'billed to you by the network'}
+                    <span className="ada-account-cell">
+                      <NetworkMark id={a.provider} tile size={16} />
+                      <span className="ad-two">
+                        <span>{a.name}</span>
+                        <span className="muted">
+                          {a.external_id && <span className="ada-id">{`${a.external_id}${a.currency ? ` · ${a.currency}` : ''}`}</span>}
+                          {a.external_id ? ' — ' : ''}
+                          {networkWords(a.provider)}, {a.source === 'platform' ? 'paid with your credits' : 'billed to you by the network'}
+                        </span>
                       </span>
                     </span>
                   ),
@@ -229,8 +237,17 @@ export default function AccountsTab() {
                     const [tone, words] = ACCOUNT_TONE[a.status] || ['muted', fmt.words(a.status)];
                     return (
                       <span className="ad-two">
-                        <Badge tone={tone}>{words}</Badge>
+                        <Badge tone={tone} status={a.status}>
+                          {words}
+                        </Badge>
                         {a.last_error && <span className="muted">{a.last_error}</span>}
+                        {a.status === 'expired' && a.source !== 'platform' && (
+                          <span>
+                            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => connect(networkOf(a))}>
+                              <Icon name="refresh-cw" /> Connect {a.name} again
+                            </button>
+                          </span>
+                        )}
                       </span>
                     );
                   },
@@ -264,11 +281,11 @@ export default function AccountsTab() {
         </Load>
       </Panel>
       <Panel title="Networks" hint="Connect the ad accounts you have already." flush>
-        <Load state={networks}>
+        <Load state={networks} skeleton={<Skeleton rows={3} cols={2} />}>
           {() =>
             list.map((n) => (
               <div key={n.id} className="ad-finding">
-                <Icon name="megaphone" />
+                <NetworkMark id={n.id} tile size={18} />
                 <span className="ad-two">
                   <strong>{n.label}</strong>
                   <span className="muted">
