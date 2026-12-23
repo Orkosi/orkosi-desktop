@@ -1,13 +1,16 @@
 /**
- * Analytics › Performance — how fast tasks finish, how deploys go, and whether the site stays up.
+ * Analytics › Performance — how fast tasks finish, how deploys go, and whether the site stays up: the vitals the
+ * server measures (task speed, success, deploy time, uptime, response time). No page-speed vital is measured by any
+ * route, so none is drawn.
  *
  *   GET /api/customer-apps/:appId/insights/performance?range=7d|30d|90d
  */
 import { useState } from 'react';
 import { api, itemOf } from '../../api.js';
 import { Columns, Load, Page, Panel, Stats, fmt, useLoad } from '../../kit.jsx';
-import { RangeSelect, withApp } from './_parts.jsx';
+import { RangeSelect, Ranked, withApp } from './_parts.jsx';
 import { Plot } from './_plot.jsx';
+import { NumbersSkeleton } from './_r2-ana-parts.jsx';
 import { dayWords, duration, has, ms, percent, plural, rangeWords } from './_words.js';
 
 const tone = (value, good, fair) => (!has(value) ? undefined : value >= good ? 'ok' : value >= fair ? 'warn' : 'bad');
@@ -21,7 +24,7 @@ function Performance({ data, range }) {
   const waiting = Number(tasks.still_waiting) || 0;
   const days = uptime.by_day || [];
   const lowest = Math.min(99, ...days.filter((d) => has(d.up_pct)).map((d) => Number(d.up_pct)));
-  const chart = { x: 'day', words: dayWords, height: 210 };
+  const chart = { x: 'day', words: dayWords, height: 240 };
   return (
     <>
       <Stats
@@ -48,7 +51,7 @@ function Performance({ data, range }) {
             value: orNone(tasks.success_rate_pct, percent),
             tone: tone(tasks.success_rate_pct, 90, 70),
             hint: has(tasks.success_rate_pct)
-              ? 'Done, out of the tasks that are done, stopped or waiting for you'
+              ? `${plural(tasks.completed || 0, 'task')} done, ${fmt.num(tasks.failed || 0)} stopped or waiting for you`
               : 'No finished tasks in this period',
           },
         ]}
@@ -97,6 +100,21 @@ function Performance({ data, range }) {
           },
         ]}
       />
+      {live + dev > 0 && (
+        <Panel title="Deploys by environment" hint={`Where the ${plural(deploys.count || 0, 'deploy')} of the ${words} went`}>
+          <Ranked
+            label="Deploys by environment"
+            items={Object.entries(deploys.by_environment || {})
+              .filter(([, n]) => Number(n) > 0)
+              .map(([env, n]) => ({
+                key: env,
+                label: env === 'production' ? 'Live site' : env === 'dev' ? 'Development' : fmt.words(env),
+                value: Number(n),
+                words: plural(Number(n), 'deploy'),
+              }))}
+          />
+        </Panel>
+      )}
       <Columns>
         <Panel title="Uptime" hint="Share of checks passing, per day">
           <Plot
@@ -130,7 +148,9 @@ function Screen({ base }) {
   const read = useLoad(() => api.get(`${base}/performance`, { range }), [base, range]);
   return (
     <Page actions={<RangeSelect value={range} onChange={setRange} />}>
-      <Load state={read}>{(body) => <Performance data={itemOf(body)} range={itemOf(body).range || range} />}</Load>
+      <Load state={read} skeleton={<NumbersSkeleton tiles={4} />}>
+        {(body) => <Performance data={itemOf(body)} range={itemOf(body).range || range} />}
+      </Load>
     </Page>
   );
 }

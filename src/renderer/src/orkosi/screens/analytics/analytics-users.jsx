@@ -1,19 +1,24 @@
 /**
  * Analytics › Users — everyone who signed up on the product: visitors, sessions and new users of today, a week or a
- * month, then each user with their plan (and why they cancelled), country, first and last visit, and where they came
- * from. A user opens their sessions, page by page. The switch at the top is the owner's own: off, the site sends
- * nothing.
+ * month, where the sign-ups of the period came from, then each user with their plan (and why they cancelled),
+ * country, first and last visit, and where they came from. A user opens their sessions, page by page. The switch at
+ * the top is the owner's own: off, the site sends nothing.
  *
  *   GET   /api/customer-apps/:appId/insights/users?range=&sort=&limit=&offset=
+ *   GET   /api/customer-apps/:appId/insights/traffic?range=        the sign-ups each source brought (acquisition)
  *   GET   /api/customer-apps/:appId/insights/users/settings     PATCH { analytics_enabled }
  *   GET   /api/customer-apps/:appId/insights/users/:externalId/sessions      (_user-sessions.jsx)
  */
 import { useState } from 'react';
 import { api, itemOf } from '../../api.js';
-import { Badge, Empty, Load, Page, Panel, Stats, Table, Tabs, Toggle, fmt, useAct, useLoad } from '../../kit.jsx';
-import { Choose, Note, Pager, RangeSelect, withApp } from './_parts.jsx';
+import { Badge, Columns, Empty, Load, Page, Panel, Skeleton, Stats, Table, Tabs, Toggle, fmt, useAct, useLoad } from '../../kit.jsx';
+import { Choose, Note, Pager, RangeSelect, Ranked, withApp } from './_parts.jsx';
 import { UserSessions } from './_user-sessions.jsx';
 import { countryName, planOf, plural, rangeWords, short, sourceWords, userName } from './_words.js';
+import { signupSources } from './r2-ana-model.js';
+import './r2-ana.css';
+
+const KINDS = { utm: 'Campaign' };
 
 const PAGE = 50;
 const WINDOWS = [
@@ -55,16 +60,63 @@ const Person = ({ user }) => (
   </span>
 );
 
+/** The country as the website writes it: its code, then its name. */
+const Country = ({ code }) =>
+  countryName(code) ? (
+    <span>
+      <Badge>{String(code).toUpperCase()}</Badge> {countryName(code)}
+    </span>
+  ) : (
+    <span className="muted">Unknown</span>
+  );
+
 const COLS = [
   { key: 'user', label: 'User', render: (u) => <Person user={u} /> },
   { key: 'plan', label: 'Plan', render: (u) => <Plan user={u} /> },
-  { key: 'country', label: 'Country', render: (u) => countryName(u.country) || <span className="muted">Unknown</span> },
+  { key: 'country', label: 'Country', render: (u) => <Country code={u.country} /> },
   { key: 'first', label: 'First seen', render: (u) => fmt.date(u.first_seen_at) },
   { key: 'last', label: 'Last seen', render: (u) => fmt.ago(u.last_seen_at) },
   { key: 'sessions', label: 'Sessions', align: 'right', render: (u) => fmt.num(u.sessions_count || 0) },
   { key: 'referrer', label: 'First referrer', render: (u) => sourceWords(u.first_referrer) },
   { key: 'source', label: 'Signup source', render: (u) => sourceWords(u.signup_source) },
 ];
+
+/** Where the sign-ups of the period came from, most first: the sources of the visits that brought one. */
+function SignupSources({ base, range }) {
+  const read = useLoad(() => api.get(`${base}/traffic`, { range }), [base, range]);
+  return (
+    <Panel title="Where sign-ups came from" hint={`Sources of the visits that signed up, ${rangeWords(range)}`}>
+      <Load state={read} skeleton={<Skeleton rows={4} cols={2} />}>
+        {(body) => {
+          const traffic = itemOf(body);
+          const rows = signupSources(traffic.acquisition);
+          const all = Number(traffic.signups) || 0;
+          return (
+            <Ranked
+              label="Where sign-ups came from"
+              empty={
+                all > 0
+                  ? 'The sign-ups of this period came from visits with no source on record.'
+                  : 'No sign-up in this period. The source of each one shows here once someone signs up.'
+              }
+              items={rows.map((r) => ({
+                key: `${r.kind}:${r.source}`,
+                label: sourceWords(r.source),
+                sub: r.kind === 'utm' ? KINDS.utm.toLowerCase() : null,
+                value: r.signups,
+                words: (
+                  <>
+                    {plural(r.signups, 'sign-up')} <span className="muted">of {short(r.visits)} visits</span>
+                  </>
+                ),
+              }))}
+            />
+          );
+        }}
+      </Load>
+    </Panel>
+  );
+}
 
 function Users({ base }) {
   const [range, setRange] = useState('30d');
@@ -114,10 +166,18 @@ function Users({ base }) {
           their plans and their cancellations are still listed.
         </Note>
       )}
-      <Load state={list}>
+      <Load
+        state={list}
+        skeleton={
+          <div className="ok-stack" data-state="loading">
+            <Skeleton tiles={3} />
+            <Skeleton rows={5} cols={5} />
+          </div>
+        }
+      >
         {(body) => {
           const data = itemOf(body);
-          const of = (what) => short(data.totals?.[what]?.[window_] ?? 0);
+          const of = (what) => (data.totals ? short(data.totals[what]?.[window_] ?? 0) : 'Not counted');
           return (
             <>
               <Tabs items={WINDOWS} value={window_} onChange={setWindow} label="Overview window" />
@@ -128,6 +188,20 @@ function Users({ base }) {
                   { label: 'New users', value: of('users'), hint: `Signed up, ${words}` },
                 ]}
               />
+              <Columns>
+                <Panel title="New users" hint="Signed up today, in the last 7 days and in the last 30 days">
+                  <Ranked
+                    label="New users by window"
+                    items={WINDOWS.map((w) => ({
+                      key: w.id,
+                      label: w.label,
+                      value: data.totals?.users?.[w.id] ?? 0,
+                      words: data.totals ? plural(data.totals.users?.[w.id] ?? 0, 'user') : 'Not counted',
+                    }))}
+                  />
+                </Panel>
+                <SignupSources base={base} range={range} />
+              </Columns>
               <Panel
                 title="All users"
                 hint={`${plural(data.total || 0, 'user')} seen, ${rangeWords(range)}`}
