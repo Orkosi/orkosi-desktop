@@ -1396,41 +1396,110 @@ const ads = {
     drop(state.saCreatives, params.id);
     return { deleted: true };
   },
-  'GET /marketing/ads/creatives/insights': ({ query, state }) => ({
-    currency: 'EUR',
-    best_id: '501',
-    creatives: here(query)
+  // (the shape of services/marketing/ads-creative-insights.js: each creative with its numbers, the best one, the groups, the totals)
+  'GET /marketing/ads/creatives/insights': ({ query, state }) => {
+    const mine = here(query);
+    const row = (id, over) => ({ ...state.saCreatives.find((c) => c.id === id), currency: 'EUR', ...over });
+    const creatives = mine
       ? [
-          {
-            ...state.saCreatives.find((c) => c.id === '501'),
-            spend_cents: 9800,
-            results: 12,
-            cost_per_result_cents: 816,
-            ctr: 3.8,
-            currency: 'EUR',
-            fatigue: { state: 'fresh' },
-          },
+          row('501', { spend_cents: 9800, results: 12, cost_per_result_cents: 816, roas: 3.5, ctr: 3.8, ads: 1, active_ads: 1, frequency_7d: 1.6, format: 'square', angle: 'social_proof', fatigue: { state: 'fresh', reasons: [] } }), // prettier-ignore
+          row('502', { spend_cents: 3640, results: 2, cost_per_result_cents: 1820, roas: null, ctr: 0.9, ads: 2, active_ads: 0, frequency_7d: 4.2, format: 'portrait', angle: 'offer', fatigue: { state: 'fatigued', reasons: ['frequency'] } }), // prettier-ignore
         ]
-      : [],
-    groups: [],
-  }),
+      : [];
+    return {
+      from: query.from || day(29),
+      to: query.to || day(0),
+      currency: 'EUR',
+      one_currency: true,
+      best_id: mine ? '501' : null,
+      creatives,
+      groups: mine
+        ? [
+            {
+              attribute: 'format',
+              label: 'Format',
+              values: [
+                { value: 'square', creatives: 1, spend_cents: 9800, results: 12, spend_share_pct: 72.9, result_share_pct: 85.7 },
+                { value: 'portrait', creatives: 1, spend_cents: 3640, results: 2, spend_share_pct: 27.1, result_share_pct: 14.3 },
+              ],
+            },
+          ]
+        : [],
+      totals: { spend_cents: 13440, results: 14, cost_per_result_cents: 960, roas: 2.55, ctr: 2.9 },
+      complete: true,
+    };
+  },
   'GET /marketing/ads/check': ({ query, state }) => ({ findings: here(query) ? state.saFindings : [] }),
   'POST /marketing/ads/check/dismiss': ({ body, state }) => (
     (state.saFindings = state.saFindings.filter((f) => f.key !== body.key)),
     { dismissed: true }
   ),
+  // (the shape of services/marketing/ads-business.js: the period and the one compared, both sides, the goals' progress)
   'GET /marketing/ads/business': ({ query, state }) => {
     const now = day(0).slice(0, 7);
     const mine = here(query);
+    const month = query.month || now;
+    const today = day(0);
+    const complete = month !== now;
+    const to = complete ? `${month}-28` : today;
+    const dayN = Number(to.slice(8, 10));
+    const before = `${month.slice(0, 4)}-${String(Number(month.slice(5, 7)) - 1 || 12).padStart(2, '0')}`;
+    const g = state.saGoals;
+    const progress = [];
+    if (mine && g.revenue_cents)
+      progress.push({ id: 'revenue_cents', kind: 'at_least', goal: g.revenue_cents, value: 218000, projected: Math.round((218000 * 30) / dayN), pct: Math.round((218000 / g.revenue_cents) * 1000) / 10, state: 'on_track' }); // prettier-ignore
+    if (mine && g.ad_spend_cents)
+      progress.push({ id: 'ad_spend_cents', kind: 'at_most', goal: g.ad_spend_cents, value: 13440, projected: Math.round((13440 * 30) / dayN), pct: Math.round((13440 / g.ad_spend_cents) * 1000) / 10, state: 'on_track' }); // prettier-ignore
+    if (mine && g.return_ratio)
+      progress.push({ id: 'return_ratio', kind: 'at_least', goal: g.return_ratio, value: 16.2, projected: null, pct: Math.round((16.2 / g.return_ratio) * 1000) / 10, state: 16.2 >= g.return_ratio ? 'reached' : 'off_track' }); // prettier-ignore
     return {
-      month: query.month || now,
+      product: 'harbor-cafe',
+      month,
       months: [now, day(35).slice(0, 7)],
+      period: { from: `${month}-01`, to, complete },
+      previous: { from: `${before}-01`, to: `${before}-${to.slice(8, 10)}` },
       currency: 'EUR',
-      revenue: mine ? { cents: 218000, payments: 64, currency: 'EUR' } : null,
-      spend: { cents: mine ? 13440 : 0, by_network: mine ? [{ provider: 'google', cents: 13440 }] : [] },
-      blended: { return_ratio: mine ? 16.2 : null, cost_per_new_customer_cents: mine ? 420 : null },
+      payments: { status: mine ? 'ok' : 'no_account', reason: null, mode: mine ? 'connect' : null, truncated: false },
+      revenue: mine
+        ? {
+            cents: 218000,
+            payments: 64,
+            customers: 51,
+            new_customers: 20,
+            unidentified_payments: 0,
+            partial: false,
+            new_customers_exact: true,
+            previous: { cents: 200000, payments: 58, customers: 47, new_customers: 25 },
+            other_currencies: [],
+          }
+        : null,
+      spend: {
+        cents: mine ? 13440 : 0,
+        previous_cents: mine ? 12000 : 0,
+        by_network: mine
+          ? [
+              { provider: 'google', cents: 10000 },
+              { provider: 'meta', cents: 3440 },
+            ]
+          : [],
+        other_currencies: [],
+        comparable: true,
+      },
+      blended: {
+        return_ratio: mine ? 16.2 : null,
+        cost_per_new_customer_cents: mine ? 672 : null,
+        after_ads_cents: mine ? 204560 : null,
+        previous: {
+          return_ratio: mine ? 16.7 : null,
+          cost_per_new_customer_cents: mine ? 480 : null,
+          after_ads_cents: mine ? 188000 : null,
+        },
+      },
       daily: mine ? lastDays(14, (d, i) => ({ date: day(d), revenue_cents: 9000 + (i % 4) * 2500, spend_cents: 700 + i * 40 })) : [],
-      goals: mine ? state.saGoals : {},
+      goals: mine ? g : {},
+      progress,
+      new_customer_lookback_days: 365,
+      generated_at: ago(0),
     };
   },
   'PUT /marketing/ads/business/goals': ({ body, state }) => ({ goals: Object.assign(state.saGoals, body) }),
