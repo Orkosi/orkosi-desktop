@@ -5,10 +5,11 @@
  *
  *   Each tab names its own routes in its file: _campaigns.jsx (and _campaign.jsx for one), _creatives.jsx,
  *   _results.jsx, _audiences.jsx, _budget.jsx, _rules.jsx, _comments.jsx, _competitors.jsx, _accounts.jsx.
+ *   The tab in front is kept in the page's own params (`useTab`), so a reload and a "go to" land on the same one.
  */
 import { useState } from 'react';
 import { useOrkosi } from '../../context.js';
-import { Page, Tabs } from '../../kit.jsx';
+import { Page, Tabs, useTab } from '../../kit.jsx';
 import AccountsTab from './_accounts.jsx';
 import AudiencesTab from './_audiences.jsx';
 import BudgetTab from './_budget.jsx';
@@ -19,6 +20,7 @@ import CompetitorsTab from './_competitors.jsx';
 import CreativesTab from './_creatives.jsx';
 import ResultsTab from './_results.jsx';
 import './ads.css';
+import './ads-a.css';
 
 const TABS = [
   ['campaigns', 'Campaigns', CampaignsTab],
@@ -33,10 +35,10 @@ const TABS = [
 
 export default function Ads() {
   const { product, params } = useOrkosi();
-  const [tab, setTab] = useState(params?.tab && TABS.some(([id]) => id === params.tab) ? params.tab : 'campaigns');
+  const [tab, setTab] = useTab(TABS, 'campaigns');
   const [open, setOpen] = useState(params?.campaign ?? null);
-  if (open !== null) return <Campaign key={`${product.slug}-${open}`} id={open} onBack={() => setOpen(null)} />;
-  const Tab = TABS.find(([id]) => id === tab)[2];
+  if (open !== null) return <Campaign key={`${product.slug}-${open}`} id={open} onBack={() => setOpen(null)} onOpen={setOpen} />;
+  const Tab = (TABS.find(([id]) => id === tab) || TABS[0])[2];
   return (
     <Page>
       <div className="ad-tabs">

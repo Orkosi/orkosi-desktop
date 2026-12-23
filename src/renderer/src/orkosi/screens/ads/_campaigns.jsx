@@ -1,18 +1,20 @@
 /**
  * _campaigns.jsx — the Campaigns tab of Ads: the last 30 days in numbers, what Orkosi found worth doing, the
- * campaigns, and a new one (a draft, which spends nothing until it is published).
+ * campaigns (by state and by network, each row with its numbers and its actions: _campaign-table.jsx), and a new
+ * one (a draft, which spends nothing until it is published: _campaign-form.jsx).
  *
- *   GET  /api/marketing/ads/campaigns?product&status    the campaigns with their last 7 days
- *   POST /api/marketing/ads/campaigns                   a draft
- *   GET  /api/marketing/ads/metrics/overview?product    impressions, clicks, results, spend by day
- *   GET  /api/marketing/ads/check?product               findings, each with one thing to do; POST …/check/dismiss
- *   GET  /api/marketing/ads/objectives | accounts | icps
+ *   GET  /api/marketing/ads/campaigns?product&status&provider   the campaigns with their last 7 days and pacing
+ *   GET  /api/marketing/ads/metrics/overview?product            impressions, clicks, results, spend by day
+ *   GET  /api/marketing/ads/check?product                       findings, each with one thing to do; POST …/check/dismiss
+ *   GET  /api/marketing/ads/accounts?product_slug               which networks have an account here (the filter)
  */
 import { useState } from 'react';
 import { api, itemOf, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Chart, Empty, Field, Icon, Load, Modal, Panel, Stats, Table, Tabs, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
-import { Amount, Status, budgetWords, count, goalWords, linesOf, money, networkWords, roundMoney, toCents } from './_parts.jsx';
+import { Badge, Chart, Empty, Icon, Load, Panel, Skeleton, Stats, Tabs, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import CampaignForm from './_campaign-form.jsx';
+import CampaignTable from './_campaign-table.jsx';
+import { count, money, networkWords, roundMoney } from './_parts.jsx';
 
 const STATES = [
   { id: '', label: 'All' },
@@ -21,168 +23,34 @@ const STATES = [
   { id: 'draft', label: 'Drafts' },
 ];
 
-function NewCampaign({ onClose, onCreated }) {
-  const { product } = useOrkosi();
-  const [form, setForm] = useState({
-    name: '',
-    objective: 'OUTCOME_TRAFFIC',
-    account: '',
-    icp: '',
-    kind: 'daily',
-    budget: '10',
-    end: '',
-    countries: '',
-    from: '18',
-    to: '65',
-    cap: '',
-  });
-  const { run, busy } = useAct();
-  const goals = useLoad(() => api.get('/marketing/ads/objectives'), []);
-  const accounts = useLoad(() => api.get('/marketing/ads/accounts', { product_slug: product.slug }), [product.slug]);
-  const icps = useLoad(() => api.get('/marketing/ads/icps', { product: product.slug }), [product.slug]);
-  const usable = listOf(accounts.data).filter((a) => a.can_create_campaigns);
-  const account = usable.find((a) => String(a.id) === String(form.account || accounts.data?.default_account_id)) || usable[0];
-  const goal = listOf(goals.data).find((g) => g.id === form.objective);
-  const put = (key) => (e) => setForm({ ...form, [key]: e.target.value });
-  const cents = toCents(form.budget);
-  const countries = linesOf(form.countries).map((c) => c.toUpperCase());
-  const wrongCountry = countries.find((c) => !/^[A-Z]{2}$/.test(c));
-  const ready = form.name.trim() && cents >= 100 && countries.length && !wrongCountry && (form.kind === 'daily' || form.end);
-
-  const create = async () => {
-    const body = {
-      product_slug: product.slug,
-      name: form.name.trim(),
-      objective: form.objective,
-      targeting: { countries, age_min: Number(form.from), age_max: Number(form.to) },
-      [form.kind === 'daily' ? 'daily_budget_cents' : 'lifetime_budget_cents']: cents,
-    };
-    if (account) body.ad_account_id = Number(account.id);
-    if (form.end) body.end_at = new Date(`${form.end}T23:59:00`).toISOString();
-    if (toCents(form.cap)) body.spend_cap_cents = toCents(form.cap);
-    if (form.icp) body.icp_id = Number(form.icp);
-    const out = itemOf(
-      await run(() => api.post('/marketing/ads/campaigns', body), 'The campaign is a draft. Add its ads, then publish it.'),
-    );
-    if (out) onCreated(out.id);
-  };
-  return (
-    <Modal
-      title="New campaign"
-      hint="It is kept as a draft. Nothing is spent until you publish it."
-      onClose={onClose}
-      onSubmit={create}
-      yes="Create the draft"
-      busy={busy}
-      disabled={!ready}
-      wide
-    >
-      <div className="ok-form-row">
-        <Field label="Name">
-          <input className="input" autoFocus value={form.name} onChange={put('name')} placeholder="Spring brunch" />
-        </Field>
-        <Field label="What it is for" hint={goal?.description}>
-          <select className="input select" value={form.objective} onChange={put('objective')}>
-            {listOf(goals.data).map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-      </div>
-      <Field
-        label="Ad account"
-        hint={
-          !account
-            ? 'Connect one under Ad accounts, or publish later.'
-            : account.source === 'platform'
-              ? 'Orkosi pays the network, and you pay with your credits.'
-              : 'The network bills you directly.'
-        }
-      >
-        <select className="input select" value={account?.id || ''} onChange={put('account')} disabled={!usable.length}>
-          {!usable.length && <option value="">None yet</option>}
-          {usable.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name} ({networkWords(a.provider)})
-            </option>
-          ))}
-        </select>
-      </Field>
-      <div className="ok-form-row">
-        <Field label="Budget" hint={cents !== null && cents < 100 ? 'At least 1.00.' : undefined}>
-          <Amount value={form.budget} currency={account?.currency} label="Budget" onChange={(v) => setForm({ ...form, budget: v })} />
-        </Field>
-        <Field label="Counted">
-          <select className="input select" value={form.kind} onChange={put('kind')}>
-            <option value="daily">Each day</option>
-            <option value="lifetime">In total</option>
-          </select>
-        </Field>
-        <Field label="Last day" hint={form.kind === 'daily' ? 'Left empty, it runs until you pause it.' : 'Needed for a budget in total.'}>
-          <input className="input" type="date" value={form.end} onChange={put('end')} />
-        </Field>
-      </div>
-      <div className="ok-form-row">
-        <Field
-          label="Countries"
-          hint="Two letters each, with commas: PT, ES."
-          error={wrongCountry ? `"${wrongCountry}" is not a two-letter country.` : undefined}
-        >
-          <input className="input" value={form.countries} onChange={put('countries')} />
-        </Field>
-        <Field label="From age">
-          <input className="input" type="number" min={13} max={65} value={form.from} onChange={put('from')} />
-        </Field>
-        <Field label="To age">
-          <input className="input" type="number" min={13} max={65} value={form.to} onChange={put('to')} />
-        </Field>
-      </div>
-      <div className="ok-form-row">
-        <Field label="Never spend more than" hint="Optional. It is paused when it gets there.">
-          <Amount
-            value={form.cap}
-            currency={account?.currency}
-            label="Never spend more than"
-            onChange={(v) => setForm({ ...form, cap: v })}
-          />
-        </Field>
-        {listOf(icps.data).length > 0 && (
-          <Field label="Ideal customer">
-            <select className="input select" value={form.icp} onChange={put('icp')}>
-              <option value="">Nobody in particular</option>
-              {listOf(icps.data).map((i) => (
-                <option key={i.id} value={i.id}>
-                  {i.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
-      </div>
-    </Modal>
-  );
-}
-
 const KIND = {
-  fix: ['bad', 'Fix'],
-  cut: ['warn', 'Stop'],
-  refresh: ['info', 'Refresh'],
-  restart: ['info', 'Restart'],
-  scale: ['ok', 'Grow'],
+  fix: ['bad', 'Needs fixing'],
+  cut: ['warn', 'Stop the waste'],
+  refresh: ['info', 'Wearing out'],
+  restart: ['info', 'Paused too early'],
+  scale: ['ok', 'Room to grow'],
 };
+
+/** The numbers of a finding as one line, only the ones that say something. */
+function numbersLine(n) {
+  if (!n) return '';
+  const parts = [`Spent ${money(n.spend_cents, n.currency)}`, `${count(n.results)} ${Number(n.results) === 1 ? 'result' : 'results'}`];
+  if (n.cost_per_result_cents !== null && n.cost_per_result_cents !== undefined)
+    parts.push(`${money(n.cost_per_result_cents, n.currency)} for each`);
+  if (n.roas) parts.push(`${Number(n.roas).toFixed(2)}× its cost came back`);
+  return parts.join(', ');
+}
 
 /** What Orkosi found in the numbers. A change is made only after a question; the rest opens the right place. */
 function Check({ onOpen, onChanged, show }) {
   const { product, go } = useOrkosi();
   const [confirm, asking] = useConfirm();
   const { run, busy } = useAct();
+  const [all, setAll] = useState(false);
   const read = useLoad(() => api.get('/marketing/ads/check', { product: product.slug }), [product.slug]);
   const found = read.data?.findings || itemOf(read.data)?.findings || [];
-  if (!found.length) return null;
-  const act = async (f) => {
-    const a = f.action;
+  const act = async (f, a) => {
+    if (!a) return undefined;
     if (a.type === 'open_tracking') return go('ads-tracking');
     if (a.type === 'refresh_creative') return show('creatives');
     // (going live again asks its own question on the campaign's page)
@@ -206,28 +74,53 @@ function Check({ onOpen, onChanged, show }) {
   const dismiss = async (f) => {
     if (await run(() => api.post('/marketing/ads/check/dismiss', { key: f.key }), 'Left out for now.')) read.reload(true);
   };
+  const shown = all ? found : found.slice(0, 3);
   return (
     <Panel title="Worth doing" hint="Read from the numbers of your campaigns." flush>
       {asking}
-      {found.map((f) => (
-        <div key={f.key} className="ad-finding">
-          <Badge tone={KIND[f.kind]?.[0]}>{KIND[f.kind]?.[1] || fmt.words(f.kind)}</Badge>
-          <span className="ad-two">
-            <strong>{f.title}</strong>
-            <span className="muted">{f.fact}</span>
-          </span>
-          <span className="ad-inline">
-            {f.action?.label && (
-              <button type="button" className="btn btn-sm" disabled={busy} onClick={() => act(f)}>
-                {f.action.label}
-              </button>
-            )}
-            <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => dismiss(f)}>
-              Not now
-            </button>
-          </span>
-        </div>
-      ))}
+      <Load state={read} skeleton={<Skeleton rows={2} cols={3} />}>
+        {() =>
+          !found.length ? (
+            <p className="ok-none muted">Nothing needs your attention.</p>
+          ) : (
+            <>
+              {shown.map((f) => (
+                <div key={f.key} className="ad-finding">
+                  <Badge tone={KIND[f.kind]?.[0]}>{KIND[f.kind]?.[1] || fmt.words(f.kind)}</Badge>
+                  <span className="ad-two">
+                    <strong>{f.title}</strong>
+                    <span className="muted ad-wrap">{f.fact}</span>
+                    {f.action?.change && <span className="muted ad-wrap">Suggested: {f.action.change}</span>}
+                    {f.numbers && <span className="muted ad-wrap">{numbersLine(f.numbers)}</span>}
+                  </span>
+                  <span className="ad-inline">
+                    {f.action?.label && (
+                      <button type="button" className="btn btn-sm" disabled={busy} onClick={() => act(f, f.action)}>
+                        {f.action.label}
+                      </button>
+                    )}
+                    {f.alternative?.label && (
+                      <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => act(f, f.alternative)}>
+                        {f.alternative.label}
+                      </button>
+                    )}
+                    <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => dismiss(f)}>
+                      Not now
+                    </button>
+                  </span>
+                </div>
+              ))}
+              {found.length > 3 && !all && (
+                <div className="ad-more">
+                  <button type="button" className="btn btn-sm btn-ghost" onClick={() => setAll(true)}>
+                    {found.length - 3} more {found.length - 3 === 1 ? 'finding' : 'findings'}
+                  </button>
+                </div>
+              )}
+            </>
+          )
+        }
+      </Load>
     </Panel>
   );
 }
@@ -235,17 +128,30 @@ function Check({ onOpen, onChanged, show }) {
 function Overview({ slug }) {
   const read = useLoad(() => api.get('/marketing/ads/metrics/overview', { product: slug }), [slug]);
   return (
-    <Load state={read}>
+    <Load state={read} skeleton={<Skeleton tiles={4} />}>
       {(body) => {
         const t = body.totals || {};
+        const measured = body.series?.length > 0;
         return (
           <>
             <Stats
               items={[
-                { label: 'Spent', value: fmt.money(t.spend_cents || 0, t.currency) },
-                { label: 'Times shown', value: count(t.impressions) },
-                { label: 'Clicks', value: count(t.clicks), hint: t.ctr ? `${fmt.pct(t.ctr, true)} of the times shown` : undefined },
-                { label: 'Results', value: count(t.conversions), hint: t.cpa_cents ? `${money(t.cpa_cents, t.currency)} each` : undefined },
+                {
+                  label: 'Spent, 30 days',
+                  value: measured ? fmt.money(t.spend_cents || 0, t.currency) : 'Nothing yet',
+                  hint: measured ? undefined : 'Nothing has run yet.',
+                },
+                { label: 'Times shown', value: measured ? count(t.impressions) : '—' },
+                {
+                  label: 'Clicks',
+                  value: measured ? count(t.clicks) : '—',
+                  hint: t.ctr ? `${fmt.pct(t.ctr, true)} of the times shown` : undefined,
+                },
+                {
+                  label: 'Results',
+                  value: measured ? count(t.conversions) : '—',
+                  hint: t.cpa_cents ? `${money(t.cpa_cents, t.currency)} each` : undefined,
+                },
               ]}
             />
             {body.series?.length > 1 && (
@@ -269,12 +175,29 @@ function Overview({ slug }) {
 export default function CampaignsTab({ onOpen, show }) {
   const { product } = useOrkosi();
   const [status, setStatus] = useState('');
-  const [making, setMaking] = useState(false);
-  const query = { product: product.slug, limit: 100, ...(status ? { status } : {}) };
-  const read = useLoad(() => api.get('/marketing/ads/campaigns', query), [product.slug, status]);
+  const [network, setNetwork] = useState('');
+  const [form, setForm] = useState(null); // 'new' | a campaign to edit
+  const query = { product: product.slug, limit: 100, ...(status ? { status } : {}), ...(network ? { provider: network } : {}) };
+  const read = useLoad(() => api.get('/marketing/ads/campaigns', query), [product.slug, status, network]);
+  const accounts = useLoad(() => api.get('/marketing/ads/accounts', { product_slug: product.slug }), [product.slug]);
+  const networks = [
+    ...new Set([
+      'meta',
+      ...listOf(accounts.data)
+        .map((a) => a.provider)
+        .filter(Boolean),
+    ]),
+  ];
+  const filtered = Boolean(status || network);
   return (
     <div className="ok-stack">
-      {making && <NewCampaign onClose={() => setMaking(false)} onCreated={onOpen} />}
+      {form && (
+        <CampaignForm
+          campaign={form === 'new' ? null : form}
+          onClose={() => setForm(null)}
+          onSaved={(id) => (form === 'new' ? onOpen(id) : read.reload(true))}
+        />
+      )}
       <Overview slug={product.slug} />
       <Check onOpen={onOpen} show={show} onChanged={() => read.reload(true)} />
       <Panel
@@ -283,7 +206,22 @@ export default function CampaignsTab({ onOpen, show }) {
         actions={
           <>
             <Tabs items={STATES} value={status} onChange={setStatus} label="Which campaigns" />
-            <button type="button" className="btn btn-sm btn-primary" onClick={() => setMaking(true)}>
+            {networks.length > 1 && (
+              <select
+                className="input select select-sm"
+                aria-label="Of which network"
+                value={network}
+                onChange={(e) => setNetwork(e.target.value)}
+              >
+                <option value="">All networks</option>
+                {networks.map((n) => (
+                  <option key={n} value={n}>
+                    {networkWords(n)}
+                  </option>
+                ))}
+              </select>
+            )}
+            <button type="button" className="btn btn-sm btn-primary" onClick={() => setForm('new')}>
               <Icon name="plus" /> New campaign
             </button>
           </>
@@ -291,46 +229,37 @@ export default function CampaignsTab({ onOpen, show }) {
       >
         <Load
           state={read}
+          skeleton={<Skeleton rows={4} cols={6} />}
           isEmpty={(b) => !listOf(b).length}
           empty={
-            status ? (
-              <p className="ok-none muted">None like that.</p>
+            filtered ? (
+              <p className="ok-none muted">
+                {network && network !== 'meta' && network !== 'tiktok'
+                  ? `No campaign of ${networkWords(network)} here. Import them from its ad account under Ad accounts.`
+                  : 'None like that.'}
+              </p>
             ) : (
-              <Empty icon="megaphone" title="No campaign yet">
+              <Empty
+                icon="megaphone"
+                title="No campaign yet"
+                action={
+                  <button type="button" className="btn btn-sm btn-primary" onClick={() => setForm('new')}>
+                    <Icon name="plus" /> New campaign
+                  </button>
+                }
+              >
                 Create one as a draft, add its ads, and publish it when it is right. Nothing is spent before that.
               </Empty>
             )
           }
         >
           {(body) => (
-            <Table
-              label="Campaigns"
+            <CampaignTable
               rows={listOf(body)}
-              onRow={(c) => onOpen(c.id)}
-              cols={[
-                {
-                  key: 'name',
-                  label: 'Campaign',
-                  render: (c) => (
-                    <span className="ad-two">
-                      <span>{c.name}</span>
-                      <span className="muted">
-                        {networkWords(c.provider)}, {goalWords(c.objective).toLowerCase()}
-                      </span>
-                    </span>
-                  ),
-                },
-                { key: 'status', label: 'State', render: (c) => <Status value={c.status} /> },
-                { key: 'budget', label: 'Budget', align: 'right', render: budgetWords },
-                {
-                  key: 'spend',
-                  label: 'Spent, 7 days',
-                  align: 'right',
-                  render: (c) => fmt.money(c.metrics_7d?.spend_cents || 0, c.currency),
-                },
-                { key: 'clicks', label: 'Clicks', align: 'right', render: (c) => count(c.metrics_7d?.clicks) },
-                { key: 'results', label: 'Results', align: 'right', render: (c) => count(c.metrics_7d?.conversions) },
-              ]}
+              onOpen={onOpen}
+              onChanged={() => read.reload(true)}
+              onEdit={setForm}
+              onAccounts={() => show('accounts')}
             />
           )}
         </Load>
