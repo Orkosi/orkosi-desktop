@@ -52,7 +52,7 @@ test('Communications as screens of the app', { timeout: 120000 }, async () => {
 
     // ── the CRM: a deal moved to the next stage ──────────────────────────────────────────────────────────────────
     await run.open('g-comms', 'crm');
-    await press('Move to Talking');
+    await press('Move Breakfast for the Tide Hotel on to Talking');
     asked(/POST .*\/crm\/deals\/[^/]+\/stage/);
     await run.shot('crm');
 

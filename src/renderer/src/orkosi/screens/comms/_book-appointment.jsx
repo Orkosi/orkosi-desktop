@@ -52,6 +52,9 @@ function Times({ base, service, staff, day, value, onChange, own, setOwn }) {
                 </button>
               ))}
               {!slots.length && <span className="muted">No free time on this day.</span>}
+              {value && slots.length > 0 && !slots.some((s) => s.time === value) && (
+                <span className="muted">{value} is not free: pick one of these, or another time below.</span>
+              )}
             </div>
           )}
         </Load>
@@ -273,7 +276,8 @@ export function Appointment({ base, zone, currency, start, staff, onClose, onDon
 
 export function NewAppointment({ base, zone, currency, start, services, staff, onClose, onDone }) {
   const [who, setWho] = useState({ mode: 'known' });
-  const [time, setTime] = useState('');
+  // (the agenda hands the time of the slot that was pressed: it is chosen already when it is free)
+  const [time, setTime] = useState(start.time || '');
   const [own, setOwn] = useState(false);
   const [skipped, setSkipped] = useState(null);
   const sold = services.filter((s) => s.active !== false);

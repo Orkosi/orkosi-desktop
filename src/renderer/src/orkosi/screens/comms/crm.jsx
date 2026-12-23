@@ -1,109 +1,21 @@
 /**
  * crm.jsx: CRM. Deals in a pipeline, the accounts and people they are with, what is due, a spreadsheet brought in
  * and the shape of it all (stages and fields of the owner's own).
- * Routes (`/customer-apps/:app/crm`): GET '' (pipelines, counts, what is due), GET /board, GET /deals, /accounts,
- * /people, GET /commitments/due, POST /deals/:id/stage; a record in `_crm-record.jsx`, the forms in `_crm-forms.jsx`,
- * the import and the set-up in `_crm-setup.jsx`.
+ * Routes (`/customer-apps/:app/crm`): GET '' (pipelines, counts, what is due), GET /deals, /accounts, /people,
+ * GET /commitments/due, GET /commitments?status=open&due=upcoming, PATCH /commitments/:id; the board in
+ * `r2-crm-board.jsx`, a record in `_crm-record.jsx`, the forms in `_crm-forms.jsx`, the import and the set-up in
+ * `_crm-setup.jsx`.
  */
 import { useState } from 'react';
-import { api, itemOf } from '../../api.js';
+import { api, itemOf, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Empty, Icon, Load, Page, Panel, Rows, SearchBox, Stats, Table, Tabs, fmt, useAct, useLoad } from '../../kit.jsx';
+import { Badge, Empty, Icon, Load, Page, Panel, Rows, SearchBox, Skeleton, Table, Tabs, fmt, useAct, useLoad, useTab } from '../../kit.jsx';
 import { More, Pick, usePages, withApp } from './_parts.jsx';
-import { AccountForm, DEAL, DealForm, PersonForm, amountOf, dueOf, personName, plural, totalLine } from './_crm-forms.jsx';
+import { AccountForm, DEAL, DealForm, PersonForm, amountOf, dueOf, personName, plural } from './_crm-forms.jsx';
 import { CrmRecord } from './_crm-record.jsx';
 import { CrmImport, CrmSetup } from './_crm-setup.jsx';
-
-function Board({ base, home, pipeline, owner, onOpen, version }) {
-  const board = useLoad(
-    () => api.get(`${base}/board`, { pipeline: pipeline?.id, owner: owner || undefined }),
-    [base, pipeline?.id, owner, version],
-  );
-  const [over, setOver] = useState(null);
-  const { run, busy } = useAct();
-  const move = async (dealId, stageId) => {
-    setOver(null);
-    if (await run(() => api.post(`${base}/deals/${dealId}/stage`, { stage_id: Number(stageId) }))) board.reload(true);
-  };
-  return (
-    <Load
-      state={board}
-      isEmpty={(b) => !home.counts.open_deals && !itemOf(b).columns.some((c) => c.count)}
-      empty={
-        <Empty icon="kanban" title="No deal yet">
-          A deal is something you could sell to somebody. Create one and move it through your stages until it is won.
-        </Empty>
-      }
-    >
-      {(body) => {
-        const b = itemOf(body);
-        return (
-          <>
-            <Stats
-              items={[
-                { label: 'Open', value: fmt.num(b.open.count), hint: totalLine(b.open) },
-                {
-                  label: 'Won this month',
-                  value: fmt.num(b.won_this_month.count),
-                  hint: totalLine(b.won_this_month),
-                  tone: b.won_this_month.count ? 'ok' : undefined,
-                },
-                { label: 'Lost this month', value: fmt.num(b.lost_this_month.count), hint: totalLine(b.lost_this_month) },
-              ]}
-            />
-            <div className="cm-board" aria-label="Pipeline">
-              {b.columns.map((col, n) => (
-                <section
-                  key={col.stage.id}
-                  className={`cm-col ${over === col.stage.id ? 'is-over' : ''}`}
-                  aria-label={col.stage.name}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setOver(col.stage.id);
-                  }}
-                  onDragLeave={() => setOver(null)}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    const id = e.dataTransfer.getData('text/deal');
-                    if (id && !col.deals.some((d) => String(d.id) === id)) move(id, col.stage.id);
-                    else setOver(null);
-                  }}
-                >
-                  <header>
-                    <strong>{col.stage.name}</strong>
-                    <span className="muted">{col.count}</span>
-                  </header>
-                  <span className="muted">{totalLine(col)}</span>
-                  {col.deals.map((d) => (
-                    <div key={d.id} draggable onDragStart={(e) => e.dataTransfer.setData('text/deal', String(d.id))}>
-                      <button type="button" className="cm-card" onClick={() => onOpen({ type: 'deal', id: d.id })}>
-                        <strong>{d.title}</strong>
-                        <span>{amountOf(d.amount, d.currency)}</span>
-                        <span className="muted">{[d.account?.name, personName(d.person)].filter(Boolean).join(' · ')}</span>
-                        {d.expected_close_on && <span className="muted">Expected {fmt.date(d.expected_close_on)}</span>}
-                      </button>
-                      {b.columns[n + 1] && (
-                        <button
-                          type="button"
-                          className="cm-link muted"
-                          disabled={busy}
-                          onClick={() => move(d.id, b.columns[n + 1].stage.id)}
-                        >
-                          Move to {b.columns[n + 1].stage.name}
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </section>
-              ))}
-            </div>
-            {b.cards_capped && <p className="muted">A stage holds more deals than are drawn here. All of them are under Deals.</p>}
-          </>
-        );
-      }}
-    </Load>
-  );
-}
+import { Board } from './r2-crm-board.jsx';
+import { homeLine, laterRows } from './r2-crm-model.js';
 
 const COLS = {
   deals: [
@@ -132,12 +44,13 @@ const COLS = {
     { key: 'owner', label: 'Owner', render: (p) => p.owner?.name || 'Nobody' },
   ],
 };
-const TYPE = { deals: 'deal', accounts: 'account', people: 'person' };
+const TYPE = { deals: 'deal', accounts: 'account', person: 'person', people: 'person' };
 const NOTHING = {
   deals: 'No deal here yet.',
   accounts: 'No account yet. An account is a company or an organisation you sell to.',
   people: 'No person yet. Add the people you talk to about a deal.',
 };
+const TABS = ['board', 'deals', 'accounts', 'people', 'due', 'import', 'setup'];
 
 function List({ kind, base, owner, onOpen, version }) {
   const [q, setQ] = useState('');
@@ -170,7 +83,7 @@ function List({ kind, base, owner, onOpen, version }) {
         </>
       }
     >
-      <Load state={list}>
+      <Load state={list} skeleton={<Skeleton rows={5} cols={COLS[kind].length} />}>
         {() => (
           <>
             <Table
@@ -188,12 +101,21 @@ function List({ kind, base, owner, onOpen, version }) {
   );
 }
 
+const LATER_ROWS = 50;
+
+/** What waits: the follow-ups overdue (the oldest first), due today, and every open one that comes later. */
 function Due({ base, onOpen, onChanged }) {
-  const due = useLoad(() => api.get(`${base}/commitments/due`), [base]);
+  const read = useLoad(
+    async () => ({
+      due: itemOf(await api.get(`${base}/commitments/due`)),
+      later: await api.get(`${base}/commitments`, { status: 'open', due: 'upcoming', limit: LATER_ROWS }),
+    }),
+    [base],
+  );
   const { run, busy } = useAct();
   const done = async (c) => {
     if (await run(() => api.patch(`${base}/commitments/${c.id}`, { status: 'done' }), 'Done.')) {
-      due.reload(true);
+      read.reload(true);
       onChanged();
     }
   };
@@ -217,22 +139,48 @@ function Due({ base, onOpen, onChanged }) {
         </>
       ),
     }));
+  const group = (title, hint, items, count, key) =>
+    count > 0 && (
+      <Panel
+        flush
+        key={key}
+        title={`${title} (${fmt.num(count)})`}
+        hint={
+          count > items.length ? `${hint ? `${hint} ` : ''}And ${fmt.num(count - items.length)} more: they appear as these are done.` : hint
+        }
+        label={title}
+      >
+        <Rows items={rows(items)} />
+      </Panel>
+    );
   return (
-    <Load state={due}>
-      {(body) => {
-        const d = itemOf(body);
+    <Load
+      state={read}
+      skeleton={<Skeleton rows={4} cols={3} />}
+      isEmpty={({ due, later }) => !due.overdue.count && !due.due_today.count && !laterRows(listOf(later), due).length}
+      empty={
+        <Empty icon="list-checks" title="Nothing to follow up">
+          A follow-up is added on a deal, an account or a person: what to do next, and by when.
+        </Empty>
+      }
+    >
+      {({ due, later }) => {
+        const answered = listOf(later);
+        const upcoming = laterRows(answered, due);
+        // (the server's total counts only when every row it answered is shown here)
+        const total = answered.length === upcoming.length ? (later.page?.total ?? later.meta?.total) : upcoming.length;
         return (
           <>
-            <Panel
-              flush
-              title="Overdue"
-              hint={d.overdue.count > d.overdue.items.length ? `The ${d.overdue.items.length} oldest of ${d.overdue.count}.` : undefined}
-            >
-              <Rows items={rows(d.overdue.items)} empty="Nothing is overdue." />
-            </Panel>
-            <Panel flush title="Due today">
-              <Rows items={rows(d.due_today.items)} empty="Nothing is due today." />
-            </Panel>
+            {!due.overdue.count && !due.due_today.count && <p className="muted">Nothing is overdue and nothing is due today.</p>}
+            {group('Overdue', 'The oldest first.', due.overdue.items, due.overdue.count, 'overdue')}
+            {group('Due today', undefined, due.due_today.items, due.due_today.count, 'today')}
+            {group(
+              'Later',
+              undefined,
+              upcoming,
+              Number.isFinite(Number(total)) && total > upcoming.length ? Number(total) : upcoming.length,
+              'later',
+            )}
           </>
         );
       }}
@@ -244,7 +192,7 @@ function Crm({ app }) {
   const { params } = useOrkosi();
   const base = `/customer-apps/${app}/crm`;
   const home = useLoad(() => api.get(base), [base]);
-  const [tab, setTab] = useState(params?.tab || 'board');
+  const [tab, setTab] = useTab(TABS, 'board');
   const [pipe, setPipe] = useState('');
   const [owner, setOwner] = useState('');
   const [open, setOpen] = useState(params?.deal ? { type: 'deal', id: params.deal } : null);
@@ -258,7 +206,9 @@ function Crm({ app }) {
   if (!h)
     return (
       <Page>
-        <Load state={home}>{() => null}</Load>
+        <Load state={home} skeleton={<Skeleton tiles={4} />}>
+          {() => null}
+        </Load>
       </Page>
     );
   const pipeline = h.pipelines.find((p) => String(p.id) === pipe) || h.pipelines.find((p) => p.is_default) || h.pipelines[0];
@@ -274,7 +224,7 @@ function Crm({ app }) {
         onBack={() => setOpen(null)}
       />
     );
-  const waiting = h.due.overdue + h.due.due_today;
+  const waiting = (Number(h.due?.overdue) || 0) + (Number(h.due?.due_today) || 0);
   const made = (type) => (row) => {
     setForm(null);
     changed();
@@ -283,7 +233,7 @@ function Crm({ app }) {
   const Form = { deal: DealForm, account: AccountForm, person: PersonForm }[form];
   return (
     <Page
-      hint={`${plural(h.counts.open_deals, 'open deal')}, ${plural(h.counts.accounts, 'account')}, ${plural(h.counts.people, 'person', 'people')}.`}
+      hint={homeLine(h, plural)}
       actions={
         <>
           {tab === 'accounts' && (
@@ -327,17 +277,19 @@ function Crm({ app }) {
             options={h.pipelines.map((p) => ({ id: String(p.id), label: p.name }))}
           />
         )}
-        {TYPE[tab] || tab === 'board' ? (
+        {COLS[tab] || tab === 'board' ? (
           <Pick
-            label="Owner"
+            label="Whose deals"
             value={owner}
             onChange={setOwner}
-            options={[{ id: '', label: 'Every owner' }, ...h.owners.map((o) => ({ id: String(o.id), label: o.name || `Member ${o.id}` }))]}
+            options={[{ id: '', label: 'Everyone' }, ...h.owners.map((o) => ({ id: String(o.id), label: o.name || `Member ${o.id}` }))]}
           />
         ) : null}
       </div>
-      {tab === 'board' && <Board base={base} home={h} pipeline={pipeline} owner={owner} onOpen={setOpen} version={version} />}
-      {TYPE[tab] && <List key={tab} kind={tab} base={base} owner={owner} onOpen={setOpen} version={version} />}
+      {tab === 'board' && (
+        <Board base={base} home={h} pipeline={pipeline} owner={owner} onOpen={setOpen} onChanged={changed} version={version} />
+      )}
+      {COLS[tab] && <List key={tab} kind={tab} base={base} owner={owner} onOpen={setOpen} version={version} />}
       {tab === 'due' && <Due base={base} onOpen={setOpen} onChanged={changed} />}
       {tab === 'import' && <CrmImport base={base} home={h} onChanged={changed} />}
       {tab === 'setup' && <CrmSetup base={base} home={h} pipeline={pipeline} onChanged={changed} />}
