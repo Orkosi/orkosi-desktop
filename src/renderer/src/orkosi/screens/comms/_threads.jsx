@@ -210,7 +210,7 @@ export function Conversations({ channel, channels, writeTo, onContact, empty }) 
               <More list={list} />
             </div>
             {open ? (
-              <Thread key={open} id={open} catalogue={catalogue} onChanged={reload} onContact={onContact} />
+              <Thread key={open} id={open} catalogue={catalogue} senders={sendersOf(channels)} onChanged={reload} onContact={onContact} />
             ) : (
               <Empty icon="messages-square" title="Pick a conversation to read it and reply." />
             )}

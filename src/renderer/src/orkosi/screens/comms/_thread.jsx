@@ -7,13 +7,14 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { api, itemOf } from '../../api.js';
+import { useOrkosi } from '../../context.js';
 import { NetworkMark } from '../../NetworkMark.jsx';
 import { Badge, Icon, Load, Modal, Out, Picture, Skeleton, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { FileButton, More, Pick, Said, SentFile, Write, pressKey, usePages } from './_parts.jsx';
 import { INBOX, channelName } from './_channels.js';
 import { TemplateFields, useTemplates } from './_template.jsx';
 import { Stars } from './r2-inbox-bar.jsx';
-import { authorOf, contactReach, groupMembers, kindNoun, ratingOf, threadTitle } from './r2-inbox-model.js';
+import { authorOf, contactReach, groupMembers, kindNoun, ratingOf, replyBoxState, senderOfThread, threadTitle } from './r2-inbox-model.js';
 
 const REACTION = {
   like: 'Like',
@@ -144,7 +145,8 @@ function SendTemplate({ channelId, onClose, onSend }) {
   );
 }
 
-export function Thread({ id, catalogue, onChanged, onContact }) {
+export function Thread({ id, catalogue, senders = [], onChanged, onContact }) {
+  const { go } = useOrkosi();
   const base = `${INBOX}/threads/${id}`;
   const thread = useLoad(() => api.get(base), [base], { every: 15000 });
   const said = usePages((page) => api.get(`${base}/messages`, page), [base], { every: 5000 });
@@ -220,9 +222,10 @@ export function Thread({ id, catalogue, onChanged, onContact }) {
         const rows = [...said.rows].sort(
           (a, b) => Date.parse(a.platform_created_at || a.created_at) - Date.parse(b.platform_created_at || b.created_at),
         );
-        const late = !t.window_open && t.human_agent_open;
-        const closed = !t.can_reply || (!t.window_open && !late);
-        const canTemplate = caps.templates && t.channel_id;
+        // (the website's rules: a free answer, one written by hand after the window closed, a template only, or nothing)
+        const box = replyBoxState({ thread: t, capabilities: caps, sender: senderOfThread(senders, t), nameOf: channelName });
+        const closed = box.mode !== 'reply';
+        const canTemplate = caps.templates && t.channel_id && box.mode !== 'blocked';
         const isComment = t.kind === 'comment';
         return (
           <section className="cm-talk" aria-label={`Conversation with ${threadTitle(t, channelName)}`}>
@@ -296,13 +299,7 @@ export function Thread({ id, catalogue, onChanged, onContact }) {
               busy={busy}
               disabled={closed}
               ready={Boolean(text.trim()) || links.length > 0}
-              placeholder={
-                closed
-                  ? 'You can answer when this person writes to you again.'
-                  : t.kind === 'review'
-                    ? 'Answer the review, everyone can read it'
-                    : 'Write a reply'
-              }
+              placeholder={closed ? 'Nothing can be written here now.' : box.placeholder}
               tools={
                 <>
                   {caps.attachments && !closed && !isComment && (
@@ -314,7 +311,7 @@ export function Thread({ id, catalogue, onChanged, onContact }) {
                       onFiles={attach}
                     />
                   )}
-                  {canTemplate && (
+                  {canTemplate && box.mode !== 'template' && (
                     <button type="button" className="btn btn-sm" onClick={() => setTemplate(true)}>
                       Send a template
                     </button>
@@ -335,7 +332,26 @@ export function Thread({ id, catalogue, onChanged, onContact }) {
               }
             >
               {t.agent_draft && <Draft key={t.agent_draft.id || t.agent_draft.body} base={base} draft={t.agent_draft} onDone={again} />}
-              {late && <p className="muted">The time to answer freely has passed. This goes out as an answer a person wrote by hand.</p>}
+              {box.reason && (
+                <div className={`cm-note r2i-note-row ${box.mode === 'blocked' ? 'is-warn' : ''}`} role="status">
+                  <span>{box.reason}</span>
+                  {box.fix === 'reconnect' && (
+                    <button type="button" className="btn btn-sm btn-primary" onClick={() => go('social', { tab: 'accounts' })}>
+                      Reconnect the account
+                    </button>
+                  )}
+                  {box.fix === 'contact' && t.contact && onContact && (
+                    <button type="button" className="btn btn-sm btn-primary" onClick={() => onContact(t.contact)}>
+                      Open the contact
+                    </button>
+                  )}
+                  {box.mode === 'template' && canTemplate && (
+                    <button type="button" className="btn btn-sm btn-primary" onClick={() => setTemplate(true)}>
+                      Send a template
+                    </button>
+                  )}
+                </div>
+              )}
               {to && (
                 <p className="muted">
                   Replying to {to.author_name || 'a comment'}: {String(to.body || '').slice(0, 80)}{' '}
