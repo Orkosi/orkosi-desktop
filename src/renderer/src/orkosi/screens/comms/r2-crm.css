@@ -211,6 +211,34 @@
   background: var(--primary);
 }
 
+/* the week of a person in the team list */
+.bk-week {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+}
+.bk-week-days {
+  display: inline-flex;
+  gap: 2px;
+}
+.bk-week-day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+.bk-week-day.is-on {
+  background: var(--active);
+  color: var(--link);
+}
+
 /* ── statistics ────────────────────────────────────────────────────────────────────────────────────────────────── */
 .bk-donut {
   display: flex;

@@ -65,6 +65,11 @@ test('CRM board and Bookings agenda and statistics at the level of the website',
     // the stand-in answers the same two for the later ones: nothing comes later, so the group is not drawn
     assert.equal(await place.getByRole('region', { name: 'Later' }).count(), 0);
     await run.shot('crm-due');
+    // a deal's page: the timeline says where each entry lives
+    await place.getByRole('tab', { name: 'Board' }).click();
+    await place.locator('[data-deal="1"] .cm-card').click();
+    await place.getByRole('region', { name: 'Timeline' }).locator('.ok-badge[data-status="crm"]').first().waitFor();
+    await look('crm-deal');
 
     // ── the agenda: a grid of the hours, the appointments of today at their minutes, a slot pressed ─────────────
     await run.open('g-comms', 'bookings');
@@ -93,6 +98,15 @@ test('CRM board and Bookings agenda and statistics at the level of the website',
     assert.equal(await grid.locator('[data-column]').count(), 7);
     await grid.locator('[data-appointment="a3"]').waitFor();
     await look('agenda-week');
+
+    // ── the team: the week of each person as seven cells ─────────────────────────────────────────────────────
+    await place.getByRole('tab', { name: 'Team' }).click();
+    await settled();
+    await place
+      .getByRole('img', { name: /6 days a week, the hours of the business/ })
+      .first()
+      .waitFor();
+    await run.shot('team');
 
     // ── statistics: the five figures, the bars, the donuts, the rankings ───────────────────────────────────────
     await place.getByRole('tab', { name: 'Statistics' }).click();

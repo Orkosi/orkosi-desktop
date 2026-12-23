@@ -7,8 +7,38 @@ import { useState } from 'react';
 import { api, itemOf, listOf } from '../../api.js';
 import { Badge, Empty, Load, Panel, Rows, Table, useLoad } from '../../kit.jsx';
 import { Bin, Btn, FormModal, Two, addDays, useDo } from './_parts.jsx';
-import { COLORS, choices, clockDay, clockTime, dayWords, momentOf } from './_book-lib.js';
+import { COLORS, WEEKDAYS, choices, clockDay, clockTime, dayWords, momentOf, spansWords } from './_book-lib.js';
 import { HoursModal } from './_book-hours.jsx';
+import { staffWeek } from './r2-crm-grid.js';
+import './r2-crm.css';
+
+const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+/** The week of a person as seven cells, Monday first: filled on a day they work, with its hours as the title. */
+function WeekStrip({ week, own }) {
+  const days = [1, 2, 3, 4, 5, 6, 0].map((weekday) => week.find((d) => d.weekday === weekday)?.intervals || []);
+  const worked = days.filter((d) => d.length).length;
+  return (
+    <span className="bk-week" title={own ? 'Their own hours' : 'The hours of the business'}>
+      <span
+        className="bk-week-days"
+        role="img"
+        aria-label={`${worked} days a week, ${own ? 'their own hours' : 'the hours of the business'}`}
+      >
+        {days.map((spans, n) => (
+          <span
+            key={n}
+            className={`bk-week-day ${spans.length ? 'is-on' : ''}`}
+            title={`${WEEKDAYS[[1, 2, 3, 4, 5, 6, 0][n]]}: ${spansWords(spans)}`}
+          >
+            {DAY_LETTERS[n]}
+          </span>
+        ))}
+      </span>
+      <span className="muted">{own ? 'Their own' : 'As the business'}</span>
+    </span>
+  );
+}
 
 function Away({ base, zone, staff }) {
   const today = clockDay(new Date(), zone);
@@ -133,7 +163,16 @@ export function Team({ base, zone, onDone }) {
                       .map((s) => s.name)
                       .join(', ') || 'Nothing yet',
                 },
-                { key: 'hours', label: 'Hours', render: (p) => (h.staff?.[p.id] ? 'Their own' : 'As the business') },
+                {
+                  key: 'hours',
+                  label: 'Hours',
+                  render: (p) => <WeekStrip week={staffWeek(h, p.id)} own={Boolean(h.staff?.[p.id]?.some((d) => d.intervals?.length))} />,
+                },
+                {
+                  key: 'signin',
+                  label: 'Signs in',
+                  render: (p) => (p.user_id === null || p.user_id === undefined ? 'No' : p.user_name ? `As ${p.user_name}` : 'Yes'),
+                },
                 {
                   key: 'state',
                   label: 'State',
