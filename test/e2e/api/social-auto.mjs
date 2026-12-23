@@ -210,6 +210,10 @@ export const seed = () => ({
   ],
 });
 
+// (every plug and every run: the ones of Automations, and the ones api/social-acct.mjs seeds on one post)
+const plugsOf = (state) => [...state.saPlugs, ...(state.acPlugs || [])];
+const runsOf = (state) => [...state.saRuns, ...(state.acRuns || [])];
+
 export const routes = {
   [`GET ${SO}/best-times`]: ({ query }) => {
     const all = {
@@ -261,7 +265,7 @@ export const routes = {
   [`GET ${SO}/plugs/options`]: () => ({ data: { networks: NETWORKS, metrics: METRICS, max_window_hours: 720 } }),
   [`GET ${SO}/plugs/runs`]: ({ state, query }) =>
     page(
-      state.saRuns.filter(
+      runsOf(state).filter(
         (r) =>
           (!query.plug_id || String(r.plug_id) === String(query.plug_id)) &&
           (!query.post_id || String(r.post_id) === String(query.post_id)),
@@ -271,7 +275,7 @@ export const routes = {
     ),
   [`GET ${SO}/plugs`]: ({ state, query }) =>
     page(
-      state.saPlugs.filter((p) => !query.post_id || String(p.post_id) === String(query.post_id)),
+      plugsOf(state).filter((p) => !query.post_id || String(p.post_id) === String(query.post_id)),
       {},
       query,
     ),
@@ -305,7 +309,7 @@ export const routes = {
     return [201, { data: made }];
   },
   [`PATCH ${SO}/plugs/:row`]: ({ state, params, body }) => {
-    const row = one(state.saPlugs, params.row, 'This plug');
+    const row = one(plugsOf(state), params.row, 'This plug');
     const { name, metric, threshold, window_hours, action, comment_text, repost_account_id, status } = body;
     const next = Object.fromEntries(
       Object.entries({ name, metric, threshold, window_hours, action, comment_text, repost_account_id, status }).filter(
@@ -315,8 +319,9 @@ export const routes = {
     return { data: Object.assign(row, next) };
   },
   [`DELETE ${SO}/plugs/:row`]: ({ state, params }) => {
-    one(state.saPlugs, params.row, 'This plug');
+    one(plugsOf(state), params.row, 'This plug');
     state.saPlugs = state.saPlugs.filter((p) => String(p.id) !== params.row);
+    state.acPlugs = (state.acPlugs || []).filter((p) => String(p.id) !== params.row);
     return { data: { deleted: true, id: Number(params.row) } };
   },
 

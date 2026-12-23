@@ -62,6 +62,20 @@ export const routes = {
     data: {
       account_id: query.account_id ? Number(query.account_id) : null,
       networks: [
+        // (the post page reads YouTube's too)
+        {
+          platform: 'youtube',
+          label: 'YouTube',
+          options: [
+            { key: 'title', label: 'Title', type: 'text', max: 100 },
+            {
+              key: 'privacy_status',
+              label: 'Privacy',
+              type: 'select',
+              choices: ['public', 'unlisted', 'private'].map((id) => ({ id, label: id[0].toUpperCase() + id.slice(1) })),
+            },
+          ],
+        },
         {
           platform: 'x',
           label: 'X',
@@ -108,77 +122,6 @@ export const routes = {
       return short;
     });
     return [links.length ? 201 : 200, { data: { text, links, skipped: [] } }];
-  },
-  [`GET ${SO}/plugs/options`]: () => ({
-    data: {
-      networks: [
-        {
-          platform: 'facebook',
-          label: 'Facebook Page',
-          comment: true,
-          repost: false,
-          metrics: true,
-          comment_reason: null,
-          repost_reason: 'Facebook Page has no repost an app can make.',
-          metrics_reason: null,
-          comment_max_chars: 8000,
-        },
-        {
-          platform: 'x',
-          label: 'X',
-          comment: true,
-          repost: true,
-          metrics: true,
-          comment_reason: null,
-          repost_reason: null,
-          metrics_reason: null,
-          comment_max_chars: 280,
-        },
-        {
-          platform: 'youtube',
-          label: 'YouTube',
-          comment: false,
-          repost: false,
-          metrics: true,
-          comment_reason: 'Nothing is written on YouTube without a person.',
-          repost_reason: 'YouTube has no repost an app can make.',
-          metrics_reason: null,
-          comment_max_chars: null,
-        },
-      ],
-      metrics: [
-        { id: 'likes', label: 'likes' },
-        { id: 'comments', label: 'comments' },
-        { id: 'shares', label: 'shares' },
-        { id: 'video_views', label: 'video views' },
-        { id: 'impressions', label: 'impressions' },
-      ],
-      max_window_hours: 720,
-    },
-  }),
-  [`POST ${SO}/plugs`]: ({ body, state }) => {
-    if (!body.post_id && !body.account_id) throw refuse(400, 'INVALID_PLUG', 'Name the post or the account the plug watches.');
-    const made = {
-      id: 900 + state.scPlugs.length + 1,
-      product_slug: 'harbor-cafe',
-      name: body.name || `${body.threshold} ${body.metric} on ${body.platform}: ${body.action}`,
-      platform: body.platform,
-      account_id: body.account_id || null,
-      post_id: body.post_id || null,
-      metric: body.metric,
-      threshold: body.threshold,
-      window_hours: body.window_hours,
-      action: body.action,
-      comment_text: body.comment_text || null,
-      repost_account_id: body.repost_account_id || null,
-      status: 'active',
-      fired_count: 0,
-      failed_count: 0,
-      last_fired_at: null,
-      created_at: new Date().toISOString(),
-    };
-    state.scPlugs.push(made);
-    return [201, { data: made }];
   },
   [`POST ${SO}/media`]: ({ files, origin }) => {
     const file = files.find((f) => f.field === 'file');

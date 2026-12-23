@@ -70,14 +70,21 @@ test('Social: the composer as a screen of the app', { timeout: 240000 }, async (
 
     // ── no account to post with: the networks that can be connected, and the way to Accounts ───────────────────
     await tab('Accounts');
-    await press('Pause');
+    await place
+      .getByRole('button', { name: /^Pause / })
+      .first()
+      .click();
+    await press('Pause', modal); // (asked first: what stops and what stays)
     await says('Nothing goes out here until you resume it.');
     await tab('Compose');
     await place.getByText('Connect an account to start writing').waitFor();
     assert.ok((await place.locator('.sc-marks [data-mark-tile]').count()) >= 3, 'the networks that can be connected show their marks');
     await look('compose-no-account');
     await tab('Accounts');
-    await press('Resume');
+    await place
+      .getByRole('button', { name: /^Resume / })
+      .first()
+      .click();
     await says('Posts go out here again.');
 
     // ── the networks as chips with their marks, the live counter counting the way the network counts ────────────

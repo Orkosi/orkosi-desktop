@@ -56,9 +56,10 @@ export const seed = () => ({
       ],
     },
   },
-  saPlugs: [
+  // (the plugs of one post; api/social-auto.mjs answers every plug route and reads these too)
+  acPlugs: [
     {
-      id: 1,
+      id: 91,
       product_slug: 'harbor-cafe',
       name: 'Thank the regulars',
       platform: 'instagram',
@@ -79,10 +80,10 @@ export const seed = () => ({
       created_at: ago(2800),
     },
   ],
-  saRuns: [
+  acRuns: [
     {
-      id: 1,
-      plug_id: 1,
+      id: 91,
+      plug_id: 91,
       post_id: 2,
       platform: 'instagram',
       action: 'comment',
@@ -217,66 +218,10 @@ export const routes = {
     return { data: { post_id: Number(params.row), tag_ids: body.tag_ids } };
   },
   [`GET ${SO}/links/clicks`]: () => ({ data: [], page: { total: 0 } }),
-  [`GET ${SO}/network-options`]: () => ({
-    data: {
-      networks: [
-        {
-          platform: 'youtube',
-          label: 'YouTube',
-          options: [
-            { key: 'title', label: 'Title', type: 'text', max: 100 },
-            {
-              key: 'privacy_status',
-              label: 'Privacy',
-              type: 'select',
-              choices: ['public', 'unlisted', 'private'].map((id) => ({ id, label: id[0].toUpperCase() + id.slice(1) })),
-            },
-          ],
-        },
-      ],
-      account_id: null,
-    },
-  }),
   [`GET ${SO}/posts/:row/youtube/approval`]: ({ params }) => ({ post_id: Number(params.row), waiting: false, targets: [] }),
   [`POST ${SO}/posts/:row/youtube/approve`]: ({ params }) => ({ post_id: Number(params.row), approved: 0, uploaded_now: 0 }),
 
   // ── plugs on a post ──
-  [`GET ${SO}/plugs/options`]: () => ({
-    data: {
-      networks: [
-        {
-          platform: 'instagram',
-          label: 'Instagram',
-          metrics: true,
-          comment: true,
-          repost: false,
-          comment_reason: null,
-          repost_reason: 'Instagram has no repost an app can make.',
-          metrics_reason: null,
-          comment_max_chars: 2200,
-        },
-      ],
-      metrics: [
-        { id: 'likes', label: 'likes' },
-        { id: 'comments', label: 'comments' },
-        { id: 'impressions', label: 'views' },
-      ],
-      max_window_hours: 168,
-    },
-  }),
-  [`GET ${SO}/plugs`]: ({ state, query }) => {
-    const rows = state.saPlugs.filter((p) => !query.post_id || p.post_id === Number(query.post_id));
-    return { data: rows, page: { total: rows.length, limit: 50, offset: 0 } };
-  },
-  [`GET ${SO}/plugs/runs`]: ({ state, query }) => {
-    const rows = state.saRuns.filter((r) => !query.post_id || r.post_id === Number(query.post_id));
-    return { data: rows, page: { total: rows.length, limit: 25, offset: 0 } };
-  },
-  [`DELETE ${SO}/plugs/:id`]: ({ state, params }) => {
-    one(state.saPlugs, params.id, 'This plug');
-    state.saPlugs = state.saPlugs.filter((p) => String(p.id) !== params.id);
-    return { data: { deleted: true } };
-  },
 
   // ── the autopilot's press ──
   [`POST ${SO}/autopilot/run-now`]: ({ state }) => {

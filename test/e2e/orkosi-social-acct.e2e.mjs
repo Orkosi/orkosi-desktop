@@ -44,7 +44,7 @@ test('Social: the accounts, one post and the autopilot', { timeout: 240000 }, as
     await run.open('g-comms', 'social');
 
     // ── the autopilot strip above Posts: off, with the price; switched on in its dialog; run now ──────────────────
-    await place.getByRole('tab', { name: 'Posts', exact: true }).click();
+    await place.getByRole('tab', { name: /^Posts/ }).click();
     const strip = place.getByRole('region', { name: 'Social autopilot' });
     await strip.getByText('Social autopilot is off').waitFor();
     await strip.getByText(/Each post costs \$0\.02 to write and \$0\.01/).waitFor();
@@ -111,7 +111,7 @@ test('Social: the accounts, one post and the autopilot', { timeout: 240000 }, as
 
     // ── a scheduled post offers its own actions: publish, edit, move, cancel, a review link ──────────────────────
     await press('Social');
-    await place.getByRole('tab', { name: 'Posts', exact: true }).click();
+    await place.getByRole('tab', { name: /^Posts/ }).click();
     await place.getByRole('row', { name: /New beans this week/ }).click();
     await place.getByRole('heading', { name: /New beans this week/ }).waitFor();
     await settled();
