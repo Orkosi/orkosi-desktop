@@ -3,6 +3,8 @@
  * website's (lib/deployment-title.js, hosting/deployConfirmCopy.js, lib/server-log-line.js): a commit subject is
  * written for a developer's history, a person reads what changed.
  */
+import { publishedBy, rollbackHow } from './r2-host-deploy.js';
+
 export const ENV_WORD = { dev: 'Development', prod: 'Production' };
 export const envWord = (env) => ENV_WORD[env] || String(env || '');
 
@@ -62,10 +64,11 @@ export const DEPLOY_STATES = {
 };
 export const isMoving = (d) => ['queued', 'building', 'pushing', 'deploying', 'verifying'].includes(d?.status);
 
-/** Who started it, in words. */
+/** Who started it, in words: a publish names the person or the rule that decided it (r2-host-deploy.js). */
 export function startedBy(d) {
-  if (d.started_by_name) return d.trigger === 'promote' ? `Published by ${d.started_by_name}` : d.started_by_name;
-  if (d.started_by_rule || (d.trigger === 'promote' && d.started_by_actor)) return 'Published by itself';
+  if (d.trigger === 'promote') return publishedBy(d);
+  if (d.started_by_name) return d.started_by_name;
+  if (d.started_by_actor === 'deploy-hook') return 'A deploy hook';
   return '';
 }
 
@@ -110,7 +113,7 @@ export const CONFIRM = {
   }),
   rollback: (d, env) => ({
     title: `Roll back to #${d.id}?`,
-    body: `${envWord(env.env)} goes back to the earlier version "${versionName(d)}". It usually takes under a minute: the saved build is used and nothing is built again.${env.env === 'prod' ? ' Changes finished after that version stay on your test copy: they are no longer live until you publish again.' : ''}`,
+    body: `${envWord(env.env)} goes back to the earlier version "${versionName(d)}". ${rollbackHow(d)} Visitors are moved over only once it answers correctly.${env.env === 'prod' ? ' Changes finished after that version stay on your test copy: they are no longer live until you publish again.' : ''}`,
     yes: 'Roll back',
     danger: true,
   }),

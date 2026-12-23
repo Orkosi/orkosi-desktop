@@ -1,16 +1,19 @@
 /**
  * logs.jsx — what the running site writes, followed as it is written, and every request it answered.
  *
- *   GET /api/customer-apps/:appId/hosting/environments/:env/logs?from=&to=&order=newest&limit=&filter=
+ *   GET /api/customer-apps/:appId/hosting/environments/:env/logs?from=&to=&order=newest&limit=
  *   and the routes of _requests.jsx
+ * The search reads the lines already here, ignoring case, and marks the match (as the website does: the server's
+ * `filter` is a pattern of the log store, where a phrase with spaces means something else).
  */
 import { useMemo, useState } from 'react';
 import { api, itemOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Load, Page, Panel, SearchBox, Tabs, Toggle, useLoad } from '../../kit.jsx';
+import { Badge, Load, Page, Panel, SearchBox, Skeleton, Tabs, Toggle, useLoad } from '../../kit.jsx';
 import { Btn, EnvTabs, HostingGate, LogBox, Note, Pick, WithApp, clock, useAgain, useEnv, useHosting } from './_parts.jsx';
 import { readLine } from './_words.js';
 import { Requests } from './_requests.jsx';
+import { countWords, matchLines, windowWord } from './r2-host-logs.js';
 
 const RANGES = [
   ['15', 'Last 15 minutes'],
@@ -40,20 +43,21 @@ function ServerLog({ app, env, span }) {
           ...(between?.to ? { to: between.to } : {}),
           order: 'newest',
           limit: LIMIT,
-          ...(filter ? { filter } : {}),
         }),
       ),
-    [app.id, env, minutes, filter, between],
+    [app.id, env, minutes, between],
   );
   const follow = following && !between;
   useAgain(state.reload, 5000, follow);
-  const { lines, notes, first } = useMemo(() => {
+  const { lines, read, notes, first } = useMemo(() => {
     const all = (state.data?.events || []).map(readLine).sort((a, b) => new Date(a.t) - new Date(b.t));
     const wanted = all.filter((l) =>
       level === 'all' ? true : level === 'warn' ? ['warn', 'error'].includes(l.level) : l.level === 'error',
     );
-    return { lines: startup ? wanted : wanted.filter((l) => !l.startup), notes: all.filter((l) => l.startup).length, first: all[0]?.t };
-  }, [state.data, level, startup]);
+    const shown = startup ? wanted : wanted.filter((l) => !l.startup);
+    return { lines: matchLines(shown, filter), read: shown.length, notes: all.filter((l) => l.startup).length, first: all[0]?.t };
+  }, [state.data, level, startup, filter]);
+  const [word, tone] = windowWord({ between, following });
   const older = () => {
     const to = new Date(first);
     setBetween({ from: new Date(to.getTime() - Number(minutes) * 60_000).toISOString(), to: to.toISOString() });
@@ -92,23 +96,44 @@ function ServerLog({ app, env, span }) {
           Older
         </Btn>
       </div>
-      <Load state={state}>
+      <Load state={state} skeleton={<Skeleton height={440} />}>
         {(data) => (
           <div className="ok-stack">
             {data.error && <Note tone="warn">The log could not be read just now: {data.error}</Note>}
+            <div className="r2h-log-bar">
+              <Badge tone={tone} status={word.toLowerCase().replace(' ', '_')}>
+                {word}
+              </Badge>
+              <span className="muted" data-log-count={lines.length}>
+                {countWords(lines.length, read)}
+              </span>
+              {between && (
+                <span className="muted">
+                  {clock(between.from)} to {clock(between.to)}
+                </span>
+              )}
+            </div>
             <LogBox
               tall
+              levels
+              mark={filter}
               label="Server log"
               lines={lines}
-              empty={notes ? 'Only startup notes in this period.' : 'Nothing was written in this period.'}
+              empty={
+                filter && read
+                  ? 'No line holds those words.'
+                  : notes
+                    ? 'Only startup notes in this period.'
+                    : 'Nothing was written in this period.'
+              }
             />
             <div className="ho-bar">
               <span className="muted">
                 {between
-                  ? `${clock(between.from)} to ${clock(between.to)}`
+                  ? 'A stretch of time: nothing new arrives here.'
                   : follow
-                    ? 'Following: new lines arrive by themselves.'
-                    : 'Paused: press Follow to see new lines.'}
+                    ? 'New lines arrive by themselves.'
+                    : 'Press Follow to see new lines.'}
                 {data.truncated ? ' Only the newest lines of this period are shown.' : ''}
               </span>
               <span className="ho-push" />

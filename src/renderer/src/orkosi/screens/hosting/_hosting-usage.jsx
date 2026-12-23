@@ -1,12 +1,13 @@
 /**
- * _hosting-usage.jsx — how much an environment is used: visits, how fast it answers, what failed.
+ * _hosting-usage.jsx — how much an environment is used: visits, how they ended, how fast it answers, what it runs on.
+ * The six figures and the four charts are r2-host-usage.jsx; what may be said of the answer, r2-host-usage.js.
  *
- *   GET /api/customer-apps/:appId/hosting/environments/:env/metrics?range=   { series, totals, available }
+ *   GET /api/customer-apps/:appId/hosting/environments/:env/metrics?range=   { series, totals, measures, available }
  */
 import { useState } from 'react';
 import { api, itemOf } from '../../api.js';
-import { Chart, Load, Panel, Stats, Tabs, fmt, useLoad } from '../../kit.jsx';
-import { took } from './_words.js';
+import { Load, Panel, Skeleton, Tabs, useLoad } from '../../kit.jsx';
+import { UsageCharts, UsageTiles } from './r2-host-usage.jsx';
 
 const RANGES = [
   { id: '1h', label: '1 hour' },
@@ -14,22 +15,6 @@ const RANGES = [
   { id: '7d', label: '7 days' },
   { id: '30d', label: '30 days' },
 ];
-
-/** At most sixty points: the server answers one every five minutes, more than a line this wide can show. */
-function gathered(points = [], range = '24h') {
-  const size = Math.ceil(points.length / 60) || 1;
-  const out = [];
-  for (let i = 0; i < points.length; i += size) {
-    const part = points.slice(i, i + size);
-    const sum = part.reduce((n, p) => n + (Number(p.v) || 0), 0);
-    // (within a day the axis is hours, not one date again and again)
-    const x = /h$/.test(range)
-      ? new Date(part[0].t).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false })
-      : part[0].t;
-    out.push({ x, y: sum });
-  }
-  return out;
-}
 
 export function Usage({ app, env }) {
   const [range, setRange] = useState('24h');
@@ -40,24 +25,25 @@ export function Usage({ app, env }) {
   return (
     <Panel
       title="Usage"
-      hint="Requests your site answered, and how long an answer took."
+      hint="Requests your site answered, how they ended, how long an answer took and what it ran on."
       actions={<Tabs items={RANGES} value={range} onChange={setRange} label="Period" />}
     >
-      <Load state={state}>
-        {({ series = {}, totals = {}, available }) =>
-          available === false ? (
-            <p className="ok-none muted">There are no usage numbers for this environment yet.</p>
+      <Load
+        state={state}
+        skeleton={
+          <div className="ok-stack">
+            <Skeleton tiles={6} />
+            <Skeleton height={190} />
+          </div>
+        }
+      >
+        {(metrics) =>
+          metrics.available === false ? (
+            <p className="ok-none muted">There are no usage numbers for this environment yet: they start with its first visitor.</p>
           ) : (
-            <div className="ok-stack">
-              <Stats
-                items={[
-                  { label: 'Requests', value: fmt.num(totals.requests ?? 0) },
-                  { label: 'Failed', value: fmt.num(totals.failed ?? totals.status5xx ?? 0), tone: totals.failed ? 'bad' : undefined },
-                  { label: 'Typical answer', value: took(totals.latencyP50) || 'None yet', hint: 'Half are faster' },
-                  { label: 'Slow answers', value: took(totals.latencyP95) || 'None yet', hint: '95 of 100 are faster' },
-                ]}
-              />
-              <Chart label="Requests" height={150} series={[{ label: 'Requests', points: gathered(series.requests, range) }]} />
+            <div className="ok-stack" data-usage-range={range}>
+              <UsageTiles metrics={metrics} />
+              <UsageCharts series={metrics.series} measures={metrics.measures} range={range} />
             </div>
           )
         }

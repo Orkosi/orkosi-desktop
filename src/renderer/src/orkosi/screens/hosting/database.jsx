@@ -7,8 +7,10 @@
  */
 import { useState } from 'react';
 import { api, itemOf } from '../../api.js';
-import { Load, Page, Panel, SearchBox, Stats, Table, Tabs, fmt, useLoad } from '../../kit.jsx';
+import { Load, Meter, Page, Panel, SearchBox, Skeleton, Stats, Table, Tabs, fmt, useLoad } from '../../kit.jsx';
 import { EnvTabs, HostingGate, WithApp, useEnv, useHosting } from './_parts.jsx';
+import { bySize, rowsSummary, tableRowsLabel, tableSizes } from './r2-host-database.js';
+import './r2-host.css';
 import { OneTable } from './_database-table.jsx';
 import { Query } from './_database-query.jsx';
 import { Backups } from './_database-backups.jsx';
@@ -25,38 +27,78 @@ function Tables({ app, env, onOpen }) {
   const [find, setFind] = useState('');
   const state = useLoad(async () => itemOf(await api.get(`${app.hub}/hosting/environments/${env}/database/tables`)), [app.id, env]);
   return (
-    <Load state={state}>
-      {({ tables = [], schema }) => (
-        <>
-          <Stats
-            items={[
-              { label: 'Tables', value: fmt.num(tables.length) },
-              { label: 'Size', value: fmt.bytes(tables.reduce((n, t) => n + (Number(t.total_bytes) || 0), 0)) },
-              { label: 'Rows', value: fmt.num(tables.reduce((n, t) => n + (Number(t.row_count ?? t.estimated_rows) || 0), 0)) },
-            ]}
-          />
-          <Panel
-            title="Tables"
-            hint={schema && <span className="mono">{schema}</span>}
-            flush
-            actions={<SearchBox value={find} onChange={setFind} placeholder="Find a table" />}
-          >
-            <Table
-              label="Tables"
-              rows={tables.filter((t) => t.table_name.toLowerCase().includes(find.toLowerCase()))}
-              keyOf={(t) => t.table_name}
-              onRow={(t) => onOpen(t.table_name)}
-              empty={find ? 'No table has that name.' : 'There is no table yet. They are made with the first version of your product.'}
-              cols={[
-                { key: 'table_name', label: 'Table', mono: true },
-                { key: 'kind', label: 'Kind', render: (t) => (t.kind === 'view' ? 'View' : 'Table') },
-                { key: 'rows', label: 'Rows', align: 'right', render: (t) => fmt.num(t.row_count ?? t.estimated_rows ?? 0) },
-                { key: 'size', label: 'Size', align: 'right', render: (t) => fmt.bytes(t.total_bytes ?? 0) },
+    <Load
+      state={state}
+      skeleton={
+        <div className="ok-stack">
+          <Skeleton tiles={3} />
+          <Skeleton rows={5} cols={4} />
+        </div>
+      }
+    >
+      {({ tables = [], schema }) => {
+        // (rows said as they were measured, never a 0 nobody counted; the size of each beside the whole)
+        const rows = rowsSummary(tables);
+        const sizes = tableSizes(tables);
+        const views = tables.filter((t) => t.kind === 'view').length;
+        return (
+          <>
+            <Stats
+              items={[
+                {
+                  label: 'Tables',
+                  value: fmt.num(tables.length - views),
+                  hint: views ? `and ${views} ${views === 1 ? 'view' : 'views'}` : undefined,
+                },
+                {
+                  label: 'Size',
+                  value: sizes.whole > 0 ? fmt.bytes(sizes.whole) : 'Not measured yet',
+                  hint: schema && <span className="mono">{schema}</span>,
+                },
+                { label: 'Rows', value: rows.value, hint: rows.hint },
               ]}
             />
-          </Panel>
-        </>
-      )}
+            <Panel
+              title="Tables"
+              hint="The largest first. Open one to read its rows."
+              flush
+              actions={<SearchBox value={find} onChange={setFind} placeholder="Find a table" />}
+            >
+              <Table
+                label="Tables"
+                rows={bySize(tables).filter((t) => t.table_name.toLowerCase().includes(find.toLowerCase()))}
+                keyOf={(t) => t.table_name}
+                onRow={(t) => onOpen(t.table_name)}
+                empty={find ? 'No table has that name.' : 'There is no table yet. They are made with the first version of your product.'}
+                cols={[
+                  { key: 'table_name', label: 'Table', mono: true },
+                  { key: 'kind', label: 'Kind', render: (t) => (t.kind === 'view' ? 'View' : 'Table') },
+                  {
+                    key: 'rows',
+                    label: 'Rows',
+                    align: 'right',
+                    render: (t) => {
+                      const words = tableRowsLabel(t);
+                      return /^not counted/.test(words) ? <span className="muted">{words}</span> : words;
+                    },
+                  },
+                  {
+                    key: 'size',
+                    label: 'Size',
+                    width: '28%',
+                    render: (t) => (
+                      <span className="r2h-share" title={`${fmt.pct(sizes.shares.get(t.table_name) || 0)} of the database`}>
+                        <Meter value={Number(t.total_bytes) || 0} of={sizes.largest} tone="info" />
+                        <span>{t.total_bytes === null || t.total_bytes === undefined ? '—' : fmt.bytes(t.total_bytes)}</span>
+                      </span>
+                    ),
+                  },
+                ]}
+              />
+            </Panel>
+          </>
+        );
+      }}
     </Load>
   );
 }
