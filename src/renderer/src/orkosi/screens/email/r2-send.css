@@ -142,3 +142,40 @@
 .r2-tiles-failed .btn {
   margin-left: auto;
 }
+
+/* ── the mailbox: a change that can be taken back, the address, unread folders ─────────────────────────────── */
+.r2-undo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  font-size: 13px;
+}
+.r2-undo > svg {
+  color: var(--ok);
+  flex: none;
+}
+.r2-undo .btn {
+  margin-left: auto;
+}
+.r2-address {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.r2-address code {
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+.em-folders button.r2-unread > span:first-of-type {
+  font-weight: 600;
+  color: var(--text);
+}
+.r2-no-reply {
+  color: var(--muted);
+  font-size: 13px;
+}

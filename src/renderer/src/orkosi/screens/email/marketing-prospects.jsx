@@ -72,7 +72,10 @@ function Tiles({ state, stats }) {
     return (
       <div className="r2-tiles-failed" role="alert">
         <Icon name="circle-alert" />
-        <span>The figures could not be read{state.error.message ? `: ${state.error.message}` : ''}. The views below still work.</span>
+        <span>
+          The figures could not be read. {state.error.message ? `${String(state.error.message).replace(/\.?\s*$/, '.')} ` : ''}The views
+          below still work.
+        </span>
         <button type="button" className="btn btn-sm" onClick={() => state.reload()}>
           <Icon name="rotate-cw" /> Try again
         </button>

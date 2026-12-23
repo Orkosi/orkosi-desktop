@@ -107,10 +107,31 @@ test('E-mail: the sender, the send log, the kit frame and Prospects at the level
     await kit.getByLabel('First sentence').fill('Your table by the window is kept.');
     await inside.getByText('Your table by the window is kept.').waitFor();
 
+    // ── the mailbox: the address to copy, bold unread folders, a change taken back, no answer from Spam ───────
+    const inbox = await run.open('g-email', 'email-inbox');
+    await inbox.getByRole('button', { name: 'Copy the address', exact: true }).waitFor();
+    assert.ok(await inbox.locator('.em-folders button.r2-unread', { hasText: 'Inbox' }).count(), 'an unread Inbox reads bold');
+    await look('send-mailbox');
+    await inbox.getByText('A table for eight', { exact: true }).click();
+    await inbox.locator('.em-message').first().waitFor();
+    await press('Archive', inbox);
+    await inbox.locator('.r2-undo').getByText('Conversation archived.').waitFor();
+    assert.equal(state.emThreads.find((t) => t.id === 21).archived, true);
+    await look('send-mailbox-undo');
+    await press('Undo', inbox.locator('.r2-undo'));
+    await said('Undone.');
+    assert.equal(state.emThreads.find((t) => t.id === 21).archived, false, 'the archive was taken back');
+    await inbox.locator('.r2-undo').waitFor({ state: 'detached' });
+    await inbox.locator('.em-folders button', { hasText: 'Spam' }).click();
+    await inbox.getByText('You have won', { exact: true }).click();
+    await said('Move it out of Spam to answer.', inbox);
+    assert.equal(await inbox.getByRole('button', { name: 'Reply', exact: true }).count(), 0, 'no answer from Spam');
+    await look('send-mailbox-spam');
+
     // ── prospects: the figures refused, the views still work ──────────────────────────────────────────────────
     state.emOverviewDown = true;
     const prospects = await run.open('g-email', 'marketing-prospects');
-    await said('The figures could not be read: The figures service did not answer.', prospects);
+    await said('The figures could not be read. The figures service did not answer. The views below still work.', prospects);
     assert.equal(await prospects.locator('.ok-stat').count(), 0);
     assert.equal(await prospects.locator('.ok-failed').count(), 0, 'the screen is not replaced');
     await prospects.getByRole('tab', { name: 'Lists' }).click();

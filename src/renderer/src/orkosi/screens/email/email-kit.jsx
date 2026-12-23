@@ -300,21 +300,21 @@ function KitTemplate({ template, meta, connection, scope, reload }) {
           title="What the recipient sees"
           hint={preview.loading ? 'Drawing…' : 'Shown with example values, in your product’s brand.'}
           actions={
-            <>
-              <Pick name="Language" value={language} onChange={setLanguage} options={KIT_LANGUAGES.map((l) => [l.code, l.name])} />
-              <DeviceSwitch value={device} onChange={setDevice} />
-              <button
-                type="button"
-                className="btn btn-sm"
-                disabled={busy || dirty}
-                title={dirty ? 'Save your words first' : ''}
-                onClick={test}
-              >
-                Send me a test
-              </button>
-            </>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={busy || dirty}
+              title={dirty ? 'Save your words first' : ''}
+              onClick={test}
+            >
+              Send me a test
+            </button>
           }
         >
+          <div className="r2-frame-bar">
+            <Pick name="Language" value={language} onChange={setLanguage} options={KIT_LANGUAGES.map((l) => [l.code, l.name])} />
+            <DeviceSwitch value={device} onChange={setDevice} />
+          </div>
           {mail ? (
             <MailFrame
               title={`The ${template.label} e-mail as the recipient sees it`}
