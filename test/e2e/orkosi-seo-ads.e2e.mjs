@@ -270,7 +270,7 @@ test('Paid Ads: a campaign from a draft to running, its creatives, rules and pix
       'the steps of the server are followed to the end',
     );
     // a running budget is changed only after a question, and a pause too
-    await press('Budget');
+    await press('Edit');
     await field('Budget').fill('20');
     await modal.locator('button[type="submit"]').click();
     await modal.getByText(/It is running: from now it can spend/).waitFor();

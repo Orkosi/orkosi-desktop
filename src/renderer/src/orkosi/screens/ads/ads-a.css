@@ -345,3 +345,9 @@
 .ada-account .ad-inline {
   margin-left: auto;
 }
+
+/* a note under the title that is not a warning: an imported campaign */
+.ad-banner.is-note {
+  border-color: var(--border);
+  color: var(--muted);
+}
