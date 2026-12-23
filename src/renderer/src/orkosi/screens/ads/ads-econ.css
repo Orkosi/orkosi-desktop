@@ -1,0 +1,86 @@
+/* ads-econ.css — what the Economics tab of Paid Ads adds (_econ.jsx, _econ-table.jsx); `.ade-` is its own. */
+
+/* the tiles: a short name with its plain words, the figure, one line under it, the change */
+.ade-tiles {
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+.ade-tile {
+  gap: 4px;
+}
+.ade-tile .ok-stat-label strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: 0;
+  white-space: normal;
+}
+.ade-tile .ade-value {
+  margin-top: 2px;
+}
+.ade-tile.is-unmeasured .ade-value {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--muted);
+  white-space: normal;
+}
+.ade-under {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.ade-change {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.ade-change.is-good {
+  color: var(--ok);
+}
+.ade-change.is-worse {
+  color: var(--danger);
+}
+.ade-change .muted {
+  font-weight: 400;
+}
+
+/* the two charts side by side; one under the other when the window is narrow */
+.ade-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 16px;
+}
+.ade-charts .ok-panel {
+  min-width: 0;
+}
+
+/* the sortable table: a heading is a button, the figure and its word stay on one line */
+.ade-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ade-sort:hover,
+.ade-sort.is-on {
+  color: var(--text);
+}
+.ade-table td.num {
+  white-space: nowrap;
+}
+.ade-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-end;
+}
