@@ -6,6 +6,8 @@
  * lib/billing-summary.js), cut to a few rows; every number is invented.
  */
 
+import { refuse } from './index.mjs';
+
 const DAY = 86400000;
 const at = (days) => new Date(Date.now() + days * DAY).toISOString();
 const dayOf = (days) => at(days).slice(0, 10);
@@ -226,3 +228,56 @@ export const routes = {
     };
   },
 };
+
+// ── the Meter tab: the usage alerts of the month and the hosting spending limit ─────────────────────────────────────
+// (GET /billing/meter in billing-settings.mjs answers `alerts` and `spend_cap` from this state; the writes are here.)
+/** The cap as both routes answer it: the seeded row, its remaining and reached worked out again after a write. */
+const capView = (state) => {
+  const cap = state.raCap;
+  cap.remaining_cents = cap.cap_cents === null ? null : Math.max(0, cap.cap_cents - cap.spend_cents);
+  cap.reached = cap.cap_cents !== null && cap.spend_cents >= cap.cap_cents;
+  return { ...cap, overage_billing: { enabled: true } };
+};
+
+export const seed = () => ({
+  raAlerts: [
+    { metric: 'build_minutes', label: 'Build minutes', threshold_pct: 100, triggered_at: at(-1), acknowledged: false },
+    { metric: 'lambda_invocations', label: 'Requests to your site', threshold_pct: 80, triggered_at: at(-3), acknowledged: false },
+    { metric: 'lambda_invocations', label: 'Requests to your site', threshold_pct: 50, triggered_at: at(-9), acknowledged: true },
+  ],
+  raCap: {
+    cap_cents: 5000,
+    source: 'tier',
+    tier_cap_cents: 5000,
+    period: at(0).slice(0, 7),
+    settled_cents: 1250,
+    rental_cents: 0,
+    spend_cents: 1250,
+    remaining_cents: 3750,
+    reached: false,
+    paused_environments: 0,
+    enforced: true,
+    max_cap_cents: 1000000,
+  },
+});
+
+Object.assign(routes, {
+  'POST /billing/alerts/acknowledge': ({ body, state }) => {
+    for (const a of state.raAlerts) {
+      if (a.metric === body.metric && (body.threshold_pct === undefined || Number(a.threshold_pct) === Number(body.threshold_pct))) {
+        a.acknowledged = true;
+      }
+    }
+    return { data: { acknowledged: true } };
+  },
+  'GET /billing/infra-spend-cap': ({ state }) => ({ data: capView(state) }),
+  'PUT /billing/infra-spend-cap': ({ body, state }) => {
+    const cap = body.cap_cents;
+    if (cap !== null && (!Number.isInteger(cap) || cap < 0 || cap > state.raCap.max_cap_cents)) {
+      throw refuse(400, 'VALIDATION', `infra_spend_cap_cents must be null or an integer from 0 to ${state.raCap.max_cap_cents}`);
+    }
+    state.raCap.cap_cents = cap === null ? state.raCap.tier_cap_cents : cap;
+    state.raCap.source = cap === null ? 'tier' : 'tenant';
+    return { data: capView(state) };
+  },
+});

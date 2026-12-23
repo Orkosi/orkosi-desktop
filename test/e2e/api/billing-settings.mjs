@@ -794,6 +794,8 @@ export const routes = {
       plan_name: 'Starter',
       meters: meters(),
       products: state.bsLines.map((l) => ({ product_id: l.customer_app_id, name: l.name, plan_name: l.tier_name, meters: meters(0.5) })),
+      alerts: state.raAlerts || [],
+      spend_cap: state.raCap || null,
     },
   }),
 

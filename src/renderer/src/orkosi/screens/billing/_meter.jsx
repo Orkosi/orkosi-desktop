@@ -1,11 +1,12 @@
 /**
  * _meter.jsx — Billing › Meter: what the plan includes (requests, bandwidth, storage, build minutes, credits) and how
  * much of it this month has used, for the account and for each product.
- * Route: GET /billing/meter.
+ * Route: GET /billing/meter (its alerts and spending limit: r2-acct-meter.jsx).
  */
 import { api, itemOf } from '../../api.js';
 import { Load, Meter, Panel, fmt, useLoad } from '../../kit.jsx';
 import { count, known } from './_words.js';
+import { Alerts, SpendCap } from './r2-acct-meter.jsx';
 
 const amount = (n, unit) => {
   const v = Number(n) || 0;
@@ -46,8 +47,10 @@ export function Allowances() {
     <Load state={state}>
       {(body) => {
         const data = itemOf(body) || {};
+        const again = () => state.reload(true);
         return (
           <div className="ok-stack">
+            <Alerts alerts={data.alerts} meters={data.meters} onChanged={again} />
             <Panel
               title="What your plan includes"
               hint={`${data.plan_name || 'Your plan'}: used so far this period. Past an allowance, use is paid from your credits.`}
@@ -59,6 +62,7 @@ export function Allowances() {
                 <Lines meters={p.meters} />
               </Panel>
             ))}
+            <SpendCap cap={data.spend_cap} onChanged={again} />
           </div>
         );
       }}

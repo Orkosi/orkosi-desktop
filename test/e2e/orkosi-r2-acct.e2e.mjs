@@ -129,3 +129,51 @@ test('plan: the overview tiles and what the plan allows', { timeout: 240000 }, a
     await run.done();
   }
 });
+
+test(
+  'plan › meter: the alerts of the month dismissed one by one, the hosting spending limit saved and put back',
+  { timeout: 240000 },
+  async () => {
+    const run = await signedIn({ name: 'r2-acct-meter' });
+    const { shell } = run;
+    const says = (words) => shell.getByText(words).first().waitFor({ timeout: 15000 });
+    try {
+      const page = await run.open('g-billing', 'plan');
+      await page.getByRole('tab', { name: 'Meter' }).click();
+      // the alerts: only those the meter has really reached and nobody dismissed; a dismissed one is gone after the press
+      const alerts = page.getByTestId('meter-alerts');
+      await alerts.getByText('Build minutes: all of what your plan includes this month is used.').waitFor();
+      await alerts.getByText('Requests to your site: 80% of what your plan includes this month is used.').waitFor();
+      assert.equal(await alerts.getByRole('listitem').count(), 2, 'the acknowledged 50% alert is not said');
+      await look(run, 'plan-meter', alerts);
+      run.asked();
+      await alerts.getByRole('listitem').first().getByRole('button', { name: 'Dismiss' }).click();
+      await askedSoon(run, /POST \/billing\/alerts\/acknowledge/);
+      await alerts.getByText('Build minutes: all of what your plan includes this month is used.').waitFor({ state: 'detached' });
+      assert.equal(await alerts.getByRole('listitem').count(), 1);
+      // the spending limit: the plan default, then a limit of the company's own, then the default again, then a wrong word
+      await page.getByText('The plan default: $50.00 a month').waitFor();
+      const words = page.getByTestId('spend-cap-words');
+      await words.getByText('Charged this month: $12.50. Left under the limit: $37.50.').waitFor();
+      const field = page.getByLabel('Monthly limit (USD)');
+      assert.equal(await field.inputValue(), '50.00');
+      await field.fill('20');
+      await page.getByRole('button', { name: 'Save limit' }).click();
+      await says('Limit saved.');
+      await page.getByText('Your limit: $20.00 a month').waitFor();
+      await words.getByText('Charged this month: $12.50. Left under the limit: $7.50.').waitFor();
+      await look(run, 'plan-spend-cap', page.getByTestId('spend-cap'));
+      await page.getByRole('button', { name: 'Use plan default' }).click();
+      await says('The plan default applies again.');
+      await page.getByText('The plan default: $50.00 a month').waitFor();
+      run.asked();
+      await field.fill('ten');
+      await page.getByRole('button', { name: 'Save limit' }).click();
+      await page.getByText('Enter a dollar amount, or leave it empty for the plan default.').waitFor();
+      assert.ok(!run.asked().some((r) => /PUT/.test(r)), 'a wrong word is not sent');
+      run.clean();
+    } finally {
+      await run.done();
+    }
+  },
+);

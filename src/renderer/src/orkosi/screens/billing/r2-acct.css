@@ -118,3 +118,27 @@
 .ra-row-words p {
   margin: 0;
 }
+
+/* the Meter tab: the alerts of the month, the spending limit's form */
+.ra-alerts {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.ra-alerts li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.ra-cap {
+  grid-template-columns: minmax(160px, 220px) auto auto 1fr;
+  align-items: end;
+}
+@media (max-width: 720px) {
+  .ra-cap {
+    grid-template-columns: 1fr;
+  }
+}
