@@ -61,6 +61,19 @@ test('what a save sends and what stops it', async () => {
   assert.deepEqual(h.tagsOf('a, b,, a\nc '), ['a', 'b', 'c']);
 });
 
+test('a typed address must be a web address; the cover is whatever the library gave', async () => {
+  const h = await helpers();
+  const typed = h.formProblems({
+    title: 'A',
+    canonical_url: 'ftp://x',
+    og_image_url: 'https://a.test/p.png',
+    cover_image_url: 'data:image/svg+xml,x',
+  });
+  assert.equal(typed.canonical_url, 'Use a full web address that starts with https://.');
+  assert.equal(typed.og_image_url, undefined);
+  assert.equal(typed.cover_image_url, undefined, 'the server has the last word on a cover');
+});
+
 test('the state of an article in words', async () => {
   const h = await helpers();
   const day = (v) => `D(${v})`;

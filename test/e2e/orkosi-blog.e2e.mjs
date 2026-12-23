@@ -189,3 +189,70 @@ test('Blog: an article drafted by Orkosi is a run with stages, priced before it 
     await run.done();
   }
 });
+
+test('Blog: the calendar, the autopilot and where articles go', timeout, async () => {
+  const run = await signedIn({ name: 'blog-plan' });
+  try {
+    const { shell, place, modal, press, look, tab, agree, asked, quiet } = hands(run);
+    await run.open('g-seo', 'blog');
+    await look('blog-list');
+
+    // the calendar: the legend counts what the month holds, a draft without a date is given one
+    await tab('Calendar', 'blog-calendar');
+    await place.getByText('1 published').waitFor();
+    await place.getByText('1 planned by autopilot').waitFor();
+    await place.getByText('Drafts without a date').waitFor();
+    run.asked();
+    await press('Schedule: What we bake on Sundays');
+    await modal.getByRole('button', { name: 'Schedule it' }).waitFor();
+    quiet();
+    await agree('Schedule it');
+    await shell.getByText('Scheduled.').first().waitFor();
+    asked('POST /marketing/blog/82/schedule');
+    await place.getByText('2 scheduled').waitFor();
+    await look('blog-calendar-scheduled');
+
+    // the autopilot: the price and the most a month can come to stand above the button; turning it on asks first
+    await tab('Autopilot', 'blog-autopilot');
+    await place.getByText('Autopilot is off').first().waitFor();
+    await place.getByText(/Autopilot is off: nothing is written and nothing is charged/).waitFor();
+    await place.getByText('Write and schedule articles for me').click();
+    assert.equal(await place.getByLabel('Write and schedule articles for me').isChecked(), true);
+    await place.getByText(/Up to \d+ articles a month, about [\d,]+ credits\./).waitFor();
+    await place.getByLabel('My own monthly limit').fill('1.5');
+    await place.getByText('Enter a whole number, or leave it empty.').waitFor();
+    await place.getByLabel('My own monthly limit').fill('2');
+    await place.getByText('Up to 2 articles a month, about 104 credits.').waitFor();
+    await run.shot('blog-autopilot-form');
+    run.asked();
+    await press('Turn on autopilot');
+    await modal.getByText('Turn autopilot on?').waitFor();
+    quiet();
+    await agree('Turn it on');
+    await shell.getByText('Autopilot is on.').first().waitFor();
+    asked('PUT /marketing/blog/autopilot');
+    await place.getByText('Autopilot is on').first().waitFor();
+    await look('blog-autopilot-on');
+
+    // where they go: the test's answer stays on the row, a delivery that failed is tried again
+    await tab('Where they go', 'blog-where');
+    await place.getByText("This product's own blog").waitFor();
+    await place.getByText('Content systems').waitFor();
+    await press(/WordPress/);
+    await modal.getByLabel('Address of the blog').fill('https://blog.harborcafe.test');
+    await modal.getByLabel('User name').fill('ana');
+    await modal.getByLabel('Application password').fill('right');
+    await modal.locator('button[type="submit"]').click();
+    await shell.getByText('WordPress is connected.').first().waitFor();
+    await place.getByText('Connected').first().waitFor();
+    await press('Test');
+    await place.getByText('WordPress answers.').waitFor();
+    await place.getByText('Trying again').or(place.getByText('Failed')).first().waitFor();
+    await press('Try again');
+    await shell.getByText('It is being sent again.').first().waitFor();
+    asked('POST /marketing/blog/deliveries/1/retry');
+    await look('blog-where-connected');
+  } finally {
+    await run.done();
+  }
+});

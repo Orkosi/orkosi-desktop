@@ -507,3 +507,191 @@
 .bl-card-words .muted {
   font-size: 12.5px;
 }
+
+/* the calendar */
+.bl-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.bl-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.bl-mark {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.bl-mark.is-published {
+  background: var(--ok);
+}
+.bl-mark.is-scheduled {
+  background: var(--primary);
+}
+.bl-mark.is-planned {
+  background: transparent;
+  border: 1px dashed var(--muted);
+}
+.bl-month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.bl-month.is-rereading {
+  opacity: 0.6;
+}
+.bl-dow {
+  padding: 6px 8px;
+  font-size: 11.5px;
+  color: var(--muted);
+  background: var(--soft);
+}
+.bl-day {
+  min-height: 78px;
+  padding: 6px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  cursor: pointer;
+}
+.bl-day:nth-child(7n + 1) {
+  border-left: 0;
+}
+.bl-day:hover {
+  background: var(--hover);
+}
+.bl-day[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+.bl-day.is-other {
+  color: var(--muted);
+  background: var(--bg);
+}
+.bl-day-number {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.bl-day.is-today .bl-day-number {
+  color: var(--link);
+  font-weight: 600;
+}
+.bl-day-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.bl-day-item > span:last-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.bl-day-head {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.bl-day-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.bl-day-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.bl-day-entry:first-child {
+  border-top: 0;
+}
+.bl-day-entry > .px-icon {
+  flex: none;
+  color: var(--muted);
+}
+
+/* the autopilot form */
+.bl-cost {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  background: var(--soft);
+  font-size: 13px;
+}
+.bl-cost > .px-icon {
+  flex: none;
+  color: var(--muted);
+}
+
+/* where they go */
+.bl-catalogue h3 {
+  margin: 0;
+  padding: 10px 16px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.bl-catalogue ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.bl-place {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 16px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bl-place:hover {
+  background: var(--hover);
+}
+.bl-place > .se-two {
+  flex: 1;
+  min-width: 0;
+}
+.bl-place > .px-icon {
+  color: var(--muted);
+}
+.bl-secret {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--soft);
+  font-family: var(--mono);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}

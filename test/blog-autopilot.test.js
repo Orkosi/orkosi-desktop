@@ -44,6 +44,7 @@ test('what a month can come to, and what it costs', async () => {
   assert.deepEqual(a.monthlyMost({ intervalDays: 4, planLimit: 6, ownLimit: '3', priceCents: 52 }), { articles: 3, cents: 156 });
   assert.equal(a.costLine({ articles: 0, cents: 0 }, say), 'No article is written.');
   assert.equal(a.costLine({ articles: 1, cents: 52 }, say), 'Up to 1 article a month, 52 credits at most.');
+  assert.equal(a.costLine({ articles: 2, cents: 104 }, say, { exact: false }), 'Up to 2 articles a month, about 104 credits.');
   assert.equal(a.usageText({ this_month: 4, limit: a.UNLIMITED, remaining: null }), '4 this month');
   assert.equal(a.usageText({ this_month: 4, limit: 15, remaining: 11 }), '4 of 15 this month');
   assert.equal(a.articleCents({ price_cents: 20, writing_cents: 32 }), 52);

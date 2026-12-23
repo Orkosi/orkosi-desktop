@@ -5,7 +5,7 @@
  *   GET /api/marketing/blog/settings?product_slug   read ONCE here: the limits, the blog's address and where
  *                                                   published articles appear, handed to every part
  *   GET /api/marketing/blog?product_slug&status&q&limit&offset   the articles (_blog-articles.jsx)
- *   (the article: _blog-editor.jsx · calendar and autopilot: _blog-plan.jsx · where they go: _blog-publishing.jsx ·
+ *   (the article: _blog-editor.jsx · calendar: _blog-calendar.jsx · autopilot: _blog-plan.jsx · where they go: _blog-publishing.jsx ·
  *    how they are written: _blog-settings.jsx; each names its own routes)
  */
 import { useState } from 'react';
@@ -15,7 +15,8 @@ import { Icon, Page, Tabs, useLoad, useTab } from '../../kit.jsx';
 import ArticlesTab from './_blog-articles.jsx';
 import Article from './_blog-editor.jsx';
 import GenerateDialog from './_blog-generate.jsx';
-import { AutopilotTab, CalendarTab } from './_blog-plan.jsx';
+import { CalendarTab } from './_blog-calendar.jsx';
+import { AutopilotTab } from './_blog-plan.jsx';
 import PublishingTab from './_blog-publishing.jsx';
 import SettingsTab from './_blog-settings.jsx';
 import './seo.css';

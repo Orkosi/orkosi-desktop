@@ -15,16 +15,17 @@ import { captionPreview, scheduleProblem } from './_blog-helpers.js';
 /** `2026-12-22T14:05` in this computer's time, as the date field writes it. */
 export const localInput = (date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
-export function Schedule({ at, title, onClose, onPick, busy }) {
+/** `at`: the moment the box starts on; `move`: the article already has a day (the words say so). */
+export function Schedule({ at, move = Boolean(at), title, onClose, onPick, busy }) {
   const [value, setValue] = useState(localInput(at ? new Date(at) : new Date(Date.now() + 24 * 3600000)));
   const problem = scheduleProblem(value);
   return (
     <Modal
-      title={at ? 'Move this article' : 'Publish it later'}
+      title={move ? 'Move this article' : 'Publish it later'}
       hint={title || 'It goes out on its own at that moment, on the website and on the connected blogs.'}
       onClose={onClose}
       onSubmit={() => onPick(new Date(value).toISOString())}
-      yes={at ? 'Move it' : 'Schedule it'}
+      yes={move ? 'Move it' : 'Schedule it'}
       busy={busy}
       disabled={Boolean(problem)}
     >

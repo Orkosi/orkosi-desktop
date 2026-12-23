@@ -14,8 +14,8 @@ import { api, itemOf, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { webPathOf } from '../../nav.js';
 import { call } from '../../../desktop.js';
+import { NetworkMark } from '../../NetworkMark.jsx';
 import {
-  Badge,
   Copy,
   Empty,
   Field,
@@ -24,15 +24,16 @@ import {
   Modal,
   Out,
   Panel,
-  Rows,
+  Skeleton,
+  StatusBadge,
   Table,
   Toggle,
   fmt,
-  toneOf,
   useAct,
   useConfirm,
   useLoad,
 } from '../../kit.jsx';
+import { ACTION_WORDS, connectionStatus, deliveryStatus, groupCatalogue, roomLine } from './_blog-rules.js';
 
 const applies = (field, form) => !field.when || form[field.when.key] === field.when.equals;
 
@@ -144,14 +145,25 @@ function Manage({ row, service, onClose, onChanged }) {
     const out = await run(() => api.post(`${path}/secret`, {}));
     if (out) setSecret(itemOf(out).secret);
   };
+  // a new secret replaces the old one: the site keeps refusing articles until its copy is replaced too
+  const rotate = async () => {
+    const body = 'Your site keeps refusing articles until you paste the new secret there too.';
+    if (!(await confirm({ title: 'Create a new secret?', body, yes: 'Create a new secret' }))) return;
+    const out = await run(() => api.post(`${path}/secret`, { rotate: true }), 'A new secret was made. Paste it into your site.');
+    if (out) setSecret(itemOf(out).secret);
+  };
   const known = {
     ...Object.fromEntries(Object.entries(row.fields || {}).map(([k, v]) => [k, typeof v === 'object' ? '' : v])),
     ...credentials,
   };
   if (asking) return asking;
+  const stands = connectionStatus(row);
   return (
     <Modal title={row.name} hint={row.label || undefined} onClose={onClose} onSubmit={save} busy={busy}>
-      {row.last_error && <p className="se-bad">{row.last_error}</p>}
+      <p className="se-inline">
+        <StatusBadge status={stands.key} label={stands.label} />
+        {stands.hint && <span className="muted">{stands.hint}</span>}
+      </p>
       <Toggle
         checked={row.is_active}
         disabled={busy}
@@ -190,13 +202,18 @@ function Manage({ row, service, onClose, onChanged }) {
       {row.has_generated_secret && (
         <div className="se-inline">
           {secret ? (
-            <Copy text={secret} label="Copy the secret" />
+            <>
+              <code className="bl-secret">{secret}</code>
+              <Copy text={secret} label="Copy the secret" />
+            </>
           ) : (
             <button type="button" className="btn btn-sm" disabled={busy} onClick={reveal}>
               Show the secret
             </button>
           )}
-          {service?.receiverPrompt && <Copy text={service.receiverPrompt} label="Copy the instructions for your site" />}
+          <button type="button" className="btn btn-sm" disabled={busy} onClick={rotate}>
+            Create a new secret
+          </button>
         </div>
       )}
       <div>
@@ -216,25 +233,41 @@ function Deliveries() {
     if (await run(() => api.post(`/marketing/blog/deliveries/${d.id}/retry`, {}), 'It is being sent again.')) read.reload(true);
   };
   return (
-    <Panel title="Sent lately" flush>
-      <Load state={read}>
+    <Panel
+      title="Sent lately"
+      hint="An article that could not be delivered is tried again on its own for a while before it is marked failed."
+      flush
+    >
+      <Load state={read} skeleton={<Skeleton rows={2} cols={4} />}>
         {(body) => (
           <Table
             label="Sent lately"
             rows={listOf(body)}
-            empty="Nothing was sent yet."
+            empty="Nothing was sent yet. Publish an article and it is delivered to every connection that is switched on."
             cols={[
               { key: 'post_title', label: 'Article', render: (d) => d.post_title || d.title || 'An article' },
-              { key: 'name', label: 'To' },
+              {
+                key: 'name',
+                label: 'Sent to',
+                render: (d) => (
+                  <span className="se-inline">
+                    <NetworkMark id={d.provider} size={16} /> {d.name}
+                  </span>
+                ),
+              },
+              { key: 'action', label: 'What', render: (d) => ACTION_WORDS[d.action] || fmt.words(d.action) },
               {
                 key: 'status',
                 label: 'State',
-                render: (d) => (
-                  <span className="se-two">
-                    <Badge tone={toneOf(d.status)}>{fmt.words(d.status)}</Badge>
-                    {d.error && <span className="muted">{d.error}</span>}
-                  </span>
-                ),
+                render: (d) => {
+                  const stands = deliveryStatus(d);
+                  return (
+                    <span className="se-two">
+                      <StatusBadge status={stands.key} label={stands.label} />
+                      {d.error && <span className="muted">{d.error}</span>}
+                    </span>
+                  );
+                },
               },
               { key: 'updated_at', label: 'When', render: (d) => fmt.ago(d.updated_at) },
               {
@@ -244,7 +277,7 @@ function Deliveries() {
                 render: (d) =>
                   d.status === 'failed' ? (
                     <button type="button" className="btn btn-sm" disabled={busy} onClick={() => again(d)}>
-                      Send again
+                      <Icon name="rotate-ccw" /> Try again
                     </button>
                   ) : (
                     d.url && <Out href={d.url}>Open</Out>
@@ -263,17 +296,22 @@ export default function PublishingTab() {
   const read = useLoad(() => api.get('/marketing/blog/publishing', { product_slug: product.slug }), [product.slug]);
   const [adding, setAdding] = useState(null); // a service of the catalogue
   const [managing, setManaging] = useState(null); // a destination's id
+  const [tested, setTested] = useState({}); // destination id → what the test said
   const { run, busy } = useAct();
   const { site, destinations = [], catalogue = [], limit } = itemOf(read.data) || {};
   const managed = destinations.find((d) => d.id === managing);
   const test = async (d) => {
     const out = itemOf(await run(() => api.post(`/marketing/blog/destinations/${d.id}/test`, {})));
     if (!out) return;
-    if (out.ok) toast(`${d.name} answers.`, 'ok');
-    else toast(out.message || out.error || `${d.name} did not answer.`);
+    setTested({
+      ...tested,
+      [d.id]: { ok: Boolean(out.ok), words: out.ok ? `${d.name} answers.` : out.message || out.error || `${d.name} did not answer.` },
+    });
+    if (!out.ok) toast(out.message || out.error || `${d.name} did not answer.`);
     read.reload(true);
   };
-  const full = limit && destinations.length >= limit;
+  const room = limit ? roomLine(destinations.length, limit) : null;
+  const full = Boolean(room?.full);
   return (
     <div className="ok-stack">
       {adding && <Connect service={adding} onClose={() => setAdding(null)} onConnected={() => read.reload(true)} />}
@@ -289,13 +327,23 @@ export default function PublishingTab() {
       <Load state={read}>
         {() => (
           <>
-            <Panel title="Your website">
+            <Panel
+              title={site?.external ? 'The blog on your own website' : "This product's own blog"}
+              hint={
+                site?.external
+                  ? 'An article you publish appears on the page of your website that carries the blog element, once that page is named under How they are written.'
+                  : "Every article you publish appears on the product's site. There is nothing to connect."
+              }
+            >
               <div className="se-inline">
-                <Badge tone={site?.available ? 'ok' : 'warn'}>{site?.available ? 'Articles show there' : 'Not there yet'}</Badge>
+                <StatusBadge
+                  status={site?.available ? 'published' : 'warning'}
+                  label={site?.available ? 'Articles show there' : site?.external ? 'No page named yet' : 'Not there yet'}
+                />
                 {site?.message && <span className="muted">{site.message}</span>}
               </div>
             </Panel>
-            <Panel title="Other places" hint={limit ? `Each published article is sent there too. Up to ${limit}.` : undefined} flush>
+            <Panel title="Other places" hint={room ? `Each published article is sent there too. ${room.text}.` : undefined} flush>
               {destinations.length ? (
                 <Table
                   label="Other places"
@@ -306,18 +354,32 @@ export default function PublishingTab() {
                       key: 'name',
                       label: 'Place',
                       render: (d) => (
-                        <span className="se-two">
-                          <span>{d.name}</span>
-                          <span className="muted">{d.last_error || d.label}</span>
+                        <span className="se-inline">
+                          <NetworkMark id={d.provider} tile size={16} />
+                          <span className="se-two">
+                            <span>{d.name}</span>
+                            <span className="muted">{d.label}</span>
+                          </span>
                         </span>
                       ),
                     },
                     {
                       key: 'status',
                       label: 'State',
-                      render: (d) => (
-                        <Badge tone={d.is_active ? toneOf(d.status) : 'muted'}>{d.is_active ? fmt.words(d.status) : 'Paused'}</Badge>
-                      ),
+                      render: (d) => {
+                        const stands = connectionStatus(d);
+                        const said = tested[d.id];
+                        return (
+                          <span className="se-two">
+                            <StatusBadge status={stands.key} label={stands.label} />
+                            {said ? (
+                              <span className={said.ok ? 'muted' : 'se-bad'}>{said.words}</span>
+                            ) : (
+                              stands.hint && <span className="muted">{stands.hint}</span>
+                            )}
+                          </span>
+                        );
+                      },
                     },
                     { key: 'last_delivery_at', label: 'Last sent', render: (d) => fmt.ago(d.last_delivery_at) || 'Not yet' },
                     {
@@ -346,12 +408,32 @@ export default function PublishingTab() {
                 </Empty>
               )}
             </Panel>
+            {full && room && (
+              <p className="se-note" role="status">
+                {room.text}: disconnect one to connect another.
+              </p>
+            )}
             {!full && (
               <Panel title="Connect a place" flush>
-                <Rows
-                  onOpen={(row) => setAdding(catalogue.find((c) => c.id === row.id))}
-                  items={catalogue.map((c) => ({ id: c.id, title: c.name, sub: c.summary, icon: 'plug', right: <Icon name="plus" /> }))}
-                />
+                {groupCatalogue(catalogue).map((group) => (
+                  <section key={group.id} className="bl-catalogue" aria-label={group.label}>
+                    <h3>{group.label}</h3>
+                    <ul>
+                      {group.items.map((c) => (
+                        <li key={c.id}>
+                          <button type="button" className="bl-place" onClick={() => setAdding(c)}>
+                            <NetworkMark id={c.id} tile size={16} />
+                            <span className="se-two">
+                              <span>{c.name}</span>
+                              <span className="muted">{c.summary}</span>
+                            </span>
+                            <Icon name="plus" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
               </Panel>
             )}
             {destinations.length > 0 && <Deliveries />}

@@ -24,7 +24,8 @@ export const TEXT_KEYS = Object.freeze([
 ]);
 
 /** Fields the API takes a full web address for. */
-const URL_KEYS = Object.freeze(['cover_image_url', 'canonical_url', 'og_image_url']);
+/** The addresses a person types by hand; the cover is what the picture library handed over and the server judges it. */
+const URL_KEYS = Object.freeze(['canonical_url', 'og_image_url']);
 
 const SEARCH_TITLE_CUT = 60;
 const SEARCH_DESCRIPTION_CUT = 160;

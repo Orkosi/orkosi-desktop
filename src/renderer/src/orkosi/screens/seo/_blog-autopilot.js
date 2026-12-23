@@ -84,10 +84,14 @@ export function articlePriceLine(state, say) {
   return `Each article costs ${say(state?.price_cents)}, ${writing}. Both are taken when it is written. Nothing is charged for an article that could not be written.`;
 }
 
-/** "Up to 11 articles a month, 220 credits at most." */
-export function costLine(most, say) {
+/**
+ * "Up to 11 articles a month, 220 credits at most." With a price that is partly an estimate (the writing),
+ * "about 220 credits": a figure said as a ceiling must be one.
+ */
+export function costLine(most, say, { exact = true } = {}) {
   if (most.articles === 0) return 'No article is written.';
-  return `Up to ${most.articles} article${most.articles === 1 ? '' : 's'} a month, ${say(most.cents)} at most.`;
+  const amount = exact ? `${say(most.cents)} at most` : `about ${say(most.cents)}`;
+  return `Up to ${most.articles} article${most.articles === 1 ? '' : 's'} a month, ${amount}.`;
 }
 
 /** "4 of 15 this month", "4 this month" when there is no limit */

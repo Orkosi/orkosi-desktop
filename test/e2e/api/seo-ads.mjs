@@ -862,6 +862,7 @@ const CATALOGUE = [
   {
     id: 'wordpress',
     name: 'WordPress',
+    group: 'cms', // (the real catalogue groups each service: cms, store, builder, automation, webhook)
     summary: 'A WordPress website or blog.',
     website: 'https://wordpress.test',
     connect: 'form',
@@ -888,6 +889,7 @@ const CATALOGUE = [
   {
     id: 'webflow',
     name: 'Webflow',
+    group: 'builder',
     summary: 'A collection of a Webflow website.',
     website: 'https://webflow.test',
     connect: 'oauth',
@@ -1150,9 +1152,10 @@ const blog = {
       items: state.saArticles
         .filter((a) => a.published_at || a.scheduled_at)
         .map((a) => ({ id: a.id, title: a.title, status: a.status, at: a.published_at || a.scheduled_at })),
-      drafts: [],
+      // (the real route lists the drafts without a date, and what autopilot charges and at what pace)
+      drafts: state.saArticles.filter((a) => a.status === 'draft').map((a) => ({ id: a.id, title: a.title, updated_at: a.updated_at })),
       planned: [{ at: ago(-120) }],
-      autopilot: { enabled: state.saAutopilot.enabled },
+      autopilot: { enabled: state.saAutopilot.enabled, price_cents: 20, cadence: { min_days: 4 } },
     },
   }),
   'GET /marketing/media-library': () =>
