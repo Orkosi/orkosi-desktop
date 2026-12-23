@@ -168,3 +168,45 @@ test('the setup count is the one count of the workspace, and the strip lays the 
   assert.equal(stepTarget(null), null);
   assert.deepEqual(journeyStrip(null), { waves: [], next: null, count: null });
 });
+
+const notices = () => import('../src/renderer/src/orkosi/screens/home/r2-home-notices.js');
+
+test('the notices of the overview: a paused site by its kind, a late payment with its last day', async () => {
+  const { sitePausedNotice, paymentOverdueNotice, headerStatus, siteUrls } = await notices();
+  assert.equal(sitePausedNotice(null), null);
+  assert.equal(sitePausedNotice({ kind: null }), null);
+  const owner = sitePausedNotice({ kind: 'owner' });
+  assert.equal(owner.title, 'Your site is paused');
+  assert.match(owner.body, /^You paused it\./);
+  assert.deepEqual(owner.action, { label: 'Open Hosting', page: 'hosting' });
+  assert.equal(sitePausedNotice({ kind: 'credits' }).action.page, 'credits');
+  assert.equal(sitePausedNotice({ kind: 'plan', cause: 'cancelled' }).action.page, 'plan');
+  assert.match(sitePausedNotice({ kind: 'plan_ended', until: '2027-01-15T00:00:00Z' }).body, /deleted on/);
+  assert.equal(sitePausedNotice({ kind: 'archived' }).action, null);
+  assert.match(sitePausedNotice({ kind: 'admin', note: 'a complaint' }).body, /Orkosi paused it: a complaint\./);
+
+  const now = Date.parse('2026-12-23T10:00:00Z');
+  const sub = { stripe_subscription_id: 'sub_1', status: 'past_due', tier_name: 'Starter', grace_until: '2026-12-26T10:00:00Z' };
+  const late = paymentOverdueNotice(sub, now);
+  assert.equal(late.title, 'Payment overdue');
+  assert.match(late.body, /your Starter plan/);
+  assert.match(late.body, /\(3 days left\)/);
+  assert.equal(late.action.page, 'plan');
+  assert.match(paymentOverdueNotice({ ...sub, grace_until: '2026-12-23T10:00:00Z' }, now).body, /today is the last day/);
+  assert.match(paymentOverdueNotice({ ...sub, grace_until: null }, now).body, /while the card is tried again/);
+  assert.equal(paymentOverdueNotice({ ...sub, status: 'active' }, now), null);
+  assert.equal(paymentOverdueNotice({ ...sub, plan_active: false }, now), null);
+  assert.equal(paymentOverdueNotice(null, now), null);
+
+  assert.equal(headerStatus(null), null);
+  assert.equal(headerStatus({ app: {} }), null);
+  assert.deepEqual(headerStatus({ app: { status: 'active' } }), { word: 'Active', tone: 'ok', status: 'active' });
+  assert.deepEqual(headerStatus({ app: { status: 'active' }, environments: { production: { paused: { kind: 'owner' } } } }), {
+    word: 'Paused',
+    tone: 'muted',
+    status: 'paused',
+  });
+  assert.equal(headerStatus({ app: { status: 'self_heal' } }).word, 'Self heal');
+  assert.deepEqual(siteUrls({ environments: { production: { url: 'https://a' }, dev: { url: null } } }), { live: 'https://a', test: null });
+  assert.deepEqual(siteUrls(undefined), { live: null, test: null });
+});

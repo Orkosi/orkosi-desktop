@@ -82,6 +82,11 @@ test('Home dashboards: the ring of tasks, the door tiles, the month chart, the j
     // ── Overview: the figures are doors; the journey strip with its one next stop ─────────────────────────────────
     const home = await run.open('g-home', 'dashboard');
     await home.getByTestId('r2-health').getByText('90%').waitFor();
+    // the header: the app's status word, the live site and the test site (no address yet: a door that says why)
+    await home.locator('.ok-badge[data-status="active"]').getByText('Active').waitFor();
+    await home.getByRole('button', { name: /See the site/ }).waitFor();
+    assert.equal(await home.getByTestId('r2-test-site').isDisabled(), true, 'the development copy has no address');
+    assert.equal(await home.getByTestId('r2-home-notices').count(), 0, 'nothing is said while nothing is wrong');
     const strip = home.getByTestId('r2-setup-strip');
     await strip.waitFor();
     assert.equal(await strip.getAttribute('data-percent'), '43', 'the one count of the setup');
@@ -96,6 +101,23 @@ test('Home dashboards: the ring of tasks, the door tiles, the month chart, the j
     const back = await run.open('g-home', 'dashboard');
     await back.getByRole('button', { name: /^Done/ }).click();
     await shell.locator('[data-screen="tasks"]').getByRole('tab', { name: /^Done/, selected: true }).waitFor();
+
+    // ── Overview notices: the site paused by its owner, a renewal that failed ────────────────────────────────────
+    run.standIn.api.state.r2Paused = { kind: 'owner', cause: null, note: null, since: '2026-12-20T09:00:00Z', until: null };
+    Object.assign(run.standIn.api.state.bsSub, { status: 'past_due', grace_until: new Date(Date.now() + 3 * 86400000).toISOString() });
+    const paused = await run.open('g-home', 'dashboard');
+    await paused
+      .getByTestId('r2-site-paused')
+      .getByText('You paused it. Visitors see a holding page instead of your site. Resume it on the Hosting page.')
+      .waitFor();
+    await paused
+      .getByTestId('r2-payment-overdue')
+      .getByText(/your Starter plan did not go through\. Your plan stays on until .* \(3 days left\)/)
+      .waitFor();
+    await paused.locator('.ok-badge[data-status="paused"]').getByText('Paused').waitFor();
+    await look('overview-notices');
+    await paused.getByRole('button', { name: 'Open Hosting' }).click();
+    await shell.locator('[data-screen="hosting"]').waitFor();
     run.clean();
   } catch (err) {
     await run.shot('failed');

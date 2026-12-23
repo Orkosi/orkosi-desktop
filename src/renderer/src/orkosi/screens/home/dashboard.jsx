@@ -19,6 +19,7 @@ import { MISSION_WORDS } from './_mission.js';
 import { NextSteps, NextTasks } from './_next.jsx';
 import { Lines } from './_parts.jsx';
 import { creditsFigure, money, stateOf } from './_words.js';
+import { Notices, SiteDoors, StatusWord, useInsights } from './r2-home-notices.jsx';
 import { SetupStrip } from './r2-home-strip.jsx';
 import { Tiles } from './r2-home-widgets.jsx';
 
@@ -41,6 +42,7 @@ export default function Overview() {
   const greeting = useLoad(() => api.get(`${app.base}/greeting`), [app.base], none);
   const overview = useLoad(() => api.get(`${app.base}/overview`), [app.base], none);
   const health = useLoad(() => api.get(`${app.base}/launch-readiness`), [app.base], none);
+  const insights = useInsights(app.base);
 
   const works = role !== 'viewer';
   const waiting = listOf(needs.data).filter((n) => !n.product_slug || n.product_slug === product.slug);
@@ -68,7 +70,8 @@ export default function Overview() {
       hint={itemOf(greeting.data)?.summary || product.tagline || product.description || ''}
       actions={
         <>
-          {/^https?:/.test(site || '') && <Out href={site}>See the site</Out>}
+          <StatusWord insights={insights} />
+          <SiteDoors insights={insights} fallback={site} />
           {works && (
             <button type="button" className="btn btn-primary" onClick={() => go('tasks', { new: true })}>
               <Icon name="plus" /> New task
@@ -77,6 +80,7 @@ export default function Overview() {
         </>
       }
     >
+      {app.base && <Notices insights={insights} />}
       <Tiles
         items={[
           {

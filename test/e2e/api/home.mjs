@@ -1112,9 +1112,18 @@ const otherRoutes = {
             { path: '/menu', views: 388 },
           ],
         },
+        // (routes/customer-apps/insights appSummary: the app's own status word; `paused` as lib/hosting/pause-explain
+        // ownerPause: null, or the kind of the pause with its days — a test sets state.r2Paused)
+        app: { id: 9101, name: 'Harbor Cafe', slug: 'harbor-cafe', status: 'active', product_slug: 'harbor-cafe' },
         environments: {
-          production: { status: 'live', url: 'https://harbor-cafe.orkosi.app', last_deploy_at: ago(26), commit_sha: 'a41c09e77b' },
-          dev: { status: 'live', url: null, last_deploy_at: ago(20), commit_sha: 'c02f1d3e18' },
+          production: {
+            status: 'live',
+            url: 'https://harbor-cafe.orkosi.app',
+            last_deploy_at: ago(26),
+            commit_sha: 'a41c09e77b',
+            paused: state.r2Paused || null,
+          },
+          dev: { status: 'live', url: null, last_deploy_at: ago(20), commit_sha: 'c02f1d3e18', paused: null },
         },
         deployments: [],
         warnings: [],
