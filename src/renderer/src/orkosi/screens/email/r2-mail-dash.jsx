@@ -5,6 +5,7 @@
  */
 import { Icon, Meter, fmt } from '../../kit.jsx';
 import { senderDay, senderWords } from './r2-mail-model.js';
+import './email.css';
 import './r2-mail.css';
 
 /**
@@ -95,7 +96,7 @@ export function ReturnRates({ rates }) {
             <span>{r.label}</span>
             <strong className={r.tone ? `is-${r.tone}` : ''}>
               {fmt.num(r.count)}
-              {r.pct !== null && <span className="muted"> · {fmt.pct(r.pct, true)}</span>}
+              {r.pct !== null && r.count > 0 && <span className="muted"> · {fmt.pct(r.pct, true)}</span>}
             </strong>
           </span>
           <Meter value={r.pct ?? 0} of={100} tone={r.tone || 'ok'} />

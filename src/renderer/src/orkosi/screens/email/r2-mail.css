@@ -97,19 +97,19 @@
 .rm-key .num {
   font-variant-numeric: tabular-nums;
 }
-.is-part-subscribed,
+.rm-stack > .is-part-subscribed,
 .rm-key li.is-part-subscribed::before {
   background: var(--primary);
 }
-.is-part-not_subscribed,
+.rm-stack > .is-part-not_subscribed,
 .rm-key li.is-part-not_subscribed::before {
   background: var(--muted);
 }
-.is-part-unsubscribed,
+.rm-stack > .is-part-unsubscribed,
 .rm-key li.is-part-unsubscribed::before {
   background: var(--warn);
 }
-.is-part-bounced,
+.rm-stack > .is-part-bounced,
 .rm-key li.is-part-bounced::before {
   background: var(--danger);
 }

@@ -5,16 +5,27 @@
  * GET/POST /email-marketing/contacts/check, GET/PUT /email-marketing/people/settings, POST /email-marketing/people/optin,
  * DELETE /email-marketing/contacts/:id; one contact in _contact-detail.jsx, the forms in _contact-forms.jsx.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, itemOf, listOf, seg, totalOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Empty, Icon, Load, Page, Panel, SearchBox, Stats, Table, Toggle, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { Badge, Empty, Icon, Load, Page, Panel, SearchBox, Skeleton, Table, Toggle, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { Pager, Pick, Tick, count, useHub } from './_parts.jsx';
 import { CHECKS, CONTACT_STATUS } from './_words.js';
 import { ContactForm, ImportForm, ListsWindow } from './_contact-forms.jsx';
 import ContactDetail from './_contact-detail.jsx';
+import { listChip } from './r2-mail-model.js';
+import './r2-mail.css';
 
 const LIMIT = 50;
+const WATCH_MS = 3000; // how often the counts are read again while the server checks on its own
+const WATCH_ROUNDS = 80; // four minutes: the time the server gives one run
+/** The figures of the check, each one a way to narrow the table to those addresses (website ContactCheckCard). */
+const CHECK_TILES = [
+  ['valid', 'Deliverable', 'ok'],
+  ['risky', 'Risky', 'warn'],
+  ['invalid', 'Undeliverable', 'bad'],
+  ['unchecked', 'Not checked yet', null],
+];
 
 export default function EmailContacts() {
   const { product, params, toast } = useOrkosi();
@@ -27,6 +38,9 @@ export default function EmailContacts() {
   const [window_, setWindow] = useState(params.open === 'import' ? 'import' : null);
   const [opened, setOpened] = useState(null);
   const [checking, setChecking] = useState(null);
+  const [watching, setWatching] = useState(false);
+  const alive = useRef(true);
+  useEffect(() => () => (alive.current = false), []);
 
   const scope = { product_slug: product?.slug };
   const query = { ...scope, ...filter };
@@ -78,6 +92,41 @@ export default function EmailContacts() {
       setChecking(null);
       again();
     }, 'The addresses were checked.').finally(() => setChecking(null));
+
+  /** After an import the server checks the new addresses by itself: the counts are read again until nothing waits. */
+  const watch = async () => {
+    if (watching) return;
+    setWatching(true);
+    try {
+      for (let round = 0; round < WATCH_ROUNDS && alive.current; round += 1) {
+        await new Promise((resolve) => setTimeout(resolve, WATCH_MS));
+        const next = itemOf(await api.get('/email-marketing/contacts/check', scope));
+        if (!next?.waiting) break;
+      }
+    } catch {
+      /* the table and the card still read again below */
+    }
+    if (alive.current) {
+      setWatching(false);
+      again();
+    }
+  };
+
+  /** One row's status changed by hand: unsubscribed, or deleted after a question. */
+  const unsubscribe = (row) =>
+    run(async () => {
+      await api.patch(`/email-marketing/contacts/${seg(row.id)}`, { status: 'unsubscribed' });
+      again();
+    }, `${row.email} unsubscribed.`);
+  const removeOne = async (row) => {
+    const yes = await confirm({
+      title: 'Delete this contact?',
+      body: `${row.email} is deleted from your contacts. This cannot be undone.`,
+      yes: 'Delete',
+      danger: true,
+    });
+    if (yes && (await run(() => api.del(`/email-marketing/contacts/${seg(row.id)}`), 'Contact deleted.'))) again();
+  };
 
   /** The people the filters show, as the server's own CSV file. */
   const exportAll = async () => {
@@ -193,7 +242,40 @@ export default function EmailContacts() {
           .filter(Boolean)
           .join(', '),
     },
+    { key: 'tags', label: 'Tags', render: (row) => (row.tags || []).join(', ') || '—' },
     { key: 'created_at', label: 'Added', render: (row) => fmt.date(row.created_at) },
+    { key: 'last_open_at', label: 'Last open', render: (row) => fmt.date(row.last_open_at) || '—' },
+    {
+      key: 'act',
+      label: '',
+      width: 72,
+      render: (row) => (
+        <span className="row" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} role="presentation">
+          {row.status === 'subscribed' && (
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={`Unsubscribe ${row.email}`}
+              title="Unsubscribe"
+              disabled={busy}
+              onClick={() => unsubscribe(row)}
+            >
+              <Icon name="user-minus" />
+            </button>
+          )}
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={`Delete ${row.email}`}
+            title="Delete"
+            disabled={busy}
+            onClick={() => removeOne(row)}
+          >
+            <Icon name="trash-2" />
+          </button>
+        </span>
+      ),
+    },
   ];
 
   return (
@@ -214,28 +296,54 @@ export default function EmailContacts() {
     >
       {asking}
       {window_ === 'new' && <ContactForm lists={groups} onClose={() => setWindow(null)} onSaved={again} />}
-      {window_ === 'import' && <ImportForm lists={groups} onClose={() => setWindow(null)} onDone={again} />}
+      {window_ === 'import' && (
+        <ImportForm
+          lists={groups}
+          onClose={() => setWindow(null)}
+          onDone={() => {
+            again();
+            watch(); // the server checks the new addresses behind the answer: the figures follow it
+          }}
+        />
+      )}
       {window_ === 'lists' && <ListsWindow lists={groups} onClose={() => setWindow(null)} onChanged={again} />}
       <div className="ok-stack">
         {summary && Number(summary.total) > 0 && (
           <Panel
             title="Can the addresses be reached?"
-            hint="Checking costs nothing and sends no e-mail. An address that cannot be reached is left out of a campaign."
+            hint={`Checking costs nothing and sends no e-mail. An address that cannot be reached is left out of a campaign. Press a figure to see those addresses.${
+              watching && summary.waiting ? ` ${fmt.num(summary.waiting)} are being checked right now.` : ''
+            }`}
             actions={
-              <button type="button" className="btn btn-sm" disabled={busy} onClick={checkAll}>
+              <button type="button" className="btn btn-sm" disabled={busy || watching || !summary.waiting} onClick={checkAll}>
                 <Icon name="search-check" />
-                {checking !== null ? `${checking.toLocaleString()} left` : 'Check the addresses'}
+                {checking !== null
+                  ? `${checking.toLocaleString()} left`
+                  : summary.waiting
+                    ? `Check ${count(summary.waiting, 'address', 'addresses')}`
+                    : 'Every address is checked'}
               </button>
             }
           >
-            <Stats
-              items={[
-                { label: 'Deliverable', value: fmt.num(summary.valid || 0), tone: 'ok' },
-                { label: 'Risky', value: fmt.num(summary.risky || 0), tone: summary.risky ? 'warn' : undefined },
-                { label: 'Undeliverable', value: fmt.num(summary.invalid || 0), tone: summary.invalid ? 'bad' : undefined },
-                { label: 'Waiting', value: fmt.num(summary.waiting || 0) },
-              ]}
-            />
+            <div className="ok-stats rm-stats-press" role="group" aria-label="Narrow the contacts by their address">
+              {CHECK_TILES.map(([key, label, tone]) => {
+                const value = key === 'unchecked' ? summary.waiting : summary[key];
+                const on = filter.check === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`ok-stat ${on ? 'is-on' : ''}`}
+                    aria-pressed={on}
+                    onClick={() => narrow({ check: on ? '' : key })}
+                  >
+                    <span className="ok-stat-label">{label}</span>
+                    <strong className={tone && value ? `is-${tone}` : ''}>{fmt.num(value || 0)}</strong>
+                    <span className="muted">{on ? 'Shown below' : key === 'unchecked' ? 'Checked by itself' : 'Press to show'}</span>
+                  </button>
+                );
+              })}
+            </div>
           </Panel>
         )}
         {collecting && (
@@ -280,6 +388,25 @@ export default function EmailContacts() {
             <Icon name="download" /> Export
           </button>
         </div>
+        {groups.length > 0 && (
+          <div className="rm-chips" role="group" aria-label="Your lists">
+            {groups.map((g) => {
+              const on = String(filter.list_id) === String(g.id);
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  className={`rm-chip ${on ? 'is-on' : ''}`}
+                  aria-pressed={on}
+                  title={`${g.subscribed_count ?? 0} subscribed of ${g.member_count ?? 0} members`}
+                  onClick={() => narrow({ list_id: on ? '' : String(g.id) })}
+                >
+                  {g.name} <span className="num">{listChip(g)}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
         {picked.size > 0 && (
           <div className="em-bar" role="toolbar" aria-label="The contacts you chose">
             <strong>{picked.size} chosen</strong>
@@ -306,6 +433,7 @@ export default function EmailContacts() {
         <Panel flush label="Contacts">
           <Load
             state={contacts}
+            skeleton={<Skeleton rows={5} cols={6} />}
             isEmpty={(body) => !listOf(body).length && !narrowed && !offset}
             empty={
               <Empty
