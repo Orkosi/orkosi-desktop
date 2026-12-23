@@ -46,10 +46,11 @@ export default function VideoGeneration() {
     >
       {(made) => (
         <NewClip
-          key={`${product.slug}:${params.use_case || ''}`}
+          key={`${product.slug}:${params.use_case || ''}:${params.brief || ''}`}
           options={options.data}
           appId={product.appId}
           useCaseId={params.use_case}
+          opening={params}
           onMade={made}
         />
       )}
@@ -63,15 +64,23 @@ const SKIPPED = {
 };
 const planLines = (goal) => (goal?.plan?.locked ? goal.plan.reasons : goal?.plan?.changes) || [];
 
-function NewClip({ options, appId, useCaseId, onMade }) {
+/** `opening`: what the page was opened with; an idea of Create for my brand brings its `brief` and `preset` */
+function NewClip({ options, appId, useCaseId, opening = {}, onMade }) {
   const { product } = useOrkosi();
   const { make, busy, asking } = useMake('video');
-  const [form, setForm] = useState(() =>
-    formFor('video', options, {
+  const [form, setForm] = useState(() => {
+    const useCase = caseOf(options, useCaseId) || undefined;
+    const base = formFor('video', options, {
       goal: useCaseId ? goalForUseCase(options, useCaseId) : (options.goals || []).find((g) => !g.plan?.locked) || options.goals?.[0],
-      useCase: caseOf(options, useCaseId) || undefined,
-    }),
-  );
+      useCase,
+    });
+    const shapes = formatsFor(options, useCase).list;
+    return {
+      ...base,
+      ...(opening.brief ? { brief: String(opening.brief) } : {}),
+      ...(opening.preset && shapes.some((f) => f.id === opening.preset) ? { formats: [opening.preset] } : {}),
+    };
+  });
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
   const goal = goalOf(options, form.goal);
   const useCase = caseOf(options, form.use_case);

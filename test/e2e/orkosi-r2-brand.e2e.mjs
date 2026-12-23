@@ -266,3 +266,32 @@ test('references: the type that was read, drawn at its weight', { timeout: 18000
     await run.done();
   }
 });
+
+test('create for my brand: the two ways in, and an idea that opens the studio on its brief', { timeout: 180000 }, async () => {
+  const run = await signedIn({ name: 'r2-create' });
+  const { shell } = run;
+  try {
+    const page = await run.open('g-creative', 'brand-create');
+    // the lead-in cards, then eight ideas per studio written from the product's words
+    assert.equal(await page.locator('.r2i-way').count(), 2);
+    const pictures = page.getByRole('list', { name: 'Ideas for a picture' });
+    await pictures.waitFor();
+    assert.equal(await pictures.getAttribute('data-ideas'), '8');
+    assert.equal(await page.getByRole('list', { name: 'Ideas for a clip' }).getAttribute('data-ideas'), '8');
+    assert.match(await pictures.innerText(), /Homepage hero for Harbor Cafe[\s\S]*Feature visual: Order ahead/);
+    await run.shot('r2-create-ideas');
+    // an idea opens the studio with its brief and its shape already written
+    await pictures.locator('[data-idea="email"]').click();
+    await shell.waitForSelector('[data-screen="image-generation"]');
+    const studio = shell.locator('[data-screen="image-generation"]');
+    await studio.getByLabel('Brief').waitFor();
+    assert.match(await studio.getByLabel('Brief').inputValue(), /^A wide header banner for Harbor Cafe e-mails: Terrace tables/);
+    // the other way in: the canvas
+    const back = await run.open('g-creative', 'brand-create');
+    await back.locator('.r2i-way[data-way="canvas"]').getByRole('button', { name: 'Open the canvas' }).click();
+    await shell.waitForSelector('[data-screen="brand-canvas"]');
+    run.clean();
+  } finally {
+    await run.done();
+  }
+});
