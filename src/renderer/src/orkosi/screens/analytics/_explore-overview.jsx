@@ -10,7 +10,7 @@
  */
 import { useState } from 'react';
 import { api, itemOf } from '../../api.js';
-import { Columns, Empty, Load, Panel, useLoad } from '../../kit.jsx';
+import { Columns, Empty, Load, Panel, Skeleton, useLoad } from '../../kit.jsx';
 import { Change, Choose, SaveCsv } from './_parts.jsx';
 import { Plot } from './_plot.jsx';
 import { Breakdown } from './_breakdown.jsx';
@@ -176,7 +176,15 @@ export function Overview({ base }) {
         properties={props}
         onSaved={() => definitions.reload(true)}
       />
-      <Load state={overview}>
+      <Load
+        state={overview}
+        skeleton={
+          <div className="ax-bones">
+            <Skeleton tiles={METRICS.length} />
+            <Skeleton height={290} card />
+          </div>
+        }
+      >
         {(body) => (
           <Headline
             data={itemOf(body)}

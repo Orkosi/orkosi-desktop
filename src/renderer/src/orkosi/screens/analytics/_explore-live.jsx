@@ -4,14 +4,23 @@
  *   GET /api/customer-apps/:appId/insights/analytics/live
  */
 import { api, itemOf } from '../../api.js';
-import { Badge, Columns, Load, Panel, Stats, Table, fmt, useLoad } from '../../kit.jsx';
+import { Badge, Columns, Icon, Load, Panel, Skeleton, Stats, Table, fmt, useLoad } from '../../kit.jsx';
 import { Ranked } from './_parts.jsx';
 import { countryName, deviceWords, placeWords } from './_words.js';
+import { deviceIconOf } from './r2-exp-model.js';
 
 export function Live({ base }) {
   const read = useLoad(() => api.get(`${base}/analytics/live`), [base], { every: 10000 });
   return (
-    <Load state={read}>
+    <Load
+      state={read}
+      skeleton={
+        <div className="ax-bones">
+          <Skeleton tiles={3} />
+          <Skeleton rows={4} cols={2} />
+        </div>
+      }
+    >
       {(body) => {
         const { visitors, visits, views, countries = [], pages = [], hits = [], window_minutes: n = 5 } = itemOf(body);
         const hint = `Last ${n} minutes`;
@@ -51,7 +60,15 @@ export function Live({ base }) {
                   { key: 'path', label: 'Page', mono: true, render: (h) => h.path || '/' },
                   { key: 'event', label: 'Event', render: (h) => (h.kind === 'event' ? <Badge tone="info">{h.name}</Badge> : '') },
                   { key: 'where', label: 'Where', render: placeWords },
-                  { key: 'device', label: 'Device', render: (h) => deviceWords(h.device) },
+                  {
+                    key: 'device',
+                    label: 'Device',
+                    render: (h) => (
+                      <span className="ax-marked">
+                        <Icon name={deviceIconOf(h.device)} size={14} /> <span>{deviceWords(h.device)}</span>
+                      </span>
+                    ),
+                  },
                 ]}
               />
             </Panel>

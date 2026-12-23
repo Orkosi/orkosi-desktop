@@ -7,12 +7,13 @@
  */
 import { useState } from 'react';
 import { api, itemOf } from '../../api.js';
-import { Load, Page, Stats, Tabs, fmt, useLoad } from '../../kit.jsx';
+import { Load, Page, Skeleton, Stats, Tabs, fmt, useLoad, useTab } from '../../kit.jsx';
 import { Choose, withApp } from './_parts.jsx';
 import { Alerts } from './_health-alerts.jsx';
 import { FunctionLogs } from './_health-logs.jsx';
 import { ApiNumbers, Functions, Overview } from './_health-numbers.jsx';
 import { has, ms, percent } from './_words.js';
+import './r2-exp.css';
 
 const RANGES = [
   ['1h', 'Last hour'],
@@ -32,13 +33,23 @@ const toneOfRate = (rate) => (!has(rate) ? undefined : rate <= 1 ? 'ok' : rate <
 
 function Health({ app }) {
   const [range, setRange] = useState('7d');
-  const [tab, setTab] = useState('overview');
+  // (the tab is part of the address: the arrows and a "go to" land on the same one)
+  const [tab, setTab] = useTab(TABS, 'overview');
   const base = `/telemetry/${app.id}`;
   const read = useLoad(() => api.get(`${base}/overview`, { range }), [base, range]);
-  const Shown = TABS.find((t) => t.id === tab).of;
+  const Shown = (TABS.find((t) => t.id === tab) || TABS[0]).of;
   return (
     <Page actions={<Choose label="Period" value={range} options={RANGES} onChange={setRange} />}>
-      <Load state={read}>
+      <Load
+        state={read}
+        skeleton={
+          <div className="ax-bones">
+            <Skeleton tiles={3} />
+            <Skeleton tiles={4} />
+            <Skeleton height={240} card />
+          </div>
+        }
+      >
         {(body) => {
           const data = itemOf(body);
           const all = data.lambda?.aggregate;

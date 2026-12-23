@@ -7,16 +7,28 @@
  */
 import { useState } from 'react';
 import { api, itemOf } from '../../api.js';
-import { Columns, Empty, Icon, Load, Panel, Stats, Table, fmt, useLoad } from '../../kit.jsx';
+import { Columns, Empty, Icon, Load, Panel, Skeleton, Stats, Table, fmt, useLoad } from '../../kit.jsx';
 import { Ranked } from './_parts.jsx';
 import { Steps } from './_funnels.jsx';
-import { deviceWords, groupSources, plural, rangeWords, share, sourceWords, valueWords } from './_words.js';
+import { deviceWords, groupSources, has, plural, rangeWords, share, sourceWords, valueWords } from './_words.js';
+import { browserMarkOf, deviceIconOf, shareWords, sourceMarkOf } from './r2-exp-model.js';
+import { Marked } from './r2-exp-marks.jsx';
 
-/** One answer for four tabs: each shows its part of it. */
-function OfPages({ base, range, children }) {
+/** One answer for four tabs: each shows its part of it, and the bones of it while the first read is under way. */
+function OfPages({ base, range, skeleton, children }) {
   const read = useLoad(() => api.get(`${base}/analytics/pages`, { range }), [base, range], { every: 60000 });
-  return <Load state={read}>{(body) => children(itemOf(body))}</Load>;
+  return (
+    <Load state={read} skeleton={skeleton}>
+      {(body) => children(itemOf(body))}
+    </Load>
+  );
 }
+/** The bones of a panel of ranked rows. */
+const ranked = (title) => (
+  <Panel title={title}>
+    <Skeleton rows={5} cols={2} />
+  </Panel>
+);
 
 /** The ten pages with the most of `key` (entries or exits), each with its share of them all. */
 function topBy(pages, key) {
@@ -29,7 +41,15 @@ function topBy(pages, key) {
 }
 
 export const Pages = ({ base, range, onLook }) => (
-  <OfPages base={base} range={range}>
+  <OfPages
+    base={base}
+    range={range}
+    skeleton={
+      <Panel title="Pages" flush>
+        <Skeleton rows={6} cols={6} />
+      </Panel>
+    }
+  >
     {({ pages = [] }) => {
       const pick = (item) => onLook({ path: item.key });
       return (
@@ -75,7 +95,7 @@ export const Pages = ({ base, range, onLook }) => (
 );
 
 export const Sources = ({ base, range }) => (
-  <OfPages base={base} range={range}>
+  <OfPages base={base} range={range} skeleton={ranked('Source groups')}>
     {({ referrers = [], utm = [] }) => {
       const campaigns = utm.filter((u) => u.campaign || u.medium);
       return (
@@ -104,7 +124,7 @@ export const Sources = ({ base, range }) => (
                 empty="No sources yet."
                 items={referrers.map((r) => ({
                   key: r.host || 'direct',
-                  label: sourceWords(r.host),
+                  label: <Marked of={sourceMarkOf(r)}>{sourceWords(r.host)}</Marked>,
                   sub: plural(r.visitors, 'visitor'),
                   value: r.visits,
                 }))}
@@ -116,7 +136,8 @@ export const Sources = ({ base, range }) => (
                 empty="No campaign traffic yet. Links with utm_campaign or utm_medium land here. A link with only utm_source is listed under Sources."
                 items={campaigns.map((u) => ({
                   key: `${u.source}|${u.medium}|${u.campaign}`,
-                  label: u.campaign || u.medium,
+                  // (a tagged link names its source itself: "instagram" is the network's mark, anything else a link)
+                  label: <Marked of={sourceMarkOf({ source: u.source, brand: u.source })}>{u.campaign || u.medium}</Marked>,
                   sub: [u.source, u.campaign && u.medium].filter(Boolean).join(' / '),
                   value: u.visits,
                 }))}
@@ -130,7 +151,16 @@ export const Sources = ({ base, range }) => (
 );
 
 export const Devices = ({ base, range }) => (
-  <OfPages base={base} range={range}>
+  <OfPages
+    base={base}
+    range={range}
+    skeleton={
+      <Columns>
+        {ranked('Devices')}
+        {ranked('Browsers')}
+      </Columns>
+    }
+  >
     {({ devices = [], browsers = [] }) => (
       <Columns>
         <Panel title="Devices" hint={`Visits, ${rangeWords(range)}`}>
@@ -139,7 +169,7 @@ export const Devices = ({ base, range }) => (
             empty="No devices yet."
             items={devices.map((d) => ({
               key: d.device || 'unknown',
-              label: deviceWords(d.device),
+              label: <Marked of={{ icon: deviceIconOf(d.device) }}>{deviceWords(d.device)}</Marked>,
               sub: plural(d.visitors, 'visitor'),
               value: d.visits,
             }))}
@@ -151,7 +181,7 @@ export const Devices = ({ base, range }) => (
             empty="No browsers yet."
             items={browsers.map((b) => ({
               key: b.browser || 'unknown',
-              label: valueWords('browser', b.browser),
+              label: <Marked of={browserMarkOf(b.browser)}>{valueWords('browser', b.browser)}</Marked>,
               sub: plural(b.visitors, 'visitor'),
               value: b.visits,
             }))}
@@ -163,20 +193,34 @@ export const Devices = ({ base, range }) => (
 );
 
 export const Events = ({ base, range }) => (
-  <OfPages base={base} range={range}>
+  <OfPages
+    base={base}
+    range={range}
+    skeleton={
+      <div className="ax-bones">
+        <Skeleton tiles={3} />
+        {ranked('Events')}
+      </div>
+    }
+  >
     {({ events = [], retention: r = {} }) => (
       <>
         <Stats
           items={[
             {
+              // (a share the server did not answer is said so, never 0%)
               label: 'Returning visitors',
-              value: share(r.visitor_rate ?? 0),
-              hint: `${fmt.num(r.repeat_visitors || 0)} of ${fmt.num(r.visitors || 0)} came back`,
+              value: shareWords(r.visitor_rate),
+              hint: has(r.visitor_rate)
+                ? `${fmt.num(r.repeat_visitors || 0)} of ${fmt.num(r.visitors || 0)} came back`
+                : 'Nothing to compare yet',
             },
             {
               label: 'Returning users',
-              value: share(r.user_rate ?? 0),
-              hint: `${fmt.num(r.returning_users || 0)} of ${fmt.num(r.identified || 0)} signed-in users`,
+              value: shareWords(r.user_rate),
+              hint: has(r.user_rate)
+                ? `${fmt.num(r.returning_users || 0)} of ${fmt.num(r.identified || 0)} signed-in users`
+                : 'No signed-in user yet',
             },
             {
               label: 'Events',
@@ -231,7 +275,7 @@ export function QuickFunnel({ base, range }) {
           </button>
         </form>
         {steps ? (
-          <Load state={read}>
+          <Load state={read} skeleton={<Skeleton rows={3} cols={2} />}>
             {(body) => {
               const rows = itemOf(body).steps || [];
               if (!Number(rows[0]?.sessions))
