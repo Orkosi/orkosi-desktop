@@ -1,0 +1,222 @@
+/**
+ * orkosi-home.e2e.mjs — Home of Orkosi in the real app, by its own buttons against the local stand-in: the overview,
+ * the task list and one task, a new task with a file, answering, approving, pausing and cancelling, the mission from
+ * its start to its stop, the roadmap and the widgets.
+ *
+ *   node --test test/e2e/orkosi-home.e2e.mjs      SHOTS=<dir> keeps pictures; ORKOSI_DESKTOP_DEV_URL: a running `vite`
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { signedIn } from './orkosi-helper.mjs';
+
+test('Home: tasks, the overview, the mission, the journey and the widgets', { timeout: 240000 }, async () => {
+  const run = await signedIn({ name: 'home' });
+  const { shell } = run;
+  const state = run.standIn.api.state;
+  const taskOf = (id) => state.homeTasks.find((t) => t.id === String(id));
+  const press = (name, within = shell) => within.getByRole('button', { name, exact: true }).first().click();
+  const yes = (name) => shell.locator('.dialog').getByRole('button', { name, exact: true }).click();
+  const said = (words) => shell.getByText(words).first().waitFor({ timeout: 10000 });
+  const wrote = (route) => assert.ok(run.asked().includes(route), `${route} was asked`);
+  shell.setDefaultTimeout(15000);
+
+  try {
+    // ── the list: states, search, a saved view ──────────────────────────────────────────────────────────────────
+    const tasks = await run.open('g-home', 'tasks');
+    await tasks.getByRole('tab', { name: /Needs you/ }).click();
+    await said('Correct the price of the flat white');
+    await tasks.getByText('Add opening hours to the home page').waitFor({ state: 'detached' });
+    await tasks.getByRole('tab', { name: 'All' }).click();
+    await tasks.getByPlaceholder('Search tasks').fill('opening');
+    await tasks.getByText('New photo for the top of the site').waitFor({ state: 'detached' });
+    await press('Save these filters');
+    await shell.locator('.dialog').getByLabel('Name').fill('The hours');
+    run.asked();
+    await yes('Save');
+    await said('The filters are saved.');
+    wrote('POST /customer/tasks/views');
+    assert.deepEqual(state.homeViews.at(-1).params, { q: 'opening' });
+
+    // ── one task: opened by its title, edited, its limit refused in the server's words ──────────────────────────
+    await tasks.getByText('Add opening hours to the home page').click();
+    await tasks.getByRole('heading', { level: 1, name: 'Add opening hours to the home page' }).waitFor();
+    await tasks.getByRole('button', { name: 'Build it on this computer', exact: true }).waitFor();
+    await tasks
+      .getByRole('definition')
+      .filter({ hasText: /^Harbor Cafe$/ })
+      .waitFor();
+    await run.shot('task-501');
+    await press('Change the limit');
+    await shell.locator('.dialog').getByLabel('Most credits').fill('9000');
+    await yes('Save');
+    await said('Your plan allows at most 7,500 credits for one task.');
+    await yes('Cancel');
+    await press('More');
+    await shell.getByRole('menuitem', { name: 'Edit' }).click();
+    await shell.locator('.dialog').getByLabel('Priority').selectOption('high');
+    run.asked();
+    await yes('Save');
+    await said('The task is saved.');
+    wrote('PATCH /customer/tasks/501/properties');
+    assert.equal(taskOf(501).priority, 'high');
+    await tasks.getByLabel('Write a comment').fill('The door says 8 to 18.');
+    await press('Comment');
+    await said('The door says 8 to 18.');
+
+    // ── what waits: answered with one of its answers, approved ─────────────────────────────────────────────────
+    await press('All tasks');
+    await press('Clear');
+    await tasks.getByText('Correct the price of the flat white').click();
+    await said(/two prices for the flat white/);
+    await run.shot('task-waits');
+    run.asked();
+    await tasks.getByRole('button', { name: /Use the board: 3.20/ }).click();
+    await said('Answer sent. The task continues with your answer.');
+    wrote('POST /tasks/507/comments');
+    assert.equal(taskOf(507).answered_with, 'board');
+    await press('All tasks');
+    await tasks.getByText('Send the winter menu to the newsletter').click();
+    await press('Approve');
+    await said('Approved. The task goes on.');
+    assert.equal(taskOf(506).status, 'todo');
+
+    // ── one being built: paused, resumed with a yes, cancelled with a yes; a finished one's file is kept ────────
+    await press('All tasks');
+    await tasks.getByText('A page for private events by the water').click();
+    await said('Writing the form where people ask for an evening');
+    await run.shot('task-running');
+    await press('Pause');
+    await said('Task paused.');
+    await press('Resume');
+    run.asked();
+    await yes('Resume');
+    await said('Task resumed: the agent is back on it.');
+    wrote('POST /customer/tasks/505/resume');
+    await press('All tasks');
+    await tasks.getByText('New photo for the top of the site').click();
+    await said('It shows the terrace in the morning');
+    await run.shot('task-done');
+    await tasks.getByRole('button', { name: 'Start', exact: true }).click();
+    await yes('Start it');
+    await tasks.getByRole('heading', { level: 1, name: /Describe the new photo/ }).waitFor();
+    await press('More');
+    await shell.getByRole('menuitem', { name: 'Cancel task' }).click();
+    await yes('Cancel task');
+    await said(/cancelled\./);
+
+    // ── a new one: its price first, one like it refused in the server's words, then with a file ────────────────
+    await press('All tasks');
+    await press('New task', tasks);
+    const dialog = shell.locator('.dialog');
+    await dialog.getByLabel('What needs to be done?').fill('Add opening hours to the home page');
+    await dialog.getByText('Between 140 and 900 credits').waitFor();
+    await yes('Submit task');
+    await dialog.getByText('Task #501 already asks for this.').waitFor();
+    await dialog.getByLabel('What needs to be done?').fill('Show the tide times by the door');
+    const note = path.join(run.dir, 'tides.txt');
+    fs.writeFileSync(note, 'High water at nine.');
+    await dialog.locator('input[type="file"]').setInputFiles(note);
+    await dialog.getByText('tides.txt').waitFor();
+    await run.shot('new-task');
+    run.asked();
+    await yes('Submit task');
+    await tasks.getByRole('heading', { level: 1, name: 'Show the tide times by the door' }).waitFor();
+    await tasks.getByText('tides.txt').waitFor();
+    wrote('POST /customer/agents/tasks');
+    const made = state.homeTasks.find((t) => t.title === 'Show the tide times by the door');
+    assert.equal(made.product_slug, 'harbor-cafe');
+    assert.equal(state.homeFiles[made.id][0].original_name, 'tides.txt');
+
+    // ── the board, and several at once ──────────────────────────────────────────────────────────────────────────
+    await press('All tasks');
+    await tasks.getByLabel('Pick Write three posts about the new roast').check();
+    await press('Delete');
+    await yes('Delete');
+    await said('Deleted.');
+    assert.equal(taskOf(502), undefined);
+    await tasks.getByRole('tab', { name: 'Board' }).click();
+    await tasks.getByRole('region', { name: 'Queued' }).getByText('Show the tide times by the door').waitFor();
+    await run.shot('board');
+    await tasks.getByRole('button', { name: /Show the tide times/ }).dragTo(tasks.getByRole('region', { name: 'Stopped' }));
+    await yes('Cancel task');
+    await said('Moved.');
+    assert.equal(made.status, 'cancelled');
+
+    // ── the overview: a goal, refused and then set; a step made into a task; a change applied ───────────────────
+    const home = await run.open('g-home', 'dashboard');
+    await press('Set the goal');
+    await dialog.getByLabel('Number to reach').fill('5');
+    await yes('Set this goal');
+    await said('The number to reach must be above where it starts.');
+    await dialog.getByLabel('Number to reach').fill('40');
+    await yes('Set this goal');
+    await said('12 of 40 sign-ups');
+    await press('Apply');
+    await yes('Apply');
+    await said('The change is applied.');
+    await press('Create task', home);
+    await dialog.getByText(/About 210 credits/).waitFor();
+    await yes('Create task');
+    await tasks.getByRole('heading', { level: 1, name: 'Product health: Privacy policy page' }).waitFor();
+
+    // ── the mission: read back, accepted word for word, raised, paused, stopped ─────────────────────────────────
+    const mission = await run.open('g-home', 'mission');
+    await mission.getByLabel('What should this product achieve?').fill('Fill the tables on weekday mornings.');
+    await mission.getByRole('radio', { name: /\$50/ }).first().click();
+    await press('Review and start');
+    await dialog.getByText('What it may do').waitFor();
+    assert.equal(state.homeMission, null, 'nothing starts before the yes');
+    await run.shot('mission-consent');
+    await yes('I accept, start the mission');
+    await said('Fill the tables on weekday mornings.');
+    assert.equal(state.homeMission.allowance_credits, 5000);
+    await run.shot('mission-running');
+    await press('Add allowance');
+    await yes('Review');
+    await yes('I accept, add it');
+    await said('The allowance is raised.');
+    assert.equal(state.homeMission.allowance_credits, 10000);
+    await mission.getByRole('button', { name: 'Pause', exact: true }).click();
+    await said(/Paused by you/);
+    await press('Stop the mission');
+    await dialog.getByRole('radio', { name: /Finish what is being built/ }).click();
+    await yes('Stop the mission');
+    await said(/Stopped by you/);
+    assert.equal(state.homeMission.stopped_with, 'finish');
+    await run.shot('mission-stopped');
+
+    // ── the roadmap and the widgets ─────────────────────────────────────────────────────────────────────────────
+    await run.open('g-home', 'journey');
+    await press('Tick it');
+    await dialog.getByLabel('A note (optional)').fill('People who walk by the water.');
+    await yes('It is done');
+    await said(/Ticked by you/);
+    assert.equal(state.homeTicked.note, 'People who walk by the water.');
+    const widgets = await run.open('g-home', 'home-widgets');
+    await widgets.locator('[data-widget="health"]').waitFor();
+    await press('Customize dashboard');
+    await run.shot('widgets-pick');
+    await press('Remove App health');
+    await press('Add Brand kit');
+    await yes('Save');
+    await said('The page is saved.');
+    await widgets.locator('[data-widget="health"]').waitFor({ state: 'detached' });
+    await widgets.locator('.hm-shortcut', { hasText: 'Brand kit' }).waitFor();
+    assert.ok(state.homeWidgets.includes('link-brand') && !state.homeWidgets.includes('health'));
+    run.asked();
+    await widgets.getByRole('tab', { name: '7 days' }).click();
+    await said('Visitors, 7 days');
+    assert.ok(
+      run.asked().some((r) => /^GET \/customer-apps\/[^/]+\/insights$/.test(r)),
+      'the numbers of the new period were asked',
+    );
+    run.clean();
+  } catch (err) {
+    await run.shot('failed');
+    throw err;
+  } finally {
+    await run.done();
+  }
+});

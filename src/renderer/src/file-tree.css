@@ -1,0 +1,71 @@
+/* The files of a workspace as a tree, with a menu on each row (FileTreeActions.jsx). */
+.tree-new {
+  display: flex;
+  gap: 6px;
+  padding: 4px 8px 6px;
+}
+.tree-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.tree-row .file {
+  min-width: 0;
+  padding-right: 30px;
+}
+.tree-row .file > .px-icon {
+  flex: none;
+  color: var(--muted);
+}
+.file-path.tree-name {
+  /* a name, not a path: cut at its end */
+  direction: ltr;
+}
+.tree-more {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  width: 24px;
+  height: 22px;
+  transform: translateY(-50%);
+  opacity: 0;
+}
+.tree-row:hover .tree-more,
+.tree-row:focus-within .tree-more,
+.tree-more[aria-expanded='true'] {
+  opacity: 1;
+}
+.tree-menu {
+  top: 26px;
+  right: 2px;
+  min-width: 190px;
+}
+.tree-naming {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 6px;
+}
+.tree-naming > .px-icon {
+  flex: none;
+  color: var(--muted);
+}
+.tree-naming .input {
+  flex: 1;
+  min-width: 0;
+  min-height: 26px;
+  padding: 2px 6px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+.tree-naming .input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+.tree-why {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0 0 4px 22px;
+  color: var(--danger);
+  font-size: 12px;
+}

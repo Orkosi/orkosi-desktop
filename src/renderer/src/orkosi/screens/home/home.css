@@ -1,0 +1,380 @@
+/* home.css — what the pages of Home draw that the kit does not: the board of tasks, a task's log, menus, the journey. */
+.hm-small {
+  font-size: 12px;
+}
+.hm-lead {
+  max-width: 720px;
+}
+.hm-big {
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.hm-pad {
+  padding: 4px 16px 10px;
+}
+.hm-start {
+  align-self: flex-start;
+}
+.hm-short {
+  max-width: 220px;
+}
+.hm-wide {
+  max-width: 720px;
+}
+.hm-sub {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.hm-head {
+  margin: 8px 0 2px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.hm-go {
+  color: var(--primary);
+}
+.hm-clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.hm-aim {
+  max-width: 760px;
+  font-size: 15px;
+  white-space: pre-line;
+}
+.hm-link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  text-align: left;
+}
+.hm-link:hover {
+  text-decoration: underline;
+}
+.hm-note {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--hover);
+}
+.hm-note.is-bad {
+  border-color: var(--danger);
+  color: inherit;
+}
+.hm-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.hm-more summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.hm-more > :not(summary) {
+  margin-top: 10px;
+}
+.hm-more ul {
+  padding-left: 18px;
+  overflow-wrap: anywhere;
+}
+
+/* ── a menu under a button ───────────────────────────────────────────────────────────────────────────────────── */
+.hm-menu {
+  position: relative;
+  display: inline-flex;
+}
+.hm-menu-list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 210px;
+  display: flex;
+  flex-direction: column;
+  padding: 5px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2);
+}
+.hm-menu-list button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  text-align: left;
+  white-space: nowrap;
+}
+.hm-menu-list button:hover {
+  background: var(--hover);
+}
+.hm-menu-list .is-danger {
+  color: var(--danger);
+}
+
+/* ── rows with their own buttons ─────────────────────────────────────────────────────────────────────────────── */
+.hm-lines,
+.hm-points,
+.hm-log,
+.hm-stages,
+.hm-comments,
+.hm-pick,
+.hm-ranks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.hm-lines > li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 16px;
+}
+.hm-lines > li + li {
+  border-top: 1px solid var(--border);
+}
+.hm-lines > li > .px-icon {
+  flex: none;
+  color: var(--muted);
+}
+.hm-line-words {
+  flex: 1 1 260px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.hm-line-words strong {
+  font-weight: 500;
+}
+.hm-line-words .muted {
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.hm-title {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 500;
+  text-align: left;
+}
+.hm-title:hover {
+  color: var(--primary);
+}
+.hm-line-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.hm-choice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+.hm-choice button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  text-align: left;
+}
+.hm-choice button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.hm-choice button.is-on {
+  border-color: var(--primary);
+  background: var(--active);
+}
+.hm-choice .muted {
+  font-size: 12px;
+}
+
+/* ── the mission and the journey ─────────────────────────────────────────────────────────────────────────────── */
+.hm-consent {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.hm-consent h3 {
+  margin: 0 0 3px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.hm-period {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.hm-ranks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hm-ranks li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  color: var(--muted);
+}
+.hm-ranks .is-reached {
+  color: var(--text);
+}
+.hm-ranks .is-reached .px-icon,
+.hm-step.is-done > .px-icon {
+  color: var(--accent);
+}
+.hm-ranks [aria-current] {
+  border-color: var(--primary);
+  background: var(--active);
+}
+.hm-waves {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.hm-wave {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+.hm-wave.is-current {
+  border-color: var(--primary);
+}
+.hm-wave > header {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+}
+.hm-wave > header h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.hm-wave > header p {
+  grid-column: 1 / -1;
+  font-size: 12.5px;
+}
+.hm-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+.hm-step > .px-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.hm-step > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.hm-step strong {
+  font-weight: 500;
+}
+.hm-step p {
+  font-size: 12.5px;
+}
+.hm-features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 22px 26px;
+}
+.hm-features > section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ── widgets ─────────────────────────────────────────────────────────────────────────────────────────────────── */
+.hm-widgets {
+  columns: 2;
+  column-gap: 16px;
+}
+.hm-widgets > div {
+  break-inside: avoid;
+  margin-bottom: 16px;
+}
+@media (max-width: 1100px) {
+  .hm-widgets {
+    columns: 1;
+  }
+}
+.hm-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+.hm-shortcut {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  text-align: left;
+}
+.hm-shortcut:hover {
+  background: var(--hover);
+}
+.hm-shortcut > span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.hm-shortcut strong {
+  font-weight: 500;
+}
+.hm-shortcut .muted {
+  font-size: 12px;
+}
+.hm-pick > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 0;
+}
+.hm-pick > li + li {
+  border-top: 1px solid var(--border);
+}
+.hm-pick .row {
+  gap: 2px;
+}
+.hm-shot .ok-picture {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-position: top;
+}

@@ -1,0 +1,211 @@
+/* settings.css — the settings screens: one setting on a line, codes to save, the table of notices, a log of deliveries. */
+.st-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+/* a panel already leaves 12px between its parts */
+.st-row + .st-row {
+  margin-top: -12px;
+}
+.st-row:first-child {
+  padding-top: 0;
+}
+.st-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.st-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.st-words .muted {
+  font-size: 12.5px;
+}
+.st-control {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.st-control .input,
+.st-control .select {
+  min-width: 220px;
+}
+.st-face {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.st-face .ok-picture {
+  border-radius: 12px;
+}
+.st-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.st-codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-family: var(--mono);
+  user-select: text;
+}
+.st-secret {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.st-secret code {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.st-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.st-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+}
+.st-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.st-pick:hover {
+  background: var(--hover);
+}
+.st-pick.is-on {
+  border-color: var(--primary);
+}
+.st-pick .muted {
+  font-size: 12.5px;
+}
+.st-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.st-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.st-list li > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.st-matrix {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 170px 170px;
+  align-items: center;
+  gap: 8px 12px;
+}
+.st-matrix .select {
+  font-weight: 400;
+  width: 100%;
+}
+.st-matrix .st-group {
+  align-self: stretch;
+  margin-top: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  font-weight: 600;
+}
+.st-events {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 260px;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.st-events h4 {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+}
+.st-events .st-check + .st-check {
+  margin-top: 6px;
+}
+.st-code {
+  max-height: 260px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-family: var(--mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.st-save {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 0;
+  background: var(--card);
+}
+.st-more {
+  align-self: flex-start;
+  margin-left: -10px;
+}
+.st-filters {
+  flex-wrap: wrap;
+}
+.st-filters > .input,
+.st-filters label .input {
+  flex: 0 1 auto;
+  width: auto;
+}
+.st-filters .ok-search {
+  flex: 0 1 320px;
+}
+.st-touch {
+  max-height: 300px;
+  overflow: auto;
+}
+.st-matrix .st-words .muted {
+  font-weight: 400;
+  font-size: 12px;
+}
+/* a table in a panel with room around it reaches the edges of the panel, like everywhere else */
+.st-bleed {
+  margin: 0 -16px;
+}

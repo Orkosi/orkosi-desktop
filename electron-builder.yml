@@ -1,0 +1,64 @@
+# The installers of Orkosi for desktop (`npm run dist -- mac|linux|win`). docs/RELEASE.md says what signing needs.
+appId: com.orkosi.desktop
+productName: Orkosi
+copyright: Copyright © 2026 Orkosi
+directories:
+  output: release
+  buildResources: build
+files:
+  - src/main/**
+  - src/daemon/**
+  - src/preload/**
+  - dist/renderer/**
+  - package.json
+asar: true
+# the terminal's native module is loaded from disk, never from inside the archive
+asarUnpack:
+  - node_modules/@lydell/**
+# The terminals' own process (src/daemon) runs as plain Node, which cannot read the archive, so it gets a folder of
+# its own beside it with the packages it needs. Not under app.asar.unpacked: node-pty rewrites "app.asar" in the
+# path of its helper program, which breaks when the path already says "app.asar.unpacked".
+extraResources:
+  - from: src/daemon
+    to: pty-host
+  - from: node_modules/@lydell
+    to: pty-host/node_modules/@lydell
+  - from: node_modules/@xterm/headless
+    to: pty-host/node_modules/@xterm/headless
+  - from: node_modules/@xterm/addon-serialize
+    to: pty-host/node_modules/@xterm/addon-serialize
+# node-pty ships prebuilt binaries for every system: nothing is compiled at packaging time
+npmRebuild: false
+artifactName: Orkosi-${version}-${os}-${arch}.${ext}
+protocols:
+  - name: Orkosi
+    schemes: [orkosi]
+mac:
+  category: public.app-category.developer-tools
+  icon: build/icon.icns
+  target: [dmg]
+  darkModeSupport: true
+  # no Developer ID certificate yet: the app is sealed with a local (ad-hoc) signature so Apple silicon runs it.
+  # docs/RELEASE.md: with a certificate, remove these two lines and notarize.
+  identity: '-'
+  hardenedRuntime: false
+dmg:
+  title: Orkosi ${version}
+linux:
+  target: [AppImage, deb]
+  category: Development
+  icon: build/icon.png
+  executableName: orkosi
+  synopsis: Orkosi, and your products built on this computer
+  maintainer: Orkosi <support@orkosi.com>
+  mimeTypes: [x-scheme-handler/orkosi]
+win:
+  target: [nsis]
+  icon: build/icon.ico
+  # the icon and name are written into the program by scripts/after-pack.cjs (plain JavaScript, any computer)
+  signAndEditExecutable: false
+afterPack: scripts/after-pack.cjs
+nsis:
+  oneClick: true
+  perMachine: false
+  shortcutName: Orkosi

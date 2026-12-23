@@ -1,0 +1,47 @@
+/* the find bar over a terminal */
+.term-pane:has(> .term-find) {
+  position: relative;
+}
+.term-find {
+  position: absolute;
+  top: 8px;
+  right: 16px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 420px;
+  max-width: calc(100% - 32px);
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+.term-find .input {
+  flex: 1;
+  width: auto;
+  min-width: 60px;
+  min-height: 28px;
+  padding: 3px 8px;
+}
+.term-find .icon-btn {
+  flex: none;
+}
+.term-find-text {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.term-find-count {
+  flex: none;
+  min-width: 72px;
+  padding: 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+.term-find-count.is-wrong {
+  color: var(--danger);
+}

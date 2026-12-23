@@ -1,0 +1,2523 @@
+{
+  "images": {
+    "presets": [
+      {
+        "id": "hero",
+        "label": "Hero (16:9)",
+        "width": 1920,
+        "height": 1080
+      },
+      {
+        "id": "og",
+        "label": "Link preview (1200×630)",
+        "width": 1200,
+        "height": 630
+      },
+      {
+        "id": "square",
+        "label": "Square (1:1)",
+        "width": 1080,
+        "height": 1080
+      },
+      {
+        "id": "story",
+        "label": "Story (9:16)",
+        "width": 1080,
+        "height": 1920
+      },
+      {
+        "id": "ad_landscape",
+        "label": "Ad landscape (1200×628)",
+        "width": 1200,
+        "height": 628
+      },
+      {
+        "id": "ad_portrait",
+        "label": "Ad portrait (4:5)",
+        "width": 1080,
+        "height": 1350
+      },
+      {
+        "id": "email_header",
+        "label": "Email header (3:1)",
+        "width": 1200,
+        "height": 400
+      }
+    ],
+    "qualities": [
+      {
+        "id": "draft",
+        "label": "Draft",
+        "credits_per_image": 6
+      },
+      {
+        "id": "final",
+        "label": "Final",
+        "credits_per_image": 6
+      }
+    ],
+    "use_cases": [
+      {
+        "id": "website_hero",
+        "kind": "image",
+        "label": "Website hero",
+        "short": "The big picture behind your homepage headline, with room for the words.",
+        "presets": ["hero"],
+        "quality": "final",
+        "variations": 2,
+        "placeholder": "A small team planning their week on a bright kitchen table, laptop open, morning light",
+        "brand": {
+          "logo": false,
+          "palette": true,
+          "typography": false,
+          "tone": true
+        },
+        "uses": ["Homepage hero", "Landing page header"],
+        "credits": 13,
+        "estimate_cents": 13,
+        "examples": [
+          {
+            "kind": "image",
+            "preset": "hero",
+            "src": "/creative-examples/website_hero-hero.webp",
+            "width": 1920,
+            "height": 1080
+          }
+        ],
+        "requirements": []
+      },
+      {
+        "id": "section_visual",
+        "kind": "image",
+        "label": "Section visual",
+        "short": "An illustration for a page section, in two sizes with the same idea.",
+        "presets": ["hero", "square"],
+        "quality": "final",
+        "variations": 1,
+        "placeholder": "Files flowing from a messy pile into three tidy folders",
+        "brand": {
+          "logo": false,
+          "palette": true,
+          "typography": false,
+          "tone": true
+        },
+        "uses": ["Feature or about section", "Blog post illustration"],
+        "credits": 14,
+        "estimate_cents": 14,
+        "examples": [
+          {
+            "kind": "image",
+            "preset": "hero",
+            "src": "/creative-examples/section_visual-hero.webp",
+            "width": 1920,
+            "height": 1080
+          },
+          {
+            "kind": "image",
+            "preset": "square",
+            "src": "/creative-examples/section_visual-square.webp",
+            "width": 1080,
+            "height": 1080
+          }
+        ],
+        "requirements": []
+      },
+      {
+        "id": "ad_set",
+        "kind": "image",
+        "label": "Ad set",
+        "short": "One ad visual in landscape, portrait and square, ready for your headline.",
+        "presets": ["ad_landscape", "ad_portrait", "square"],
+        "quality": "final",
+        "variations": 1,
+        "placeholder": "Our product in the hands of the person it is for, in dramatic light",
+        "brand": {
+          "logo": true,
+          "palette": true,
+          "typography": false,
+          "tone": true
+        },
+        "uses": ["Paid social and search ads", "Launch campaign"],
+        "credits": 21,
+        "estimate_cents": 21,
+        "examples": [
+          {
+            "kind": "image",
+            "preset": "ad_landscape",
+            "src": "/creative-examples/ad_set-ad_landscape.webp",
+            "width": 1200,
+            "height": 628
+          },
+          {
+            "kind": "image",
+            "preset": "ad_portrait",
+            "src": "/creative-examples/ad_set-ad_portrait.webp",
+            "width": 1080,
+            "height": 1350
+          },
+          {
+            "kind": "image",
+            "preset": "square",
+            "src": "/creative-examples/ad_set-square.webp",
+            "width": 1080,
+            "height": 1080
+          }
+        ],
+        "requirements": []
+      },
+      {
+        "id": "social_set",
+        "kind": "image",
+        "label": "Social set",
+        "short": "One idea as a square post, a story and a link preview.",
+        "presets": ["square", "story", "og"],
+        "quality": "final",
+        "variations": 1,
+        "placeholder": "One of our customers at the moment our product helps them",
+        "brand": {
+          "logo": true,
+          "palette": true,
+          "typography": false,
+          "tone": true
+        },
+        "uses": ["Instagram post and story", "Shared-link preview"],
+        "credits": 21,
+        "estimate_cents": 21,
+        "examples": [
+          {
+            "kind": "image",
+            "preset": "square",
+            "src": "/creative-examples/social_set-square.webp",
+            "width": 1080,
+            "height": 1080
+          },
+          {
+            "kind": "image",
+            "preset": "story",
+            "src": "/creative-examples/social_set-story.webp",
+            "width": 1080,
+            "height": 1920
+          },
+          {
+            "kind": "image",
+            "preset": "og",
+            "src": "/creative-examples/social_set-og.webp",
+            "width": 1200,
+            "height": 630
+          }
+        ],
+        "requirements": []
+      },
+      {
+        "id": "og_thumbnail",
+        "kind": "image",
+        "label": "Link preview",
+        "short": "The card people see when your link is shared: name, tagline, one visual.",
+        "presets": ["og"],
+        "quality": "final",
+        "variations": 2,
+        "placeholder": "One bold shape that suggests what we do, beside our name",
+        "brand": {
+          "logo": true,
+          "palette": true,
+          "typography": true,
+          "tone": true
+        },
+        "uses": ["Link preview when the site is shared", "Open Graph image"],
+        "credits": 13,
+        "estimate_cents": 13,
+        "examples": [
+          {
+            "kind": "image",
+            "preset": "og",
+            "src": "/creative-examples/og_thumbnail-og.webp",
+            "width": 1200,
+            "height": 630
+          }
+        ],
+        "requirements": []
+      },
+      {
+        "id": "product_mockup",
+        "kind": "image",
+        "label": "Product mockup",
+        "short": "Your product on a laptop or phone screen, in a real place.",
+        "presets": ["hero"],
+        "quality": "final",
+        "variations": 2,
+        "placeholder": "A dashboard with a weekly chart and a task list, on a laptop in a sunlit studio",
+        "brand": {
+          "logo": false,
+          "palette": true,
+          "typography": true,
+          "tone": true
+        },
+        "uses": ["Homepage hero", "Pricing or features page"],
+        "credits": 13,
+        "estimate_cents": 13,
+        "examples": [
+          {
+            "kind": "image",
+            "preset": "hero",
+            "src": "/creative-examples/product_mockup-hero.webp",
+            "width": 1920,
+            "height": 1080
+          }
+        ],
+        "requirements": []
+      },
+      {
+        "id": "email_header",
+        "kind": "image",
+        "label": "Email header",
+        "short": "A wide banner for the top of your newsletter or announcement e-mail.",
+        "presets": ["email_header"],
+        "quality": "final",
+        "variations": 1,
+        "placeholder": "Our product on a calm background, with room for the subject line",
+        "brand": {
+          "logo": false,
+          "palette": true,
+          "typography": false,
+          "tone": true
+        },
+        "uses": ["Newsletter header", "Announcement e-mail"],
+        "credits": 7,
+        "estimate_cents": 7,
+        "examples": [
+          {
+            "kind": "image",
+            "preset": "email_header",
+            "src": "/creative-examples/email_header-email_header.webp",
+            "width": 1200,
+            "height": 400
+          }
+        ],
+        "requirements": []
+      }
+    ],
+    "max_variations": 4,
+    "prompt_max": 2000,
+    "goals": [
+      {
+        "id": "product_case",
+        "label": "Product case",
+        "short": "Your product on a real screen, in a real place.",
+        "platforms": ["site", "linkedin"],
+        "kind": "image",
+        "use_case": "product_mockup",
+        "presets": ["hero"],
+        "quality": "final",
+        "variations": 2,
+        "credits": 13,
+        "estimate_cents": 13,
+        "placeholder": "A dashboard with a weekly chart and a task list, on a laptop in a sunlit studio",
+        "uses": ["Homepage hero", "Pricing or features page"]
+      },
+      {
+        "id": "showcase",
+        "label": "Showcase",
+        "short": "The big picture behind your headline, with room for the words.",
+        "platforms": ["site", "youtube", "linkedin"],
+        "kind": "image",
+        "use_case": "website_hero",
+        "presets": ["hero"],
+        "quality": "final",
+        "variations": 2,
+        "credits": 13,
+        "estimate_cents": 13,
+        "placeholder": "A small team planning their week on a bright kitchen table, laptop open, morning light",
+        "uses": ["Homepage hero", "Landing page header"]
+      },
+      {
+        "id": "reel",
+        "label": "Posts for X, TikTok, Instagram",
+        "short": "One picture in every social size: post, story, link preview.",
+        "platforms": ["instagram", "tiktok", "x"],
+        "kind": "image",
+        "use_case": "social_set",
+        "presets": ["square", "story", "og"],
+        "quality": "final",
+        "variations": 1,
+        "credits": 21,
+        "estimate_cents": 21,
+        "placeholder": "One of our customers at the moment our product helps them",
+        "uses": ["Instagram post and story", "Shared-link preview"]
+      },
+      {
+        "id": "explain",
+        "label": "Explain the product",
+        "short": "An illustration that explains one part of the product.",
+        "platforms": ["site", "youtube", "linkedin"],
+        "kind": "image",
+        "use_case": "section_visual",
+        "presets": ["hero", "square"],
+        "quality": "final",
+        "variations": 1,
+        "credits": 14,
+        "estimate_cents": 14,
+        "placeholder": "Files flowing from a messy pile into three tidy folders",
+        "uses": ["Feature or about section", "Blog post illustration"]
+      },
+      {
+        "id": "brand_story",
+        "label": "Brand story",
+        "short": "Why you exist, in your colours: one ad in every size.",
+        "platforms": ["instagram", "linkedin", "site"],
+        "kind": "image",
+        "use_case": "ad_set",
+        "presets": ["ad_landscape", "ad_portrait", "square"],
+        "quality": "final",
+        "variations": 1,
+        "credits": 21,
+        "estimate_cents": 21,
+        "placeholder": "Our product in the hands of the person it is for, in dramatic light",
+        "uses": ["Paid social and search ads", "Launch campaign"]
+      },
+      {
+        "id": "custom",
+        "label": "Custom",
+        "short": "Your own brief; the brand kit still applies.",
+        "platforms": ["site"],
+        "kind": "image",
+        "use_case": null,
+        "credits": null
+      }
+    ],
+    "available": true,
+    "unavailable_reason": null
+  },
+  "videos": {
+    "presets": [
+      {
+        "id": "landscape",
+        "label": "Landscape (16:9)",
+        "aspect_ratio": "16:9"
+      },
+      {
+        "id": "portrait",
+        "label": "Portrait (9:16)",
+        "aspect_ratio": "9:16"
+      },
+      {
+        "id": "square",
+        "label": "Square (1:1)",
+        "aspect_ratio": "1:1"
+      }
+    ],
+    "qualities": [
+      {
+        "id": "fast",
+        "label": "Fast",
+        "description": "Ready in a minute or two, with sound. Good for social posts and drafts.",
+        "credits_per_second": 8,
+        "durations": [4, 6, 8, 10],
+        "max_duration": 10
+      },
+      {
+        "id": "cinematic",
+        "label": "Cinematic",
+        "description": "Highest quality, full HD, with sound. Takes a few minutes.",
+        "credits_per_second": 44,
+        "durations": [4, 6, 8],
+        "max_duration": 8
+      }
+    ],
+    "use_cases": [
+      {
+        "id": "saas_explainer",
+        "kind": "video",
+        "label": "Product explainer",
+        "short": "Six shots: the problem, your product, two benefits, social proof, the result.",
+        "presets": ["landscape"],
+        "quality": "fast",
+        "mode": "storyboard",
+        "duration_seconds": 10,
+        "shots": 6,
+        "end_card": true,
+        "placeholder": "Getting a week of invoices out of a spreadsheet and into one clean list",
+        "brand": {
+          "logo": true,
+          "palette": true,
+          "typography": false,
+          "tone": true
+        },
+        "uses": ["Homepage video", "Product launch post"],
+        "credits": 464,
+        "estimate_cents": 464,
+        "examples": [
+          {
+            "kind": "video",
+            "preset": "landscape",
+            "src": "/creative-examples/saas_explainer-landscape.mp4",
+            "poster": "/creative-examples/saas_explainer-landscape.webp",
+            "width": 1280,
+            "height": 720,
+            "seconds": 42
+          }
+        ],
+        "requirements": []
+      },
+      {
+        "id": "app_demo",
+        "kind": "video",
+        "label": "App demo",
+        "short": "A short screen-recording style clip of your product in use.",
+        "presets": ["landscape"],
+        "quality": "fast",
+        "mode": "single",
+        "duration_seconds": 8,
+        "shots": 1,
+        "end_card": true,
+        "placeholder": "Creating a new project, adding three tasks and marking the first one done",
+        "brand": {
+          "logo": true,
+          "palette": true,
+          "typography": true,
+          "tone": true
+        },
+        "uses": ["Features page", "App store and social teaser"],
+        "credits": 63,
+        "estimate_cents": 63,
+        "examples": [
+          {
+            "kind": "video",
+            "preset": "landscape",
+            "src": "/creative-examples/app_demo-landscape.mp4",
+            "poster": "/creative-examples/app_demo-landscape.webp",
+            "width": 1280,
+            "height": 720,
+            "seconds": 10
+          }
+        ],
+        "requirements": [],
+        "look": false
+      },
+      {
+        "id": "social_clip",
+        "kind": "video",
+        "label": "Social clip",
+        "short": "A six-second vertical clip with one strong motion idea that loops.",
+        "presets": ["portrait"],
+        "quality": "fast",
+        "mode": "single",
+        "duration_seconds": 6,
+        "shots": 1,
+        "end_card": true,
+        "placeholder": "Our product doing its job in one satisfying move, on a loop",
+        "brand": {
+          "logo": true,
+          "palette": true,
+          "typography": false,
+          "tone": true
+        },
+        "uses": ["Instagram and TikTok story", "Reels and shorts"],
+        "credits": 48,
+        "estimate_cents": 48,
+        "examples": [
+          {
+            "kind": "video",
+            "preset": "portrait",
+            "src": "/creative-examples/social_clip-portrait.mp4",
+            "poster": "/creative-examples/social_clip-portrait.webp",
+            "width": 720,
+            "height": 1280,
+            "seconds": 8
+          }
+        ],
+        "requirements": []
+      },
+      {
+        "id": "app_walkthrough",
+        "kind": "video",
+        "label": "Live site walkthrough",
+        "short": "A four-beat screen recording of your live site. Nothing to upload.",
+        "presets": ["landscape"],
+        "quality": "fast",
+        "mode": "storyboard",
+        "duration_seconds": 8,
+        "shots": 4,
+        "end_card": true,
+        "placeholder": "How a new customer signs up, picks a plan and lands on their dashboard",
+        "brand": {
+          "logo": true,
+          "palette": true,
+          "typography": false,
+          "tone": true
+        },
+        "uses": ["Onboarding e-mail", "Help centre and demo page"],
+        "credits": 11,
+        "estimate_cents": 11,
+        "examples": [
+          {
+            "kind": "video",
+            "preset": "landscape",
+            "src": "/creative-examples/app_walkthrough-landscape.mp4",
+            "poster": "/creative-examples/app_walkthrough-landscape.webp",
+            "width": 1280,
+            "height": 720,
+            "seconds": 26
+          }
+        ],
+        "requirements": [],
+        "capture": true
+      },
+      {
+        "id": "product_showcase",
+        "kind": "video",
+        "label": "Product showcase (30 s)",
+        "short": "Hero, three features on real screenshots, call to action. 16:9 and 9:16.",
+        "presets": ["landscape", "portrait"],
+        "quality": "fast",
+        "mode": "single",
+        "duration_seconds": 30,
+        "shots": 1,
+        "end_card": false,
+        "placeholder": "What the product does for a new customer, in three features",
+        "brand": {
+          "logo": true,
+          "palette": true,
+          "typography": true,
+          "tone": true
+        },
+        "uses": ["Homepage video", "Launch post and product page"],
+        "credits": 9,
+        "estimate_cents": 9,
+        "examples": [
+          {
+            "kind": "video",
+            "preset": "landscape",
+            "src": "/creative-examples/product_showcase-landscape.mp4",
+            "poster": "/creative-examples/product_showcase-landscape.webp",
+            "width": 1280,
+            "height": 720,
+            "seconds": 30
+          }
+        ],
+        "requirements": [],
+        "compose": true,
+        "capture": true
+      },
+      {
+        "id": "feature_ad",
+        "kind": "video",
+        "label": "Feature ad (15 s)",
+        "short": "Vertical 15 s: one feature on a real screenshot, voice and captions.",
+        "presets": ["portrait", "landscape"],
+        "quality": "fast",
+        "mode": "single",
+        "duration_seconds": 15,
+        "shots": 1,
+        "end_card": false,
+        "placeholder": "The one feature this ad is about, and who it is for",
+        "brand": {
+          "logo": true,
+          "palette": true,
+          "typography": true,
+          "tone": true
+        },
+        "uses": ["Reels, shorts and stories", "Paid social ad"],
+        "credits": 5,
+        "estimate_cents": 5,
+        "examples": [
+          {
+            "kind": "video",
+            "preset": "portrait",
+            "src": "/creative-examples/feature_ad-portrait.mp4",
+            "poster": "/creative-examples/feature_ad-portrait.webp",
+            "width": 720,
+            "height": 1280,
+            "seconds": 15
+          }
+        ],
+        "requirements": [],
+        "compose": true,
+        "capture": true
+      }
+    ],
+    "durations": [4, 6, 8, 10],
+    "default_duration": 8,
+    "max_shots": 6,
+    "end_card_seconds": 2,
+    "prompt_max": 1500,
+    "goals": [
+      {
+        "id": "product_case",
+        "label": "Product case",
+        "short": "Your product on a real screen, in a real place.",
+        "platforms": ["site", "linkedin"],
+        "kind": "video",
+        "use_case": "product_showcase",
+        "video_type": "image_to_video",
+        "voiceover": true,
+        "captions": true,
+        "music_mood": "brand",
+        "motion": "product",
+        "presets": ["landscape", "portrait"],
+        "quality": "fast",
+        "duration_seconds": 30,
+        "shots": 1,
+        "mode": "single",
+        "end_card": false,
+        "credits": 19,
+        "estimate_cents": 19,
+        "placeholder": "What the product does for a new customer, in three features",
+        "uses": ["Homepage video", "Launch post and product page"],
+        "music": "lyria",
+        "plan": {
+          "locked": false,
+          "reasons": [],
+          "changes": [],
+          "needs_plan": null,
+          "upgrade_url": "/billing/plans"
+        }
+      },
+      {
+        "id": "showcase",
+        "label": "Showcase",
+        "short": "The product in use, hero first, call to action last.",
+        "platforms": ["site", "youtube", "linkedin"],
+        "kind": "video",
+        "use_case": "app_demo",
+        "video_type": "product_demo",
+        "voiceover": false,
+        "captions": false,
+        "music_mood": "brand",
+        "motion": "dynamic",
+        "presets": ["landscape"],
+        "quality": "fast",
+        "duration_seconds": 8,
+        "shots": 1,
+        "mode": "single",
+        "end_card": true,
+        "credits": 68,
+        "estimate_cents": 68,
+        "placeholder": "Creating a new project, adding three tasks and marking the first one done",
+        "uses": ["Features page", "App store and social teaser"],
+        "music": "lyria",
+        "plan": {
+          "locked": false,
+          "reasons": [],
+          "changes": [],
+          "needs_plan": null,
+          "upgrade_url": "/billing/plans"
+        }
+      },
+      {
+        "id": "reel",
+        "label": "Reel for X, TikTok, Instagram",
+        "short": "Vertical, short, loops, reads with the sound off.",
+        "platforms": ["instagram", "tiktok", "x"],
+        "kind": "video",
+        "use_case": "social_clip",
+        "video_type": "social_short",
+        "voiceover": true,
+        "captions": true,
+        "music_mood": "brand",
+        "motion": "dynamic",
+        "presets": ["portrait"],
+        "quality": "fast",
+        "duration_seconds": 6,
+        "shots": 1,
+        "mode": "single",
+        "end_card": true,
+        "credits": 77,
+        "estimate_cents": 77,
+        "placeholder": "Our product doing its job in one satisfying move, on a loop",
+        "uses": ["Instagram and TikTok story", "Reels and shorts"],
+        "music": "lyria",
+        "plan": {
+          "locked": false,
+          "reasons": [],
+          "changes": [],
+          "needs_plan": null,
+          "upgrade_url": "/billing/plans"
+        }
+      },
+      {
+        "id": "explain",
+        "label": "Explain the product",
+        "short": "The problem, your answer, two benefits, the proof.",
+        "platforms": ["site", "youtube", "linkedin"],
+        "kind": "video",
+        "use_case": "saas_explainer",
+        "video_type": "text_to_video",
+        "voiceover": true,
+        "captions": true,
+        "music_mood": "calm",
+        "motion": "calm",
+        "presets": ["landscape"],
+        "quality": "fast",
+        "duration_seconds": 10,
+        "shots": 6,
+        "mode": "storyboard",
+        "end_card": true,
+        "credits": 698,
+        "estimate_cents": 698,
+        "placeholder": "Getting a week of invoices out of a spreadsheet and into one clean list",
+        "uses": ["Homepage video", "Product launch post"],
+        "music": "calm-piano",
+        "plan": {
+          "locked": false,
+          "reasons": [],
+          "changes": [],
+          "needs_plan": null,
+          "upgrade_url": "/billing/plans"
+        }
+      },
+      {
+        "id": "brand_story",
+        "label": "Brand story",
+        "short": "Why you exist, in your colours and your voice.",
+        "platforms": ["instagram", "linkedin", "site"],
+        "kind": "video",
+        "use_case": "feature_ad",
+        "video_type": "ad_creative",
+        "voiceover": true,
+        "captions": true,
+        "music_mood": "brand",
+        "motion": "cinematic",
+        "presets": ["portrait", "landscape"],
+        "quality": "fast",
+        "duration_seconds": 15,
+        "shots": 1,
+        "mode": "single",
+        "end_card": false,
+        "credits": 13,
+        "estimate_cents": 13,
+        "placeholder": "The one feature this ad is about, and who it is for",
+        "uses": ["Reels, shorts and stories", "Paid social ad"],
+        "music": "lyria",
+        "plan": {
+          "locked": false,
+          "reasons": [],
+          "changes": [],
+          "needs_plan": null,
+          "upgrade_url": "/billing/plans"
+        }
+      },
+      {
+        "id": "custom",
+        "label": "Custom",
+        "short": "Your own brief; the brand kit still applies.",
+        "platforms": ["site"],
+        "kind": "video",
+        "use_case": null,
+        "video_type": null,
+        "voiceover": false,
+        "captions": false,
+        "music_mood": null,
+        "motion": "none",
+        "credits": 63,
+        "music": null,
+        "duration_seconds": 8,
+        "estimate_cents": 63,
+        "plan": {
+          "locked": false,
+          "reasons": [],
+          "changes": [],
+          "needs_plan": null,
+          "upgrade_url": "/billing/plans"
+        }
+      }
+    ],
+    "inputs": [
+      {
+        "kind": "first_frame",
+        "field": "source_image_key",
+        "accepts": "PNG, JPEG or WebP",
+        "extensions": ["png", "jpg", "webp"],
+        "max_bytes": 12582912
+      },
+      {
+        "kind": "clip",
+        "field": "source_clip_key",
+        "accepts": "MP4, MOV or WebM",
+        "extensions": ["mp4", "mov", "webm"],
+        "max_bytes": 50331648
+      },
+      {
+        "kind": "voice_track",
+        "field": "voice_track_key",
+        "accepts": "MP3, WAV, M4A or OGG",
+        "extensions": ["mp3", "wav", "m4a", "ogg", "mp4", "webm"],
+        "max_bytes": 25165824
+      }
+    ],
+    "voices": [
+      {
+        "id": "voice-roger",
+        "name": "Roger - Laid-Back, Casual, Resonant",
+        "labels": {
+          "age": "middle_aged",
+          "accent": "american",
+          "use_case": "conversational",
+          "gender": "male",
+          "language": "en",
+          "descriptive": "classy"
+        },
+        "default": false
+      },
+      {
+        "id": "voice-sarah",
+        "name": "Sarah - Mature, Reassuring, Confident",
+        "labels": {
+          "age": "young",
+          "accent": "american",
+          "use_case": "entertainment_tv",
+          "gender": "female",
+          "language": "en",
+          "descriptive": "professional"
+        },
+        "default": true
+      },
+      {
+        "id": "voice-laura",
+        "name": "Laura - Enthusiast, Quirky Attitude",
+        "labels": {
+          "age": "young",
+          "accent": "american",
+          "use_case": "social_media",
+          "gender": "female",
+          "language": "en",
+          "descriptive": "sassy"
+        },
+        "default": false
+      }
+    ],
+    "voices_available": true,
+    "default_voice_id": "voice-roger",
+    "default_voice_source": "default",
+    "languages": [
+      {
+        "code": "en",
+        "label": "English",
+        "native": "English"
+      },
+      {
+        "code": "pt",
+        "label": "Portuguese",
+        "native": "Português"
+      },
+      {
+        "code": "es",
+        "label": "Spanish",
+        "native": "Español"
+      }
+    ],
+    "default_language": "en",
+    "max_renditions": 4,
+    "motion_presets": [
+      {
+        "id": "none",
+        "label": "Engine default",
+        "description": "The engine chooses the camera."
+      },
+      {
+        "id": "calm",
+        "label": "Calm",
+        "description": "Slow push-ins, soft light, few cuts."
+      },
+      {
+        "id": "dynamic",
+        "label": "Dynamic",
+        "description": "Quick moves, energy, social-ready."
+      },
+      {
+        "id": "product",
+        "label": "Product focus",
+        "description": "Orbit and macro on the product."
+      },
+      {
+        "id": "cinematic",
+        "label": "Cinematic",
+        "description": "Wide anamorphic, dramatic light."
+      }
+    ],
+    "voice_engines": [
+      {
+        "id": "eleven_v3",
+        "kind": "voice",
+        "label": "Premium voice",
+        "description": "The most expressive voice: 70+ languages, emotion in the read, every word timed for captions.",
+        "tier": "premium",
+        "price_usd": 0.0001,
+        "price_unit": "character",
+        "credits": 1,
+        "cents": 1,
+        "default": true,
+        "available": true
+      },
+      {
+        "id": "eleven_multilingual_v2",
+        "kind": "voice",
+        "label": "Premium voice (classic)",
+        "description": "The proven premium voice, 29 languages, word timing for captions. Steps in when the new voice is busy.",
+        "tier": "premium",
+        "price_usd": 0.00024,
+        "price_unit": "character",
+        "credits": 1,
+        "cents": 1,
+        "default": false,
+        "available": true
+      },
+      {
+        "id": "gemini_tts",
+        "kind": "voice",
+        "label": "Included voice",
+        "description": "A clear narrator included in every plan; captions are timed to the line.",
+        "tier": "included",
+        "price_usd": 0,
+        "price_unit": "none",
+        "credits": 0,
+        "cents": 0,
+        "default": false,
+        "available": true
+      }
+    ],
+    "default_voice_engine": "eleven_v3",
+    "caption_options": [
+      {
+        "id": "burnt_in",
+        "kind": "captions",
+        "label": "Captions, burnt in",
+        "description": "A few words at a time, timed to the voice, in your brand typeface and colours.",
+        "tier": "included",
+        "price_usd": 0,
+        "price_unit": "none",
+        "credits": 0,
+        "cents": 0,
+        "default": true
+      }
+    ],
+    "music_tracks": [
+      {
+        "id": "lyria",
+        "kind": "music",
+        "label": "Made for your brand",
+        "description": "A track composed from your brand mood and the goal of the video.",
+        "tier": "premium",
+        "price_usd": 0.04,
+        "price_unit": "clip",
+        "credits": 5,
+        "cents": 5,
+        "default": true,
+        "mood": "brand",
+        "generated": true,
+        "credit": null,
+        "license": null,
+        "license_url": null,
+        "source_url": null
+      },
+      {
+        "id": "calm-piano",
+        "kind": "music",
+        "label": "Calm piano",
+        "description": "A quiet piano bed.",
+        "tier": "included",
+        "price_usd": 0,
+        "price_unit": "none",
+        "credits": 0,
+        "cents": 0,
+        "default": false,
+        "mood": "calm",
+        "generated": false,
+        "credit": "Vaporware (Calm Piano 1) by cynicmusic (The Cynic Project)",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "source_url": "https://opengameart.org/content/calm-piano-1-vaporware"
+      },
+      {
+        "id": "ambient-light",
+        "kind": "music",
+        "label": "Light ambient",
+        "description": "An airy ambient bed.",
+        "tier": "included",
+        "price_usd": 0,
+        "price_unit": "none",
+        "credits": 0,
+        "cents": 0,
+        "default": false,
+        "mood": "airy",
+        "generated": false,
+        "credit": "Another August by cynicmusic (The Cynic Project)",
+        "license": "CC0-1.0",
+        "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "source_url": "https://opengameart.org/content/another-august"
+      }
+    ],
+    "default_music_track": "lyria",
+    "sound_effect_packs": [
+      {
+        "id": "sfx-bouncy",
+        "kind": "sfx",
+        "label": "Bouncy",
+        "description": "Springy pops and crisp clicks, a swish on every cut and a chime on the closing card.",
+        "tier": "included",
+        "price_usd": 0,
+        "price_unit": "none",
+        "credits": 0,
+        "cents": 0,
+        "default": true,
+        "mood": "bouncy"
+      },
+      {
+        "id": "sfx-soft",
+        "kind": "sfx",
+        "label": "Soft",
+        "description": "Quiet taps and an airy swish, for a calm brand or a video that is mostly voice.",
+        "tier": "included",
+        "price_usd": 0,
+        "price_unit": "none",
+        "credits": 0,
+        "cents": 0,
+        "default": false,
+        "mood": "soft"
+      }
+    ],
+    "default_sound_effects": "sfx-bouncy",
+    "allowance": {
+      "video": true,
+      "video_max_seconds": 60,
+      "voiceover": true,
+      "music": true,
+      "captions": true,
+      "lines": [
+        {
+          "key": "images",
+          "text": "Image generation"
+        },
+        {
+          "key": "video",
+          "text": "Video clips up to 60 s"
+        },
+        {
+          "key": "extras",
+          "text": "With voiceover, music bed, captions"
+        }
+      ]
+    },
+    "upgrade_url": "/billing/plans",
+    "available": true,
+    "paused": false,
+    "stitching_available": true,
+    "unavailable_reason": null
+  },
+  "formats": {
+    "version": 1,
+    "surfaces": [
+      {
+        "id": "meta_reel",
+        "label": "Meta Reels (Facebook + Instagram)",
+        "preset": "portrait",
+        "ratio": "9:16",
+        "max_seconds": 90,
+        "captions": "burned"
+      },
+      {
+        "id": "linkedin",
+        "label": "LinkedIn feed",
+        "preset": "square",
+        "ratio": "1:1",
+        "max_seconds": 30,
+        "captions": "burned"
+      }
+    ],
+    "structures": [
+      {
+        "id": "faceless_demo",
+        "label": "Faceless product demo",
+        "short": "Hands, screens and the product doing the one thing it is for; the words on screen carry the pitch.",
+        "people": "faceless"
+      },
+      {
+        "id": "founder_face",
+        "label": "Founder to camera",
+        "short": "The maker explains the problem and the product in their own words; direct, unpolished.",
+        "people": "face"
+      },
+      {
+        "id": "before_after",
+        "label": "Before / after",
+        "short": "The mess before, the calm after; a hard cut in the middle and the product as the hinge.",
+        "people": "faceless"
+      }
+    ],
+    "formats": [
+      {
+        "id": "meta_reel_faceless_demo_15",
+        "label": "Meta Reels (Facebook + Instagram) · Faceless product demo · 15 s",
+        "ratio": "9:16",
+        "preset": "portrait",
+        "surface": "meta_reel",
+        "structure": "faceless_demo",
+        "length_seconds": 15,
+        "estimate": {
+          "fast": {
+            "credits": 62,
+            "cents": 62
+          },
+          "cinematic": {
+            "credits": 352,
+            "cents": 352
+          }
+        },
+        "plan": {
+          "locked": false,
+          "reasons": [],
+          "needs_plan": null,
+          "upgrade_url": null
+        },
+        "angles": {
+          "count": 8,
+          "credits": 1,
+          "cents": 1
+        }
+      },
+      {
+        "id": "meta_reel_faceless_demo_30",
+        "label": "Meta Reels (Facebook + Instagram) · Faceless product demo · 30 s",
+        "ratio": "9:16",
+        "preset": "portrait",
+        "surface": "meta_reel",
+        "structure": "faceless_demo",
+        "length_seconds": 30,
+        "estimate": {
+          "fast": {
+            "credits": 139,
+            "cents": 139
+          },
+          "cinematic": {
+            "credits": 792,
+            "cents": 792
+          }
+        },
+        "plan": {
+          "locked": false,
+          "reasons": [],
+          "needs_plan": null,
+          "upgrade_url": null
+        },
+        "angles": {
+          "count": 8,
+          "credits": 1,
+          "cents": 1
+        }
+      },
+      {
+        "id": "meta_reel_founder_face_15",
+        "label": "Meta Reels (Facebook + Instagram) · Founder to camera · 15 s",
+        "ratio": "9:16",
+        "preset": "portrait",
+        "surface": "meta_reel",
+        "structure": "founder_face",
+        "length_seconds": 15,
+        "estimate": {
+          "fast": {
+            "credits": 77,
+            "cents": 77
+          },
+          "cinematic": {
+            "credits": 440,
+            "cents": 440
+          }
+        },
+        "plan": {
+          "locked": false,
+          "reasons": [],
+          "needs_plan": null,
+          "upgrade_url": null
+        },
+        "angles": {
+          "count": 8,
+          "credits": 1,
+          "cents": 1
+        }
+      },
+      {
+        "id": "meta_reel_founder_face_30",
+        "label": "Meta Reels (Facebook + Instagram) · Founder to camera · 30 s",
+        "ratio": "9:16",
+        "preset": "portrait",
+        "surface": "meta_reel",
+        "structure": "founder_face",
+        "length_seconds": 30,
+        "estimate": {
+          "fast": {
+            "credits": 170,
+            "cents": 170
+          },
+          "cinematic": {
+            "credits": 968,
+            "cents": 968
+          }
+        },
+        "plan": {
+          "locked": false,
+          "reasons": [],
+          "needs_plan": null,
+          "upgrade_url": null
+        },
+        "angles": {
+          "count": 8,
+          "credits": 1,
+          "cents": 1
+        }
+      },
+      {
+        "id": "meta_reel_before_after_15",
+        "label": "Meta Reels (Facebook + Instagram) · Before / after · 15 s",
+        "ratio": "9:16",
+        "preset": "portrait",
+        "surface": "meta_reel",
+        "structure": "before_after",
+        "length_seconds": 15,
+        "estimate": {
+          "fast": {
+            "credits": 77,
+            "cents": 77
+          },
+          "cinematic": {
+            "credits": 440,
+            "cents": 440
+          }
+        },
+        "plan": {
+          "locked": false,
+          "reasons": [],
+          "needs_plan": null,
+          "upgrade_url": null
+        },
+        "angles": {
+          "count": 8,
+          "credits": 1,
+          "cents": 1
+        }
+      },
+      {
+        "id": "linkedin_founder_face_15",
+        "label": "LinkedIn feed · Founder to camera · 15 s",
+        "ratio": "1:1",
+        "preset": "square",
+        "surface": "linkedin",
+        "structure": "founder_face",
+        "length_seconds": 15,
+        "estimate": {
+          "fast": {
+            "credits": 77,
+            "cents": 77
+          },
+          "cinematic": {
+            "credits": 440,
+            "cents": 440
+          }
+        },
+        "plan": {
+          "locked": false,
+          "reasons": [],
+          "needs_plan": null,
+          "upgrade_url": null
+        },
+        "angles": {
+          "count": 8,
+          "credits": 1,
+          "cents": 1
+        }
+      },
+      {
+        "id": "linkedin_founder_face_30",
+        "label": "LinkedIn feed · Founder to camera · 30 s",
+        "ratio": "1:1",
+        "preset": "square",
+        "surface": "linkedin",
+        "structure": "founder_face",
+        "length_seconds": 30,
+        "estimate": {
+          "fast": {
+            "credits": 170,
+            "cents": 170
+          },
+          "cinematic": {
+            "credits": 968,
+            "cents": 968
+          }
+        },
+        "plan": {
+          "locked": false,
+          "reasons": [],
+          "needs_plan": null,
+          "upgrade_url": null
+        },
+        "angles": {
+          "count": 8,
+          "credits": 1,
+          "cents": 1
+        }
+      },
+      {
+        "id": "linkedin_faceless_demo_15",
+        "label": "LinkedIn feed · Faceless product demo · 15 s",
+        "ratio": "1:1",
+        "preset": "square",
+        "surface": "linkedin",
+        "structure": "faceless_demo",
+        "length_seconds": 15,
+        "estimate": {
+          "fast": {
+            "credits": 62,
+            "cents": 62
+          },
+          "cinematic": {
+            "credits": 352,
+            "cents": 352
+          }
+        },
+        "plan": {
+          "locked": false,
+          "reasons": [],
+          "needs_plan": null,
+          "upgrade_url": null
+        },
+        "angles": {
+          "count": 8,
+          "credits": 1,
+          "cents": 1
+        }
+      },
+      {
+        "id": "linkedin_faceless_demo_30",
+        "label": "LinkedIn feed · Faceless product demo · 30 s",
+        "ratio": "1:1",
+        "preset": "square",
+        "surface": "linkedin",
+        "structure": "faceless_demo",
+        "length_seconds": 30,
+        "estimate": {
+          "fast": {
+            "credits": 139,
+            "cents": 139
+          },
+          "cinematic": {
+            "credits": 792,
+            "cents": 792
+          }
+        },
+        "plan": {
+          "locked": false,
+          "reasons": [],
+          "needs_plan": null,
+          "upgrade_url": null
+        },
+        "angles": {
+          "count": 8,
+          "credits": 1,
+          "cents": 1
+        }
+      }
+    ]
+  },
+  "actors": {
+    "actors": [
+      {
+        "id": "maya",
+        "name": "Maya",
+        "gender": "female",
+        "age": "20s",
+        "setting": "Living room",
+        "src": "/creative-actors/maya.webp",
+        "source": "stock"
+      },
+      {
+        "id": "sofia",
+        "name": "Sofia",
+        "gender": "female",
+        "age": "30s",
+        "setting": "Kitchen",
+        "src": "/creative-actors/sofia.webp",
+        "source": "stock"
+      },
+      {
+        "id": "aisha",
+        "name": "Aisha",
+        "gender": "female",
+        "age": "20s",
+        "setting": "Bedroom",
+        "src": "/creative-actors/aisha.webp",
+        "source": "stock"
+      },
+      {
+        "id": "emma",
+        "name": "Emma",
+        "gender": "female",
+        "age": "20s",
+        "setting": "Car",
+        "src": "/creative-actors/emma.webp",
+        "source": "stock"
+      }
+    ],
+    "own": [],
+    "scenes": [
+      {
+        "id": "talking",
+        "label": "Talking to camera",
+        "short": "The presenter speaks your script straight to the viewer.",
+        "needs": null,
+        "available": true
+      },
+      {
+        "id": "product",
+        "label": "Holding your product",
+        "short": "The presenter holds your product while speaking. Add one clear product picture.",
+        "needs": "product_image",
+        "available": true
+      },
+      {
+        "id": "app",
+        "label": "Showing your app",
+        "short": "The presenter speaks in the corner over a recording of your live site.",
+        "needs": "live_site",
+        "available": true
+      }
+    ],
+    "default_scene": "talking",
+    "on_plan": true,
+    "upgrade_url": "/billing/plans",
+    "max_seconds": 60,
+    "max_words": 168,
+    "words_per_second": 2.8,
+    "script": {
+      "min_words": 4,
+      "max_chars": 1500
+    },
+    "credits_per_second": 6,
+    "make_own": {
+      "credits": 5,
+      "description": {
+        "min": 12,
+        "max": 400
+      }
+    }
+  },
+  "templates": {
+    "groups": [
+      {
+        "id": "banners",
+        "label": "Social banners",
+        "templates": [
+          {
+            "variant": "x_banner",
+            "kind": "social_card",
+            "label": "X / Twitter banner",
+            "width": 1500,
+            "height": 500,
+            "layout": "banner",
+            "group": "banners",
+            "cta": false
+          },
+          {
+            "variant": "linkedin_cover",
+            "kind": "social_card",
+            "label": "LinkedIn cover",
+            "width": 1584,
+            "height": 396,
+            "layout": "banner",
+            "group": "banners",
+            "cta": false
+          }
+        ]
+      },
+      {
+        "id": "posts",
+        "label": "Posts",
+        "templates": [
+          {
+            "variant": "instagram_post",
+            "kind": "social_card",
+            "label": "Instagram post",
+            "width": 1080,
+            "height": 1080,
+            "layout": "square",
+            "group": "posts",
+            "cta": false
+          },
+          {
+            "variant": "square",
+            "kind": "social_card",
+            "label": "Square post",
+            "width": 1080,
+            "height": 1080,
+            "layout": "square",
+            "group": "posts",
+            "cta": false
+          },
+          {
+            "variant": "story",
+            "kind": "social_card",
+            "label": "Story",
+            "width": 1080,
+            "height": 1920,
+            "layout": "portrait",
+            "group": "posts",
+            "cta": false
+          }
+        ]
+      },
+      {
+        "id": "previews",
+        "label": "Link previews",
+        "templates": [
+          {
+            "variant": "og",
+            "kind": "og",
+            "label": "Open Graph",
+            "width": 1200,
+            "height": 630,
+            "layout": "landscape",
+            "group": "previews",
+            "cta": false
+          },
+          {
+            "variant": "facebook_og",
+            "kind": "og",
+            "label": "Facebook link preview",
+            "width": 1200,
+            "height": 630,
+            "layout": "landscape",
+            "group": "previews",
+            "cta": false
+          },
+          {
+            "variant": "x_card",
+            "kind": "social_card",
+            "label": "X card",
+            "width": 1600,
+            "height": 900,
+            "layout": "landscape",
+            "group": "previews",
+            "cta": false
+          },
+          {
+            "variant": "linkedin_card",
+            "kind": "social_card",
+            "label": "LinkedIn card",
+            "width": 1200,
+            "height": 627,
+            "layout": "landscape",
+            "group": "previews",
+            "cta": false
+          }
+        ]
+      },
+      {
+        "id": "ads",
+        "label": "Ads",
+        "templates": [
+          {
+            "variant": "ad_landscape",
+            "kind": "social_card",
+            "label": "Ad creative 1.91:1",
+            "width": 1200,
+            "height": 628,
+            "layout": "landscape",
+            "group": "ads",
+            "cta": true
+          },
+          {
+            "variant": "ad_portrait",
+            "kind": "social_card",
+            "label": "Ad creative 4:5",
+            "width": 1080,
+            "height": 1350,
+            "layout": "portrait",
+            "group": "ads",
+            "cta": true
+          }
+        ]
+      },
+      {
+        "id": "thumbnails",
+        "label": "Thumbnails",
+        "templates": [
+          {
+            "variant": "thumbnail_wide",
+            "kind": "thumbnail",
+            "label": "Wide thumbnail",
+            "width": 800,
+            "height": 418,
+            "layout": "compact-wide",
+            "group": "thumbnails",
+            "cta": false
+          }
+        ]
+      }
+    ],
+    "templates": [
+      {
+        "variant": "og",
+        "kind": "og",
+        "label": "Open Graph",
+        "width": 1200,
+        "height": 630,
+        "layout": "landscape",
+        "group": "previews",
+        "cta": false
+      },
+      {
+        "variant": "facebook_og",
+        "kind": "og",
+        "label": "Facebook link preview",
+        "width": 1200,
+        "height": 630,
+        "layout": "landscape",
+        "group": "previews",
+        "cta": false
+      },
+      {
+        "variant": "x_card",
+        "kind": "social_card",
+        "label": "X card",
+        "width": 1600,
+        "height": 900,
+        "layout": "landscape",
+        "group": "previews",
+        "cta": false
+      },
+      {
+        "variant": "linkedin_card",
+        "kind": "social_card",
+        "label": "LinkedIn card",
+        "width": 1200,
+        "height": 627,
+        "layout": "landscape",
+        "group": "previews",
+        "cta": false
+      },
+      {
+        "variant": "x_banner",
+        "kind": "social_card",
+        "label": "X / Twitter banner",
+        "width": 1500,
+        "height": 500,
+        "layout": "banner",
+        "group": "banners",
+        "cta": false
+      },
+      {
+        "variant": "linkedin_cover",
+        "kind": "social_card",
+        "label": "LinkedIn cover",
+        "width": 1584,
+        "height": 396,
+        "layout": "banner",
+        "group": "banners",
+        "cta": false
+      },
+      {
+        "variant": "instagram_post",
+        "kind": "social_card",
+        "label": "Instagram post",
+        "width": 1080,
+        "height": 1080,
+        "layout": "square",
+        "group": "posts",
+        "cta": false
+      },
+      {
+        "variant": "square",
+        "kind": "social_card",
+        "label": "Square post",
+        "width": 1080,
+        "height": 1080,
+        "layout": "square",
+        "group": "posts",
+        "cta": false
+      },
+      {
+        "variant": "story",
+        "kind": "social_card",
+        "label": "Story",
+        "width": 1080,
+        "height": 1920,
+        "layout": "portrait",
+        "group": "posts",
+        "cta": false
+      },
+      {
+        "variant": "ad_landscape",
+        "kind": "social_card",
+        "label": "Ad creative 1.91:1",
+        "width": 1200,
+        "height": 628,
+        "layout": "landscape",
+        "group": "ads",
+        "cta": true
+      },
+      {
+        "variant": "ad_portrait",
+        "kind": "social_card",
+        "label": "Ad creative 4:5",
+        "width": 1080,
+        "height": 1350,
+        "layout": "portrait",
+        "group": "ads",
+        "cta": true
+      },
+      {
+        "variant": "thumbnail_wide",
+        "kind": "thumbnail",
+        "label": "Wide thumbnail",
+        "width": 800,
+        "height": 418,
+        "layout": "compact-wide",
+        "group": "thumbnails",
+        "cta": false
+      }
+    ],
+    "limits": {
+      "title": 120,
+      "subtitle": 160,
+      "cta": 32,
+      "badge": 32
+    },
+    "themes": ["light", "dark"],
+    "backgrounds": ["brand", "gradient", "image"],
+    "background_upload": {
+      "max_bytes": 5242880,
+      "content_types": ["image/png", "image/jpeg", "image/webp"]
+    }
+  },
+  "canvas": {
+    "tools": [
+      {
+        "id": "remove_background",
+        "label": "Remove background",
+        "hint": "Keeps the subject and makes everything behind it transparent.",
+        "credits": 3,
+        "cents": 3,
+        "needs": null,
+        "available": true
+      },
+      {
+        "id": "upscale",
+        "label": "Upscale",
+        "hint": "The same picture at twice the size, with the detail sharpened.",
+        "credits": 6,
+        "cents": 6,
+        "needs": null,
+        "available": true
+      },
+      {
+        "id": "split_layers",
+        "label": "Split layers",
+        "hint": "Separates the picture into transparent layers you can move one by one.",
+        "credits": 7,
+        "cents": 7,
+        "needs": null,
+        "available": true
+      },
+      {
+        "id": "edit_area",
+        "label": "Edit an area",
+        "hint": "Paint over a part of the picture and say what should be there instead.",
+        "credits": 11,
+        "cents": 11,
+        "needs": "area",
+        "available": true
+      }
+    ],
+    "limits": {
+      "nodes_max": 300,
+      "import_max_mb": 15,
+      "page_images_max": 24
+    }
+  },
+  "look": {
+    "present": {
+      "family": "arcade",
+      "name": "Arcade",
+      "vibe": "Gaming · esports",
+      "mode": "dark",
+      "ground": "#0A0B10",
+      "button": "#C6FF3D",
+      "headline": "Unbounded",
+      "body": "Inter",
+      "tokens": {
+        "bg": "#0A0B10",
+        "text": "#F4F5F8",
+        "accent": "#FF4D6D",
+        "border": "#2A2E3C",
+        "primary": "#C6FF3D",
+        "surface": "#12141C",
+        "onPrimary": "#0A0B10",
+        "secondary": "#7C5CFF",
+        "textMuted": "#9AA0B4"
+      },
+      "radius": null
+    },
+    "options": [
+      {
+        "family": "foundry",
+        "name": "Foundry",
+        "vibe": "Agency · design, strategy, consultancy",
+        "tagline": "Made, not generated.",
+        "mode": "dark",
+        "tokens": {
+          "bg": "#111111",
+          "surface": "#1D1D1D",
+          "text": "#FFFEFE",
+          "textMuted": "#7E7E7E",
+          "border": "#373737",
+          "primary": "#D9C287",
+          "onPrimary": "#111111",
+          "accent": "#F97420",
+          "secondary": "#9A948A"
+        },
+        "typography": {
+          "display": "Instrument Serif",
+          "body": "Instrument Sans",
+          "displayWeight": 400,
+          "radius": 0
+        },
+        "reason": "This look suits a place people come to sit down.",
+        "suggested": true,
+        "current": false
+      },
+      {
+        "family": "canopy",
+        "name": "Canopy",
+        "vibe": "Climate · energy, nature, circular products",
+        "tagline": "Grow what lasts.",
+        "mode": "light",
+        "tokens": {
+          "bg": "#FCFDFC",
+          "surface": "#FFFFFF",
+          "text": "#0F1408",
+          "textMuted": "#6E716A",
+          "border": "#E3E7DB",
+          "primary": "#8C961C",
+          "onPrimary": "#0B0B0F",
+          "accent": "#0495A0",
+          "secondary": "#5F5B4A"
+        },
+        "typography": {
+          "display": "Young Serif",
+          "body": "Nunito Sans",
+          "displayWeight": 400,
+          "radius": 16
+        },
+        "reason": "This look suits a place people come to sit down.",
+        "suggested": false,
+        "current": false
+      },
+      {
+        "family": "photography",
+        "name": "Aperture",
+        "vibe": "Photography · aperture",
+        "tagline": "Light, measured.",
+        "mode": "dark",
+        "tokens": {
+          "bg": "#0D0D0D",
+          "surface": "#161616",
+          "text": "#F3F3F0",
+          "textMuted": "#A7A7A3",
+          "border": "#2F2F2F",
+          "primary": "#FFEF22",
+          "onPrimary": "#0D0D0D",
+          "accent": "#4653FA",
+          "secondary": "#F6F6F3"
+        },
+        "typography": {
+          "display": "Urbanist",
+          "body": "Inter",
+          "displayWeight": 600,
+          "radius": 0
+        },
+        "reason": "This look suits a place people come to sit down.",
+        "suggested": false,
+        "current": false
+      },
+      {
+        "family": "magazine-fashion",
+        "name": "Cover",
+        "vibe": "Fashion magazine · editorial",
+        "tagline": "Issue one, page one.",
+        "mode": "dark",
+        "tokens": {
+          "bg": "#0F0E0E",
+          "surface": "#171515",
+          "text": "#FBF8F5",
+          "textMuted": "#B8B0AB",
+          "border": "#2E2A29",
+          "primary": "#DBBA85",
+          "onPrimary": "#0F0E0E",
+          "accent": "#D62827",
+          "secondary": "#D9B9A8"
+        },
+        "typography": {
+          "display": "Prata",
+          "body": "Figtree",
+          "displayWeight": 400,
+          "radius": 0
+        },
+        "reason": "This look suits a place people come to sit down.",
+        "suggested": false,
+        "current": false
+      }
+    ],
+    "suggested": "foundry",
+    "forced": false,
+    "typefaces": {
+      "heading": "Unbounded",
+      "body": "Inter",
+      "own": false
+    },
+    "shop": null,
+    "site_brand": false
+  },
+  "world": {
+    "picture_world": {
+      "key": "photography",
+      "label": "Photo-real",
+      "description": "A sharp, well-lit photograph of a real scene.",
+      "family": "photo",
+      "motion": "fade",
+      "preview": "/blog-image-styles/photography.webp",
+      "set": false,
+      "source": null
+    },
+    "options": [
+      {
+        "id": "photography",
+        "family": "photo",
+        "label": "Photo-real",
+        "description": "A sharp, well-lit photograph of a real scene.",
+        "preview": "/blog-image-styles/photography.webp",
+        "motion": "fade",
+        "current": true
+      },
+      {
+        "id": "painting",
+        "family": "painted",
+        "label": "Oil on canvas",
+        "description": "Thick paint, with brush strokes you can see.",
+        "preview": "/blog-image-styles/painting.webp",
+        "motion": "fade",
+        "current": false
+      },
+      {
+        "id": "watercolour",
+        "family": "painted",
+        "label": "Watercolour wash",
+        "description": "Loose washes of colour on textured paper.",
+        "preview": "/blog-image-styles/watercolour.webp",
+        "motion": "fade",
+        "current": false
+      },
+      {
+        "id": "concept-art",
+        "family": "painted",
+        "label": "Digital painting",
+        "description": "A detailed, dramatic scene painted on screen.",
+        "preview": "/blog-image-styles/concept-art.webp",
+        "motion": "fade",
+        "current": false
+      }
+    ],
+    "families": [
+      {
+        "id": "photo",
+        "label": "Photo"
+      },
+      {
+        "id": "painted",
+        "label": "Painted"
+      },
+      {
+        "id": "drawn",
+        "label": "Drawn"
+      },
+      {
+        "id": "graphic",
+        "label": "Graphic"
+      },
+      {
+        "id": "three-d",
+        "label": "3D"
+      },
+      {
+        "id": "handmade",
+        "label": "Made by hand"
+      }
+    ]
+  },
+  "desk": {
+    "fields": {
+      "motif": "organic",
+      "radius": 3,
+      "edge": "shadow",
+      "header": "row",
+      "card": "white",
+      "accent": "colour",
+      "case": "none",
+      "alignment": "left",
+      "density": "regular",
+      "grounds": ["light", "brand", "dark"]
+    },
+    "evidence": [
+      "Read from the home page of harbor-cafe.orkosi.app.",
+      "Motif: organic, from the kit: a brand of calm and care: soft uneven shapes.",
+      "Cards: no card could be measured, so the corners are the kit's (slightly rounded corners) and the edge follows its sans typeface."
+    ],
+    "refusals": [],
+    "site": {
+      "live": true,
+      "read": true,
+      "ok": true,
+      "url": "https://harbor-cafe.orkosi.app/",
+      "host": "harbor-cafe.orkosi.app",
+      "reason": null,
+      "read_at": "2026-12-20T10:00:00.000Z"
+    },
+    "choices": {
+      "motif": [
+        {
+          "id": "own",
+          "label": "Your own pattern",
+          "hint": "The pattern or illustration you added, as it is",
+          "closed": "Add a pattern or an illustration of your own below to use it."
+        },
+        {
+          "id": "pixel",
+          "label": "Pixel art",
+          "hint": "Drawn on whole pixels, for brands that are pixel art",
+          "closed": "Your site and your files are not pixel art. Add a pixel scene or pixel mascots to use it."
+        },
+        {
+          "id": "organic",
+          "label": "Soft shapes",
+          "hint": "Rounded, hand-cut shapes"
+        },
+        {
+          "id": "arches",
+          "label": "Arches",
+          "hint": "Arches and half circles"
+        },
+        {
+          "id": "grid",
+          "label": "Fine grid",
+          "hint": "Thin ruled lines, like graph paper"
+        },
+        {
+          "id": "dots",
+          "label": "Dots",
+          "hint": "A halftone of dots"
+        },
+        {
+          "id": "waves",
+          "label": "Waves",
+          "hint": "Flowing lines"
+        },
+        {
+          "id": "diagonal",
+          "label": "Diagonal bands",
+          "hint": "Slanted bands of colour"
+        },
+        {
+          "id": "grain",
+          "label": "Paper grain",
+          "hint": "A quiet paper texture"
+        },
+        {
+          "id": "mesh",
+          "label": "Soft glow",
+          "hint": "A soft glow of your colours"
+        },
+        {
+          "id": "blocks",
+          "label": "Colour blocks",
+          "hint": "Flat blocks of colour"
+        },
+        {
+          "id": "none",
+          "label": "No pattern",
+          "hint": "A plain ground"
+        }
+      ],
+      "edge": [
+        {
+          "id": "shadow",
+          "label": "Soft shadow",
+          "hint": "Cards float on a soft shadow"
+        },
+        {
+          "id": "border",
+          "label": "Outline",
+          "hint": "Cards are held by a drawn line"
+        },
+        {
+          "id": "flat",
+          "label": "Flat",
+          "hint": "Cards sit flat on the ground"
+        },
+        {
+          "id": "hard",
+          "label": "Hard shadow",
+          "hint": "A solid offset shadow, like a sticker"
+        }
+      ],
+      "header": [
+        {
+          "id": "row",
+          "label": "Logo left",
+          "hint": "Your logo on the left, your address on the right"
+        },
+        {
+          "id": "centre",
+          "label": "Logo centred",
+          "hint": "Your logo alone in the middle"
+        },
+        {
+          "id": "rule",
+          "label": "Logo over a line",
+          "hint": "A line under the logo row"
+        },
+        {
+          "id": "bar",
+          "label": "Colour bar",
+          "hint": "The logo on a bar of your colour"
+        },
+        {
+          "id": "tag",
+          "label": "Logo in a tag",
+          "hint": "The logo in a small floating tag"
+        },
+        {
+          "id": "split",
+          "label": "Logo right",
+          "hint": "Your address on the left, your logo on the right"
+        }
+      ],
+      "card": [
+        {
+          "id": "white",
+          "label": "Paper",
+          "hint": "White cards"
+        },
+        {
+          "id": "tint",
+          "label": "Tinted",
+          "hint": "Cards in a tone of the ground"
+        },
+        {
+          "id": "ground",
+          "label": "Same as the ground",
+          "hint": "Cards take the colour of the ground"
+        },
+        {
+          "id": "ink",
+          "label": "Dark",
+          "hint": "Cards in your darkest colour"
+        }
+      ],
+      "accent": [
+        {
+          "id": "colour",
+          "label": "A second colour",
+          "hint": "The line that matters is in your colour"
+        },
+        {
+          "id": "block",
+          "label": "On a block of colour",
+          "hint": "The line that matters sits on a block of colour"
+        },
+        {
+          "id": "under",
+          "label": "Underlined",
+          "hint": "The line that matters is underlined"
+        },
+        {
+          "id": "none",
+          "label": "No accent",
+          "hint": "Every line the same"
+        }
+      ],
+      "case": [
+        {
+          "id": "none",
+          "label": "As written",
+          "hint": "Headlines as you write them"
+        },
+        {
+          "id": "upper",
+          "label": "ALL CAPITALS",
+          "hint": "Headlines in capitals"
+        },
+        {
+          "id": "lower",
+          "label": "all lowercase",
+          "hint": "Headlines in lowercase"
+        }
+      ],
+      "alignment": [
+        {
+          "id": "left",
+          "label": "Left",
+          "hint": "Words start on the left"
+        },
+        {
+          "id": "centre",
+          "label": "Centred",
+          "hint": "Words are centred"
+        }
+      ],
+      "density": [
+        {
+          "id": "airy",
+          "label": "Airy",
+          "hint": "More space around everything"
+        },
+        {
+          "id": "regular",
+          "label": "Regular",
+          "hint": "A balanced amount of space"
+        },
+        {
+          "id": "dense",
+          "label": "Compact",
+          "hint": "Less space, more on the page"
+        }
+      ],
+      "grounds": [
+        {
+          "id": "light",
+          "label": "Light",
+          "hint": "A light ground"
+        },
+        {
+          "id": "brand",
+          "label": "Your colour",
+          "hint": "A ground in your main colour"
+        },
+        {
+          "id": "dark",
+          "label": "Dark",
+          "hint": "A dark ground"
+        }
+      ],
+      "radius": {
+        "min": 0,
+        "max": 22
+      }
+    },
+    "file_kinds": [
+      {
+        "id": "mascot",
+        "label": "Mascot",
+        "hint": "A character of your brand. SVG or PNG.",
+        "accept": ".svg,.png,.jpg,.jpeg,.webp"
+      },
+      {
+        "id": "pattern",
+        "label": "Pattern",
+        "hint": "A pattern that repeats behind your ads. SVG or PNG.",
+        "accept": ".svg,.png,.jpg,.jpeg,.webp"
+      },
+      {
+        "id": "illustration",
+        "label": "Illustration",
+        "hint": "A drawing of your own. SVG or PNG.",
+        "accept": ".svg,.png,.jpg,.jpeg,.webp"
+      },
+      {
+        "id": "scene",
+        "label": "Scene",
+        "hint": "A wide drawing your ads stand on, such as a landscape.",
+        "accept": ".svg,.png,.jpg,.jpeg,.webp"
+      },
+      {
+        "id": "photo",
+        "label": "Product photo",
+        "hint": "A photo of what you sell. PNG, JPEG or WebP.",
+        "accept": ".png,.jpg,.jpeg,.webp"
+      },
+      {
+        "id": "letters",
+        "label": "Alphabet",
+        "hint": "Your own pixel letters, as a JSON file.",
+        "accept": ".json"
+      }
+    ],
+    "limits": {
+      "files": 24,
+      "instructions": 1200,
+      "image_bytes": 5242880,
+      "drawing_bytes": 400000
+    }
+  },
+  "brandOptions": [
+    {
+      "id": 2,
+      "category": "icon_library",
+      "name": "Lucide",
+      "value": "lucide-react"
+    },
+    {
+      "id": 3,
+      "category": "icon_library",
+      "name": "Heroicons",
+      "value": "heroicons"
+    },
+    {
+      "id": 4,
+      "category": "icon_library",
+      "name": "Phosphor",
+      "value": "phosphor"
+    },
+    {
+      "id": 5,
+      "category": "icon_library",
+      "name": "Tabler Icons",
+      "value": "tabler"
+    },
+    {
+      "id": 8,
+      "category": "font_primary",
+      "name": "Inter",
+      "value": "Inter"
+    },
+    {
+      "id": 9,
+      "category": "font_primary",
+      "name": "Space Grotesk",
+      "value": "Space Grotesk"
+    },
+    {
+      "id": 10,
+      "category": "font_primary",
+      "name": "DM Sans",
+      "value": "DM Sans"
+    },
+    {
+      "id": 11,
+      "category": "font_primary",
+      "name": "Manrope",
+      "value": "Manrope"
+    },
+    {
+      "id": 18,
+      "category": "font_secondary",
+      "name": "Inter",
+      "value": "Inter"
+    },
+    {
+      "id": 19,
+      "category": "font_secondary",
+      "name": "DM Mono",
+      "value": "DM Mono"
+    },
+    {
+      "id": 20,
+      "category": "font_secondary",
+      "name": "JetBrains Mono",
+      "value": "JetBrains Mono"
+    },
+    {
+      "id": 21,
+      "category": "font_secondary",
+      "name": "IBM Plex Sans",
+      "value": "IBM Plex Sans"
+    }
+  ],
+  "cardLooks": [
+    {
+      "key": "poster",
+      "label": "Poster",
+      "pitch": "Your tagline and logo on the brand paper, the mark as a watermark; light and dark.",
+      "needs_site": false,
+      "current": true
+    },
+    {
+      "key": "headline",
+      "label": "Gradient headline",
+      "pitch": "Your gradient edge to edge and the headline set large. Loud, best for posts and launches.",
+      "needs_site": false,
+      "current": false
+    },
+    {
+      "key": "lockup",
+      "label": "Logo lockup",
+      "pitch": "Your logo large in the centre of your colour, the tagline under it. Reads at thumbnail size.",
+      "needs_site": false,
+      "current": false
+    },
+    {
+      "key": "split",
+      "label": "Split panel",
+      "pitch": "Your words on the brand paper, the mark alone on a panel of your two colours.",
+      "needs_site": false,
+      "current": false
+    }
+  ],
+  "engines": {
+    "engines": [
+      {
+        "id": "std",
+        "label": "Standard",
+        "state": "configured",
+        "max_seconds": 60,
+        "max_resolution": "1080p",
+        "native_audio": false,
+        "portrait": true,
+        "credits_per_second": 8
+      }
+    ],
+    "tier": "pro",
+    "plan": {},
+    "types": [
+      {
+        "id": "text_to_video",
+        "label": "Text to video",
+        "winner": "std",
+        "fallback": null,
+        "starts_from": {
+          "needs": [],
+          "needs_one": [],
+          "transform": false
+        }
+      },
+      {
+        "id": "talking_avatar",
+        "label": "Talking avatar / presenter",
+        "winner": "std",
+        "fallback": null,
+        "starts_from": {
+          "needs": ["first_frame"],
+          "needs_one": ["script", "voice_track"],
+          "transform": true
+        }
+      },
+      {
+        "id": "lip_sync",
+        "label": "Lip-sync / voiceover to clip",
+        "winner": "std",
+        "fallback": null,
+        "starts_from": {
+          "needs": ["clip", "voice_track"],
+          "needs_one": [],
+          "transform": true
+        }
+      },
+      {
+        "id": "upscale_extend",
+        "label": "Video upscale / extend",
+        "winner": "std",
+        "fallback": null,
+        "starts_from": {
+          "needs": ["clip"],
+          "needs_one": [],
+          "transform": true
+        }
+      }
+    ]
+  }
+}

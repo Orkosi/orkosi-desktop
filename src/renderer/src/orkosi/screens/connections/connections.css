@@ -1,0 +1,40 @@
+/* connections.css — the Connections page */
+.cn-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cn-bar .input {
+  width: auto;
+}
+.cn-mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  background: var(--hover);
+  color: var(--muted);
+}
+.cn-row .muted {
+  white-space: normal;
+}
+.cn-more {
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+}
+.cn-steps {
+  margin: 0;
+  padding-left: 20px;
+}
+.cn-steps li + li {
+  margin-top: 5px;
+}
+.cn-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

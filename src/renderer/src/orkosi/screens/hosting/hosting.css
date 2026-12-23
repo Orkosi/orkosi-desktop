@@ -1,0 +1,318 @@
+/* hosting.css — what the pages of Hosting have of their own: the log, the map of the architecture, the SQL box. */
+.ho-note {
+  display: flex;
+  gap: 9px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  font-size: 13px;
+}
+.ho-note > .px-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--primary);
+}
+.ho-note.is-warn > .px-icon {
+  color: var(--warn);
+}
+.ho-note.is-bad > .px-icon {
+  color: var(--danger);
+}
+.ho-note p {
+  margin: 0;
+}
+.ho-note p + p {
+  margin-top: 4px;
+}
+
+.ho-log {
+  height: 300px;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.55;
+  user-select: text;
+}
+.ho-log.is-tall {
+  height: 440px;
+}
+.ho-log p {
+  margin: 0;
+}
+.ho-line {
+  display: flex;
+  gap: 12px;
+}
+.ho-line time {
+  flex: none;
+  color: var(--muted);
+}
+.ho-line span {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ho-line.is-error span {
+  color: var(--danger);
+}
+.ho-line.is-warn span {
+  color: var(--warn);
+}
+.ho-line.is-debug span,
+.ho-line.is-muted span {
+  color: var(--muted);
+}
+.ho-line.is-cmd span {
+  color: var(--primary);
+}
+
+.ho-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 14px;
+}
+.ho-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.ho-bar > .input {
+  width: auto;
+}
+.ho-bar .ho-push {
+  margin-left: auto;
+}
+.ho-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ho-cell > span {
+  overflow-wrap: anywhere;
+}
+.ho-acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ho-value {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.ho-sentence {
+  margin: 0;
+  font-size: 13px;
+}
+.ho-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+}
+.ho-list li + li {
+  margin-top: 4px;
+}
+
+/* the four steps of a domain, a transfer or a deployment */
+.ho-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.ho-steps li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ho-steps .is-done {
+  color: var(--accent);
+}
+.ho-steps .is-now {
+  color: var(--text);
+  font-weight: 500;
+}
+.ho-steps .is-failed {
+  color: var(--danger);
+}
+
+/* choices drawn as rows: a size, a machine */
+.ho-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.ho-choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.ho-choice:hover {
+  background: var(--hover);
+}
+.ho-choice.is-on {
+  border-color: var(--primary);
+}
+.ho-choice.is-off {
+  opacity: 0.6;
+  cursor: default;
+}
+.ho-choice > span:nth-of-type(1) {
+  flex: 1;
+  min-width: 0;
+}
+.ho-choice small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ho-choice strong {
+  font-weight: 500;
+}
+
+/* the architecture: visitors, then the parts, then where the data lives, joined by the line between two columns */
+.ho-map {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(230px, 1.3fr) minmax(200px, 1fr);
+  gap: 34px;
+  align-items: start;
+}
+.ho-map-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.ho-map-col > h3 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.ho-map-col + .ho-map-col::before {
+  content: '';
+  position: absolute;
+  top: 56px;
+  left: -34px;
+  width: 34px;
+  border-top: 1px dashed var(--muted);
+}
+.ho-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+button.ho-box {
+  cursor: pointer;
+}
+button.ho-box:hover {
+  border-color: var(--primary);
+}
+.ho-box-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+.ho-box-head > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ho-box small {
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1080px) {
+  .ho-map {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .ho-map-col + .ho-map-col::before {
+    top: -18px;
+    left: 24px;
+    width: 0;
+    height: 18px;
+    border-top: 0;
+    border-left: 1px dashed var(--muted);
+  }
+}
+
+.ho-sql {
+  min-height: 92px;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  resize: vertical;
+}
+/* rows of somebody's table: any number of columns, read inside the panel and never wider than it */
+.ho-grid {
+  max-height: 460px;
+  overflow: auto;
+}
+.ho-grid table {
+  border-collapse: collapse;
+  font-size: 12.5px;
+  user-select: text;
+}
+.ho-grid th,
+.ho-grid td {
+  max-width: 320px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--border);
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ho-grid th {
+  position: sticky;
+  top: 0;
+  background: var(--card);
+  color: var(--muted);
+  font-weight: 500;
+}
+.ho-console-in {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.ho-console-in .input {
+  font-family: var(--mono);
+}
+
+/* rows inside a panel that has its own edge already */
+.ho-flat .ok-row {
+  padding-left: 0;
+  padding-right: 0;
+}

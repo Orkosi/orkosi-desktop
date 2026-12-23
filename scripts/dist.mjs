@@ -1,0 +1,157 @@
+/**
+ * dist.mjs — builds the installers: `npm run dist -- <mac|linux|win> [arm64|x64 ...] [--low-disk] [--archive]`.
+ *
+ * The terminal's native module (node-pty) comes as one small package per system and processor. npm installs only
+ * the one of the computer it runs on, so for every installer this script fetches the package of ITS system, keeps
+ * the others out, and packages. One computer can then build every installer.
+ *
+ * A build is done in stages so it fits a nearly full disk (about 300 MB unpacked, 120 MB packed, per installer):
+ *   1. the app is put together unpacked;
+ *   2. on a Mac it is sealed with a local (ad-hoc) signature, here and not by electron-builder;
+ *   3. each installer is made from that one unpacked copy, which is removed at the end.
+ * `--low-disk` also removes the downloaded Electron archive as soon as it is unpacked, and after every installer
+ * runs the command in ORKOSI_DIST_EACH with the file as "$1" (for example: upload it, then delete it).
+ * `--archive` makes no installer: the unpacked app is packed as it is (.tar.gz for Linux, .zip for Windows and Mac),
+ * which needs no second copy of the app on disk. An installer needs about 700 MB free, an archive about 450 MB;
+ * the script stops before a step that would fill the disk.
+ */
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const root = path.resolve(import.meta.dirname, '..');
+const release = path.join(root, 'release');
+const scope = path.join(root, 'node_modules', '@lydell');
+const version = JSON.parse(fs.readFileSync(path.join(scope, 'node-pty', 'package.json'), 'utf8')).version;
+const SYSTEMS = { mac: 'darwin', linux: 'linux', win: 'win32' };
+const TARGETS = { mac: ['dmg'], linux: ['AppImage', 'deb'], win: ['nsis'] };
+const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { cwd: root, stdio: 'inherit', ...opts });
+
+const args = process.argv.slice(2);
+const lowDisk = args.includes('--low-disk');
+const archive = args.includes('--archive');
+const appVersion = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
+
+/** Stops before a step that would fill the disk (other work on this computer needs room too). */
+function needFree(mb, step) {
+  const stat = fs.statfsSync(root);
+  const free = Math.floor((stat.bavail * stat.bsize) / 1048576);
+  if (free < mb) throw new Error(`${step} needs about ${mb} MB free and this disk has ${free} MB.`);
+}
+const [system, ...asked] = args.filter((a) => !a.startsWith('--'));
+if (!SYSTEMS[system]) {
+  console.error('usage: npm run dist -- <mac|linux|win> [arm64|x64 ...] [--low-disk] [--archive]');
+  process.exit(2);
+}
+const archs = asked.length ? asked : system === 'win' ? ['x64'] : ['arm64', 'x64'];
+
+/** Exactly one platform package of node-pty in node_modules: the one of the installer being built. */
+function onlyPty(platform, arch) {
+  const wanted = `node-pty-${platform}-${arch}`;
+  for (const name of fs.readdirSync(scope)) {
+    if (name.startsWith('node-pty-') && name !== wanted) fs.rmSync(path.join(scope, name), { recursive: true, force: true });
+  }
+  const dir = path.join(scope, wanted);
+  if (fs.existsSync(dir)) return;
+  const tgz = execFileSync('npm', ['pack', `@lydell/${wanted}@${version}`, '--silent'], { cwd: scope, encoding: 'utf8' })
+    .trim()
+    .split('\n')
+    .pop();
+  fs.mkdirSync(dir);
+  execFileSync('tar', ['-xzf', path.join(scope, tgz), '-C', dir, '--strip-components=1']);
+  fs.rmSync(path.join(scope, tgz));
+  // debug symbols of the Windows build are ten times the size of the module and never loaded
+  for (const file of fs.readdirSync(dir, { recursive: true })) if (String(file).endsWith('.pdb')) fs.rmSync(path.join(dir, String(file)));
+}
+
+/** Where electron-builder leaves the unpacked app of one system and processor. */
+function unpackedDir(arch) {
+  if (system === 'mac') return path.join(release, arch === 'arm64' ? 'mac-arm64' : 'mac');
+  return path.join(release, arch === 'x64' ? `${system}-unpacked` : `${system}-${arch}-unpacked`);
+}
+
+/** The Electron archives electron-builder downloaded (a cache: the next build downloads what it needs). */
+function dropElectronArchives() {
+  const cache =
+    process.env.ELECTRON_CACHE ||
+    (process.platform === 'darwin'
+      ? path.join(os.homedir(), 'Library', 'Caches', 'electron')
+      : process.platform === 'win32'
+        ? path.join(process.env.LOCALAPPDATA || os.homedir(), 'electron', 'Cache')
+        : path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache'), 'electron'));
+  if (!fs.existsSync(cache)) return;
+  for (const file of fs.readdirSync(cache, { recursive: true })) {
+    if (/electron-v[\d.]+-(darwin|linux|win32)-\w+\.zip$/.test(String(file))) fs.rmSync(path.join(cache, String(file)), { force: true });
+  }
+}
+
+const files = () => (fs.existsSync(release) ? fs.readdirSync(release).filter((n) => fs.statSync(path.join(release, n)).isFile()) : []);
+
+run('npx', ['vite', 'build']);
+for (const arch of archs) {
+  onlyPty(SYSTEMS[system], arch);
+  // 1. the unpacked app (on a Mac: not signed by electron-builder, see 2)
+  needFree(450, 'Putting the app together');
+  run('npx', ['electron-builder', `--${system}`, `--${arch}`, '--dir', '--publish', 'never', '-c.mac.identity=null']);
+  if (lowDisk) dropElectronArchives();
+  const unpacked = unpackedDir(arch);
+  const app =
+    system === 'mac'
+      ? path.join(
+          unpacked,
+          fs.readdirSync(unpacked).find((n) => n.endsWith('.app')),
+        )
+      : unpacked;
+  // 2. the local seal: Apple silicon runs nothing without one, and a broken one stops the app from opening
+  if (system === 'mac') {
+    if (process.platform !== 'darwin') throw new Error('The Mac installer is built on a Mac (its seal is made by macOS).');
+    run('codesign', ['--force', '--deep', '--sign', '-', app]);
+    run('codesign', ['--verify', '--deep', '--strict', app]);
+  }
+  const each = (full) => lowDisk && process.env.ORKOSI_DIST_EACH && run('sh', ['-c', process.env.ORKOSI_DIST_EACH, 'dist-each', full]);
+  // 3a. the app as it is, in one archive
+  if (archive) {
+    needFree(180, 'Packing the archive');
+    const name = `Orkosi-${appVersion}-${system}-${arch}`;
+    if (system === 'mac') {
+      // ditto keeps the links and the seal of an app bundle
+      run('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', app, path.join(release, `${name}.zip`)]);
+      each(path.join(release, `${name}.zip`));
+    } else {
+      const named = path.join(release, name);
+      fs.renameSync(unpacked, named);
+      const out = system === 'linux' ? `${name}.tar.gz` : `${name}.zip`;
+      if (system === 'linux') run('tar', ['-czf', out, name], { cwd: release });
+      else run('zip', ['-r', '-q', '-X', out, name], { cwd: release });
+      fs.renameSync(named, unpacked);
+      each(path.join(release, out));
+    }
+  }
+  // 3b. every installer from that one copy
+  for (const target of archive ? [] : TARGETS[system]) {
+    needFree(450, `The ${target} installer`);
+    const before = new Set(files());
+    run('npx', [
+      'electron-builder',
+      `--${system}`,
+      target,
+      `--${arch}`,
+      '--prepackaged',
+      app,
+      '--publish',
+      'never',
+      '-c.mac.identity=null',
+    ]);
+    for (const name of files()) {
+      if (before.has(name)) continue;
+      const full = path.join(release, name);
+      if (/\.(blockmap|yml|yaml)$/.test(name)) fs.rmSync(full);
+      else each(full);
+    }
+  }
+  fs.rmSync(unpacked, { recursive: true, force: true });
+}
+// leave node_modules as npm made it: the package of this computer
+onlyPty(process.platform, process.arch);
+console.log(files().join('\n'));

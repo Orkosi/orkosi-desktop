@@ -1,0 +1,366 @@
+/*
+ * comms.css: what the Communications screens have beyond the kit: a conversation (the list at the left, what was
+ * said at the right, the reply box under it), a board of columns, a week and a month.
+ */
+.cm-split {
+  display: grid;
+  grid-template-columns: minmax(230px, 320px) minmax(0, 1fr);
+  height: max(440px, calc(100vh - 250px));
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.cm-split.has-side {
+  grid-template-columns: minmax(210px, 270px) minmax(0, 1fr) minmax(210px, 260px);
+}
+.cm-split > * {
+  min-width: 0;
+  min-height: 0;
+}
+.cm-list {
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+}
+.cm-side {
+  overflow-y: auto;
+  padding: 14px;
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.cm-side h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.cm-talk {
+  display: flex;
+  flex-direction: column;
+}
+.cm-talk-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.cm-talk-head h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.cm-talk-head .muted {
+  font-size: 12px;
+}
+.cm-said {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  user-select: text;
+}
+.cm-msg {
+  align-self: flex-start;
+  max-width: min(78%, 620px);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.cm-msg.is-out {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+.cm-msg-body {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--hover);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cm-msg.is-out .cm-msg-body {
+  background: var(--active);
+}
+.cm-msg.is-note .cm-msg-body {
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+}
+.cm-msg.is-hidden .cm-msg-body {
+  opacity: 0.55;
+}
+.cm-msg-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.cm-msg-foot button,
+.cm-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font-size: inherit;
+}
+.cm-msg-foot button:hover,
+.cm-link:hover {
+  text-decoration: underline;
+}
+.cm-write {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--border);
+}
+.cm-write textarea {
+  min-height: 62px;
+  max-height: 200px;
+  resize: vertical;
+}
+.cm-filters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cm-filters .select,
+.cm-write .select,
+.cm-talk-head .select {
+  width: auto;
+  max-width: 220px;
+}
+.cm-more {
+  padding: 10px 16px;
+  text-align: center;
+}
+.cm-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.cm-note {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--hover);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.cm-note.is-warn {
+  background: color-mix(in srgb, var(--warn) 13%, transparent);
+}
+.cm-note.is-bad {
+  background: color-mix(in srgb, var(--danger) 11%, transparent);
+  color: var(--danger);
+}
+.cm-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.cm-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.cm-checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.cm-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+/* a board: one column for each stage of a pipeline */
+.cm-board {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  overflow-x: auto;
+  padding-bottom: 8px;
+}
+.cm-col {
+  flex: 1 0 210px;
+  max-width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--hover);
+}
+.cm-col.is-over {
+  outline: 2px solid var(--primary);
+}
+.cm-col header {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.cm-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  text-align: left;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.cm-card:hover {
+  border-color: var(--primary);
+}
+.cm-card .muted {
+  font-size: 12px;
+}
+/* a month, and a week: seven days side by side */
+.cm-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.cm-day {
+  min-height: 92px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--card);
+  font-size: 12px;
+}
+.cm-days.is-week .cm-day {
+  min-height: 300px;
+}
+.cm-day.is-out {
+  background: var(--bg);
+}
+.cm-day.is-today .cm-day-name {
+  color: var(--primary);
+  font-weight: 600;
+}
+.cm-day-head {
+  padding: 5px 6px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 12px;
+}
+.cm-event {
+  width: 100%;
+  padding: 3px 6px;
+  border: 0;
+  border-left: 3px solid var(--primary);
+  border-radius: 4px;
+  background: var(--active);
+  text-align: left;
+  font-size: 11.5px;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cm-event.is-ok {
+  border-left-color: var(--accent);
+}
+.cm-event.is-bad {
+  border-left-color: var(--danger);
+  opacity: 0.7;
+}
+.cm-event.is-warn {
+  border-left-color: var(--warn);
+}
+.cm-media {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.cm-hours {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 8px 12px;
+  align-items: center;
+}
+.cm-hours .input {
+  width: 108px;
+}
+.cm-qr {
+  align-self: center;
+  width: 220px;
+  height: 220px;
+}
+/* one line of a message in a table */
+.cm-line {
+  display: block;
+  max-width: 460px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cm-write .cm-label {
+  width: 150px;
+}
+/* a rule, a broadcast: what it does in a sentence, what can be done with it at the right */
+.cm-rule {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+}
+.cm-rule + .cm-rule {
+  border-top: 1px solid var(--border);
+}
+.cm-rule > :first-child {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.cm-rule .ok-row-words > * {
+  white-space: normal;
+}
+.cm-file {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.cm-audio {
+  height: 34px;
+  max-width: 100%;
+}
+.cm-weekday {
+  width: 90px;
+  font-size: 13px;
+}
+.cm-time {
+  width: 110px;
+}
+
+/* the hours of a week: the day at the left, its periods at the right */
+.cm-hours {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 8px;
+  align-items: start;
+}

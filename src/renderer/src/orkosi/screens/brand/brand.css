@@ -1,0 +1,239 @@
+/* brand.css — what the brand pages add to the kit; `.bk-` is theirs. The customer's own colours and typefaces reach
+   the screen only through the preview boxes below (.bk-swatch-colour, .bk-logo, .bk-sample, .bk-type). */
+
+.bk-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.bk-swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+}
+.bk-swatch-colour {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+}
+.bk-colour-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.bk-colour-row input[type='color'] {
+  flex: none;
+  width: 38px;
+  height: 32px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+}
+.bk-logos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+.bk-logo-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+}
+.bk-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 110px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.bk-logo.is-small {
+  height: 64px;
+  padding: 10px;
+}
+/* a logo is judged on white and on black: the two grounds are the same in the light and in the dark app */
+.bk-logo.is-light {
+  background: white;
+}
+.bk-logo.is-dark {
+  background: black;
+}
+.bk-logo .bk-logo-picture {
+  width: 100%;
+  height: 100%;
+  background: none;
+}
+.bk-type,
+.bk-sample {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.bk-type-head {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.bk-sample {
+  min-height: 118px;
+  border-radius: 0;
+  border-width: 0 0 1px;
+  font-size: 11.5px;
+}
+.bk-sample-head {
+  font-size: 16px;
+  line-height: 1.2;
+}
+.bk-sample-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+}
+.bk-sample-button {
+  padding: 4px 10px;
+  font-size: 11px;
+}
+.bk-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.bk-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(178px, 1fr));
+  gap: 12px;
+}
+.bk-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font: inherit;
+  cursor: pointer;
+}
+.bk-card:hover:not(:disabled) {
+  background: var(--hover);
+}
+.bk-card[aria-pressed='true'] {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+.bk-card:disabled {
+  cursor: default;
+}
+.bk-card .bk-card-picture,
+.bk-media .bk-media-picture {
+  display: flex;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 0;
+  border-bottom: 1px solid var(--border);
+}
+.bk-card-words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 9px 11px 11px;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+/* a stored card or picture, with what can be done with it */
+.bk-media {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.bk-media-words {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 12px;
+  font-size: 12.5px;
+}
+.bk-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.bk-note {
+  margin: 0;
+  font-size: 13px;
+}
+.bk-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.bk-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+
+/* a file button: the browser's own input lies under the button's words */
+.bk-file {
+  position: relative;
+  overflow: hidden;
+  cursor: pointer;
+}
+.bk-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.bk-file:focus-within {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.bk-file.is-off {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.input.bk-kind {
+  width: auto;
+}
+
+/* a card drawn with the person's words: the whole card, however tall it is */
+.bk-live-ground {
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+  padding: 14px;
+  background: var(--soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.bk-live-ground img {
+  max-width: 100%;
+  max-height: 380px;
+  transition: opacity 0.15s;
+}
+.bk-live-ground img.is-old {
+  opacity: 0.6;
+}

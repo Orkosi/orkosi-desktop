@@ -1,0 +1,1036 @@
+/*
+ * look.css — the quiet shape of the work, after the coding apps people know: one surface from the left bar to the
+ * right edge, a slim line with the name of the work, a list of what the folder has in place of a boxed panel, and a
+ * message box with where the work is under it. Loaded last; the colours and type are Orkosi's own.
+ */
+
+/* the name of the work: one slim line, no rule under it */
+.ws > .bar {
+  height: 44px;
+  border-bottom: 0;
+  gap: 8px;
+}
+.ws-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.ws-head .bar-title {
+  flex: 0 1 auto;
+  font-size: 13.5px;
+  font-weight: 550;
+  line-height: 1.4;
+}
+.ws-head .task-meta {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ws > .bar .btn:not(.btn-primary) {
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+}
+.ws > .bar .btn:not(.btn-primary):hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+.ws > .bar .icon-btn.is-on {
+  background: none;
+  color: var(--text);
+}
+.ws > .bar .icon-btn.is-on:hover {
+  background: var(--hover);
+}
+
+/* the conversations and terminals of the folder: no rule, quiet until used */
+.tabs {
+  height: 34px;
+  border-bottom: 0;
+  padding: 0 10px;
+}
+.tab {
+  border-radius: 7px;
+  font-size: 12.5px;
+}
+.tab.is-active {
+  background: var(--nav-active);
+}
+.tabs-actions {
+  gap: 2px;
+  color: var(--muted);
+}
+.tabs-actions .select,
+.tabs-actions .btn {
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.tabs-actions .select:hover,
+.tabs-actions .btn:hover:not(:disabled) {
+  background-color: var(--hover);
+  color: var(--text);
+}
+.tabs-actions .icon-btn {
+  color: var(--muted);
+}
+.tabs-actions .icon-btn:hover,
+.tabs-actions .icon-btn.is-on {
+  color: var(--text);
+}
+
+/* what the folder has, as a list beside the work */
+.ws-side {
+  width: 272px;
+  border-left: 0;
+  padding: 2px 10px 16px 6px;
+}
+.ws-body.no-side > .ws-side {
+  display: none;
+}
+.side-on {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 30px;
+  padding: 0 2px 0 8px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.side-on > span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.side-tabs {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+  height: auto;
+  padding: 0 0 8px;
+  border-bottom: 0;
+}
+.side-tabs [role='tab'],
+.side-tabs .side-do {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--nav-text, var(--text));
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+}
+.side-tabs [role='tab'] .px-icon,
+.side-tabs .side-do .px-icon {
+  flex: none;
+  color: var(--muted);
+}
+.side-tabs [role='tab']:hover,
+.side-tabs .side-do:hover {
+  background: var(--hover);
+}
+.side-tabs [role='tab'].is-on {
+  background: var(--nav-active);
+  color: var(--text);
+}
+.side-tabs [role='tab'].is-on .px-icon {
+  color: var(--text);
+}
+
+/* the message box: a plain edge, what is chosen beside the arrow, where the work is under the box */
+.chat-form {
+  gap: 4px;
+  margin-bottom: 6px;
+  padding: 10px 8px 7px 14px;
+  border-radius: 12px;
+  box-shadow: none;
+}
+.chat-form:focus-within {
+  border-color: color-mix(in srgb, var(--text) 26%, var(--border));
+}
+.chat-form-row {
+  gap: 4px;
+}
+.chat-form-row .chat-mode,
+.chat-form-row .chat-model {
+  background: none;
+  color: var(--muted);
+  padding: 4px 6px;
+  border-radius: 7px;
+}
+.chat-form-row .chat-mode {
+  margin-left: -6px;
+}
+.chat-form-row .chat-model {
+  text-align: right;
+}
+.chat-form-row .chat-mode:hover,
+.chat-form-row .chat-model:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.chat-form-row .chat-tool-label {
+  flex: none;
+  margin-right: -2px;
+}
+.chat-form-row .chat-round {
+  width: 28px;
+  height: 28px;
+  margin-left: 4px;
+}
+.chat-under {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: calc(100% - 40px);
+  max-width: 760px;
+  min-height: 20px;
+  margin: 0 auto 10px;
+  padding: 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.chat-under .grow {
+  flex: 1;
+}
+.chat-under .chat-chip {
+  max-width: 260px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+.chat-under .chat-meta {
+  width: auto;
+  max-width: none;
+  margin: 0;
+  white-space: nowrap;
+}
+
+/* the work in the left bar: the lines a little smaller than the pages under them, as a list of conversations is */
+.rail .nav-work .ws-row {
+  min-height: 30px;
+  font-size: 13.5px;
+}
+
+/* one row while the message is short: the words, then what is chosen and the arrow */
+.chat-form {
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 8px;
+}
+.chat-form > .chat-input {
+  flex: 1;
+  min-width: 0;
+  align-self: center;
+}
+.chat-form > .chat-form-row {
+  flex: none;
+  max-width: 60%;
+}
+.chat-under .chat-mode {
+  margin-left: -6px;
+  padding: 2px 6px;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  border-radius: 6px;
+}
+.chat-under .chat-mode:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* a long message of the person: its first lines, the rest one press away */
+.chat-bubble.is-folded .chat-bubble-words {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+  overflow: hidden;
+}
+.chat-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.chat-more:hover {
+  color: var(--text);
+}
+
+/* what the tool did: quiet lines between its words */
+.chat-tool-line {
+  font-size: 13px;
+  padding: 2px 6px 2px 0;
+  margin-left: -20px;
+  width: calc(100% + 20px);
+}
+.chat-tool-line > .px-icon:first-child {
+  opacity: 0;
+}
+.chat-tool-line:hover > .px-icon:first-child,
+.chat-tool-line[aria-expanded='true'] > .px-icon:first-child {
+  opacity: 1;
+}
+.chat-tool-line:not(:disabled):hover {
+  background: none;
+}
+.chat-tool-name {
+  font-weight: 400;
+  color: color-mix(in srgb, var(--text) 72%, var(--muted));
+}
+.chat-tool-what {
+  font-family: inherit;
+  font-size: 13px;
+}
+.chat-working,
+.chat-thinking {
+  padding: 2px 0;
+  font-size: 13px;
+}
+.chat-working > .pulse {
+  display: none;
+}
+.chat-working {
+  background: linear-gradient(90deg, var(--muted) 35%, var(--text) 50%, var(--muted) 65%) 0 0 / 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: chat-shimmer 2.2s linear infinite;
+}
+@keyframes chat-shimmer {
+  from {
+    background-position: 110% 0;
+  }
+  to {
+    background-position: -110% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-working {
+    animation: none;
+    color: var(--muted);
+    background: none;
+  }
+}
+
+/* a choice is as wide as its words */
+.chat-under .chat-mode,
+.chat-form-row .chat-model {
+  field-sizing: content;
+  max-width: 220px;
+}
+
+/* ── one line over the work: its name, then its conversations and terminals, then the few buttons ──────────── */
+.ws > .bar {
+  gap: 12px;
+  padding-left: 16px;
+}
+.ws-head {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 46%;
+}
+.ws > .bar > .tabs {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 30px;
+  padding: 0;
+  scrollbar-width: none;
+}
+.ws > .bar > .tabs .tab {
+  font-size: 12.5px;
+}
+.ws > .bar > .tabs .tab-main {
+  height: 26px;
+}
+/* one conversation and nothing else open: its line is as quiet as the name beside it */
+.ws > .bar > .tabs .tab:only-of-type.is-active {
+  background: none;
+}
+.ws > .bar > .tabs .tabs-actions {
+  margin-right: 0;
+  padding-right: 0;
+}
+.ws > .bar > .bar-group {
+  flex: none;
+  gap: 2px;
+}
+.ws-actions,
+.ws-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.ws > .bar .ws-tools {
+  gap: 0;
+  margin-right: 4px;
+}
+.ws > .bar .ws-tools .tool-words {
+  display: none;
+}
+.ws > .bar .ws-tools .select {
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  field-sizing: content;
+}
+
+/* the same buttons as lines of the list beside the work, each with its words */
+.ws-side .side-tabs {
+  padding-bottom: 1px;
+}
+.ws-side .ws-tools {
+  flex-wrap: wrap;
+  gap: 1px;
+  padding: 0 0 10px;
+}
+.ws-side .ws-tools .icon-btn,
+.ws-side .ws-tools .btn {
+  justify-content: flex-start;
+  gap: 9px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--nav-text, var(--text));
+  font-size: 13px;
+  font-weight: 400;
+}
+.ws-side .ws-tools .icon-btn {
+  width: 100%;
+}
+.ws-side .ws-tools .btn {
+  order: -2;
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* its words never run under the chooser beside it; with a chooser there, the chooser names the tool */
+.ws-side .ws-tools .btn > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-side .ws-tools .select:not(.is-only) ~ .btn .tool-which {
+  display: none;
+}
+.ws-side .ws-tools .select {
+  order: -1;
+  flex: none;
+  width: auto;
+  max-width: 46%;
+  height: 28px;
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  field-sizing: content;
+}
+.ws-side .ws-tools .icon-btn .px-icon,
+.ws-side .ws-tools .btn .px-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+.ws-side .ws-tools .icon-btn:hover,
+.ws-side .ws-tools .btn:hover:not(:disabled),
+.ws-side .ws-tools .select:hover {
+  background-color: var(--hover);
+  color: var(--text);
+}
+.ws-side .ws-tools .icon-btn.is-on {
+  background: var(--nav-active);
+  color: var(--text);
+}
+.side-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.side-count.is-some {
+  color: var(--accent);
+}
+.side-tabs [role='tab'] .side-count {
+  margin-left: -3px;
+}
+
+/* what can be done with the work, as pills over the message box while a conversation is in front */
+.chat-above {
+  flex: none;
+  width: calc(100% - 40px);
+  max-width: 760px;
+  margin: 0 auto 8px;
+}
+.chat-above .ws-actions {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chat-above .btn,
+.chat-above .chip {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12.5px;
+}
+.chat-above .btn:not(.btn-primary) {
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+}
+.chat-above .btn:not(.btn-primary):hover:not(:disabled) {
+  background: var(--nav-active);
+}
+.chat-above .chip {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* the message box: a round plus to name a file, the words, what is chosen, the arrow */
+.chat-form {
+  align-items: center;
+  padding: 7px 8px 7px 9px;
+  border-radius: 14px;
+}
+.chat-plus {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.chat-plus:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.chat-form > .chat-form-row {
+  align-self: flex-end;
+}
+
+/* ── the left bar: the window's icons over it, who is signed in and the settings on one line at its foot ──── */
+.rail-icons {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  width: 264px;
+  height: 42px;
+  padding: 0 10px 0 12px;
+  -webkit-app-region: drag;
+}
+.rail-icons button {
+  -webkit-app-region: no-drag;
+}
+.rail-icons .grow {
+  flex: 1;
+}
+.rail-icons .icon-btn {
+  width: 28px;
+  height: 28px;
+}
+.rail-icons .icon-btn:disabled {
+  opacity: 0.35;
+}
+[data-platform='darwin'] .rail-icons {
+  padding-left: 80px;
+}
+.app .rail[hidden] {
+  display: none;
+}
+.app .rail .rail-top,
+[data-platform='darwin'] .app .rail .rail-top {
+  padding-top: 44px;
+}
+.app.no-rail .rail-icons {
+  width: auto;
+}
+.app.no-rail .rail-icons .grow {
+  display: none;
+}
+.app.no-rail .content .bar {
+  padding-left: 152px;
+}
+[data-platform='darwin'] .app.no-rail .content .bar {
+  padding-left: 220px;
+}
+.app.no-rail .build > .main > :not(.ws) {
+  padding-top: 42px;
+}
+.app .rail-foot {
+  border-top: 0;
+  padding-top: 4px;
+}
+.rail-who {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.rail-who > .ok-switch {
+  flex: 1;
+  min-width: 0;
+}
+.rail-who > .nav-row {
+  flex: none;
+  width: auto;
+  gap: 6px;
+  padding: 0 8px;
+}
+.rail-who > .nav-row .nav-words {
+  display: none;
+}
+.app .rail-who .nav-row.nav-account {
+  height: 36px;
+}
+.rail-who .nav-who .muted {
+  display: none;
+}
+.app .start-card {
+  border-radius: 10px;
+}
+.app .start-card-next {
+  display: block;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: var(--nav-active);
+  color: var(--text);
+  text-align: center;
+  font-size: 12.5px;
+}
+
+/* one coding tool on this computer: nothing to choose between */
+.ws-tools .select.is-only {
+  display: none;
+}
+.ws > .bar .ws-tools .btn .tool-words {
+  display: none;
+}
+
+/* a narrow window: the path beside the name gives way first, then the name; the tabs keep room for their words */
+.ws > .bar > .tabs {
+  flex: 1 0 170px;
+}
+.ws > .bar > .ws-head {
+  flex: 0 1 auto;
+  min-width: 48px;
+}
+.ws-head .bar-title {
+  flex: 0 1 auto;
+  min-width: 48px;
+}
+/* (the path takes what the name leaves: a share of the shrinking, however small, would cut the name by half a letter) */
+.ws-head .task-meta {
+  flex: 1 1 0;
+  max-width: none;
+}
+
+/* with a terminal in front the buttons of the work stand in that line: in a narrow window they are their icons */
+/* (the line itself is measured, not the whole place: what opens over the window keeps the window as its frame) */
+.ws > .bar {
+  container: wsbar / inline-size;
+  position: relative;
+  z-index: 5;
+}
+@container wsbar (max-width: 1240px) {
+  .ws > .bar .ws-actions .btn:not(.btn-primary) {
+    gap: 0;
+    padding: 0 7px;
+    font-size: 0;
+  }
+  .ws > .bar > .ws-head {
+    max-width: 38%;
+  }
+}
+.ws > .bar > .tabs {
+  flex-basis: 240px;
+}
+
+/* ── the message box: how much the tool asks (a shield and its menu), how hard it thinks, how full it is ───── */
+.chat-form .chat-mode-wrap {
+  flex: none;
+  display: inline-flex;
+}
+.chat-form .chat-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  min-width: 26px;
+  justify-content: center;
+  margin: 0;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.chat-form .chat-mode:hover,
+.chat-form .chat-mode[aria-expanded='true'] {
+  background: var(--hover);
+  color: var(--text);
+}
+.chat-form .chat-mode.is-full {
+  padding: 0 9px 0 7px;
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
+  color: var(--warn);
+}
+.menu.is-up {
+  top: auto;
+  right: auto;
+  left: 0;
+  bottom: 32px;
+}
+.chat-mode-menu {
+  width: 300px;
+}
+.chat-mode-menu button {
+  align-items: flex-start;
+  color: var(--text);
+}
+.chat-mode-menu button > .px-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.chat-mode-line {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 13px;
+}
+.chat-mode-line small {
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.35;
+  white-space: normal;
+}
+.chat-mode-menu button.is-full,
+.chat-mode-menu button.is-full > .px-icon {
+  color: var(--warn);
+}
+.btn-warn {
+  background: var(--warn);
+  border-color: var(--warn);
+  color: var(--bg);
+}
+.btn-warn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.chat-ring {
+  flex: none;
+  display: inline-flex;
+  margin-left: 2px;
+}
+.chat-ring-all {
+  stroke: color-mix(in srgb, var(--text) 16%, transparent);
+}
+.chat-ring-used {
+  stroke: var(--muted);
+  stroke-linecap: round;
+}
+.chat-ring.is-high .chat-ring-used {
+  stroke: var(--warn);
+}
+.chat-ring.is-full .chat-ring-used {
+  stroke: var(--danger);
+}
+
+/* ── the line at the foot of the window: what waits, what works, this computer, the ports, a newer version ─── */
+.app.has-status {
+  height: calc(100% - 24px);
+}
+.status-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  padding: 0 8px;
+  background: var(--rail);
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.status-bar .grow {
+  flex: 1;
+}
+.status-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.status-item:hover:not(:disabled),
+.status-item[aria-expanded='true'] {
+  background: var(--hover);
+  color: var(--text);
+}
+.status-item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.status-item.is-on,
+.status-you {
+  color: var(--accent);
+}
+.status-you {
+  font-weight: 500;
+}
+.status-version {
+  padding: 0 4px 0 8px;
+}
+.computers,
+.update-card {
+  position: absolute;
+  right: 8px;
+  bottom: 30px;
+  width: 330px;
+  max-height: min(560px, calc(100vh - 80px));
+  overflow-y: auto;
+  padding: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+  color: var(--text);
+  font-size: 13px;
+}
+.computers h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.computer {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.computer + .computer {
+  margin-top: 8px;
+}
+.computer header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.computer-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.computer-where,
+.computer footer,
+.computer small,
+.computer-label,
+.computers-none {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.computer-where {
+  white-space: nowrap;
+}
+.computer-state {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+.computer-state.is-busy {
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  color: var(--warn);
+}
+.computer-figures {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+.computer-figures > div {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: baseline;
+  column-gap: 8px;
+}
+.computer-label {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 10.5px;
+  min-width: 78px;
+}
+.computer-figures strong {
+  font-variant-numeric: tabular-nums;
+}
+.computer-figures small {
+  text-align: right;
+}
+.spark {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin-top: 4px;
+}
+.spark polyline {
+  stroke: var(--accent);
+}
+.computer footer {
+  margin-top: 8px;
+}
+.computer-error {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+.computers-none {
+  margin: 10px 2px 2px;
+  line-height: 1.45;
+}
+.port-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 2px;
+}
+.update-card {
+  bottom: 34px;
+  z-index: 31;
+}
+.update-card header {
+  display: flex;
+  align-items: center;
+}
+.update-card p {
+  margin: 6px 0;
+  line-height: 1.45;
+}
+.update-card .icon-btn {
+  width: 22px;
+  height: 22px;
+}
+/* (the notices sit over the line, not on it) */
+.app.has-status .toasts {
+  bottom: 38px;
+}
+
+/* ── the message box, as the coding apps have it: long words take a row of their own, the model is one quiet button ─ */
+.chat-form > .chat-input {
+  field-sizing: content;
+  max-height: 220px;
+}
+.chat-form.is-tall {
+  flex-wrap: wrap;
+  row-gap: 6px;
+  padding: 10px 8px 7px 9px;
+}
+.chat-form.is-tall > .chat-input {
+  order: -1;
+  flex: 1 1 100%;
+  padding: 0 5px;
+}
+.chat-form.is-tall > .chat-form-row {
+  flex: 1;
+  max-width: none;
+}
+.chat-form .chat-model-wrap {
+  flex: none;
+  display: inline-flex;
+}
+.chat-form-row button.chat-model {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  max-width: 260px;
+  border: 0;
+  font: inherit;
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chat-form-row button.chat-model[aria-expanded='true'] {
+  background: var(--hover);
+  color: var(--text);
+}
+.chat-model-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text);
+}
+.chat-model-effort {
+  color: var(--muted);
+}
+.menu.is-up.is-end {
+  left: auto;
+  right: 0;
+}
+.chat-model-menu {
+  width: 280px;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.chat-model-menu button {
+  color: var(--text);
+}
+.menu .menu-label {
+  padding: 6px 9px 3px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+/* the pills over the box are quiet: none of them is the one action of the window */
+.chat-above .btn .px-icon {
+  color: var(--muted);
+}
+/* a little more air after what the person wrote, before the tool's answer */
+.chat-list .chat-msg.is-user {
+  margin-bottom: 10px;
+}

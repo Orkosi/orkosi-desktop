@@ -1,0 +1,43 @@
+# Builds every installer on a version tag and adds it to the release of that tag.
+# Lives in docs/ until someone with the right moves it to .github/workflows/ (docs/RELEASE.md).
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, system: mac, archs: 'arm64 x64' }
+          - { os: ubuntu-latest, system: linux, archs: 'x64' }
+          - { os: windows-latest, system: win, archs: 'x64' }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build:ui
+      # the real app, against the local stand-in of Orkosi (Linux has no screen: xvfb gives it one)
+      - if: matrix.system == 'linux'
+        run: xvfb-run -a npm run test:e2e
+      - if: matrix.system != 'linux'
+        run: npm run test:e2e
+      - run: npm run dist -- ${{ matrix.system }} ${{ matrix.archs }}
+        shell: bash
+      - run: gh release create "$GITHUB_REF_NAME" --prerelease --generate-notes || true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: gh release upload "$GITHUB_REF_NAME" release/Orkosi-* --clobber
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}

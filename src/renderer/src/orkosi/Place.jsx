@@ -1,0 +1,115 @@
+/**
+ * Place.jsx — the page of Orkosi in front, as a screen of the app. Each page of the bar has its screen in
+ * `screens/<group>/<page id>.jsx` (a `:` of an id is written `-`), read when the page is first opened. A page whose
+ * screen is not in the app yet says so and offers the page on the website in the person's browser.
+ */
+import { Component, Suspense, lazy, useMemo } from 'react';
+import { Icon } from '../icons.jsx';
+import { OrkosiContext } from './context.js';
+import { fileOf, groupOf, webPathOf } from './nav.js';
+import { Empty, InBrowser, Loading, Page } from './kit.jsx';
+
+const files = import.meta.glob('./screens/*/*.jsx');
+const loaders = new Map(
+  Object.entries(files).map(([file, load]) => [
+    file
+      .split('/')
+      .pop()
+      .replace(/\.jsx$/, ''),
+    load,
+  ]),
+);
+const made = new Map();
+/** The screen of a page, or null when the app has none for it yet. */
+function screenOf(pageId) {
+  const name = fileOf(pageId);
+  if (!loaders.has(name)) return null;
+  if (!made.has(name)) made.set(name, lazy(loaders.get(name)));
+  return made.get(name);
+}
+/** Whether the app has a screen of its own for a page. */
+export const hasScreen = (pageId) => loaders.has(fileOf(pageId));
+
+/** A screen that stopped is said in its place; the rest of the app goes on. */
+class Guard extends Component {
+  state = { error: null };
+
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <Page>
+        <div className="ok-empty ok-failed" role="alert">
+          <Icon name="circle-alert" size={22} />
+          <h3>This screen stopped</h3>
+          <p className="muted">{String(this.state.error?.message || this.state.error)}</p>
+          <button type="button" className="btn btn-sm" onClick={() => this.setState({ error: null })}>
+            <Icon name="rotate-cw" /> Open it again
+          </button>
+        </div>
+      </Page>
+    );
+  }
+}
+
+/**
+ * @param {{ page: any, params: Record<string, any>, orkosi: Omit<import('./context.js').Orkosi, 'page'|'params'>, stage: { id: string, label: string } }} props
+ */
+export default function Place({ page, params, orkosi, stage }) {
+  const value = useMemo(() => ({ ...orkosi, page, params }), [orkosi, page, params]);
+  const group = groupOf(page.group);
+  const Screen = screenOf(page.id);
+  const needsProduct = page.scope === 'product' && !orkosi.product;
+  return (
+    <section className="ok-place pane">
+      <header className="bar drag">
+        <div className="ok-crumb">
+          {orkosi.product && page.scope === 'product' && (
+            <>
+              <span>{orkosi.product.name}</span>
+              <Icon name="chevron-right" size={10} />
+            </>
+          )}
+          {group && group.label !== page.label && (
+            <>
+              <span>{group.label}</span>
+              <Icon name="chevron-right" size={10} />
+            </>
+          )}
+          <strong>{page.label}</strong>
+        </div>
+        {stage.id !== 'production' && <span className="chip chip-warn no-drag">{stage.label}</span>}
+      </header>
+      <OrkosiContext.Provider value={value}>
+        <Guard key={`${page.id}:${orkosi.product?.id || ''}`}>
+          {needsProduct ? (
+            <Page>
+              <Empty icon="package" title="No product yet">
+                This page is about one product. Start your first one and it opens here.
+              </Empty>
+            </Page>
+          ) : Screen ? (
+            <Suspense
+              fallback={
+                <Page>
+                  <Loading />
+                </Page>
+              }
+            >
+              <Screen />
+            </Suspense>
+          ) : (
+            <Page>
+              <InBrowser what="This page is not a screen of the app yet" path={webPathOf(page, orkosi.product)}>
+                {page.hint}
+              </InBrowser>
+            </Page>
+          )}
+        </Guard>
+      </OrkosiContext.Provider>
+    </section>
+  );
+}

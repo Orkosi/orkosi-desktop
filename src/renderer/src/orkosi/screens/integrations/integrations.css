@@ -1,0 +1,287 @@
+/* integrations.css — what the screens of Integrations and of Widgets add to the kit; `.in-` is theirs. */
+
+/* words to paste somewhere else */
+.in-snippet {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+.in-snippet pre {
+  width: 100%;
+  max-height: 340px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* a line that explains or warns */
+.in-note {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 13px;
+}
+.in-note > div {
+  flex: 1;
+  min-width: 0;
+}
+.in-note > .px-icon {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.in-note.is-warn {
+  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
+}
+.in-note.is-warn > .px-icon {
+  color: var(--warn);
+}
+.in-note.is-bad {
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+}
+.in-note.is-bad > .px-icon {
+  color: var(--danger);
+}
+.in-note.is-ok > .px-icon {
+  color: var(--accent);
+}
+
+/* one of a few choices */
+.in-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.in-choice button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  text-align: left;
+}
+.in-choice button:hover:not(:disabled) {
+  background: var(--hover);
+}
+.in-choice button.is-on {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.in-choice .muted {
+  max-width: 320px;
+  font-size: 12px;
+}
+
+/* cards of a list: services, tools */
+.in-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.in-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  text-align: left;
+}
+button.in-card:hover {
+  background: var(--hover);
+}
+.in-card-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.in-card-head > .px-icon {
+  flex: none;
+  color: var(--muted);
+}
+.in-card-head strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.in-card p {
+  flex: 1;
+  margin: 0;
+  font-size: 12.5px;
+}
+.in-card .row {
+  flex-wrap: wrap;
+}
+
+/* steps to follow, numbered */
+.in-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.in-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.in-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+.in-check > .px-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.in-check.is-done > .px-icon {
+  color: var(--accent);
+}
+.in-split {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.in-line + .in-line {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.in-area {
+  width: 100%;
+  min-height: 84px;
+  padding: 8px 10px;
+  resize: vertical;
+  line-height: 1.5;
+}
+.in-qr {
+  width: 180px;
+  height: 180px;
+  border-radius: 8px;
+}
+.in-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.in-plan-state {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.in-plan-state .muted {
+  max-width: 340px;
+  font-size: 12px;
+  white-space: normal;
+}
+.input.in-short {
+  width: 180px;
+  flex: none;
+}
+.in-beside {
+  align-self: end;
+  justify-self: start;
+}
+.in-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px;
+}
+.in-code {
+  font-size: 18px;
+  letter-spacing: 0.08em;
+  user-select: text;
+}
+.in-wide {
+  grid-column: 1 / -1;
+}
+.in-cards > li > .in-card {
+  width: 100%;
+  height: 100%;
+}
+.in-cards > li > .in-card .muted {
+  font-size: 12.5px;
+}
+.in-faq summary {
+  cursor: default;
+}
+.in-faq p {
+  margin: 6px 0 0;
+}
+.in-made {
+  width: 220px;
+  max-width: 100%;
+  border-radius: 8px;
+}
+.in-thumb {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+}
+.in-swatch {
+  display: inline-block;
+  width: 28px;
+  height: 20px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+.in-scopes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+.in-scopes fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.in-scopes legend {
+  padding: 0 0 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* The switch's real input is placed absolutely: held by its own row, so that pressing it never scrolls the window. */
+[data-screen^='widget'] .ok-toggle,
+:is([data-screen='payments'], [data-screen='install'], [data-screen='settings:tools'], [data-screen='api-keys'], [data-screen='free-tools'])
+  .ok-toggle {
+  position: relative;
+}

@@ -1,0 +1,544 @@
+'use strict';
+
+/**
+ * index.js — the entry point: one instance, one window, and the wiring between the modules.
+ *
+ *   config.js            the Orkosi stages (production, dev, a custom address)
+ *   store.js             settings and the workspace key (encrypted by the system keychain)
+ *   window.js            the window: the app's own interface, and nothing of a website
+ *   session.js           the person's Orkosi session: signed in on the app's own screen, kept in the keychain
+ *   session-ipc.js       what the window may ask of that session: sign in, who it is, a route of Orkosi's API
+ *   browser-sign-in.js   "Continue with Google / GitHub" through the person's browser and orkosi://auth/callback
+ *   device-auth.js       how this computer gets its workspace key (approved with the session, at sign-in)
+ *   api.js               the public API: products, tasks, take / hand back / give back
+ *   workspaces.js        a task built here: clone, task folder, brief, hand back
+ *   task-watch.js        a task that was handed back, followed in Orkosi (shipped, or sent back by the review)
+ *   needs.js             the tasks of the person's products that wait for the person, and the answer they give
+ *   agents.js            the coding tools on this computer and how each is started
+ *   terminals.js         real terminals for those tools
+ *   agent-hooks.js       what a coding tool says about itself (working, asks, finished), on this computer only
+ *   term-signals.js      the same, read from a tool's own output (its window title, its program status report)
+ *   transcript.js        a tool's conversation as messages, read from the file the tool itself writes
+ *   sessions.js          the earlier conversations of a folder, from the tools' own records: listed, read, continued
+ *   attachments.js       a picture pasted into a chat, kept as a file the tool is given the path of
+ *   setup.js             what a project says a new folder needs (orca.yaml, .worktreeinclude)
+ *   files.js             the files of a workspace for the app's editor: list, read with the base, save, take back, search
+ *   pull-request.js      the pull request of a branch and what its checks say (the person's own gh)
+ *   issues.js            the open issues of a GitHub repository, a place to start a branch from (the person's own gh)
+ *   orchestrate.js       the command with which a coding tool at work starts others in folders of their own
+ *   schedules.js         a message a coding tool is started on at set times
+ *   point.js             one element of a previewed page chosen for the tool, with its picture
+ *   lines.js             a big file read a line at a time, within a budget
+ *   session-search.js    words looked for in the tools' own records of earlier conversations
+ *   usage.js             answers and tokens by day and model, counted from those records (never money)
+ *   commands.js          commands a person keeps per project, and the project's own package.json scripts
+ *   linear.js            the issues Linear has for the person, read with their own key
+ *   jira.js              the issues Jira has for the person, read with their own token
+ *   gitea.js             the issues a Gitea (Forgejo, Codeberg) has for the person, read with their own token
+ *   remote.js            a folder on another computer: what the person's own ssh is asked to run there
+ *   cleanup.js           the folders this app made whose work is finished, removed together
+ *   gitlab.js            a repository of GitLab: issues, merge requests, their pipeline and review, through glab
+ *   ports.js             the ports the programs of a folder listen on: opened in the preview, the program stopped
+ *   awake.js             the computer kept awake while a coding tool works, when Settings says so
+ *   tray.js              Orkosi in the menu bar or the notification area: the tools that ask for the person
+ *   accounts.js          more than one account of a coding tool: a folder of the tool's settings for each
+ *   kit.js               the skills and the servers the coding tools have in a folder, read from their files
+ *   notices.js           the system's notices (sound, muted folders) and the folders with something not seen yet
+ *   keys.js              the keyboard shortcuts of the Build menu, which the person can change
+ *   ipc.js               what the window may ask of all the above
+ */
+
+const path = require('node:path');
+const { app, Menu, Notification, Tray, nativeImage, safeStorage, shell, dialog, nativeTheme, powerSaveBlocker } = require('electron');
+const { APP_SCHEME, environment, apiBase } = require('./config');
+const { createStore } = require('./store');
+const { createApi } = require('./api');
+const { createSession } = require('./session');
+const { createGit } = require('./git');
+const { createWorkspaces } = require('./workspaces');
+const { createFiles } = require('./files');
+const { createTaskWatch } = require('./task-watch');
+const { createNeeds } = require('./needs');
+const { spawn } = require('node:child_process');
+const { createAwake } = require('./awake');
+const { createMachine } = require('./machine');
+const { createUpdates, FEED } = require('./updates');
+const { createDirectChats } = require('./direct-chat');
+const { createTray } = require('./tray');
+const { createKeys } = require('./keys');
+const { createNotices, createUnread } = require('./notices');
+const { createTerminals } = require('./terminals');
+const { connectPtyHost } = require('./pty-client');
+
+const { createHookServer, installHookFiles, statusOf } = require('./agent-hooks');
+const { installCommand } = require('./orchestrate');
+const { createTranscripts, transcriptFile, summaryOf } = require('./transcript');
+const { createMainWindow } = require('./window');
+const { createBrowserSignIn, readCallback } = require('./browser-sign-in');
+const { childEnv, alwaysIn } = require('./shell-env');
+const { createAccounts } = require('./accounts');
+const { registerIpc } = require('./ipc');
+const { buildMenu } = require('./menu');
+
+/**
+ * The terminals' own process is run as plain Node, which cannot read inside the app's archive: an installed app
+ * carries it, with the packages it needs, in a folder of its own (electron-builder.yml, extraResources).
+ */
+const hostEntry = () =>
+  app.isPackaged ? path.join(process.resourcesPath, 'pty-host', 'pty-host.js') : path.join(__dirname, '..', 'daemon', 'pty-host.js');
+
+const isMac = process.platform === 'darwin';
+const devUrl = process.env.ORKOSI_DESKTOP_DEV_URL || null;
+
+// a separate data folder for a test run, so it never touches the person's own settings and sign-in
+if (process.env.ORKOSI_DESKTOP_USER_DATA) app.setPath('userData', path.resolve(process.env.ORKOSI_DESKTOP_USER_DATA));
+// a run from the source tree is its own app ("Orkosi Dev"): its own data folder and its own keychain entry, so
+// working on the app never asks for, or changes, what the installed app keeps
+app.setName(app.isPackaged ? 'Orkosi' : 'Orkosi Dev');
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  start();
+}
+
+function start() {
+  /** @type {ReturnType<typeof createMainWindow> | null} */
+  let main = null;
+  /** @type {string | null} a sign-in address that arrived before the window existed */
+  let earlyLink = null;
+
+  if (process.defaultApp) {
+    if (process.argv.length >= 2) app.setAsDefaultProtocolClient(APP_SCHEME, process.execPath, [path.resolve(process.argv[1])]);
+  } else {
+    app.setAsDefaultProtocolClient(APP_SCHEME);
+  }
+
+  const linkIn = (argv) => argv.find((arg) => typeof arg === 'string' && arg.startsWith(`${APP_SCHEME}://`)) || null;
+
+  app.on('open-url', (event, url) => {
+    event.preventDefault();
+    handleLink(url);
+  });
+  app.on('second-instance', (_event, argv) => {
+    main?.focus();
+    const url = linkIn(argv);
+    if (url) handleLink(url);
+  });
+
+  let ctx = null;
+
+  /** The browser came back from "Continue with Google / GitHub": the session is opened and the window told. */
+  async function handleLink(url) {
+    if (!ctx || !main) {
+      earlyLink = url;
+      return;
+    }
+    const callback = readCallback(url, APP_SCHEME);
+    if (!callback) return;
+    main.focus();
+    const result = await ctx.provider.finish(callback);
+    if (!result.ok) return main.send('session:provider-failed', { message: result.message });
+    const who = await ctx.sessionIpc.arrived(result.value).catch((err) => ({ signedIn: false, message: err.message }));
+    if (!who.signedIn) return main.send('session:provider-failed', { message: who.message || 'The sign-in could not be completed.' });
+    ctx.setTab('orkosi');
+    return main.send('session:changed', who);
+  }
+
+  app.whenReady().then(() => {
+    const store = createStore({
+      dir: app.getPath('userData'),
+      cipher: {
+        // a test run keeps its stand-in key in its throwaway folder and never opens the person's keychain
+        available: () => !process.env.ORKOSI_DESKTOP_USER_DATA && safeStorage.isEncryptionAvailable(),
+        encrypt: (text) => safeStorage.encryptString(text),
+        decrypt: (buf) => safeStorage.decryptString(buf),
+      },
+    });
+    // light or dark: the system's choice unless the person chose one in Settings
+    nativeTheme.themeSource = ['light', 'dark'].includes(store.get('appearance')) ? store.get('appearance') : 'system';
+    // a test run picks its stage (and, for a local stand-in, its address) from the environment
+    if (process.env.ORKOSI_DESKTOP_ORIGIN) store.set({ environment: 'custom', customOrigin: process.env.ORKOSI_DESKTOP_ORIGIN });
+    else if (process.env.ORKOSI_DESKTOP_ENV) store.set({ environment: process.env.ORKOSI_DESKTOP_ENV });
+    if (process.env.ORKOSI_DESKTOP_WORKSPACES) store.set({ workspaceRoot: path.resolve(process.env.ORKOSI_DESKTOP_WORKSPACES) });
+
+    const env = () => environment(store.get('environment'), store.get('customOrigin'));
+    const keyName = () => `apiKey:${env().id}`;
+    const key = () => store.secret(keyName());
+    const api = createApi({ base: () => apiBase(env()), key, userAgent: `orkosi-desktop/${app.getVersion()}` });
+    // the person's own Orkosi session (session.js), one per stage, kept where the keys are kept
+    const sessionName = () => `session:${env().id}`;
+    const session = createSession({
+      // (a test run that only looks at the screens of a real stage: the session may read and nothing else)
+      readOnly: Boolean(process.env.ORKOSI_DESKTOP_USER_DATA && process.env.ORKOSI_DESKTOP_READ_ONLY),
+      origin: () => env().origin,
+      read: () => {
+        try {
+          return JSON.parse(store.secret(sessionName()) || 'null');
+        } catch {
+          return null;
+        }
+      },
+      write: (tokens) => store.setSecret(sessionName(), tokens ? JSON.stringify(tokens) : null),
+      // a session Orkosi ended (signed out everywhere, a password changed): the window shows the sign-in again
+      onChange: (signedIn) => {
+        if (!signedIn) main?.send('session:changed', { signedIn: false, user: null, withoutAccount: store.get('withoutAccount') === true });
+      },
+      userAgent: `orkosi-desktop/${app.getVersion()}`,
+    });
+    // more than one account of a coding tool (accounts.js): the chosen one goes to every child process of the app
+    const accounts = createAccounts({
+      get: () => ({ accounts: store.get('accounts'), current: store.get('accountOf') }),
+      set: (next) => store.set({ accounts: next.accounts, accountOf: next.current }),
+      root: path.join(app.getPath('userData'), 'accounts'),
+    });
+    alwaysIn(() => accounts.env());
+    const git = createGit({ env: () => childEnv() });
+    const workspaces = createWorkspaces({ api, git, store, envId: () => env().id });
+    const files = createFiles({ workspaces, git });
+    const badge = () => app.setBadgeCount(terminals.waiting() + direct.waiting());
+    // a system notice is shown unless the person turned them off in Settings, or muted the folder it is about (the mark
+    // on the app's icon stays)
+    const notices = createNotices({
+      store,
+      supported: () => Notification.isSupported(),
+      make: (options) => new Notification(options),
+      folder: (id) => workspaces.byId(id),
+    });
+    // the folders whose tool finished or asked while the person was elsewhere, until they are opened
+    const unread = createUnread({
+      store,
+      exists: (id) => Boolean(workspaces.byId(id)),
+      onChange: (now) => main?.send('workspace:unread', now),
+    });
+    // the computer kept awake while a coding tool works, when Settings says so (awake.js)
+    const awake = createAwake({
+      blocker: powerSaveBlocker,
+      wanted: () => store.get('keepAwake') === true,
+      working: () => terminals.working() + direct.working(),
+    });
+    // Orkosi in the menu bar or the notification area (tray.js): made once the window is there
+    let tray = null;
+    // the terminals' own process: found or started while the window opens, never waited for longer than a moment
+    let host = null;
+    const terminals = createTerminals({
+      host: () => host,
+      emit: (channel, payload) => {
+        main?.send(channel, payload);
+        if (channel === 'terminal:activity') badge();
+        if (channel === 'terminal:activity') unread.heard(payload);
+        if (channel === 'terminal:activity' || channel === 'terminal:exit') ctx?.schedules?.heard(payload);
+        if (channel === 'terminal:activity' || channel === 'terminal:exit') awake.look();
+        if (channel === 'terminal:activity' || channel === 'terminal:exit') tray?.look();
+      },
+      // a coding tool went quiet after working: say so when the person is somewhere else
+      onWaiting: (session) => tellWaiting(session),
+    });
+    function tellWaiting(session) {
+      if (main?.win.isFocused() && store.get('tab') === 'build') return;
+      const ws = workspaces.byId(session.workspaceId);
+      const words = session.why === 'done' ? 'has finished' : session.why === 'asks' ? 'asks for you' : 'is waiting for you';
+      notices.tell({
+        title: `${session.title} ${words}`,
+        body: ws?.title || 'Orkosi',
+        workspaceId: session.workspaceId,
+        onClick: () => {
+          main?.focus();
+          setTab('build');
+          main?.send('workspace:show', { workspaceId: session.workspaceId, terminalId: session.id });
+        },
+      });
+    }
+    // a conversation with Claude Code without a terminal (direct-chat.js): counted and said like a terminal's tool
+    const direct = createDirectChats({
+      spawn,
+      emit: (channel, payload) => {
+        main?.send(channel, payload);
+        if (channel === 'terminal:activity') {
+          badge();
+          unread.heard(payload);
+          if (payload.activity === 'waiting') tellWaiting({ ...payload, title: direct.get(payload.id)?.title || 'Claude Code' });
+        }
+        if (channel === 'terminal:activity' || channel === 'terminal:exit') {
+          awake.look();
+          tray?.look();
+        }
+        // what the person's tool says it offers is kept, so the choice is there before the tool runs again
+        if (channel === 'terminal:models') ctx?.keepModels?.(payload);
+        // a conversation the tool no longer had got a new id as its program ended: the kept list follows
+        if (channel === 'terminal:exit' && direct.has(payload.id)) ctx?.keepDirect?.();
+      },
+    });
+
+    // a coding tool's conversation, read from its own file while a window shows it as a chat
+    const transcripts = createTranscripts({ emit: (channel, payload) => main?.send(channel, payload) });
+
+    // tasks handed back are followed in Orkosi; one that was shipped or sent back is said, wherever the person is
+    const taskWatch = createTaskWatch({
+      workspaces,
+      api,
+      connected: () => Boolean(key()),
+      onChange: ({ workspace, news }) => {
+        main?.send('workspace:task', { workspaceId: workspace.id, status: workspace.orkosiStatus });
+        if (!news) return;
+        notices.tell({
+          title: `Task ${workspace.taskId} ${news}`,
+          body: workspace.title || 'Orkosi',
+          workspaceId: workspace.id,
+          onClick: () => {
+            main?.focus();
+            setTab('build');
+            main?.send('workspace:show', { workspaceId: workspace.id });
+          },
+        });
+      },
+    });
+
+    // the tasks of the person's products that wait for the person: listed in the Build place, a new one is said
+    const needs = createNeeds({
+      api,
+      connected: () => Boolean(key()),
+      onChange: ({ needs: now, fresh }) => {
+        main?.send('needs:changed', { needs: now });
+        for (const need of fresh.slice(0, 3)) {
+          const title =
+            need.kind === 'approval'
+              ? 'A task waits for your yes'
+              : need.kind === 'question'
+                ? 'A task asks you something'
+                : 'A task waits';
+          notices.tell({
+            title,
+            body: `${need.title}${need.question ? `\n${need.question.slice(0, 180)}` : ''}`,
+            // (a task that is also a folder of this computer is muted with it)
+            workspaceId: workspaces.list().find((w) => w.taskId === Number(need.id))?.id || null,
+            onClick: () => {
+              main?.focus();
+              setTab('build');
+              main?.send('needs:show', { taskId: need.id });
+            },
+          });
+        }
+      },
+    });
+
+    const ptyReady =
+      process.env.ORKOSI_DESKTOP_PTY_HOST === 'off'
+        ? Promise.resolve()
+        : connectPtyHost({ dir: app.getPath('userData'), entry: hostEntry(), version: app.getVersion() })
+            .then((found) => {
+              host = found;
+              // terminals that went on while the app was closed are listed again; one whose folder is gone is ended
+              if (found) terminals.adopt(found.sessions, (meta) => Boolean(workspaces.byId(meta.workspaceId)));
+            })
+            .catch(() => {});
+
+    // what a coding tool says about itself reaches its terminal; the listener is on this computer only. Its port
+    // and word stay the same from run to run, so a terminal that outlived the app is still heard.
+    let hooks = null;
+    createHookServer({
+      port: store.get('hookPort'),
+      token: store.secret('hookToken') || undefined,
+      // the command a coding tool runs in its terminal to start others (orchestrate.js); wired with the window
+      onAsk: (terminalId, args) =>
+        ctx?.orchestrate ? ctx.orchestrate(terminalId, args) : { ok: false, text: 'Orkosi for desktop is still starting. Ask again.' },
+      onEvent: (terminalId, payload) => {
+        const named = terminals.report(terminalId, statusOf(payload));
+        if (named?.sessionId && named.agent) workspaces.rememberSession(named.workspaceId, named.agent, named.sessionId, named.account);
+        // the file the tool writes this conversation to: the chat of that terminal is read from it
+        const file = transcriptFile(payload?.transcript_path, payload?.session_id);
+        if (file && terminals.setTranscript(terminalId, file)) transcripts.follow(terminalId, file, 'claude');
+        if (payload?.hook_event_name === 'PermissionRequest') {
+          terminals.setAsk(terminalId, { tool: payload.tool_name, summary: summaryOf(payload.tool_name, payload.tool_input) });
+        } else if (payload?.hook_event_name === 'PreToolUse' && payload.tool_name === 'AskUserQuestion') {
+          // a question with choices: said in the chat, answered in the terminal where the choices are
+          const question = payload.tool_input?.questions?.[0]?.question;
+          terminals.setAsk(terminalId, { question: true, tool: 'a question', summary: typeof question === 'string' ? question : '' });
+        }
+      },
+    })
+      .then((server) => {
+        store.set({ hookPort: server.port });
+        store.setSecret('hookToken', server.token);
+        hooks = { ...server, ...installHookFiles(path.join(app.getPath('userData'), 'hooks')) };
+        // the command itself is a shell script: on Windows the tools run without it for now
+        if (process.platform !== 'win32') hooks.command = installCommand(path.join(app.getPath('userData'), 'hooks', 'bin'));
+      })
+      .catch(() => {});
+
+    const setTab = (tab) => {
+      store.set({ tab });
+      main?.send('app:tab', tab);
+    };
+
+    const provider = createBrowserSignIn({
+      origin: () => env().origin,
+      openExternal: (url) => shell.openExternal(url),
+      exchange: (code, verifier) => session.signInProvider(code, verifier),
+    });
+
+    main = createMainWindow({ store, devUrl });
+
+    ctx = {
+      app,
+      store,
+      env,
+      key,
+      keyName,
+      api,
+      git,
+      workspaces,
+      files,
+      needs,
+      notices,
+      unread,
+      awake,
+      accounts,
+      terminals,
+      direct,
+      transcripts,
+      ptyReady,
+      host: () => host,
+      session,
+      provider,
+      setTab,
+      window: main,
+      dialog,
+      shell,
+      hooks: () => hooks,
+    };
+    tray = createTray({
+      make: () => {
+        // (its picture is beside this file, in two sizes; without it there would be an item nobody can see)
+        const picture = nativeImage.createFromPath(path.join(__dirname, 'tray-icon.png'));
+        if (picture.isEmpty()) throw new Error('The picture of the menu bar item is missing.');
+        return new Tray(picture);
+      },
+      menu: (template) => Menu.buildFromTemplate(template),
+      wanted: () => store.get('menuBar') !== false,
+      sessions: () => [...terminals.list(), ...direct.list()],
+      titleOf: (id) => workspaces.byId(id)?.title || null,
+      on: {
+        show: (asking) => {
+          main?.focus();
+          setTab('build');
+          main?.send('workspace:show', { workspaceId: asking.workspaceId, terminalId: asking.id });
+        },
+        open: () => main?.focus(),
+        settings: () => {
+          main?.focus();
+          setTab('settings');
+        },
+        quit: () => app.quit(),
+      },
+    });
+    ctx.tray = tray;
+    tray.look();
+    // how busy this computer is, for the monitor of the status bar (machine.js)
+    ctx.machine = createMachine();
+    // whether a newer version of the app is out (updates.js): asked of the app's own release page once a day, by
+    // the installed app only (a test run names a stand-in page)
+    const feed = process.env.ORKOSI_DESKTOP_UPDATE_FEED || (app.isPackaged ? FEED : null);
+    if (feed) {
+      ctx.updates = createUpdates({
+        get: async (url) => {
+          const res = await fetch(url, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'orkosi-desktop' } });
+          if (!res.ok) throw new Error(`The release page answered ${res.status}.`);
+          return res.json();
+        },
+        version: process.env.ORKOSI_DESKTOP_UPDATE_FEED ? process.env.ORKOSI_DESKTOP_UPDATE_FROM || app.getVersion() : app.getVersion(),
+        platform: process.platform,
+        arch: process.arch,
+        wanted: () => store.get('updates') !== false,
+        emit: (now) => main?.send('update:ready', now),
+        feed,
+      });
+      ctx.updates.start();
+    }
+    // (a test run reads what the item says through the app itself: a system's own menu cannot be read from outside)
+    if (process.env.ORKOSI_DESKTOP_USER_DATA) app.orkosiTray = tray;
+    registerIpc(ctx);
+    // the person's own keyboard shortcuts (keys.js): the menu is drawn again when one changes
+    ctx.keys = createKeys({ get: () => store.get('keys'), set: (keys) => store.set({ keys }) });
+    ctx.rebuildMenu = () => Menu.setApplicationMenu(buildMenu(ctx));
+    ctx.rebuildMenu();
+    taskWatch.start();
+    needs.start();
+
+    const first = earlyLink || linkIn(process.argv);
+    if (first) handleLink(first);
+
+    /**
+     * Quitting with terminals at work: they can go on in their own process, or end with the app. Asked once,
+     * whichever way the app is being closed. A test run (its own data folder) answers from the environment.
+     * @returns {'keep'|'stop'|'cancel'}
+     */
+    ctx.decideQuit = () => {
+      if (ctx.decided) return ctx.decided;
+      const running = terminals.running();
+      const canKeep = terminals.kept() > 0;
+      const preset = process.env.ORKOSI_DESKTOP_QUIT || (process.env.ORKOSI_DESKTOP_USER_DATA ? 'stop' : '');
+      let answer = 'stop';
+      if (running && preset) answer = preset === 'keep' && canKeep ? 'keep' : 'stop';
+      else if (running) {
+        const many = running === 1 ? 'A terminal is still running.' : `${running} terminals are still running.`;
+        const choice = dialog.showMessageBoxSync(main.win, {
+          type: 'question',
+          buttons: canKeep ? ['Keep running', 'Stop and quit', 'Cancel'] : ['Quit', 'Cancel'],
+          defaultId: 0,
+          cancelId: canKeep ? 2 : 1,
+          message: many,
+          detail: canKeep
+            ? 'They can go on while Orkosi is closed: a coding tool keeps working, and its terminal is back when you open Orkosi again. Stopping ends them now; the work already saved in the folders stays.'
+            : 'Quitting stops them. The work already saved in the folders stays on this computer.',
+        });
+        if (choice === (canKeep ? 2 : 1)) return 'cancel';
+        answer = canKeep && choice === 0 ? 'keep' : 'stop';
+      }
+      ctx.decided = answer;
+      return answer;
+    };
+    // a shortcut that was being chosen when the interface went away (a reload, a crash) is no reason to leave the
+    // Build menu without its keys: the interface that starts again is not choosing one
+    const keysBack = () => {
+      if (!ctx.keysPaused) return;
+      ctx.keysPaused = false;
+      ctx.rebuildMenu();
+    };
+    main.win.webContents.on('did-start-loading', keysBack);
+    main.win.webContents.on('render-process-gone', keysBack);
+    main.win.on('close', (event) => {
+      if (ctx.decideQuit() === 'cancel') event.preventDefault();
+    });
+  });
+
+  app.on('before-quit', (event) => {
+    if (!ctx || ctx.left) return;
+    const answer = ctx.decideQuit ? ctx.decideQuit() : 'stop';
+    if (answer === 'cancel') return event.preventDefault();
+    ctx.left = true;
+    ctx.awake?.stop();
+    ctx.tray?.stop();
+    ctx.direct?.closeAll(); // a conversation without a terminal is a program of this app: it ends with it, and is continued next time
+    const host = ctx.host?.();
+    if (answer === 'keep') {
+      ctx.terminals.leave();
+      host?.close();
+      return undefined;
+    }
+    ctx.terminals.closeAll();
+    if (!host?.connected()) return undefined;
+    // the terminals' own process is told to end, and the app waits (a moment) to know it heard
+    event.preventDefault();
+    host.shutdown().finally(() => app.quit());
+    return undefined;
+  });
+  app.on('window-all-closed', () => {
+    app.quit();
+  });
+  // a page may never attach a webview or open a window this app did not make
+  app.on('web-contents-created', (_event, contents) => {
+    contents.on('will-attach-webview', (event) => event.preventDefault());
+  });
+  if (isMac) app.on('activate', () => main?.focus());
+}

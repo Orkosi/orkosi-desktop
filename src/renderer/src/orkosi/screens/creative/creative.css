@@ -1,0 +1,256 @@
+/* creative.css — what the creative pages (create, templates, pictures, clips, canvas) add to the kit; `.cr-` is theirs. */
+
+.cr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  gap: 12px;
+}
+.cr-grid.is-small {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+.cr-grid.is-small .cr-tile-picture {
+  aspect-ratio: 16 / 9;
+}
+.cr-tile {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font: inherit;
+  cursor: pointer;
+}
+.cr-tile:hover:not(:disabled) {
+  background: var(--hover);
+}
+.cr-tile[aria-pressed='true'],
+.cr-format[aria-pressed='true'] {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+.cr-tile:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.cr-tile .cr-tile-picture {
+  display: flex;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 0;
+  border-bottom: 1px solid var(--border);
+}
+.cr-tile-words {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px 12px;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.cr-tile-title {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.cr-tile-note {
+  color: var(--warn);
+}
+
+/* the formats: a small shape, then its words */
+.cr-formats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cr-format {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.cr-format:hover {
+  background: var(--hover);
+}
+.cr-shape {
+  flex: none;
+  border: 1.5px solid var(--muted);
+  border-radius: 2px;
+}
+
+.cr-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+}
+.cr-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* a finished piece, large */
+.cr-outputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+}
+.cr-output {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.cr-output .cr-full {
+  display: flex;
+  width: 100%;
+  height: auto;
+  max-height: 520px;
+  min-height: 160px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.cr-clip {
+  display: block;
+  width: 100%;
+  max-height: 460px;
+  min-height: 160px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--hover);
+}
+.cr-example {
+  max-width: 460px;
+}
+.cr-words {
+  white-space: pre-wrap;
+  user-select: text;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* the rows of Create for my brand */
+.cr-make {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+}
+.cr-make:first-child {
+  border-top: 0;
+}
+.cr-make .cr-make-picture {
+  width: 96px;
+  height: 60px;
+}
+.cr-make-words {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+}
+.cr-make-end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 12.5px;
+}
+
+/* a shot, a line of a script */
+.cr-shot {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  gap: 8px;
+  align-items: start;
+}
+.cr-shot > span:first-child {
+  padding-top: 7px;
+  color: var(--muted);
+}
+
+/* only read, no field beside the number */
+.cr-shot.is-read > span:first-child {
+  padding-top: 0;
+}
+
+/* a board seen as a picture: the sheet is the page's own colour, everything on it is placed where the board has it */
+.cr-board {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.cr-node {
+  position: absolute;
+  overflow: hidden;
+  transform-origin: center;
+}
+.cr-node .ok-picture {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+.cr-node.is-frame {
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+.cr-node.is-note {
+  padding: 2px 4px;
+  background: var(--soft);
+  border: 1px dashed var(--border);
+}
+.cr-node.is-text {
+  overflow: visible;
+  white-space: pre-wrap;
+  line-height: 1.2;
+}
+.cr-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 13px;
+}
+@media (max-width: 900px) {
+  .cr-make {
+    flex-wrap: wrap;
+  }
+}
+
+/* a file of the person's own, once it is stored */
+.cr-own {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.cr-own-name {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

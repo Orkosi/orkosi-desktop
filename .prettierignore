@@ -1,0 +1,7 @@
+dist/
+release/
+vendor/
+node_modules/
+package-lock.json
+src/renderer/src/glyphs.json
+build/

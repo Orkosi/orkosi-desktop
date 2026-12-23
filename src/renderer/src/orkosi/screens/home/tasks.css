@@ -1,0 +1,226 @@
+/* tasks.css — the task list, its board, and one task. */
+/* ── the list of tasks ───────────────────────────────────────────────────────────────────────────────────────── */
+.hm-filters,
+.hm-views,
+.hm-picked {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hm-select {
+  width: auto;
+  max-width: 180px;
+}
+.hm-day {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+.hm-day .input {
+  width: 136px;
+}
+.hm-view {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--card);
+  font-size: 12.5px;
+}
+.hm-view.is-on {
+  border-color: var(--primary);
+  background: var(--active);
+}
+.hm-view button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 4px 0 10px;
+  border: 0;
+  background: none;
+}
+.hm-view button + button {
+  padding: 0 8px 0 4px;
+  color: var(--muted);
+}
+.hm-picked {
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--active);
+}
+.hm-task {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.hm-task > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hm-task-title {
+  font-weight: 500;
+}
+.hm-pages {
+  padding: 0 4px;
+}
+.hm-board {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(190px, 1fr));
+  gap: 10px;
+  align-items: start;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+.hm-column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 220px;
+  padding: 9px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--hover);
+}
+.hm-column > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.hm-column.is-open {
+  border: 1px dashed var(--muted);
+}
+.hm-column.is-over {
+  border-color: var(--primary);
+  background: var(--active);
+}
+.hm-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  text-align: left;
+}
+.hm-card:hover {
+  border-color: var(--muted);
+}
+.hm-card-title {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* ── one task ────────────────────────────────────────────────────────────────────────────────────────────────── */
+.hm-question {
+  max-width: 720px;
+}
+.hm-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hm-options .btn {
+  height: auto;
+  min-height: 32px;
+  white-space: normal;
+  text-align: left;
+}
+.hm-options .is-picked {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.hm-points > li,
+.hm-stages > li,
+.hm-log > li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 0;
+}
+.hm-points > li > span,
+.hm-stages > li > span,
+.hm-log > li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.hm-points .px-icon,
+.hm-stages .px-icon,
+.hm-log .px-icon {
+  flex: none;
+  position: relative;
+  top: 2px;
+  color: var(--muted);
+}
+.hm-stages .is-done .px-icon {
+  color: var(--accent);
+}
+.hm-stages .is-current,
+.hm-stages .is-active,
+.hm-log .is-milestone {
+  font-weight: 500;
+}
+.hm-log {
+  max-height: 420px;
+  overflow-y: auto;
+  font-size: 13px;
+}
+.hm-log time,
+.hm-stages time {
+  flex: none;
+  font-size: 11.5px;
+}
+.hm-comments {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 520px;
+  overflow-y: auto;
+}
+.hm-output {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.hm-output header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.hm-output .ok-picture {
+  max-width: 100%;
+  max-height: 360px;
+}
+.hm-drop {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hm-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 4px 2px 8px;
+  border-radius: 5px;
+  background: var(--hover);
+  font-size: 12px;
+}
+.hm-file button {
+  padding: 2px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+}

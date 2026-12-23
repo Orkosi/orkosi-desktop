@@ -1,0 +1,187 @@
+/* billing.css — the plan, credits and invoices screens: the plans side by side, bars of use, notes and long lists. */
+.bl-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--primary);
+  border-radius: 8px;
+  background: var(--card);
+}
+.bl-note > div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bl-note.is-ok {
+  border-left-color: var(--accent);
+}
+.bl-note.is-warn {
+  border-left-color: var(--warn);
+}
+.bl-note.is-bad {
+  border-left-color: var(--danger);
+}
+.bl-plans,
+.bl-packs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+.bl-plan,
+.bl-pack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.bl-plan.is-mine {
+  border-color: var(--accent);
+}
+.bl-plan header,
+.bl-pack header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bl-plan h3,
+.bl-pack h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.bl-plan p,
+.bl-pack p {
+  margin: 0;
+}
+.bl-plan .bl-price,
+.bl-pack .bl-price {
+  font-size: 19px;
+  font-weight: 600;
+}
+.bl-price .muted {
+  font-size: 12px;
+  font-weight: 400;
+}
+.bl-plan ul {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+}
+.bl-plan li {
+  display: flex;
+  gap: 7px;
+}
+.bl-plan li svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--accent);
+}
+.bl-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bl-choices p {
+  margin: 0;
+}
+.bl-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.bl-choice:hover {
+  background: var(--hover);
+}
+.bl-choice > span,
+.bl-two {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bl-two strong {
+  font-weight: 500;
+}
+.bl-bars {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px 24px;
+}
+.bl-bar {
+  align-content: start;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  gap: 6px 10px;
+}
+.bl-bar .ok-meter,
+.bl-bar .bl-over {
+  grid-column: 1 / -1;
+}
+.bl-total,
+.bl-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+}
+.bl-small {
+  padding: 0 16px 12px;
+  font-size: 12.5px;
+}
+.bl-small p {
+  margin: 4px 0;
+}
+.bl-buy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.bl-line {
+  margin: 0;
+}
+.bl-sub {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+.bl-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.bl-inset {
+  padding: 0 16px 12px;
+}
+.bl-sums {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  justify-content: end;
+  gap: 6px 24px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  text-align: right;
+}
+/* a choice in the head of a panel is as wide as its words */
+.ok-panel-head .ok-actions .select {
+  width: auto;
+}

@@ -1,0 +1,87 @@
+/**
+ * orkosi-helper.mjs — the start every end-to-end run of Orkosi's screens shares: the stand-in, the real app, a
+ * person signed in on the app's own screen, and a way to open a page of the bar.
+ *
+ *   const run = await signedIn({ name: 'email' });
+ *   try {
+ *     await run.open('g-email', 'email-contacts');
+ *     …
+ *     run.clean();           // no error of the page, no route the stand-in lacks
+ *   } finally {
+ *     await run.done();
+ *   }
+ *
+ * SHOTS=<dir> keeps the pictures `run.shot('name')` takes; ORKOSI_DESKTOP_DEV_URL runs the interface from `vite`.
+ */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { launch, close } from './launch.mjs';
+import { startStandIn, PERSON } from './stand-in.mjs';
+
+/** @param {{ name: string, role?: 'owner'|'admin'|'member'|'viewer' }} opts */
+export async function signedIn({ name, role = 'owner' }) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), `orkosi-desktop-${name}-`));
+  const shots = process.env.SHOTS || null;
+  if (shots) fs.mkdirSync(shots, { recursive: true });
+  const standIn = await startStandIn({ dir, role });
+  const { app, shell } = await launch({
+    userData: path.join(dir, 'profile'),
+    account: true,
+    env: {
+      ORKOSI_DESKTOP_ORIGIN: standIn.origin,
+      ORKOSI_DESKTOP_WORKSPACES: path.join(dir, 'workspaces'),
+      ...(role === 'owner' || role === 'admin' ? {} : { ORKOSI_DESKTOP_NO_CONNECT: '1' }),
+    },
+  });
+  const errors = [];
+  shell.on('pageerror', (e) => errors.push(e.message));
+  const done = async () => {
+    await close(app);
+    await standIn.close();
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+  };
+  try {
+    await shell.waitForSelector('.signin');
+    await shell.fill('.signin input[name="email"]', PERSON.email);
+    await shell.fill('.signin input[name="password"]', PERSON.password);
+    await shell.click('.signin button[type="submit"]');
+    await shell.waitForSelector('.rail [data-nav-id="g-home"]');
+  } catch (err) {
+    await done();
+    throw err;
+  }
+  return {
+    app,
+    shell,
+    standIn,
+    dir,
+    /** Opens a page by its group and its id in the bar, and waits until what it reads has arrived. */
+    async open(groupId, pageId) {
+      await shell.click(`.rail [data-nav-id="${groupId}"]`);
+      // (from the Build place the pages of the group are drawn once Orkosi's place is in front)
+      await shell.waitForSelector('.ok-place');
+      const sub = shell.locator(`.rail .nav-sub[data-nav-id="${pageId}"]`);
+      if (await sub.count()) await sub.click();
+      await shell.waitForSelector(`[data-screen="${pageId}"]`).catch(async (err) => {
+        // (what the window showed instead, for the one who reads the failure)
+        if (shots) await shell.screenshot({ path: path.join(shots, `not-opened-${pageId}.png`) }).catch(() => {});
+        throw err;
+      });
+      await shell.waitForFunction(() => !document.querySelector('.ok-place .ok-state'), null, { timeout: 15000 });
+      return shell.locator(`[data-screen="${pageId}"]`);
+    },
+    /** The routes of Orkosi's own API asked since the last call of this (`['POST /tasks', …]`). */
+    asked() {
+      return standIn.asked.splice(0);
+    },
+    shot: async (shotName) => shots && shell.screenshot({ path: path.join(shots, `${shotName}.png`) }),
+    /** Nothing went wrong behind the pictures: no error of the page, no route the stand-in lacks. */
+    clean() {
+      assert.deepEqual(errors, []);
+      assert.deepEqual([...new Set(standIn.missing)], []);
+    },
+    done,
+  };
+}

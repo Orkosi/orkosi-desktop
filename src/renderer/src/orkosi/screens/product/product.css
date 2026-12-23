@@ -1,0 +1,321 @@
+/* product.css — the pages of the Product group (preview, code, editor, environments, product health) */
+
+/* a code pane has a height of its own: the editor inside it scrolls */
+.pd-code {
+  height: min(62vh, 640px);
+  min-height: 260px;
+  overflow: hidden;
+  background: var(--term-bg);
+  user-select: text;
+}
+.pd-short .pd-code {
+  height: auto;
+  min-height: 0;
+  max-height: 300px;
+  display: flex;
+  flex-direction: column;
+}
+.pd-short .cm-editor {
+  height: auto;
+  min-height: 0;
+}
+
+/* the files beside the file */
+.pd-files {
+  display: grid;
+  grid-template-columns: minmax(200px, 270px) minmax(0, 1fr);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  overflow: hidden;
+}
+.pd-side {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: calc(min(62vh, 640px) + 84px);
+  border-right: 1px solid var(--border);
+}
+.pd-side-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.pd-side-head .input {
+  flex: 1;
+  min-width: 0;
+}
+.pd-tree {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px;
+}
+.pd-tree-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 26px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  text-align: left;
+  font-size: 12.5px;
+}
+.pd-tree-row:hover {
+  background: var(--hover);
+}
+.pd-tree-row.is-current {
+  background: var(--active);
+  color: var(--primary);
+}
+.pd-tree-row .px-icon {
+  flex: none;
+  color: var(--muted);
+}
+.pd-tree-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pd-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.pd-main > .ok-empty {
+  flex: 1;
+  justify-content: center;
+  border: 0;
+}
+.pd-file-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 45px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.pd-file-head .mono {
+  flex: 1;
+  min-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12.5px;
+  user-select: text;
+}
+.pd-file-foot {
+  padding: 7px 12px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}
+.pd-crumbs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  font-size: 12.5px;
+}
+.pd-crumbs button {
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--primary);
+}
+.pd-crumbs button:hover {
+  background: var(--hover);
+}
+
+/* a strip of things above a list: a branch, a filter, a button */
+.pd-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pd-bar > .input,
+.pd-bar .row > .input {
+  width: auto;
+  max-width: 260px;
+}
+.pd-bar .pd-push {
+  margin-left: auto;
+}
+
+/* an environment: its state in words, then its address */
+.pd-env {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pd-env-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.pd-env-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.pd-address {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.pd-shot {
+  width: 100%;
+  min-height: 180px;
+  max-height: 620px;
+  padding: 0 24px;
+  text-align: center;
+  font-weight: 400;
+}
+.pd-log {
+  margin: 0;
+  max-height: 420px;
+  overflow: auto;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--term-bg);
+  color: var(--term-fg);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.pd-note {
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+}
+.pd-note.is-warn {
+  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+  color: var(--text);
+}
+.pd-list {
+  margin: 0;
+  padding-left: 18px;
+}
+.pd-list li + li {
+  margin-top: 4px;
+}
+
+/* product health: a rule opens in place */
+.pd-rule {
+  border-top: 1px solid var(--border);
+}
+.pd-rule:first-child {
+  border-top: 0;
+}
+.pd-rule-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.pd-rule-row:hover {
+  background: var(--hover);
+}
+.pd-rule-row .ok-row-words .muted {
+  white-space: normal;
+}
+.pd-rule-n {
+  flex: none;
+  width: 22px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pd-rule-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 16px 14px 48px;
+  user-select: text;
+}
+
+/* the choices of the page's design */
+.pd-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+.pd-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  text-align: left;
+}
+.pd-choice:hover:not(:disabled) {
+  background: var(--hover);
+}
+.pd-choice.is-on {
+  border-color: var(--primary);
+  background: var(--active);
+}
+.pd-choice > .px-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.pd-choice.is-on > .px-icon {
+  color: var(--primary);
+}
+.pd-choice span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.pd-choice strong {
+  font-weight: 500;
+}
+.pd-match {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.pd-hit {
+  display: block;
+}
+@media (max-width: 860px) {
+  .pd-files {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pd-side {
+    max-height: 260px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+}
+.pd-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+}
+.pd-rule-row .ok-out {
+  align-items: flex-start;
+  text-align: left;
+}

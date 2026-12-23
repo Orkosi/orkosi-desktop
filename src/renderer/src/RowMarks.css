@@ -1,0 +1,16 @@
+/* a folder with something not seen yet, and a muted one, in the left bar */
+.ws-unread {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  background: var(--primary);
+}
+.rail .ws-row:has(.ws-unread) .task-title {
+  font-weight: 600;
+  color: var(--text);
+}
+.ws-muted {
+  flex: none;
+  display: inline-flex;
+  color: var(--muted);
+}

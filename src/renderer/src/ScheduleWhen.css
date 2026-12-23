@@ -1,0 +1,54 @@
+/* when a schedule runs, its next times, and its last runs */
+.sched-cron {
+  width: 180px;
+  font-family: var(--mono);
+}
+.sched-days button {
+  padding: 5px 8px;
+}
+.sched-next {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.sched-next.is-wrong {
+  color: var(--danger);
+}
+.sched-branch {
+  padding-left: 0;
+  margin-bottom: 12px;
+}
+.sched-history {
+  align-self: flex-start;
+  padding: 2px 0;
+  font-size: 12px;
+}
+.sched-runs {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+.sched-runs li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 3px 0;
+  border-top: 1px solid var(--border);
+}
+.sched-run-at {
+  flex: none;
+  min-width: 130px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.sched-run-what {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sched-runs .link {
+  flex: none;
+  padding: 0;
+  font-size: 12px;
+}

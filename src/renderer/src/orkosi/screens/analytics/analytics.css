@@ -1,0 +1,441 @@
+/* analytics.css — what the Analytics pages add to the kit: a ranked list with bars, a change, the bar of choices over
+   the numbers, the world map, a funnel, and the lines of a server's log. */
+.an-change {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.an-ranked {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.an-ranked-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+button.an-ranked-row:hover {
+  background: var(--hover);
+}
+button.an-ranked-row:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.an-ranked-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+}
+.an-ranked-words {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.an-ranked-value {
+  position: relative;
+  font-variant-numeric: tabular-nums;
+}
+.an-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px;
+}
+.an-pager > span {
+  margin-right: auto;
+}
+.an-note {
+  display: flex;
+  gap: 7px;
+  margin: 0;
+  font-size: 12.5px;
+}
+.an-note .px-icon {
+  flex: none;
+  margin-top: 2px;
+}
+.an-stack {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.an-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.an-bar .input {
+  width: auto;
+}
+.an-bar .an-push {
+  margin-left: auto;
+}
+.an-scroll {
+  max-height: 420px;
+  overflow: auto;
+}
+
+/* the headline of Explore: each number is a button that puts it on the chart */
+.an-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.an-metric {
+  display: grid;
+  gap: 3px;
+  padding: 11px 13px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+.an-metric:hover {
+  background: var(--hover);
+}
+.an-metric.is-on {
+  border-color: var(--primary);
+}
+.an-metric strong {
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.an-metric span {
+  font-size: 12px;
+}
+.an-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 340px;
+  padding: 2px 4px 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  font-size: 12.5px;
+}
+.an-chip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.an-chip button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+}
+.an-chip button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* charts */
+.an-plot-bar {
+  fill: var(--primary);
+}
+.an-plot-bar.is-1,
+.an-plot-dot.is-1 {
+  fill: var(--accent);
+}
+.an-plot-bar.is-2,
+.an-plot-dot.is-2 {
+  fill: var(--warn);
+}
+.an-plot-bar.is-3,
+.an-plot-dot.is-3 {
+  fill: var(--muted);
+}
+.an-plot-bar.is-bad,
+.an-plot-dot.is-bad {
+  fill: var(--danger);
+}
+.an-plot-dot {
+  fill: var(--primary);
+}
+.an-plot .ok-chart-line.is-bad {
+  stroke: var(--danger);
+}
+.an-plot .ok-chart-key.is-bad::before {
+  background: var(--danger);
+}
+.an-plot-dashed {
+  stroke-dasharray: 4 4;
+}
+.an-plot-dim {
+  opacity: 0.45;
+}
+.an-plot {
+  position: relative;
+}
+.an-plot .an-plot-float:not([hidden]) {
+  position: absolute;
+  top: 0;
+  right: 12px;
+  min-height: 0;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card);
+  pointer-events: none;
+}
+.an-plot .an-plot-float[hidden] {
+  display: none;
+}
+.an-plot figcaption {
+  flex-wrap: wrap;
+  padding-left: 52px;
+}
+
+/* the world, in pixels */
+.an-map svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 460px;
+}
+.an-map path {
+  fill: var(--border);
+}
+.an-map path.is-seen {
+  fill: color-mix(in srgb, var(--primary) var(--an-heat), var(--border));
+  cursor: pointer;
+}
+.an-map path.is-seen:hover,
+.an-map path.is-seen:focus-visible {
+  fill: var(--text);
+  outline: none;
+}
+.an-map figcaption {
+  min-height: 20px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.an-map {
+  margin: 0;
+}
+
+/* a funnel: each step as wide as those who reached it */
+.an-funnel {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.an-funnel li {
+  display: grid;
+  gap: 4px;
+}
+.an-funnel-words {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.an-funnel-bar {
+  height: 14px;
+  border-radius: 3px;
+  background: var(--hover);
+}
+.an-funnel-bar > span {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 3px;
+  background: var(--primary);
+}
+.an-steps {
+  display: grid;
+  gap: 8px;
+}
+.an-step {
+  display: grid;
+  grid-template-columns: 20px 110px 1fr 28px;
+  align-items: center;
+  gap: 8px;
+}
+
+/* a person of the list, a visit point by point */
+.an-person {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.an-letter {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--primary) 14%, transparent);
+  color: var(--primary);
+  font-weight: 600;
+  font-size: 12px;
+}
+.an-person > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+.an-person > span:last-child > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.an-trail {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.an-trail li {
+  display: grid;
+  grid-template-columns: 74px 1fr auto;
+  gap: 10px;
+  padding: 5px 0;
+}
+.an-trail li + li {
+  border-top: 1px solid var(--border);
+}
+.an-trail li > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* settings */
+.an-setting {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+.an-setting > div {
+  min-width: 0;
+}
+.an-setting p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+}
+.an-sub {
+  display: grid;
+  gap: 8px;
+}
+.an-sub h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.an-sub p {
+  margin: 0;
+  font-size: 12.5px;
+}
+.an-sub + .an-sub {
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.an-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.an-checks label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.an-fresh {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+}
+.an-fresh code {
+  overflow-wrap: anywhere;
+}
+
+/* the lines a server wrote */
+.an-log {
+  max-height: 440px;
+  margin: 0;
+  padding: 0 0 10px;
+  overflow: auto;
+  list-style: none;
+  font-family: var(--mono);
+  font-size: 12px;
+  user-select: text;
+}
+.an-log li {
+  display: grid;
+  grid-template-columns: 116px 1fr;
+  gap: 12px;
+  padding: 4px 14px;
+}
+.an-log li > span:last-child {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.an-log li.is-error > span:last-child {
+  color: var(--danger);
+}
+.an-done {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.an-plan {
+  display: grid;
+  gap: 2px;
+  max-width: 260px;
+}
+.an-bar .an-wide {
+  flex: 1;
+  min-width: 260px;
+}
+.an-bar .an-count {
+  width: 110px;
+}
+.an-small {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+}
+.an-small p {
+  margin: 0;
+}
+.an-pairs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(max(320px, 40%), 1fr));
+  align-items: start;
+  gap: 16px;
+}

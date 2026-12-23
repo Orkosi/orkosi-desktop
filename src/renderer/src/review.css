@@ -1,0 +1,257 @@
+/* reading what changed before it is saved: the notes on its lines (ReviewNotes.jsx) and the view of all the changes
+   (AllChanges.jsx) */
+
+/* ── a note, in the list and under its line ─────────────────────────────────────────────────────────────────── */
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  border-radius: var(--radius);
+}
+.note .icon-btn {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+.note-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-align: left;
+}
+button.note-open:hover {
+  background: var(--hover);
+}
+.note-line {
+  flex: none;
+  color: var(--muted);
+  font-size: 11px;
+}
+.note-body {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.note-lost {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--warn);
+  font-size: 11.5px;
+}
+.note-lost .px-icon {
+  flex: none;
+}
+.note-write {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 0;
+}
+.note-write textarea.input {
+  min-height: 48px;
+  font: inherit;
+  font-size: 12.5px;
+}
+.note-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+/* ── beside the terminals ───────────────────────────────────────────────────────────────────────────────────── */
+.review-all {
+  padding: 8px 10px 4px;
+}
+.review-all .btn {
+  width: 100%;
+}
+.review-all .btn.is-on {
+  background: var(--active);
+}
+.review-notes {
+  padding: 0 10px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.review-notes .side-title {
+  padding: 6px 2px 2px;
+}
+.review-tools {
+  display: inline-flex;
+}
+.review-tools .icon-btn {
+  width: 24px;
+  height: 24px;
+}
+.review-file {
+  padding: 2px 0 4px;
+}
+.review-path {
+  display: block;
+  padding: 0 2px;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+}
+.review-notes .send-notes {
+  width: 100%;
+  margin-top: 4px;
+}
+
+/* ── inside the editor ──────────────────────────────────────────────────────────────────────────────────────── */
+/* (no outer margin on a zone: the editor would not count it in the height of its lines) */
+.note-zone {
+  max-width: 720px;
+  padding: 4px 10px 4px 6px;
+  font-family: var(--font);
+  white-space: normal;
+  user-select: text;
+}
+.note-zone > .note,
+.note-zone > .note-write {
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--primary);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
+}
+.note-zone > .note.is-lost {
+  border-left-color: var(--warn);
+}
+.cm-note-gutter {
+  width: 18px;
+  cursor: pointer;
+}
+.note-plus {
+  position: relative;
+  display: block;
+  width: 15px;
+  height: 15px;
+  margin: 2px 0 0 2px;
+  background: var(--primary);
+}
+/* the plus, in square cells as every drawing of the app */
+.note-plus::before,
+.note-plus::after {
+  content: '';
+  position: absolute;
+  background: var(--on-primary);
+}
+.note-plus::before {
+  left: 3px;
+  top: 6px;
+  width: 9px;
+  height: 3px;
+}
+.note-plus::after {
+  left: 6px;
+  top: 3px;
+  width: 3px;
+  height: 9px;
+}
+
+/* ── all the changes in one view ────────────────────────────────────────────────────────────────────────────── */
+.all-title {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.all-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  user-select: text;
+}
+.change {
+  border-bottom: 1px solid var(--border);
+}
+.change-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 8px 0 6px;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+  user-select: none;
+}
+.change-fold {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  font: inherit;
+}
+.change-fold:hover {
+  background: var(--hover);
+}
+.change-fold .px-icon {
+  flex: none;
+}
+.change-counts {
+  flex: none;
+  font-size: 11.5px;
+}
+.change-counts .is-added {
+  color: var(--accent);
+}
+.change-counts .is-removed {
+  color: var(--danger);
+}
+.change-notes {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.change-said {
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 12.5px;
+}
+.change-editor {
+  overflow: hidden;
+}
+.change-editor .cm-editor {
+  height: auto;
+}
+.change-editor .cm-activeLine,
+.change-editor .cm-activeLineGutter {
+  background-color: transparent;
+}
+
+/* the bar over an open file has one button more: its words stay on one line, and the file's name gives way */
+.file-pane > .file-bar {
+  gap: 6px;
+}
+.file-pane > .file-bar > .seg,
+.file-pane > .file-bar > .icon-btn {
+  flex: none;
+}
+.file-pane > .file-bar > .seg button {
+  white-space: nowrap;
+}

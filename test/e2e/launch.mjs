@@ -1,0 +1,99 @@
+// launch.mjs — starts the real app for a test run: its own data folder (never the person's), the stage asked for.
+import { _electron as electron } from 'playwright-core';
+import fs from 'node:fs';
+import path from 'node:path';
+
+export const root = path.resolve(import.meta.dirname, '..', '..');
+
+/**
+ * `opens`: how a coding tool that can be a chat of the app opens in this run. The stand-in tools of most runs are
+ * terminal programs, so the terminal is the usual choice here; a run about the chat itself asks for 'chat'.
+ * `account`: most runs are about the work on this computer and start as a person who chose to work without an
+ * account; a run about Orkosi's own screens asks for the sign-in screen with `account: true`.
+ * @param {{ userData: string, stage?: string, env?: Record<string, string>, opens?: 'chat'|'terminal', account?: boolean }} opts
+ */
+export async function launch({ userData, stage = 'dev', env = {}, opens = 'terminal', account = false }) {
+  // a first start of this data folder: the choices are written where the app keeps its settings
+  const settings = path.join(userData, 'settings.json');
+  if (!fs.existsSync(settings)) {
+    fs.mkdirSync(userData, { recursive: true });
+    fs.writeFileSync(settings, `${JSON.stringify({ toolOpens: opens, withoutAccount: !account, tab: account ? 'orkosi' : 'build' })}\n`);
+  }
+  // ORKOSI_DESKTOP_APP: the program of a packaged app (an installer's result) instead of this checkout
+  const packaged = process.env.ORKOSI_DESKTOP_APP || null;
+  const app = await electron.launch({
+    ...(packaged ? { executablePath: packaged } : {}),
+    args: packaged ? [] : [root],
+    env: {
+      ...process.env,
+      ORKOSI_DESKTOP_USER_DATA: userData,
+      ORKOSI_DESKTOP_ENV: stage,
+      // a test never reads the records the coding tools keep of the person at this computer: unless it names
+      // folders of its own, the tools' records are looked for in two folders that do not exist
+      ORKOSI_DESKTOP_CLAUDE_HOME: path.join(userData, 'no-claude-records'),
+      ORKOSI_DESKTOP_CODEX_HOME: path.join(userData, 'no-codex-records'),
+      ...env,
+    },
+  });
+  // the app's own window, by its address
+  const isShell = (page) =>
+    /\/renderer\/index\.html$/.test(page.url().split(/[?#]/)[0]) || page.url().startsWith(process.env.ORKOSI_DESKTOP_DEV_URL || '\0');
+  let shell = null;
+  try {
+    for (let i = 0; i < 300 && !shell; i += 1) {
+      shell = app.windows().find(isShell) || null;
+      if (!shell) await new Promise((r) => setTimeout(r, 100));
+    }
+    if (!shell) throw new Error('The window of the app did not open.');
+    await shell.waitForSelector('.rail, .signin');
+    // SCHEME=dark: the pictures of a run are taken in the dark look (the test driver shows pages in the light one)
+    if (process.env.SCHEME) await shell.emulateMedia({ colorScheme: process.env.SCHEME === 'dark' ? 'dark' : 'light' });
+  } catch (err) {
+    await close(app);
+    throw err;
+  }
+  return { app, shell };
+}
+
+/** Closes the app, and ends its process when it does not close by itself (a failed run must still say why). */
+export async function close(app) {
+  const done = app.close().catch(() => {});
+  const late = new Promise((resolve) => setTimeout(resolve, 10000, 'late'));
+  if ((await Promise.race([done, late])) === 'late') app.process().kill('SIGKILL');
+}
+
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** The process that owns the terminals of a test run's data folder, while it lives. */
+export function hostPid(userData) {
+  try {
+    const { pid } = JSON.parse(fs.readFileSync(path.join(userData, 'pty-host.json'), 'utf8'));
+    return pid && alive(pid) ? pid : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * After a run: the terminals' own process of that data folder must be gone (it ends by itself once the app stopped
+ * its terminals). One that is still there after a moment is ended by its id, so a failed run leaves nothing behind.
+ * @returns {Promise<boolean>} true when it ended by itself
+ */
+export async function hostGone(userData, ms = 8000) {
+  const pid = hostPid(userData);
+  if (!pid) return true;
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (!alive(pid)) return true;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  process.kill(pid);
+  return false;
+}

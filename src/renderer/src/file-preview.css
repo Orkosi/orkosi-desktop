@@ -1,0 +1,172 @@
+/* A file shown as a picture, a page or a table, in the place of the editor (FilePreview.jsx). */
+.pic,
+.csv {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pic-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: auto;
+  padding: 16px;
+}
+.pic-stage img {
+  /* (auto margins centre it and, unlike centring, leave a larger picture's start within reach of the scroll) */
+  margin: auto;
+  flex: none;
+  max-width: none;
+}
+.pic-stage.is-fit img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.pic-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 12px 0 8px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.pic-bar .btn.is-on {
+  background: var(--active);
+}
+.csv .pic-bar {
+  padding-left: 12px;
+  gap: 16px;
+}
+
+.csv-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  user-select: text;
+}
+.csv table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12.5px;
+}
+.csv th,
+.csv td {
+  max-width: 360px;
+  height: 28px;
+  padding: 4px 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.csv thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--card);
+  font-weight: 600;
+}
+.csv .csv-n {
+  position: sticky;
+  left: 0;
+  padding: 4px 8px;
+  background: var(--bg);
+  color: var(--muted);
+  font-weight: 400;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+.csv thead .csv-n {
+  z-index: 2;
+}
+.csv tbody tr:hover td {
+  background: var(--hover);
+}
+.csv-more {
+  position: sticky;
+  left: 12px;
+  margin: 12px;
+}
+
+.md-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  user-select: text;
+}
+.md-page {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 24px 28px 48px;
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.md-page > * {
+  margin: 0 0 12px;
+}
+.md-page .chat-rich p {
+  /* a line break inside a paragraph of a file is only how its source is wrapped */
+  white-space: normal;
+}
+.md-page .chat-rich .chat-h {
+  margin: 20px 0 8px;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.md-page .chat-rich .chat-h1 {
+  font-size: 24px;
+}
+.md-page .chat-rich .chat-h2 {
+  padding-bottom: 6px;
+  font-size: 19px;
+  border-bottom: 1px solid var(--border);
+}
+.md-page .chat-rich .chat-h3 {
+  font-size: 16.5px;
+}
+.md-page > .chat-rich:first-child > .chat-h:first-child {
+  margin-top: 0;
+}
+.md-page img {
+  display: block;
+  max-width: 100%;
+}
+.md-page hr {
+  height: 1px;
+  border: 0;
+  background: var(--border);
+}
+.md-page blockquote {
+  padding: 2px 0 2px 14px;
+  color: var(--muted);
+  border-left: 3px solid var(--border);
+}
+.md-table {
+  overflow-x: auto;
+}
+.md-table table {
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.md-table th,
+.md-table td {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: normal;
+}
+.md-table th {
+  background: var(--card);
+}

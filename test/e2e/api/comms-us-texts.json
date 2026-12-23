@@ -1,0 +1,485 @@
+{
+  "step_count": 17,
+  "fields": {
+    "entity_type": {
+      "step": 1,
+      "choices": "entity_types",
+      "required": "Pick what matches your business."
+    },
+    "country": {
+      "step": 2,
+      "required": "Pick a country.",
+      "pattern": ["^[A-Z]{2}$", "Pick a country."]
+    },
+    "legal_name": {
+      "step": 3,
+      "required": "Write the legal name of the company.",
+      "min": [2, "Write the full legal name."],
+      "max": [100, "A legal name has at most 100 characters."]
+    },
+    "display_name": {
+      "step": 4,
+      "required": "Write the name your customers know.",
+      "min": [2, "Write the full name."],
+      "max": [60, "This name has at most 60 characters."]
+    },
+    "tax_id": {
+      "step": 5,
+      "tax": true,
+      "required": "Write the tax ID of the business."
+    },
+    "legal_form": {
+      "step": 6,
+      "choices": "legal_forms",
+      "required": "Pick the legal form."
+    },
+    "stock_symbol": {
+      "step": 6,
+      "when": ["legal_form", "public"],
+      "required": "Write the stock symbol.",
+      "pattern": ["^[A-Z0-9.]{1,10}$", "A stock symbol has up to 10 letters, for example ACME."]
+    },
+    "stock_exchange": {
+      "step": 6,
+      "when": ["legal_form", "public"],
+      "choices": "stock_exchanges",
+      "required": "Pick the stock exchange."
+    },
+    "industry": {
+      "step": 7,
+      "choices": "industries",
+      "required": "Pick the industry."
+    },
+    "website": {
+      "step": 8,
+      "required": "Write the address of your website.",
+      "max": [255, "This address is too long."],
+      "pattern": ["^https?://[^\\s/.]+(\\.[^\\s/.]+)+(/\\S*)?$", "Write the full address, for example https://example.com"]
+    },
+    "street": {
+      "step": 9,
+      "required": "Write the street and number.",
+      "min": [3, "Write the street and number."],
+      "max": [100, "An address line has at most 100 characters."]
+    },
+    "street2": {
+      "step": 9,
+      "max": [100, "An address line has at most 100 characters."]
+    },
+    "city": {
+      "step": 10,
+      "required": "Write the city.",
+      "max": [100, "A city name has at most 100 characters."]
+    },
+    "region": {
+      "step": 10,
+      "required": "Write the state or region.",
+      "max": [20, "Write the short name of the state or region."],
+      "byCountry": {
+        "US": {
+          "pattern": ["^[A-Z]{2}$", "Write the two-letter state code, for example CA."]
+        },
+        "CA": {
+          "pattern": ["^[A-Z]{2}$", "Write the two-letter province code, for example ON."]
+        }
+      }
+    },
+    "postal_code": {
+      "step": 10,
+      "required": "Write the postal code.",
+      "max": [10, "A postal code has at most 10 characters."],
+      "byCountry": {
+        "US": {
+          "pattern": ["^\\d{5}(-\\d{4})?$", "A ZIP code has 5 digits, for example 94105."]
+        }
+      }
+    },
+    "contact_first_name": {
+      "step": 11,
+      "required": "Write the first name.",
+      "max": [60, "This name is too long."]
+    },
+    "contact_last_name": {
+      "step": 11,
+      "required": "Write the last name.",
+      "max": [60, "This name is too long."]
+    },
+    "contact_title": {
+      "step": 11,
+      "required": "Write the job title.",
+      "max": [100, "This title is too long."]
+    },
+    "contact_position": {
+      "step": 11,
+      "choices": "job_positions",
+      "required": "Pick the closest role."
+    },
+    "contact_email": {
+      "step": 12,
+      "required": "Write the e-mail address.",
+      "max": [100, "This address is too long."],
+      "pattern": ["^[^\\s@]+@[^\\s@.]+(\\.[^\\s@.]+)+$", "Write a full e-mail address, for example ana@example.com"]
+    },
+    "contact_phone": {
+      "step": 13,
+      "required": "Write the phone number.",
+      "pattern": ["^\\+[1-9]\\d{7,14}$", "Write the number with its country code, for example +14155550100."]
+    },
+    "use_case": {
+      "step": 14,
+      "choices": "use_cases",
+      "required": "Pick what the texts are for."
+    },
+    "campaign_description": {
+      "step": 14,
+      "required": "Describe the texts in a sentence or two.",
+      "min": [40, "Say a little more: at least 40 characters. The carriers refuse a vague description."],
+      "max": [1000, "Keep the description under 1,000 characters."]
+    },
+    "sample_1": {
+      "step": 15,
+      "required": "Write a first example.",
+      "min": [20, "Write a full example, at least 20 characters."],
+      "max": [1024, "An example has at most 1,024 characters."]
+    },
+    "sample_2": {
+      "step": 15,
+      "required": "Write a second example.",
+      "min": [20, "Write a full example, at least 20 characters."],
+      "max": [1024, "An example has at most 1,024 characters."]
+    },
+    "opt_in_description": {
+      "step": 16,
+      "required": "Describe how people agree to receive your texts.",
+      "min": [40, "Say a little more: at least 40 characters. Name where people sign up and what they are told."],
+      "max": [2000, "Keep this under 2,000 characters."]
+    },
+    "stop_keywords": {
+      "step": 16,
+      "required": "Write at least one word that stops the texts.",
+      "pattern": ["^[A-Z0-9]{2,20}(,[A-Z0-9]{2,20}){0,9}$", "Write the words in capitals, separated by commas."]
+    },
+    "stop_reply": {
+      "step": 16,
+      "required": "Write the reply to a stop word.",
+      "min": [20, "Write a full sentence, at least 20 characters."],
+      "max": [320, "A reply has at most 320 characters."]
+    },
+    "help_keywords": {
+      "step": 16,
+      "required": "Write at least one word that asks for help.",
+      "pattern": ["^[A-Z0-9]{2,20}(,[A-Z0-9]{2,20}){0,9}$", "Write the words in capitals, separated by commas."]
+    },
+    "help_reply": {
+      "step": 16,
+      "required": "Write the reply to a help word.",
+      "min": [20, "Write a full sentence, at least 20 characters."],
+      "max": [320, "A reply has at most 320 characters."]
+    },
+    "vetting": {
+      "step": 17,
+      "flag": true
+    },
+    "terms_accepted": {
+      "step": 17,
+      "flag": true,
+      "must": "Accept the carrier terms to send the registration."
+    }
+  },
+  "choices": {
+    "entity_types": [
+      {
+        "key": "company",
+        "label": "A company",
+        "hint": "LLC, corporation, partnership and the like"
+      },
+      {
+        "key": "non_profit",
+        "label": "A non-profit",
+        "hint": "A registered charity or 501(c) organisation"
+      },
+      {
+        "key": "government",
+        "label": "Government",
+        "hint": "A public agency"
+      }
+    ],
+    "legal_forms": [
+      {
+        "key": "llc",
+        "label": "Limited liability company",
+        "hint": "LLC, Ltd, Lda, GmbH, SL",
+        "entity": ["company"]
+      },
+      {
+        "key": "corporation",
+        "label": "Corporation, privately held",
+        "hint": "Inc, Corp, SA, AG",
+        "entity": ["company"]
+      },
+      {
+        "key": "public",
+        "label": "Publicly traded company",
+        "hint": "Its shares trade on a stock exchange",
+        "entity": ["company"]
+      },
+      {
+        "key": "partnership",
+        "label": "Partnership",
+        "hint": "Two or more owners, no separate company",
+        "entity": ["company"]
+      },
+      {
+        "key": "cooperative",
+        "label": "Co-operative",
+        "hint": "Owned by its members",
+        "entity": ["company"]
+      },
+      {
+        "key": "nonprofit",
+        "label": "Non-profit corporation",
+        "hint": "A charity, foundation or association",
+        "entity": ["non_profit"]
+      },
+      {
+        "key": "government",
+        "label": "Government body",
+        "hint": "Federal, state or local",
+        "entity": ["government"]
+      }
+    ],
+    "stock_exchanges": [
+      {
+        "key": "NASDAQ",
+        "label": "NASDAQ"
+      },
+      {
+        "key": "NYSE",
+        "label": "NYSE"
+      },
+      {
+        "key": "AMEX",
+        "label": "AMEX"
+      },
+      {
+        "key": "TSX",
+        "label": "TSX"
+      },
+      {
+        "key": "LON",
+        "label": "LON"
+      },
+      {
+        "key": "FRA",
+        "label": "FRA"
+      },
+      {
+        "key": "BME",
+        "label": "BME"
+      },
+      {
+        "key": "B3",
+        "label": "B3"
+      }
+    ],
+    "industries": [
+      {
+        "key": "retail",
+        "label": "Retail and online shops"
+      },
+      {
+        "key": "professional",
+        "label": "Professional services"
+      },
+      {
+        "key": "technology",
+        "label": "Software and technology"
+      },
+      {
+        "key": "healthcare",
+        "label": "Healthcare"
+      },
+      {
+        "key": "hospitality",
+        "label": "Hotels, restaurants and travel"
+      },
+      {
+        "key": "real_estate",
+        "label": "Real estate"
+      },
+      {
+        "key": "financial",
+        "label": "Banking and finance"
+      },
+      {
+        "key": "insurance",
+        "label": "Insurance"
+      }
+    ],
+    "job_positions": [
+      {
+        "key": "ceo",
+        "label": "Chief executive or owner"
+      },
+      {
+        "key": "cfo",
+        "label": "Chief financial officer"
+      },
+      {
+        "key": "director",
+        "label": "Director"
+      },
+      {
+        "key": "gm",
+        "label": "General manager"
+      },
+      {
+        "key": "vp",
+        "label": "Vice president"
+      },
+      {
+        "key": "general_counsel",
+        "label": "General counsel"
+      },
+      {
+        "key": "other",
+        "label": "Another role"
+      }
+    ],
+    "use_cases": [
+      {
+        "key": "marketing",
+        "label": "Offers and news",
+        "hint": "Promotions, sales, newsletters"
+      },
+      {
+        "key": "customer_care",
+        "label": "Customer support",
+        "hint": "Answering questions, two-way conversations"
+      },
+      {
+        "key": "account_notification",
+        "label": "Account updates",
+        "hint": "Reminders, bookings, changes to an account"
+      },
+      {
+        "key": "delivery_notification",
+        "label": "Order and delivery updates",
+        "hint": "Shipped, out for delivery, ready to collect"
+      },
+      {
+        "key": "two_factor",
+        "label": "Sign-in codes",
+        "hint": "One-time codes to confirm who someone is"
+      },
+      {
+        "key": "security_alert",
+        "label": "Security alerts",
+        "hint": "A warning that a system or account is at risk"
+      },
+      {
+        "key": "fraud_alert",
+        "label": "Fraud alerts",
+        "hint": "Warnings about suspicious activity"
+      },
+      {
+        "key": "higher_education",
+        "label": "College or university messages",
+        "hint": "From a school to its students and staff"
+      }
+    ]
+  },
+  "countries": ["US", "GB", "PT"],
+  "tax_rules": [
+    {
+      "country": "US",
+      "name": "EIN",
+      "label": "Business tax ID (EIN)",
+      "hint": "Your Employer Identification Number: 9 digits, as printed on your IRS letter (CP-575).",
+      "placeholder": "12-3456789",
+      "prefix": null,
+      "pattern": "^\\d{9}$",
+      "message": "An EIN has 9 digits, for example 12-3456789."
+    },
+    {
+      "country": "CA",
+      "name": "BN",
+      "label": "Business number (BN)",
+      "hint": "Your Canada Revenue Agency business number: the first 9 digits of your GST/HST or payroll account.",
+      "placeholder": "123456789",
+      "prefix": null,
+      "pattern": "^\\d{9}([A-Z]{2}\\d{4})?$",
+      "message": "A business number has 9 digits, for example 123456789."
+    },
+    {
+      "country": "GB",
+      "name": "CRN",
+      "label": "Company number",
+      "hint": "Your Companies House company number: 8 characters, for example 01234567 or SC123456.",
+      "placeholder": "01234567",
+      "prefix": null,
+      "pattern": "^(\\d{8}|[A-Z]{2}\\d{6})$",
+      "message": "A company number has 8 characters, for example 01234567 or SC123456."
+    },
+    {
+      "country": "PT",
+      "name": "NIPC",
+      "label": "Business tax ID (NIPC)",
+      "hint": "Your NIPC, the company NIF (9 digits). It is the same number as your VAT ID, with or without the PT prefix.",
+      "placeholder": "501234567",
+      "prefix": "PT",
+      "pattern": "^[1-9]\\d{8}$",
+      "message": "A NIPC has 9 digits, for example 501234567."
+    },
+    {
+      "country": "ES",
+      "name": "NIF",
+      "label": "Business tax ID (NIF)",
+      "hint": "Your company NIF (the former CIF): a letter, 7 digits and a final digit or letter, with or without the ES prefix.",
+      "placeholder": "B12345674",
+      "prefix": "ES",
+      "pattern": "^([A-HJNP-SUVW]\\d{7}[0-9A-J]|\\d{8}[A-Z]|[XYZ]\\d{7}[A-Z])$",
+      "message": "A NIF has 9 characters, for example B12345674."
+    },
+    {
+      "country": "FR",
+      "name": "SIREN",
+      "label": "Business ID (SIREN or SIRET)",
+      "hint": "Your SIREN (9 digits) or the SIRET of your head office (14 digits), as on your Kbis.",
+      "placeholder": "732829320",
+      "prefix": null,
+      "pattern": "^(\\d{9}|\\d{14})$",
+      "message": "A SIREN has 9 digits and a SIRET has 14."
+    },
+    {
+      "country": "DE",
+      "name": "USt-IdNr",
+      "label": "Business tax ID (USt-IdNr. or Steuernummer)",
+      "hint": "Your VAT ID (DE and 9 digits), your Steuernummer (10 to 13 digits) or your commercial register number (HRB 12345).",
+      "placeholder": "DE123456789",
+      "prefix": null,
+      "pattern": "^(DE\\d{9}|\\d{10,13}|HR[AB]\\d{1,6}[A-Z]{0,2})$",
+      "message": "Write a VAT ID (DE and 9 digits), a Steuernummer (10 to 13 digits) or a register number (HRB 12345)."
+    },
+    {
+      "country": "BR",
+      "name": "CNPJ",
+      "label": "Business tax ID (CNPJ)",
+      "hint": "Your CNPJ: 14 characters, as on your Receita Federal registration. Dots, the slash and the dash are optional.",
+      "placeholder": "11.222.333/0001-81",
+      "prefix": null,
+      "pattern": "^[0-9A-Z]{12}\\d{2}$",
+      "message": "A CNPJ has 14 characters, for example 11.222.333/0001-81."
+    },
+    {
+      "country": "*",
+      "name": "Tax ID",
+      "label": "Business tax ID",
+      "hint": "The tax or company registration number your government gave the business, as printed on its tax records.",
+      "placeholder": "123456789",
+      "prefix": null,
+      "pattern": "^[0-9A-Z]{4,20}$",
+      "message": "A tax ID has between 4 and 20 letters and digits."
+    }
+  ]
+}

@@ -1,0 +1,382 @@
+/* email.css: what the e-mail screens draw that the kit does not have. Colours are the app's own variables only. */
+.em-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+  user-select: text;
+}
+.em-text .ok-out {
+  display: inline;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.em-mail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  min-width: 0;
+}
+.em-mail > header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.em-pager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 14px;
+}
+.em-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.em-bar > .select {
+  width: auto;
+  min-width: 140px;
+  max-width: 220px;
+}
+.em-bar > .ok-search {
+  flex: 1 1 200px;
+}
+.em-area {
+  height: auto;
+  min-height: 72px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  line-height: 1.5;
+  resize: vertical;
+}
+.em-area.mono {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.em-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--primary);
+  border-radius: 8px;
+  background: var(--card);
+  overflow-wrap: anywhere;
+}
+.em-note > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.em-note > .px-icon {
+  flex: none;
+  margin-top: 2px;
+}
+.em-note.is-ok {
+  border-left-color: var(--accent);
+}
+.em-note.is-warn {
+  border-left-color: var(--warn);
+}
+.em-note.is-bad {
+  border-left-color: var(--danger);
+}
+.em-tick {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+}
+.em-tick input {
+  flex: none;
+  margin: 2px 0 0;
+  accent-color: var(--primary);
+}
+.em-ticks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.em-file {
+  position: relative;
+  cursor: pointer;
+}
+.em-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.em-file.is-off {
+  opacity: 0.5;
+}
+.em-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.em-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.em-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+/* the mailbox: its folders at the left, the list or the conversation beside them */
+.em-box {
+  display: grid;
+  grid-template-columns: 176px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.em-folders {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.em-folders button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.em-folders button:hover,
+.em-folders button.is-on {
+  background: var(--hover);
+}
+.em-folders button.is-on {
+  font-weight: 600;
+}
+.em-folders button > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.em-folders h3 {
+  margin: 12px 10px 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.em-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.em-dot.is-blue {
+  background: var(--primary);
+}
+.em-dot.is-green,
+.em-dot.is-teal {
+  background: var(--accent);
+}
+.em-dot.is-amber {
+  background: var(--warn);
+}
+.em-dot.is-red,
+.em-dot.is-pink {
+  background: var(--danger);
+}
+.em-dot.is-purple {
+  background: color-mix(in srgb, var(--primary) 50%, var(--danger));
+}
+.em-dot.is-teal {
+  background: color-mix(in srgb, var(--primary) 45%, var(--accent));
+}
+.em-dot.is-pink {
+  background: color-mix(in srgb, var(--danger) 55%, var(--card));
+}
+.em-thread {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+}
+.em-thread + .em-thread {
+  border-top: 1px solid var(--border);
+}
+.em-thread > button.em-open {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: baseline;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.em-thread:hover {
+  background: var(--hover);
+}
+.em-open > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.em-thread.is-new .em-who,
+.em-thread.is-new .em-subject {
+  font-weight: 650;
+}
+.em-star.is-on {
+  color: var(--warn);
+}
+.em-message {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+}
+.em-message > header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.em-message > .em-inside {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+}
+/* a card of a list where each row has its own buttons */
+.em-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 12px;
+}
+.em-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.em-card h3 {
+  margin: 0;
+  font-size: 13.5px;
+}
+.em-card p {
+  margin: 0;
+}
+.em-card > .row {
+  margin-top: auto;
+  flex-wrap: wrap;
+}
+.em-code {
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow: auto;
+  max-height: 320px;
+  user-select: text;
+}
+.em-step {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: start;
+}
+.em-sentence {
+  margin: 0;
+}
+@media (max-width: 1000px) {
+  .em-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .em-box {
+    grid-template-columns: 148px minmax(0, 1fr);
+  }
+}
+.em-foot {
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+}
+.em-foot .em-pager {
+  padding: 0;
+}
+.em-inset {
+  align-items: flex-end;
+  padding: 0 14px 12px;
+}
+.em-inset > .ok-field {
+  flex: 1 1 240px;
+}
+
+/* the pictures a product already has, to put one into an e-mail */
+.em-media {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 10px;
+}
+.em-media-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.em-media-item:hover {
+  background: var(--hover);
+}
+.em-media-item img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 5px;
+}
+/* a choice in the head of a block is as wide as its words, so the button beside it stays on its line */
+[data-screen^='email'] .ok-panel-head select,
+[data-screen='marketing-prospects'] .ok-panel-head select {
+  width: auto;
+}
