@@ -241,3 +241,105 @@
 .r2-stop.is-open .px-icon {
   color: var(--muted);
 }
+
+/* ── The journey's hero: the rank and the count on the left, the one next step on the right ─────────────────── */
+.r2-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
+  gap: 24px;
+  align-items: start;
+}
+.r2-hero-rank {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.r2-hero-rank strong {
+  font-size: 28px;
+  line-height: 1.1;
+}
+.r2-hero-xp {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.r2-next {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--primary);
+  border-radius: 8px;
+  background: var(--card);
+}
+.r2-next.is-attention {
+  border-color: var(--warn);
+}
+.r2-next.is-complete {
+  border-color: var(--ok);
+}
+.r2-next-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--primary);
+}
+.r2-next.is-attention .r2-next-head {
+  color: var(--warn);
+}
+.r2-next.is-complete .r2-next-head {
+  color: var(--ok);
+}
+.r2-next-head .muted {
+  color: var(--muted);
+}
+.r2-next strong {
+  font-size: 16px;
+}
+.r2-next .btn {
+  align-self: flex-start;
+}
+.r2-ranks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.r2-ranks li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.r2-ranks li.is-reached {
+  color: var(--text);
+}
+.r2-ranks li[aria-current] {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.r2-ranks li .px-icon {
+  color: var(--ok);
+}
+.r2-ranks li:not(.is-reached) .px-icon {
+  color: var(--muted);
+}
+
+/* ── The steps to the first money: a mark, the words, the door ──────────────────────────────────────────────── */
+.r2-money-steps li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0;
+}
+.r2-money-steps li > span {
+  flex: 1;
+  min-width: 0;
+}

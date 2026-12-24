@@ -210,3 +210,228 @@ test('the notices of the overview: a paused site by its kind, a late payment wit
   assert.deepEqual(siteUrls({ environments: { production: { url: 'https://a' }, dev: { url: null } } }), { live: 'https://a', test: null });
   assert.deepEqual(siteUrls(undefined), { live: null, test: null });
 });
+
+test('the journey hero: the rank, the one count, the XP read and the one next step with its door', async () => {
+  const { journeyHero, rankLine, stepCta } = await load();
+  assert.equal(journeyHero(null), null);
+  const socials = {
+    key: 'socials',
+    title: 'Connect your socials',
+    status: 'todo',
+    xp: 100,
+    section: 'marketing/social',
+    cta: 'Connect a channel',
+  };
+  const journey = {
+    waves: [
+      { id: 'idea', number: 1, title: 'Idea', status: 'done', steps: [{ key: 'name', title: 'Pick the name', status: 'done', xp: 50 }] },
+      { id: 'identity', number: 2, title: 'Identity', status: 'current', steps: [{ key: 'logo', status: 'done', xp: 100 }, socials] },
+    ],
+    done: 2,
+    total: 3,
+    percent: 67,
+    xp: 150,
+    xp_total: 1000,
+    next: 'socials',
+    rank: { id: 'swell', title: 'Swell', number: 2, of: 3, next: { id: 'breaker', title: 'Breaker', xp_needed: 250 } },
+    ranks: [
+      { id: 'ripple', title: 'Ripple', xp: 0, reached: true },
+      { id: 'swell', title: 'Swell', xp: 150, reached: true },
+      { id: 'breaker', title: 'Breaker', xp: 400, reached: false },
+    ],
+  };
+  const hero = journeyHero(journey);
+  assert.deepEqual(hero.rank, { id: 'swell', title: 'Swell', number: 2, of: 3 });
+  assert.equal(hero.countLine, '2 of 3 setup steps done');
+  assert.equal(hero.count.percent, 67);
+  assert.equal(hero.complete, false);
+  assert.equal(hero.xp, 150);
+  assert.equal(hero.xpTotal, 1000);
+  assert.equal(hero.rankLine, '250 XP to Breaker');
+  assert.deepEqual(
+    hero.ranks.map((r) => [r.id, r.reached, r.current]),
+    [
+      ['ripple', true, false],
+      ['swell', true, true],
+      ['breaker', false, false],
+    ],
+  );
+  assert.equal(hero.next.key, 'socials');
+  assert.equal(hero.next.cta, 'Connect a channel');
+  assert.equal(hero.next.waiting, false);
+  // a step a task runs: the door follows the task
+  assert.equal(stepCta({ status: 'in_progress', task_id: 12 }), 'Follow the task');
+  assert.equal(stepCta({ status: 'done', cta: 'Design the logo' }), 'Open');
+  assert.equal(stepCta({ status: 'todo' }), 'Open');
+  // the top rank, the whole road done, an XP nobody counted
+  const top = journeyHero({
+    ...journey,
+    done: 3,
+    percent: 100,
+    next: null,
+    rank: { id: 'breaker', title: 'Breaker', number: 3, of: 3 },
+    xp: undefined,
+  });
+  assert.equal(top.complete, true);
+  assert.equal(top.next, null);
+  assert.equal(top.rankLine, 'The top rank. The whole journey is behind you.');
+  assert.equal(top.xp, null);
+  assert.equal(rankLine({}), 'The top rank. The whole journey is behind you.');
+});
+
+const mission = () => import('../src/renderer/src/orkosi/screens/home/r2-home-mission.js');
+
+test('the mission: its pace, its limits with the one that holds it, and what it is at', async () => {
+  const { paceOf, spendingRows, allowanceOf, atWork, spanWords, heldBy } = await mission();
+  const now = Date.parse('2026-12-23T12:00:00Z');
+  const at = (h) => new Date(now - h * 3600000).toISOString();
+  // by the hour under two days, by the day after; nothing of less than an hour, of no spend, of an undated pause
+  assert.deepEqual(paceOf({ state: 'running', started_at: at(3), spent_credits: 3600 }, now), { cents: 1200, per: 'hour', over: '3 h' });
+  assert.deepEqual(paceOf({ state: 'running', started_at: at(120), spent_credits: 20000 }, now), {
+    cents: 4000,
+    per: 'day',
+    over: '5 days',
+  });
+  assert.equal(paceOf({ state: 'running', started_at: at(0.5), spent_credits: 900 }, now), null);
+  assert.equal(paceOf({ state: 'running', started_at: at(3), spent_credits: 0 }, now), null);
+  assert.equal(paceOf({ state: 'paused', started_at: at(3), spent_credits: 300 }, now), null);
+  assert.equal(paceOf({ state: 'paused', started_at: at(3), state_since: at(1), spent_credits: 400 }, now).cents, 200);
+  assert.equal(paceOf({ state: 'stopped', started_at: at(4), ended_at: at(2), spent_credits: 100 }, now).cents, 50);
+  assert.equal(spanWords(80 * 60000), '1 h 20 min');
+  assert.equal(spanWords(45 * 60000), '45 min');
+
+  const m = {
+    state: 'running',
+    waiting_on: { kind: 'limit', period: 'day', resumes_at: '2026-12-24T00:00:00Z' },
+    allowance_credits: 5000,
+    spent_credits: 1944,
+    planner_credits: 60,
+    held_credits: 320,
+    left_credits: 2736,
+    spending: { day: { limit_credits: 2500, used_credits: 2500, resets_at: '2026-12-24T00:00:00Z' }, month: { limit_credits: 0 } },
+  };
+  assert.equal(heldBy(m), 'day');
+  const rows = spendingRows(m);
+  assert.equal(rows.length, 1, 'a period without a limit is no row');
+  assert.deepEqual(rows[0], {
+    key: 'day',
+    label: 'In one day',
+    used: 2500,
+    limit: 2500,
+    percent: 100,
+    full: true,
+    holds: true,
+    resets_at: '2026-12-24T00:00:00Z',
+  });
+  assert.equal(spendingRows({ ...m, state: 'paused' })[0].holds, false);
+  assert.deepEqual(spendingRows({}), []);
+  assert.deepEqual(allowanceOf(m), { allowance: 5000, spent: 1944, percent: 39, work: 1884, planning: 60, held: 320, left: 2736 });
+  assert.equal(allowanceOf({ spent_credits: 50, planner_credits: 90 }).planning, 50, 'the planner never took more than was spent');
+  assert.equal(allowanceOf({}).percent, 0);
+
+  const view = {
+    mission: m,
+    waiting_for_you: [
+      { task_id: 507, title: 'Which price is right?' },
+      { task_id: 508, title: 'Which photo?' },
+    ],
+    running: [
+      { task_id: 1, title: 'Held one', held_on_our_side: true },
+      { task_id: 505, title: 'A page for private events' },
+    ],
+  };
+  assert.deepEqual(atWork(view), {
+    asks: { title: 'Which price is right?', task_id: 507, more: 1 },
+    now: { title: 'A page for private events', task_id: 505, more: 0 },
+  });
+  assert.deepEqual(atWork({ ...view, mission: { ...m, state: 'stopped' } }), { asks: null, now: null });
+  assert.deepEqual(atWork({ mission: m }), { asks: null, now: null });
+});
+
+test('traffic and growth: counted or not, and the sign-ups a product reports', async () => {
+  const { visitorCounting, hostedOnOrkosi, trafficEmptyWords, trafficFacts, growthFacts } = await load();
+  const hosted = { environments: { production: { hosting: { type: 'orkosi' } } } };
+  assert.equal(visitorCounting(null), 'unknown');
+  assert.equal(visitorCounting({ traffic: { tracking_installed: true } }), 'counting');
+  assert.equal(visitorCounting({ ...hosted, traffic: { tracking_installed: false } }), 'built_in');
+  assert.equal(visitorCounting({ traffic: { tracking_installed: false } }), 'needs_tag');
+  assert.equal(hostedOnOrkosi({ environments: { production: { hosting: { type: 'none' } } } }), false);
+  assert.equal(trafficEmptyWords({ ...hosted, traffic: {} }).cta, 'See visitors');
+  assert.equal(trafficEmptyWords({ traffic: {} }).cta, 'Connect analytics');
+  // a figure nobody counted is null, never 0
+  const none = trafficFacts({ traffic: { tracking_installed: false, visitors_7d: 0 } });
+  assert.equal(none.visitors7d, null);
+  const some = trafficFacts({
+    traffic: {
+      tracking_installed: true,
+      visitors_7d: 412,
+      pageviews_7d: 1190,
+      daily: [{ day: '2026-12-20T00:00:00Z', visitors: 40, pageviews: '120' }],
+      top_pages: [{ path: '/', views: 640 }],
+    },
+  });
+  assert.equal(some.visitors7d, 412);
+  assert.deepEqual(some.daily, [{ day: '2026-12-20', visitors: 40, pageviews: 120 }]);
+  assert.deepEqual(some.topPages, [{ path: '/', views: 640 }]);
+  assert.deepEqual(growthFacts(hosted, undefined), { reporting: null, signups30d: null, activeUsers: null });
+  assert.deepEqual(growthFacts(hosted, { total: 0, totals: { users: { d30: 0 } } }), { reporting: true, signups30d: 0, activeUsers: 0 });
+  assert.deepEqual(growthFacts({}, { total: 0, totals: null }), { reporting: false, signups30d: 0, activeUsers: 0 });
+  assert.equal(growthFacts({}, { total: 3, totals: { users: { d30: 1 } } }).reporting, true);
+});
+
+const revenue = () => import('../src/renderer/src/orkosi/screens/home/r2-home-revenue.js');
+
+test('revenue: the recurring figure only when a client can pay, the steps count, the rail against its limit', async () => {
+  const { revenueFigure, stepsProgress, railMeter } = await revenue();
+  const paying = {
+    stripe: { connected: true, can_pay: true, state: 'enabled' },
+    income: { currency: 'eur', mrr_cents: 28800 },
+    mrr_cents: 28800,
+  };
+  assert.equal(revenueFigure(paying).mrr, 28800);
+  assert.equal(revenueFigure(paying).caption, 'Monthly recurring revenue');
+  assert.equal(
+    revenueFigure({ ...paying, mrr_cents: null, income: { currency: 'eur', mrr_cents: null } }).mrr,
+    null,
+    'not reported is null, never 0',
+  );
+  assert.equal(
+    revenueFigure({ ...paying, mrr_cents: null, income: { currency: 'eur' } }).caption,
+    'Payments connected · recurring revenue not reported yet',
+  );
+  const opened = revenueFigure({ stripe: { connected: true, can_pay: false, state: 'onboarding' }, mrr_cents: 500 });
+  assert.equal(opened.mrr, null, 'an account that cannot take a payment reports no revenue');
+  assert.equal(opened.caption, 'Stripe account opened, form not finished');
+  assert.equal(opened.cta, 'Finish in Stripe');
+  assert.equal(revenueFigure(null).caption, 'No payments connected yet');
+  assert.equal(revenueFigure(null).currency, 'USD');
+
+  assert.deepEqual(stepsProgress([{ done: true }, { done: null }, { done: false }]), { done: 1, total: 3, pct: 33, complete: false });
+  assert.deepEqual(stepsProgress([{ done: true }, { done: true }]), { done: 2, total: 2, pct: 100, complete: true });
+  assert.deepEqual(stepsProgress(undefined), { done: 0, total: 0, pct: 0, complete: false });
+
+  const rail = {
+    rail: 'stripe_connect',
+    allowed: true,
+    cap_cents: 100000,
+    revenue_cents: 91250,
+    held_cents: 500,
+    limited: true,
+    capped: false,
+  };
+  assert.equal(railMeter({ mode: 'keys', rail }), null, 'own keys carry no limit');
+  assert.equal(railMeter({ mode: 'express', rail: null }), null);
+  assert.deepEqual(railMeter({ mode: 'express', rail }), {
+    allowed: true,
+    unlimited: false,
+    capped: false,
+    used: 91250,
+    cap: 100000,
+    held: 500,
+    left: 8250,
+    pct: 91,
+  });
+  assert.equal(railMeter({ mode: 'connect', rail: { ...rail, exempt: true } }).unlimited, true);
+  assert.equal(railMeter({ mode: 'express', rail: { ...rail, cap_cents: 0 } }).left, null);
+  assert.equal(railMeter({ mode: 'express', rail: { ...rail, allowed: false } }).allowed, false);
+});

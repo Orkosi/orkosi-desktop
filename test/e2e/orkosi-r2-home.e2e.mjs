@@ -34,6 +34,9 @@ test('Home dashboards: the ring of tasks, the door tiles, the month chart, the j
   try {
     // ── Widgets: the ring, its legend, the tiles, the chart ───────────────────────────────────────────────────────
     run.standIn.api.state.anEarning = true; // a product with income: the sales have bars beside the visitors
+    // an account opened from Orkosi, near the rail's lifetime limit
+    Object.assign(run.standIn.api.state.integStripe, { mode: 'express', connected: true, can_pay: true, state: 'enabled' });
+    Object.assign(run.standIn.api.state.integStripe.rail, { revenue_cents: 91250, held_cents: 500, limited: true });
     const widgets = await run.open('g-home', 'home-widgets');
     const ring = widgets.locator('[data-widget="tasks"]');
     await ring.locator('.r2-ring').waitFor();
@@ -68,7 +71,31 @@ test('Home dashboards: the ring of tasks, the door tiles, the month chart, the j
       run.asked().some((r) => /^GET \/customer-apps\/[^/]+\/insights\/revenue$/.test(r)),
       'the income was asked',
     );
+    // Traffic & growth: the seven days of visits, the thirty days of sign-ups and users (never a 0 nobody measured)
+    const growth = widgets.locator('[data-widget="traffic-growth"]');
+    await growth.getByTestId('r2-traffic').getByText('412').waitFor();
+    await growth.getByText('1,190').waitFor();
+    await growth.getByText('/menu').waitFor();
+    await growth.getByTestId('r2-growth').getByText('Sign-ups · last 30 days').waitFor();
+    await growth.getByTestId('r2-growth').getByText('38').waitFor();
+    // (38 is a figure only GET …/insights/users carries: the sign-ups are the product's own users)
+    // Revenue: the recurring figure first, the steps with their bar, the rail against its limit
+    const money = widgets.locator('[data-widget="money"]');
+    await money.getByTestId('r2-revenue').getByText('€288.00').waitFor();
+    await money.getByText('Monthly recurring revenue').waitFor();
+    const steps = money.getByTestId('r2-money-steps');
+    await steps.waitFor();
+    assert.equal(await steps.getAttribute('data-done'), await steps.getAttribute('data-total'), 'every step to the first money is done');
+    await steps.getByText('Everything is in place: your product is earning').waitFor();
+    const rail = money.getByTestId('r2-rail');
+    await rail.getByText('$912.50 of $1,000.00').waitFor();
+    await rail.getByText('$5.00 held by open checkouts.').waitFor();
+    await rail.getByText('$82.50 left before the limit. Connect your own Stripe keys and there is none.').waitFor();
     await look('widgets-dashboard');
+    await growth.scrollIntoViewIfNeeded();
+    await run.shot('widgets-traffic');
+    await money.scrollIntoViewIfNeeded();
+    await run.shot('widgets-revenue');
     await ring.scrollIntoViewIfNeeded();
     await run.shot('widgets-ring');
     await widgets.locator('[data-widget="health"]').scrollIntoViewIfNeeded();
@@ -118,6 +145,53 @@ test('Home dashboards: the ring of tasks, the door tiles, the month chart, the j
     await look('overview-notices');
     await paused.getByRole('button', { name: 'Open Hosting' }).click();
     await shell.locator('[data-screen="hosting"]').waitFor();
+
+    // ── Journey: the hero with the rank, the one count, the XP and the one next step ────────────────────────────
+    const journey = await run.open('g-home', 'journey');
+    const hero = journey.getByTestId('r2-journey-hero');
+    await hero.getByText('Rank 2 of 3').waitFor();
+    await hero.getByText('Swell', { exact: true }).waitFor();
+    await journey.getByTestId('r2-journey-count').getByText('3 of 7 setup steps done').waitFor();
+    await journey.getByTestId('r2-journey-xp').getByText('350 / 1,000 XP').waitFor();
+    await hero.getByText('50 XP to Breaker').waitFor();
+    const next = journey.getByTestId('r2-journey-next');
+    assert.equal(await next.getAttribute('data-key'), 'socials', 'the one next stop of the workspace');
+    await next.getByText('Connect your socials').waitFor();
+    await next.getByText('+100 XP').waitFor();
+    assert.equal(await journey.locator('.r2-ranks li[data-reached="true"]').count(), 2, 'two ranks reached');
+    assert.equal(await journey.locator('.r2-ranks li[aria-current="step"]').getAttribute('data-rank'), 'swell');
+    await look('journey-hero');
+    await next.getByRole('button', { name: /Connect a channel/ }).click();
+    await shell.locator('[data-screen="social"]').waitFor();
+
+    // ── Mission: its pace, the limit that holds it, what it asks and what it builds right now ───────────────────
+    run.standIn.api.state.homeMission = {
+      id: 4,
+      aim: 'Fill the tables on weekday mornings.',
+      state: 'running',
+      state_reason: 'The limit for one day is used: $25.00 of $25.00.',
+      state_by: 'platform',
+      state_since: new Date(Date.now() - 3600000).toISOString(),
+      started_at: new Date(Date.now() - 3 * 3600000).toISOString(),
+      ended_at: null,
+      waiting_on: { kind: 'limit', period: 'day', resumes_at: new Date(Date.now() + 36000e3).toISOString() },
+      allowance_credits: 5000,
+      spent_credits: 3600,
+    };
+    const mission = await run.open('g-home', 'mission');
+    await mission.getByTestId('r2-mission-pace').getByText('About $12.00 an hour over 3 h').waitFor();
+    await mission.getByTestId('r2-mission-percent').getByText('72% of the allowance used').waitFor();
+    await mission.getByTestId('r2-mission-asks').getByText('Which price is right?').waitFor();
+    await mission.getByTestId('r2-mission-now').getByText('A page for private events by the water').waitFor();
+    const day = mission.getByTestId('r2-mission-limit-day');
+    await day.getByText('Holds the mission now').waitFor();
+    await day.getByText('$6.10 of $25.00 used today').waitFor();
+    await look('mission-standing');
+    await mission.getByTestId('r2-mission-now').getByRole('button').click();
+    await shell
+      .locator('[data-screen="tasks"]')
+      .getByRole('heading', { level: 1, name: /private events/ })
+      .waitFor();
     run.clean();
   } catch (err) {
     await run.shot('failed');

@@ -265,3 +265,126 @@ export function stepTarget(step) {
   if (step.status === 'in_progress' && Number(step.task_id) > 0) return { kind: 'task', id: Number(step.task_id) };
   return step.section ? { kind: 'section', section: step.section } : null;
 }
+
+// ── The journey's hero: the rank, the count, the XP and the one next step ────────────────────────────────────────
+
+/** "50 XP to Breaker" · the closing line at the top rank. */
+export function rankLine(journey) {
+  const next = journey?.rank?.next;
+  if (!next) return 'The top rank. The whole journey is behind you.';
+  return `${whole(next.xp_needed)} XP to ${next.title}`;
+}
+
+/** The words of a step's door: the task while one runs, the server's own call to action, else "Open". */
+export function stepCta(step) {
+  if (!step) return '';
+  if (step.status === 'done') return 'Open';
+  if (step.status === 'in_progress' && Number(step.task_id) > 0) return 'Follow the task';
+  return step.cta || 'Open';
+}
+
+/**
+ * Where the product stands, for the box that heads the Journey page: the rank (number of, title), the one setup
+ * count with its line, the XP read ("350 / 1,000 XP") and the rank line, every rank with its reach, and the one
+ * next step with its door's words. Nothing is derived beyond a ratio of two server figures.
+ * @param {object|null|undefined} journey GET …/journey
+ */
+export function journeyHero(journey) {
+  if (!journey) return null;
+  const strip = journeyStrip(journey);
+  const rank = journey.rank || {};
+  const ranks = (Array.isArray(journey.ranks) ? journey.ranks : []).map((r) => ({
+    id: r.id,
+    title: r.title,
+    xp: whole(r.xp),
+    reached: Boolean(r.reached),
+    current: r.id === rank.id,
+  }));
+  const xp = Number.isFinite(Number(journey.xp)) ? whole(journey.xp) : null;
+  const xpTotal = Number.isFinite(Number(journey.xp_total)) ? whole(journey.xp_total) : null;
+  return {
+    rank: rank.title ? { id: rank.id, title: rank.title, number: whole(rank.number), of: whole(rank.of) } : null,
+    count: strip.count,
+    countLine: countLine(strip.count),
+    complete: Boolean(strip.count?.complete),
+    xp,
+    xpTotal,
+    rankLine: rankLine(journey),
+    ranks,
+    next: strip.next ? { ...strip.next, cta: stepCta(strip.next), waiting: strip.next.status === 'in_progress' } : null,
+  };
+}
+
+// ── Traffic and growth: are the visitors counted, and are the sign-ups reported ─────────────────────────────────
+
+/** True when Orkosi hosts the product's site: any hosting type of an environment but 'none'. */
+export function hostedOnOrkosi(insights) {
+  const env = insights?.environments;
+  const type = env?.production?.hosting?.type || env?.dev?.hosting?.type || null;
+  return Boolean(type) && type !== 'none';
+}
+
+/**
+ * Whether this product's visitors are counted: unknown (no answer yet), counting (a visit was recorded), built_in
+ * (no visit yet on a site Orkosi hosts: the tag is there), needs_tag (no visit yet and nothing hosted here).
+ * @returns {'unknown'|'counting'|'built_in'|'needs_tag'}
+ */
+export function visitorCounting(insights) {
+  const traffic = insights?.traffic;
+  if (!traffic) return 'unknown';
+  if (traffic.tracking_installed) return 'counting';
+  return hostedOnOrkosi(insights) ? 'built_in' : 'needs_tag';
+}
+
+/** The words of a traffic card with no visit to draw, and its door. */
+export function trafficEmptyWords(insights) {
+  if (visitorCounting(insights) === 'built_in') {
+    return {
+      title: 'No visitors recorded yet',
+      hint: 'Analytics is built into your site. Visits show here as soon as your live site gets its first visitor.',
+      section: 'analytics/visitors',
+      cta: 'See visitors',
+    };
+  }
+  return {
+    title: 'No analytics connected yet',
+    hint: 'Add the tracking tag to your product once and visitors, pageviews and top pages appear here. Nothing is recorded until then.',
+    section: 'integrations',
+    cta: 'Connect analytics',
+  };
+}
+
+/**
+ * The traffic figures of the last seven days, each null until counted: the visitors, the pageviews, the rows of the
+ * chart and the pages seen most.
+ */
+export function trafficFacts(insights) {
+  const t = insights?.traffic;
+  const counting = visitorCounting(insights);
+  const figure = (v) => (counting === 'counting' && Number.isFinite(Number(v)) ? Number(v) : null);
+  return {
+    counting,
+    visitors7d: figure(t?.visitors_7d),
+    pageviews7d: figure(t?.pageviews_7d),
+    daily: (Array.isArray(t?.daily) ? t.daily : []).map((d) => ({
+      day: dayKey(d.day),
+      visitors: num(d.visitors),
+      pageviews: num(d.pageviews),
+    })),
+    topPages: (Array.isArray(t?.top_pages) ? t.top_pages : []).map((p) => ({ path: p.path, views: num(p.views) })),
+  };
+}
+
+/**
+ * The sign-ups and the active users of the last 30 days (GET …/insights/users: its `totals.users.d30` and `total`).
+ * A product Orkosi hosts reports its users by itself, so 0 is a result; a product hosted elsewhere that reports
+ * nothing is not reporting. null figures while the users were not read.
+ * @returns {{ reporting: boolean|null, signups30d: number|null, activeUsers: number|null }}
+ */
+export function growthFacts(insights, users) {
+  if (!users) return { reporting: null, signups30d: null, activeUsers: null };
+  const signups30d = num(users?.totals?.users?.d30);
+  const activeUsers = num(users?.total);
+  const reporting = hostedOnOrkosi(insights) || signups30d > 0 || activeUsers > 0;
+  return { reporting, signups30d, activeUsers };
+}
