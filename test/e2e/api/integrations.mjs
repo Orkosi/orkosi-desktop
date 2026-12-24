@@ -178,6 +178,7 @@ export const seed = () => ({
       amount: 1900,
       currency: 'eur',
       interval: 'month',
+      started_at: at(-74),
       current_period_end: at(17),
       cancel_at_period_end: false,
       status: 'active',
