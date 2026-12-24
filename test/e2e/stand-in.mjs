@@ -280,6 +280,12 @@ export async function startStandIn({ dir, role = 'owner', product = {} }) {
       if (!refreshes.delete(String(body.refresh_token))) return json(401, { error: 'Refresh token expired' });
       return json(200, { success: true, ...open() });
     }
+    // the price list is public, as on the real server: a new account is told of the free plan before it signs in
+    if (route === 'GET /api/pricing' && !bearer) {
+      asked.push('GET /pricing');
+      const out = await api.answer('GET', '/pricing', { query: Object.fromEntries(url.searchParams), body, files, origin });
+      return json(out.status, out.body);
+    }
     if (url.pathname.startsWith('/api/') && !url.pathname.startsWith('/api/v1/public/') && !url.pathname.startsWith('/api/auth/cli/')) {
       const rest = url.pathname.slice('/api'.length);
       asked.push(`${req.method} ${rest}`);

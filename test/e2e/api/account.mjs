@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { refuse } from './index.mjs';
+import { limitHit } from './free-plan.mjs';
 
 const elsewhere = new Map();
 const plain = (key) => key.replace(/:\w+/g, ':');
@@ -396,6 +397,7 @@ const productRoutes = {
     },
   }),
   'POST /onboarding/wizard/complete': ({ body, state }) => {
+    limitHit(state, 'products'); // (the free plan's one product is started)
     const slug = body.company_name.toLowerCase().replace(/\W+/g, '-');
     const product = {
       ...state.products[0],

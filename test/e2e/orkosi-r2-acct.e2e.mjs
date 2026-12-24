@@ -131,7 +131,7 @@ test('plan: the overview tiles and what the plan allows', { timeout: 240000 }, a
     await over.getByText('1,840', { exact: true }).waitFor();
     // the plan from every product's own line, never one name for two products
     await over.getByText('2 products on a plan').waitFor();
-    await over.getByText(/^1 on Starter, 1 on Free · \$25\.00 a month in total · renews /).waitFor();
+    await over.getByText(/^1 on Starter, 1 on Free forever · \$25\.00 a month in total · renews /).waitFor();
     await over.getByText('Visa ···· 4242').waitFor();
     await over.getByText('Expires 12/2028').waitFor();
     // what the plan allows: the products on a paid plan and the one that is not; the open tasks against no limit

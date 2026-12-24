@@ -42,7 +42,10 @@ const tier = (slug, name, cents, credits, sort, extra = {}) => ({
   ...extra,
 });
 const TIERS = [
-  tier('free', 'Free', 0, '1,000 credits on signup', 0, { features: ['The tools on the website you already have'] }),
+  tier('free', 'Free forever', 0, '300 credits once your e-mail is verified, then 150 every month', 0, {
+    billing_model: 'free',
+    features: ['One product on an orkosi.app address', 'DeepSeek as the AI model', '50 chat messages a day'],
+  }),
   tier('starter', 'Starter', 2500, '2,000 credits every month', 1),
   tier('pro', 'Pro', 7500, '7,000 credits every month', 2, { is_popular: true }),
   tier('enterprise', 'Enterprise', 24500, 'Custom credit allowance', 3, {
@@ -54,6 +57,22 @@ const TIERS = [
     cta: 'Contact sales',
   }),
 ];
+/** The subscription of a workspace on the free plan: the free row in force, no paid subscription behind it. */
+const FREE_SUB = (state) => ({
+  ...state.bsSub,
+  tier: 'free',
+  tier_name: TIERS[0].name,
+  effective_tier: 'free',
+  status: 'active',
+  stripe_subscription_id: null,
+  plan_active: false,
+  price_label: TIERS[0].price_label,
+  credits_label: TIERS[0].credits_label,
+  credit_allowance: null,
+  pending_downgrade: null,
+  paid_ended_at: null,
+  cancel_at_period_end: 0,
+});
 const tierOf = (slug) => TIERS.find((t) => t.slug === slug) || TIERS[0];
 const PER_MONTH = { free: 0, starter: 2000, pro: 7000 };
 const PACKS = [
@@ -668,7 +687,8 @@ const named = (state, slug, body) => {
 
 export const routes = {
   // ── billing: the plan ───────────────────────────────────────────────────────────────────────────────────────────
-  'GET /billing/subscription': ({ state }) => ({ data: state.bsSub }),
+  // (a run on the free plan, api/free-plan.mjs: the subscription is the free row's, with nothing of a paid one)
+  'GET /billing/subscription': ({ state }) => ({ data: state.fp?.on ? FREE_SUB(state) : state.bsSub }),
   'GET /billing/plan-summary': ({ state }) => ({
     data: {
       tier: state.bsSub.tier,
@@ -676,7 +696,11 @@ export const routes = {
     },
   }),
   'GET /billing/payment-method': () => ({ data: { has_payment_method: true, payment_method: CARD } }),
-  'GET /pricing': () => paged(TIERS),
+  // (`meta.free_plan.open`: whether a new person may start on the free plan; a run turns it on in `state.fp`)
+  'GET /pricing': ({ state }) => {
+    const out = paged(TIERS);
+    return { ...out, meta: { ...out.meta, free_plan: { open: Boolean(state.fp?.open) } } };
+  },
   'GET /billing/tiers': () => paged(TIERS),
   'GET /billing/change-plan/preview': ({ query, state }) => {
     const to = tierOf(query.tier);
@@ -805,13 +829,14 @@ export const routes = {
 
   // ── billing: credits ────────────────────────────────────────────────────────────────────────────────────────────
   'GET /credits/balance': ({ state }) => {
-    const cents = BALANCE + state.bsBought;
+    // on the free plan with its credits used up, the balance agrees with the meter: nothing left
+    const cents = state.fp?.on && state.fp.reached?.credits ? 0 : BALANCE + state.bsBought;
     return {
       data: {
         balance: cents / 100,
         credits: cents,
         balance_cents: cents,
-        free_cents: cents - 200,
+        free_cents: Math.max(0, cents - 200),
         credits_per_dollar: 100,
         reserved: { reserved_cents: 200, reserved_by: [{ task_id: 5530, title: 'Add the winter menu', reserved_cents: 200 }] },
         held_for_credits: 0,
