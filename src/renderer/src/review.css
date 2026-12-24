@@ -275,3 +275,16 @@ button.note-open:hover {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* a narrow pane: the secondary actions of the bar keep their icon and their title, their words go */
+.file-pane > .file-bar {
+  container: filebar / inline-size;
+}
+@container filebar (max-width: 920px) {
+  .file-pane > .file-bar > .btn:not(.btn-primary) {
+    gap: 0;
+    padding: 0 7px;
+  }
+  .file-pane > .file-bar > .btn:not(.btn-primary) > .bar-words {
+    display: none;
+  }
+}

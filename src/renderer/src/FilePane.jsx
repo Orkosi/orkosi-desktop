@@ -257,7 +257,7 @@ export default function FilePane({ workspaceId, file, tick, tool = null, review 
           </button>
         )}
         {shown && !removed && (
-          <button type="button" className="btn btn-primary btn-sm" onClick={save} disabled={!dirty || busy}>
+          <button type="button" className={`btn btn-sm ${dirty ? 'btn-primary' : ''}`} onClick={save} disabled={!dirty || busy}>
             <Icon name={busy ? 'loader-circle' : 'check'} className={busy ? 'spin' : ''} /> Save
           </button>
         )}

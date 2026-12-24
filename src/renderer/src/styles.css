@@ -467,10 +467,8 @@ textarea.input {
   align-items: center;
   justify-content: space-between;
   padding: 12px 12px 4px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--muted);
 }
 .side .select {
@@ -762,8 +760,9 @@ textarea.input {
   padding: 32px;
   background: rgba(0, 0, 0, 0.45);
 }
+/* a form or a short list; "mid" two panes or a long list; "wide" a board or a log. The height follows the content. */
 .dialog {
-  width: 520px;
+  width: 560px;
   max-width: 100%;
   max-height: 100%;
   display: flex;
@@ -773,6 +772,9 @@ textarea.input {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 10px;
+}
+.dialog-mid {
+  width: 760px;
 }
 .dialog-wide {
   width: 980px;
@@ -973,6 +975,11 @@ textarea.input {
   /* what is under a notice stays within reach: only a refusal (read, copied, closed) takes the pointer */
   pointer-events: none;
 }
+/* with a dialog open, the notices stand at the top of the window, where no dialog has its buttons */
+body:has(> .overlay) .toasts {
+  top: 48px;
+  bottom: auto;
+}
 .toast-error {
   pointer-events: auto;
 }
@@ -1017,13 +1024,95 @@ textarea.input {
 .settings {
   flex: 1;
   overflow-y: auto;
-  padding: 20px;
+  padding: 20px 20px 36px;
   display: flex;
   flex-direction: column;
   gap: 14px;
   max-width: 760px;
   width: 100%;
   margin: 0 auto;
+}
+/* one setting: its name, the sentence under it, its control at the right (SettingRow.jsx) */
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+}
+.setting-words {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.setting-name {
+  font-weight: 500;
+}
+.setting-help {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.setting-control {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.switch {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+/* the box itself covers the switch: a press lands on it, with the track drawn under it */
+.switch input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.switch-track {
+  position: relative;
+  width: 32px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--soft);
+  transition: background 0.12s;
+}
+.switch-track::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  transition: transform 0.12s;
+}
+.switch input:checked + .switch-track {
+  background: var(--primary);
+}
+.switch input:checked + .switch-track::after {
+  background: var(--on-primary);
+  transform: translateX(14px);
+}
+.switch input:focus-visible + .switch-track {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.switch.is-off {
+  opacity: 0.55;
+  cursor: default;
 }
 .choices {
   display: flex;
@@ -1163,6 +1252,11 @@ textarea.input {
   min-height: 0;
   overflow-y: auto;
   padding: 16px 20px 8px;
+  border-top: 1px solid transparent;
+}
+/* scrolled under the tabs, the conversation gets a line between them and it (cut-edges.js) */
+.chat.cut-top > .chat-scroll {
+  border-top-color: var(--border);
 }
 .chat-list {
   display: flex;
@@ -1451,9 +1545,10 @@ textarea.chat-input {
 .sessions {
   display: grid;
   grid-template-columns: 300px 1fr;
+  grid-template-rows: minmax(0, 1fr);
   gap: 12px;
-  min-height: 0;
-  height: 60vh;
+  min-height: 220px;
+  max-height: 60vh;
 }
 .sessions-list {
   display: flex;
@@ -1707,18 +1802,32 @@ textarea.chat-input {
   box-shadow: 0 0 0 1px var(--border);
 }
 
-/* many tabs: they give way (down to their icon) so that what is done with a folder stays within reach */
+/* many tabs: they give way (down to their icon and the start of their name) so that what is done with a folder
+   stays within reach; the name is cut at its end, never pushed out by what stands after it */
 .tab {
   flex: 0 1 auto;
-  min-width: 58px;
+  min-width: 96px;
   overflow: hidden;
+}
+.tab.is-active {
+  min-width: 128px;
 }
 .tab-main {
   flex: 1;
   min-width: 0;
 }
 .tab-words {
+  flex: 0 1 auto;
   min-width: 0;
+}
+.tab-main > .pulse,
+.tab-main > .dot,
+.tab-ended {
+  flex: none;
+}
+.tab-ended {
+  color: var(--muted);
+  opacity: 0.7;
 }
 .tab-x {
   flex: none;
@@ -1729,7 +1838,8 @@ textarea.chat-input {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  height: 52vh;
+  min-height: 120px;
+  max-height: 52vh;
   overflow-y: auto;
 }
 .find {
@@ -1851,8 +1961,10 @@ textarea.chat-input {
 .board {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
   gap: 10px;
-  height: 58vh;
+  min-height: 200px;
+  max-height: 58vh;
 }
 .board-column {
   display: flex;
@@ -2107,6 +2219,11 @@ textarea.chat-input {
   border-color: var(--accent);
   color: var(--ok);
 }
+/* an action without a shortcut says so in plain words, not as a key */
+.shortcut-keys.is-unset:not(.is-on) {
+  font-family: var(--font);
+  color: var(--muted);
+}
 
 /* a port that listens on the other computer, with the press that brings it here */
 .port-there {
@@ -2340,10 +2457,6 @@ textarea.chat-input {
 /* the work on this computer, inside the bar: one line each, the newest day first */
 .rail .side-title {
   padding: 10px 8px 2px;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
 }
 .rail .list {
   padding: 0;
@@ -2598,7 +2711,8 @@ textarea.chat-input::placeholder {
   border-radius: 14px;
   background: var(--card);
 }
-.chat.is-direct .chat-ask {
+/* what the tool asks, over the message box: the same frame whether the tool is driven here or from its terminal */
+.chat .chat-ask {
   width: calc(100% - 40px);
   max-width: 760px;
   margin: 0 auto 8px;

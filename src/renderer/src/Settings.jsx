@@ -8,6 +8,8 @@ import { ToolIcon } from './ToolIcon.jsx';
 import { call } from './desktop.js';
 import Shortcuts from './Shortcuts.jsx';
 import Accounts from './Accounts.jsx';
+import { systemName } from './system-words.js';
+import { Setting, Switch } from './SettingRow.jsx';
 
 export default function Settings({ state, onState, toast }) {
   // where the system keeps such an item, by its own name
@@ -195,8 +197,7 @@ export default function Settings({ state, onState, toast }) {
               </button>
             )}
           </div>
-          <div className="row between">
-            <p>Light or dark</p>
+          <Setting name="Light or dark">
             <select
               className="input select select-sm"
               aria-label="Light or dark"
@@ -207,24 +208,22 @@ export default function Settings({ state, onState, toast }) {
               <option value="light">Light</option>
               <option value="dark">Dark</option>
             </select>
-          </div>
-          <div className="row between">
-            <p>
-              A coding tool may start others, each in a branch and folder of its own (the <span className="mono">orkosi-desktop</span>{' '}
-              command in its terminal)
-            </p>
-            <label className="row">
-              <input
-                type="checkbox"
-                aria-label="A coding tool may start others"
-                checked={state.orchestrate !== false}
-                onChange={(e) => call('settings:set', { orchestrate: e.target.checked }).then(onState)}
-              />
-              <span>Allowed</span>
-            </label>
-          </div>
-          <div className="row between">
-            <p>Text size in the terminals</p>
+          </Setting>
+          <Setting
+            name="A coding tool may start others"
+            help={
+              <>
+                Each in a branch and folder of its own, with the <span className="mono">orkosi-desktop</span> command in its terminal.
+              </>
+            }
+          >
+            <Switch
+              label="A coding tool may start others"
+              checked={state.orchestrate !== false}
+              onChange={(on) => call('settings:set', { orchestrate: on }).then(onState)}
+            />
+          </Setting>
+          <Setting name="Text size in the terminals">
             <select
               className="input select select-sm"
               aria-label="Text size in the terminals"
@@ -237,21 +236,15 @@ export default function Settings({ state, onState, toast }) {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="row between">
-            <p>A notice of the system when a coding tool waits or has finished, and when a task moves or waits for you</p>
-            <label className="row">
-              <input
-                type="checkbox"
-                aria-label="Notices of the system"
-                checked={state.notices !== false}
-                onChange={(e) => call('settings:set', { notices: e.target.checked }).then(onState)}
-              />
-              <span>On</span>
-            </label>
-          </div>
-          <div className="row between">
-            <p>How a notice arrives (a folder can be muted from its own menu)</p>
+          </Setting>
+          <Setting name="Notices of the system" help="When a coding tool waits or has finished, and when a task moves or waits for you.">
+            <Switch
+              label="Notices of the system"
+              checked={state.notices !== false}
+              onChange={(on) => call('settings:set', { notices: on }).then(onState)}
+            />
+          </Setting>
+          <Setting name="How a notice arrives" help="A folder can be muted from its own menu.">
             <select
               className="input select select-sm"
               aria-label="How a notice arrives"
@@ -262,12 +255,11 @@ export default function Settings({ state, onState, toast }) {
               <option value="sound">With a sound</option>
               <option value="silent">Silently</option>
             </select>
-          </div>
-          <div className="row between">
-            <p>
-              Claude Code opens as a chat of this app (its terminal stays one press away), or in its own terminal. Either way it is the
-              Claude Code installed on this computer, with its own sign-in.
-            </p>
+          </Setting>
+          <Setting
+            name="How Claude Code opens"
+            help="As a chat of this app (its terminal stays one press away), or in its own terminal. Either way it is the Claude Code installed on this computer, with its own sign-in."
+          >
             <select
               className="input select select-sm"
               aria-label="How Claude Code opens"
@@ -277,75 +269,53 @@ export default function Settings({ state, onState, toast }) {
               <option value="chat">As a chat</option>
               <option value="terminal">In its terminal</option>
             </select>
-          </div>
-          <div className="row between">
-            <p>Keep this computer awake while a task is being built (the screen may still turn off)</p>
-            <label className="row">
-              <input
-                type="checkbox"
-                aria-label="Keep this computer awake while a task is being built"
-                checked={state.keepAwakeTasks !== false}
-                onChange={(e) => call('settings:set', { keepAwakeTasks: e.target.checked }).then(onState)}
-              />
-              <span>On</span>
-            </label>
-          </div>
-          <div className="row between">
-            <p>Also while a coding tool works in any other folder</p>
-            <label className="row">
-              <input
-                type="checkbox"
-                aria-label="Keep the computer awake while a coding tool works"
-                checked={state.keepAwake === true}
-                onChange={(e) => call('settings:set', { keepAwake: e.target.checked }).then(onState)}
-              />
-              <span>On</span>
-            </label>
-          </div>
-          <div className="row between">
-            <p>Run the product&apos;s checks when the tool is done, and give it what fails, up to two rounds (tasks of Orkosi only)</p>
-            <label className="row">
-              <input
-                type="checkbox"
-                aria-label="Run the product's checks when the tool is done, and give it what fails"
-                checked={state.ownFixRounds !== false}
-                onChange={(e) => call('settings:set', { ownFixRounds: e.target.checked }).then(onState)}
-              />
-              <span>On</span>
-            </label>
-          </div>
-          <div className="row between">
-            <p>Say when a newer version of this app is out (one read of its public release page a day; nothing about you is sent)</p>
-            <label className="row">
-              <input
-                type="checkbox"
-                aria-label="Say when a newer version of this app is out"
-                checked={state.updates !== false}
-                onChange={(e) => call('settings:set', { updates: e.target.checked }).then(onState)}
-              />
-              <span>On</span>
-            </label>
-          </div>
-          <div className="row between">
-            <p>Orkosi in the {where}, with the coding tools that wait for you</p>
-            <label className="row">
-              <input
-                type="checkbox"
-                aria-label={`Orkosi in the ${where}`}
-                checked={state.menuBar !== false}
-                onChange={(e) => call('settings:set', { menuBar: e.target.checked }).then(onState)}
-              />
-              <span>On</span>
-            </label>
-          </div>
-          <div className="row between">
-            <p>
-              Task folders are kept in <span className="mono">{state.workspaceRoot}</span>
-            </p>
+          </Setting>
+          <Setting name="Keep this computer awake while a task is being built" help="The screen may still turn off.">
+            <Switch
+              label="Keep this computer awake while a task is being built"
+              checked={state.keepAwakeTasks !== false}
+              onChange={(on) => call('settings:set', { keepAwakeTasks: on }).then(onState)}
+            />
+          </Setting>
+          <Setting name="Also while a coding tool works in any other folder">
+            <Switch
+              label="Keep the computer awake while a coding tool works"
+              checked={state.keepAwake === true}
+              onChange={(on) => call('settings:set', { keepAwake: on }).then(onState)}
+            />
+          </Setting>
+          <Setting
+            name="Run the product's checks when the tool is done"
+            help="What fails is given to it, up to two rounds. Tasks of Orkosi only."
+          >
+            <Switch
+              label="Run the product's checks when the tool is done, and give it what fails"
+              checked={state.ownFixRounds !== false}
+              onChange={(on) => call('settings:set', { ownFixRounds: on }).then(onState)}
+            />
+          </Setting>
+          <Setting
+            name="Say when a newer version of this app is out"
+            help="One read of its public release page a day; nothing about you is sent."
+          >
+            <Switch
+              label="Say when a newer version of this app is out"
+              checked={state.updates !== false}
+              onChange={(on) => call('settings:set', { updates: on }).then(onState)}
+            />
+          </Setting>
+          <Setting name={`Orkosi in the ${where}`} help="With the coding tools that wait for you.">
+            <Switch
+              label={`Orkosi in the ${where}`}
+              checked={state.menuBar !== false}
+              onChange={(on) => call('settings:set', { menuBar: on }).then(onState)}
+            />
+          </Setting>
+          <Setting name="Task folders" help={<span className="mono">{state.workspaceRoot}</span>}>
             <button type="button" className="btn btn-sm" onClick={() => call('settings:choose-root').then(onState)}>
               <Icon name="folder-open" /> Change
             </button>
-          </div>
+          </Setting>
         </div>
 
         <div className="card">
@@ -754,7 +724,7 @@ export default function Settings({ state, onState, toast }) {
         <Shortcuts toast={toast} />
 
         <p className="muted center">
-          Orkosi for desktop {state.version} · {state.platform}
+          Orkosi for desktop {state.version} · {systemName(state.platform)}
         </p>
       </div>
     </section>

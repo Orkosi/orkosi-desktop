@@ -10,6 +10,7 @@ import CheckLog from './CheckLog.jsx';
 import { PullMerge, ThreadReply } from './PullActions.jsx';
 import FileTree from './FileTreeActions.jsx';
 import { ReviewShelf } from './ReviewNotes.jsx';
+import { checksWords, pullCard } from './pull-words.js';
 
 const LETTER = { M: 'Changed', A: 'New', D: 'Removed', R: 'Renamed', '?': 'New', '??': 'New' };
 
@@ -312,20 +313,13 @@ export default function Side({
 const STATE = { OPEN: 'Open', DRAFT: 'Draft', MERGED: 'Merged', CLOSED: 'Closed' };
 const REVIEW = { APPROVED: 'Approved', CHANGES_REQUESTED: 'Changes asked for', REVIEW_REQUIRED: 'Waits for a review' };
 
-/** What the checks of a pull request say, in one line. */
-export function checksWords({ passed, failed, running, total }) {
-  if (!total) return 'No checks on it';
-  if (failed) return `${failed} of ${total} checks failed`;
-  if (running) return `${passed} of ${total} checks passed, ${running} still running`;
-  return total === 1 ? 'Its check passed' : `All ${total} checks passed`;
-}
-
 /**
  * The pull request of the branch: its state, what its checks and its reviewers say, and the way to its page. What
  * the review asks for, or the checks that failed, can be handed to the coding tool at work in the folder.
  * `pull.host` names the service when it is not GitHub or GitLab (Bitbucket, Azure DevOps, a Gitea: main/forges.js).
  */
 function PullRequest({ pull, tool, onAsk, onOpen, onRemove, workspaceId, onRefresh, toast }) {
+  const card = pullCard(pull); // (once merged, only the merged state)
   const tone = pull.checks.failed ? 'bad' : pull.checks.running ? 'wait' : 'ok';
   const threads = pull.threads || [];
   const reviews = pull.reviews || [];
@@ -350,14 +344,17 @@ function PullRequest({ pull, tool, onAsk, onOpen, onRemove, workspaceId, onRefre
         </button>
         <p className="pull-line">
           <span className="chip">{STATE[pull.state] || pull.state}</span>
-          {REVIEW[pull.review] && <span className="chip">{REVIEW[pull.review]}</span>}
+          {card.review && REVIEW[pull.review] && <span className="chip">{REVIEW[pull.review]}</span>}
         </p>
-        <p className={`pull-line pull-checks is-${tone}`}>
-          <Icon name={tone === 'bad' ? 'circle-alert' : tone === 'wait' ? 'clock' : 'circle-check'} size={14} /> {checksWords(pull.checks)}
-        </p>
-        {pull.failing.length > 0 && (
+        {card.checks && (
+          <p className={`pull-line pull-checks is-${tone}`}>
+            <Icon name={tone === 'bad' ? 'circle-alert' : tone === 'wait' ? 'clock' : 'circle-check'} size={14} />{' '}
+            {checksWords(pull.checks, { gitlab: Boolean(pull.gitlab) })}
+          </p>
+        )}
+        {card.failing.length > 0 && (
           <ul className="pull-failing">
-            {pull.failing.map((name, n) => (
+            {card.failing.map((name, n) => (
               <li key={name} className="mono">
                 {name}
                 <CheckLog workspaceId={workspaceId} check={pull.failed?.[n]} tool={tool} onAsk={onAsk} />
@@ -365,7 +362,7 @@ function PullRequest({ pull, tool, onAsk, onOpen, onRemove, workspaceId, onRefre
             ))}
           </ul>
         )}
-        {pull.failing.length > 0 && ['OPEN', 'DRAFT'].includes(pull.state) && (
+        {card.ask && (
           <button
             type="button"
             className="btn btn-sm pull-ask"
@@ -377,7 +374,7 @@ function PullRequest({ pull, tool, onAsk, onOpen, onRemove, workspaceId, onRefre
           </button>
         )}
         <PullMerge workspaceId={workspaceId} pull={pull} onDone={onRefresh} toast={toast} />
-        {pull.state === 'MERGED' && (
+        {card.merged && (
           <div className="pull-merged">
             <p className="pull-line pull-checks is-ok">
               <Icon name="circle-check" size={14} /> Merged: this branch&apos;s work is in.

@@ -21,7 +21,7 @@ export const momentOf = (iso) =>
 
 /** The words of a time; an expression in them is drawn in the code font (the interface's own has no asterisk). */
 export function WhenWords({ words }) {
-  const [, before, cron] = /^(At the times of )(.+)$/.exec(words) || [];
+  const [, before, cron] = /^(At the times of the cron expression )(.+)$/.exec(words) || [];
   if (!cron) return words;
   return (
     <>

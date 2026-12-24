@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { Icon } from './icons.jsx';
 import { Dialog } from './Dialogs.jsx';
 import { call } from './desktop.js';
+import { codeSpans } from './markdown-parts.js';
 
 /** The checks that did not pass, without the ones another part of the screen already shows (`except`). */
 export const missingOf = (ready, except = []) => (ready?.checks || []).filter((c) => !c.ok && !except.includes(c.id));
@@ -18,7 +19,17 @@ function Line({ check, toast }) {
     <li className="start-install" data-ready={check.id} data-blocks={check.blocks}>
       <Icon name={check.blocks ? 'circle-alert' : 'info'} />
       <span className="start-install-words">
-        <span>{check.words}</span>
+        <span>
+          {codeSpans(check.words).map((part, n) =>
+            part.code ? (
+              <code key={n} className="mono">
+                {part.text}
+              </code>
+            ) : (
+              part.text
+            ),
+          )}
+        </span>
         {fix.command && <code className="mono">{fix.command}</code>}
       </span>
       {fix.command && (

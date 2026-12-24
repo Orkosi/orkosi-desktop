@@ -43,7 +43,7 @@ export function shortcutOf(event, mac = isMac) {
 }
 
 /** A shortcut as a person reads it on this computer. */
-const shown = (keys) => (keys ? keys.replace('CmdOrCtrl', isMac ? 'Cmd' : 'Ctrl').replace(/\+/g, ' + ') : 'None');
+const shown = (keys) => (keys ? keys.replace('CmdOrCtrl', isMac ? 'Cmd' : 'Ctrl').replace(/\+/g, ' + ') : 'Not set');
 
 export default function Shortcuts({ toast }) {
   const [list, setList] = useState(null);
@@ -108,7 +108,7 @@ export default function Shortcuts({ toast }) {
             )}
             <button
               type="button"
-              className={`btn btn-sm shortcut-keys ${choosing === a.id ? 'is-on' : ''}`}
+              className={`btn btn-sm shortcut-keys ${choosing === a.id ? 'is-on' : ''} ${a.keys ? '' : 'is-unset'}`}
               aria-label={`Shortcut for ${a.label}`}
               onClick={() => {
                 if (choosing === a.id) return stop();

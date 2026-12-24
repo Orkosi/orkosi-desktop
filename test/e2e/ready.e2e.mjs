@@ -113,8 +113,10 @@ test(
       assert.equal(await shell.locator(`${ask} [data-ready="flags"]`).count(), 0, 'new enough now');
       assert.equal(
         await shell.textContent(`${ask} [data-ready="signedIn"] .start-install-words`),
-        'Claude Code is not signed in. Open a terminal, run `claude` and sign in there.',
+        'Claude Code is not signed in. Open a terminal, run claude and sign in there.',
       );
+      // (what is written as code is drawn as code, never with its backticks)
+      assert.equal(await shell.textContent(`${ask} [data-ready="signedIn"] .start-install-words code`), 'claude');
       assert.equal(await shell.getAttribute(`${ask} [data-ready="signedIn"]`, 'data-blocks'), 'false');
       assert.deepEqual(takes(), [], 'still nothing taken: the person decides');
       await shot('03-not-signed-in-go-on');

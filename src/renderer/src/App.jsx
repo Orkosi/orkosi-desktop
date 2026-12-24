@@ -18,6 +18,8 @@ import Place from './orkosi/Place.jsx';
 import { api, listOf } from './orkosi/api.js';
 import { HOME, barFor, pageOf, placeOf } from './orkosi/nav.js';
 import { canBack, canForward, moved, seen, settled, startPlaces } from './places.js';
+import { createNoticeBox } from './toasts.js';
+import { cutClass, useCutEdges } from './cut-edges.js';
 import './orkosi/orkosi.css';
 
 const kept = (name, fallback) => {
@@ -305,11 +307,9 @@ export default function App() {
     });
   }, [stageKey, refresh]);
 
-  const toast = useCallback((message, kind = 'error') => {
-    const id = Math.random().toString(36).slice(2);
-    setToasts((t) => [...t.slice(-3), { id, message: String(message), kind }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === 'error' ? 9000 : 4000);
-  }, []);
+  // the notices at the foot of the window: their rule (the same words once, at most two, their life) is toasts.js
+  const notices = useMemo(() => createNoticeBox(setToasts), []);
+  const toast = useCallback((message, kind = 'error') => notices.show(message, kind), [notices]);
 
   // ── Orkosi: the products of the workspace, the one in front, the page in front ──────────────────────────────────
   const signedIn = Boolean(who?.signedIn);
@@ -391,6 +391,7 @@ export default function App() {
       keep('orkosi:nav-folded', next);
       return next;
     });
+  const [railScroll, cut] = useCutEdges(); // the edges the bar's list runs under are marked with a line
   const [slot, setSlot] = useState(null); // where the work on this computer is listed, inside the bar
   const [footSlot, setFootSlot] = useState(null); // where the steps still open are told, at the foot of the bar
 
@@ -427,6 +428,9 @@ export default function App() {
           : { tab: tabNow },
     [tabNow, at, folder],
   );
+  // the notices of a page go with it when the person leaves it
+  const placeKey = `${tabNow}/${at.page}/${folder || ''}`;
+  useEffect(() => notices.moved(), [placeKey, notices]);
   // signing in lands on a page of Orkosi and, the first time, goes on to the work: only where it ends is a place
   const [landing, setLanding] = useState(false);
   const places = usePlaces(tabNow && signedIn && !landing ? place : null, (to) => {
@@ -459,12 +463,7 @@ export default function App() {
           <span>{t.message}</span>
           {/* a refusal stays to be read and copied, so it can be put away; a confirmation never takes a click */}
           {t.kind === 'error' && (
-            <button
-              type="button"
-              className="toast-close"
-              aria-label="Close this notice"
-              onClick={() => setToasts((all) => all.filter((x) => x.id !== t.id))}
-            >
+            <button type="button" className="toast-close" aria-label="Close this notice" onClick={() => notices.close(t.id)}>
               <Icon name="x" />
             </button>
           )}
@@ -547,7 +546,7 @@ export default function App() {
           <Icon name="arrow-right" />
         </button>
       </div>
-      <aside className="rail drag" hidden={railHidden}>
+      <aside className={`rail drag ${cutClass(cut)}`} hidden={railHidden}>
         <div className="rail-top">
           {signedIn ? (
             <ProductSwitch
@@ -565,7 +564,7 @@ export default function App() {
             </div>
           )}
         </div>
-        <div className="rail-scroll no-drag">
+        <div className="rail-scroll no-drag" ref={railScroll}>
           <div className="nav-section nav-work" ref={setSlot} />
           <nav aria-label="Orkosi">{bar.map(section)}</nav>
           {!signedIn && (

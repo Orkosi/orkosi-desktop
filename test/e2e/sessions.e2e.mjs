@@ -327,7 +327,7 @@ test('an earlier conversation of a folder is found, read again and continued by 
     await shell.waitForSelector('.toast:has-text("is already the shortcut of")');
     // and the standard one comes back
     await shell.click(`[aria-label="The standard shortcut for ${usage}"]`);
-    await shell.waitForSelector(`[aria-label="Shortcut for ${usage}"]:has-text("None")`);
+    await shell.waitForSelector(`[aria-label="Shortcut for ${usage}"]:has-text("Not set")`);
     assert.deepEqual(
       (await build()).find(([label]) => label.startsWith(usage)),
       [`${usage}…`, null],

@@ -34,7 +34,8 @@ export async function liftPause(taskId) {
   }
 }
 
-export function Dialog({ label, wide, onClose, onSubmit, children }) {
+/** `size`: 'mid' for two panes or a long list, 'wide' for a board or a log; a form or a short list takes the plain width. */
+export function Dialog({ label, wide, size = wide ? 'wide' : '', onClose, onSubmit, children }) {
   useEffect(() => {
     const key = (event) => event.key === 'Escape' && onClose();
     window.addEventListener('keydown', key);
@@ -62,7 +63,7 @@ export function Dialog({ label, wide, onClose, onSubmit, children }) {
         if (e.key === 'Escape' && !e.defaultPrevented) onClose();
       }}
     >
-      <Box className={`dialog ${wide ? 'dialog-wide' : ''}`} onSubmit={onSubmit ? mine(onSubmit) : undefined} onClick={mine()}>
+      <Box className={`dialog ${size ? `dialog-${size}` : ''}`} onSubmit={onSubmit ? mine(onSubmit) : undefined} onClick={mine()}>
         {children}
       </Box>
     </div>,
@@ -70,13 +71,14 @@ export function Dialog({ label, wide, onClose, onSubmit, children }) {
   );
 }
 
-function Actions({ busy, words, busyWords, icon, onCancel, disabled }) {
+/** The two buttons of a dialog; `danger` for an action that removes something (never in the main blue). */
+function Actions({ busy, words, busyWords, icon, onCancel, disabled, danger = false }) {
   return (
     <div className="row end">
       <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={busy}>
         Cancel
       </button>
-      <button type="submit" className="btn btn-primary" disabled={busy || disabled}>
+      <button type="submit" className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`} disabled={busy || disabled}>
         <Icon name={busy ? 'loader-circle' : icon} className={busy ? 'spin' : ''} /> {busy ? busyWords : words}
       </button>
     </div>
@@ -647,7 +649,7 @@ export function RemoveDialog({ script, onDone, onCancel }) {
         <input type="checkbox" checked={run} onChange={(e) => setRun(e.target.checked)} />
         <span>Run it in the folder first</span>
       </label>
-      <Actions busy={false} words="Remove the folder" busyWords="Removing" icon="trash-2" onCancel={onCancel} />
+      <Actions busy={false} words="Remove the folder" busyWords="Removing" icon="trash-2" onCancel={onCancel} danger />
     </Dialog>
   );
 }

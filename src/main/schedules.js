@@ -100,7 +100,7 @@ function daysWords(days, at) {
 function cronWords(cron) {
   const two = (n) => String(n).padStart(2, '0');
   const usual = usualOf(cron);
-  if (!usual) return `At the times of ${cron}`;
+  if (!usual) return `At the times of the cron expression ${cron}`;
   return usual.days ? daysWords(usual.days, `${two(usual.hour)}:${two(usual.minute)}`) : `Every hour at :${two(usual.minute)}`;
 }
 

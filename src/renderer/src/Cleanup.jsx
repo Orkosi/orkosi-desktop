@@ -61,7 +61,7 @@ export default function Cleanup({ onClose, onRemoved, toast }) {
   const folders = found?.folders || [];
   const whyKept = (id) => kept.find((k) => k.id === id)?.why || null;
   return (
-    <Dialog label="Clean up finished folders" wide onClose={() => !busy && onClose()} onSubmit={remove}>
+    <Dialog label="Clean up finished folders" size="mid" onClose={() => !busy && onClose()} onSubmit={remove}>
       <h2>Clean up finished folders</h2>
       <p className="muted">
         The folders this app made whose work is finished, with nothing uncommitted and no terminal running in them. A folder goes, its
@@ -105,7 +105,7 @@ export default function Cleanup({ onClose, onRemoved, toast }) {
         <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
           Close
         </button>
-        <button type="submit" className="btn btn-primary" disabled={busy || chosen.size === 0}>
+        <button type="submit" className="btn btn-danger" disabled={busy || chosen.size === 0}>
           <Icon name={busy ? 'loader-circle' : 'trash-2'} className={busy ? 'spin' : ''} />{' '}
           {chosen.size === 1 ? 'Remove 1 folder' : `Remove ${chosen.size} folders`}
         </button>

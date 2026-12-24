@@ -110,3 +110,18 @@ export function markdownParts(source) {
   endText();
   return parts;
 }
+
+/** A line of words cut at its backticks: what is written as code is drawn as code. `[{ code, text }]`. */
+export function codeSpans(words) {
+  const parts = [];
+  const text = String(words ?? '');
+  const span = /`([^`\n]+)`/g;
+  let at = 0;
+  for (let m = span.exec(text); m; m = span.exec(text)) {
+    if (m.index > at) parts.push({ code: false, text: text.slice(at, m.index) });
+    parts.push({ code: true, text: m[1] });
+    at = m.index + m[0].length;
+  }
+  if (at < text.length || !parts.length) parts.push({ code: false, text: text.slice(at) });
+  return parts;
+}

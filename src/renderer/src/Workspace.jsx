@@ -501,10 +501,12 @@ export default function Workspace({
           <Icon name="folder-open" /> Folder
         </button>
       )}
+      {/* one filled button in the line: the next real action (hand a task still being built back; push what is ahead) */}
       {isTask ? (
         <button
           type="button"
-          className="btn btn-primary btn-sm"
+          className={`btn btn-sm ${building ? 'btn-primary' : ''}`}
+          title="Hand the task back to Orkosi"
           onClick={() => setDialog('hand-back')}
           disabled={!status || status.missing || (changed === 0 && status.ahead === 0)}
         >
@@ -537,7 +539,7 @@ export default function Workspace({
             )}
             <button
               type="button"
-              className={`btn btn-sm ${chatFront ? '' : 'btn-primary'}`}
+              className={`btn btn-sm ${!chatFront && status?.ahead > 0 ? 'btn-primary' : ''}`}
               onClick={push}
               disabled={pushing || !status?.branch}
             >
@@ -548,8 +550,13 @@ export default function Workspace({
       )}
     </div>
   );
+  // (many tabs: the strip scrolls, and the one in front is always within it)
+  const tabStrip = useRef(null);
+  useEffect(() => {
+    tabStrip.current?.querySelector('[role="tab"][aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [inFront, terms.length]);
   const tabs = (
-    <div className="tabs no-drag" role="tablist">
+    <div className="tabs no-drag" role="tablist" ref={tabStrip} style={{ '--tabs': terms.length }}>
       {terms.map((t) => (
         <div key={t.id} className={`tab ${panes.includes(t.id) ? 'is-active' : ''}`}>
           <button type="button" role="tab" aria-selected={t.id === inFront} className="tab-main" onClick={() => show(t.id)}>
@@ -561,7 +568,11 @@ export default function Workspace({
             {t.activity === 'waiting' && t.id !== inFront && (
               <span className="dot dot-wait" title={t.why === 'done' ? 'Finished' : 'Asks for you'} />
             )}
-            {!t.running && <span className="muted"> (ended)</span>}
+            {!t.running && (
+              <span className="tab-ended" title="Ended">
+                <Icon name="circle-stop" size={12} />
+              </span>
+            )}
           </button>
           <button type="button" className="tab-x" aria-label={`Close ${t.title}`} onClick={() => close(t.id)}>
             <Icon name="x" size={12} />
