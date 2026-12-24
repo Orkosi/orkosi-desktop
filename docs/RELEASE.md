@@ -55,6 +55,12 @@ where:
   refused, and four Linux faults of the app, all solved in 0.13.3.
   With 0.13.4 the same job passed there again (627 tests, 100 end-to-end runs); its first run found four tests that
   read a date the way a Mac writes it, so a run now starts the app in one language (`test/e2e/launch.mjs`).
+  With 0.13.5 it passed there again (632 tests, 100 end-to-end runs). 0.13.6 was not run on Linux: it changes
+  only how a task's checks are run (`src/main/gate.js`, plain JavaScript shared by every system).
+- A real task with a real coding tool, on Orkosi's test stage: with 0.13.2 (six tasks) and with 0.13.5 (one task:
+  written in the app, built by Claude Code with the model chosen in the app, handed back, reviewed and shipped).
+  The 0.13.5 run is what found that the app ran a product's checks more strictly than Orkosi's builder does,
+  solved in 0.13.6 and seen there on the same task (6 of 6 checks passed where 1 of 5 had failed).
 - Linux on Intel or AMD: by `test/install.test.js` acting as that system only.
 - `install.ps1` was not run at all: no Windows computer and no PowerShell were at hand. `docs/ci/ci.yml` runs it on
   GitHub's Windows runner once it is switched on.
