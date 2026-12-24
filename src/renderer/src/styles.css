@@ -467,10 +467,8 @@ textarea.input {
   align-items: center;
   justify-content: space-between;
   padding: 12px 12px 4px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--muted);
 }
 .side .select {
@@ -2350,10 +2348,6 @@ textarea.chat-input {
 /* the work on this computer, inside the bar: one line each, the newest day first */
 .rail .side-title {
   padding: 10px 8px 2px;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
 }
 .rail .list {
   padding: 0;
