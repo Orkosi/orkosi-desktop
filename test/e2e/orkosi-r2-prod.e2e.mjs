@@ -127,8 +127,9 @@ test('Connections is one list with the real mark of every service', { timeout: 1
     assert.equal(await tile('Connected').innerText(), '3');
     await look('connections-ads');
     await strip.locator('[data-family="developers"]').click();
-    // (no drawing of GitHub's mark is in the kit yet: its row carries the letter tile, never a generic icon)
-    assert.equal(await place.locator('[data-connection="developers:GitHub"] [data-mark-tile="letter"]').count(), 1);
+    // (GitHub's row carries GitHub's own mark, painted in the text colour, never a letter and never a generic icon)
+    assert.equal(await place.locator('[data-connection="developers:GitHub"] [data-mark-tile="github"]').count(), 1);
+    assert.equal(await place.locator('[data-connection="developers:GitHub"] [data-mark-tile="letter"]').count(), 0);
     await look('connections-developers');
     run.clean();
   } catch (err) {
