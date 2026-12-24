@@ -70,13 +70,14 @@ export function Dialog({ label, wide, onClose, onSubmit, children }) {
   );
 }
 
-function Actions({ busy, words, busyWords, icon, onCancel, disabled }) {
+/** The two buttons of a dialog; `danger` for an action that removes something (never in the main blue). */
+function Actions({ busy, words, busyWords, icon, onCancel, disabled, danger = false }) {
   return (
     <div className="row end">
       <button type="button" className="btn btn-ghost" onClick={onCancel} disabled={busy}>
         Cancel
       </button>
-      <button type="submit" className="btn btn-primary" disabled={busy || disabled}>
+      <button type="submit" className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`} disabled={busy || disabled}>
         <Icon name={busy ? 'loader-circle' : icon} className={busy ? 'spin' : ''} /> {busy ? busyWords : words}
       </button>
     </div>
@@ -647,7 +648,7 @@ export function RemoveDialog({ script, onDone, onCancel }) {
         <input type="checkbox" checked={run} onChange={(e) => setRun(e.target.checked)} />
         <span>Run it in the folder first</span>
       </label>
-      <Actions busy={false} words="Remove the folder" busyWords="Removing" icon="trash-2" onCancel={onCancel} />
+      <Actions busy={false} words="Remove the folder" busyWords="Removing" icon="trash-2" onCancel={onCancel} danger />
     </Dialog>
   );
 }

@@ -501,10 +501,12 @@ export default function Workspace({
           <Icon name="folder-open" /> Folder
         </button>
       )}
+      {/* one filled button in the line: the next real action (hand a task still being built back; push what is ahead) */}
       {isTask ? (
         <button
           type="button"
-          className="btn btn-primary btn-sm"
+          className={`btn btn-sm ${building ? 'btn-primary' : ''}`}
+          title="Hand the task back to Orkosi"
           onClick={() => setDialog('hand-back')}
           disabled={!status || status.missing || (changed === 0 && status.ahead === 0)}
         >
@@ -537,7 +539,7 @@ export default function Workspace({
             )}
             <button
               type="button"
-              className={`btn btn-sm ${chatFront ? '' : 'btn-primary'}`}
+              className={`btn btn-sm ${!chatFront && status?.ahead > 0 ? 'btn-primary' : ''}`}
               onClick={push}
               disabled={pushing || !status?.branch}
             >

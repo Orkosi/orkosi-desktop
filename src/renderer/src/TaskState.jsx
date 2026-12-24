@@ -58,7 +58,7 @@ export function SentBack({ workspace, task, busy, onAgain }) {
         Orkosi sent this task back: its checks or its review ask for changes. What was asked is written into the task&apos;s brief when you
         take it again; Orkosi never rebuilds a task you build yourself.
       </span>
-      <button type="button" className="btn btn-sm" onClick={onAgain} disabled={busy}>
+      <button type="button" className="btn btn-primary btn-sm" onClick={onAgain} disabled={busy}>
         <Icon name={busy ? 'loader-circle' : 'rotate-cw'} className={busy ? 'spin' : ''} /> Build it again here
       </button>
     </div>
