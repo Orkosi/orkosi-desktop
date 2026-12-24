@@ -426,7 +426,8 @@ What the Build place does today:
   way as Linear's; Atlassian's cloud and a Jira a company runs itself
 - Gitea, Forgejo and Codeberg: with the address of the person's Gitea and an access token of their own (kept the
   same way and sent only to that Gitea), the open issues assigned to them in the New branch window, read and
-  handed to the tool the same way. Its pull requests and checks are not read
+  handed to the tool the same way; and the pull requests they opened or are asked to review, with what the checks
+  of each say. Only reading: the app changes nothing there
 - where a key or a token is kept: in the app's own folder, encrypted by the keychain of the system. A computer
   without one the app can use (some Linux desktops) keeps it in a file only the person can read, not encrypted,
   and Settings says so in those words

@@ -56,7 +56,9 @@ where:
   With 0.13.4 the same job passed there again (627 tests, 100 end-to-end runs); its first run found four tests that
   read a date the way a Mac writes it, so a run now starts the app in one language (`test/e2e/launch.mjs`).
   With 0.13.5 it passed there again (632 tests, 100 end-to-end runs). 0.13.6 was not run on Linux: it changes
-  only how a task's checks are run (`src/main/gate.js`, plain JavaScript shared by every system).
+  only how a task's checks are run (`src/main/gate.js`, plain JavaScript shared by every system). 0.13.7 was not
+  run on Linux either: the virtual machine was no longer on the computer that builds the release, and that version
+  changes what the screens draw, so a Linux run is owed before the next one.
 - A real task with a real coding tool, on Orkosi's test stage: with 0.13.2 (six tasks) and with 0.13.5 (one task:
   written in the app, built by Claude Code with the model chosen in the app, handed back, reviewed and shipped).
   The 0.13.5 run is what found that the app ran a product's checks more strictly than Orkosi's builder does,
