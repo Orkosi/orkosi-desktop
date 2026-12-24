@@ -21,6 +21,11 @@ if (process.argv[2] === '--version') {
   console.log('9.9.9 (stand-in)');
   process.exit(0);
 }
+// what the app asks before a task is taken (ready.js): the options the real one names in its help
+if (process.argv[2] === '--help') {
+  console.log('Usage: claude [options] [command] [prompt]\n\nOptions:\n  --mcp-config <configs...>  Load MCP servers\n  --settings <file-or-json>  Settings\n  --strict-mcp-config        Only --mcp-config servers\n  -c, --continue             Continue\n  -r, --resume [id]          Resume\n  -h, --help                 Help');
+  process.exit(0);
+}
 const args = process.argv.slice(2);
 const after = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : null);
 const notes = path.join(__dirname, '..');

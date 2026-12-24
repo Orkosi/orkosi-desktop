@@ -37,6 +37,7 @@ const INVOKE = [
   'connect:paste',
   'connect:disconnect',
   'tools:detect',
+  'ready:check',
   'orkosi:products',
   'orkosi:tasks',
   'orkosi:new-task',

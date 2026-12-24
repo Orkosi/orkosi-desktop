@@ -47,7 +47,8 @@ const { createAttachments } = require('./attachments');
 const { createPullRequests, openThreads, reviewMessage, checksMessage } = require('./pull-request');
 const { registerSourceControlIpc } = require('./source-control-ipc');
 const { createIssues, messageOf, pullMessageOf } = require('./issues');
-const { defaultRoot } = require('./workspaces');
+const { defaultRoot, declaredChecks } = require('./workspaces');
+const { readiness } = require('./ready');
 const { openOutside, openPreview, pointInPreview, pointingInPreview } = require('./window');
 const { messageOf: pointMessageOf } = require('./point');
 const { writeSetupRunner, issueCommandOf } = require('./setup');
@@ -119,7 +120,8 @@ function registerIpc(ctx) {
     toolOpens: store.get('toolOpens') === 'terminal' ? 'terminal' : 'chat',
     appearance: ['light', 'dark'].includes(store.get('appearance')) ? store.get('appearance') : 'system',
     orchestrate: store.get('orchestrate') !== false, // a coding tool may start others from its terminal
-    keepAwake: store.get('keepAwake') === true, // the computer is kept awake while a coding tool works
+    keepAwake: store.get('keepAwake') === true, // the computer is kept awake while a coding tool works, in any folder
+    keepAwakeTasks: store.get('keepAwakeTasks') !== false, // and while a task is being built here (on unless turned off)
     updates: store.get('updates') !== false, // the app says when a newer version of itself is out (updates.js)
     menuBar: store.get('menuBar') !== false, // Orkosi in the menu bar or the notification area (tray.js)
     keychain: store.encrypts(), // whether keys and tokens are encrypted by the system here (said in Settings)
@@ -168,7 +170,7 @@ function registerIpc(ctx) {
       version: app.getVersion(),
       ...now,
       history: ctx.machine.history(),
-      awake: { wanted: store.get('keepAwake') === true, held: ctx.awake?.held() === true },
+      awake: { wanted: store.get('keepAwake') === true || store.get('keepAwakeTasks') !== false, held: ctx.awake?.held() === true },
       others: otherHosts(),
     };
   });
@@ -264,6 +266,7 @@ function registerIpc(ctx) {
     if (typeof patch?.workspaceRoot === 'string') next.workspaceRoot = patch.workspaceRoot;
     if (typeof patch?.orchestrate === 'boolean') next.orchestrate = patch.orchestrate;
     if (typeof patch?.keepAwake === 'boolean') next.keepAwake = patch.keepAwake;
+    if (typeof patch?.keepAwakeTasks === 'boolean') next.keepAwakeTasks = patch.keepAwakeTasks;
     if (typeof patch?.updates === 'boolean') next.updates = patch.updates;
     if (typeof patch?.menuBar === 'boolean') next.menuBar = patch.menuBar;
     if (typeof patch?.notices === 'boolean') next.notices = patch.notices;
@@ -391,6 +394,26 @@ function registerIpc(ctx) {
       gitlab: { installed: Boolean(glab), hosts: gitlabHosts },
       editors: detectEditors(searchPath).map(({ id, name }) => ({ id, name })),
     };
+  });
+  /**
+   * What a task built here needs, checked now (ready.js): the steps screen and the take read the same list. `agent`:
+   * the coding tool that would start; `taskId` and `productSlug`: the task, so that the product's declared checks
+   * are read when its code is on this computer already; `builtBy`: what Orkosi says of who has the task.
+   */
+  handle('ready:check', async ({ agent, taskId, productSlug, builtBy } = {}) => {
+    const searchPath = await resolvePath();
+    const toolEnv = await childEnv();
+    const tool = agent ? (await detectAgents({ searchPath, env: toolEnv })).find((a) => a.id === agent) || null : null;
+    const ws = taskId != null ? workspaces.byId(`${env().id}:${Number(taskId)}`) : null;
+    const ofProduct = productSlug ? workspaces.list().find((w) => w.kind === 'task' && !w.remote && w.product === productSlug) : null;
+    const dir = [ws?.dir, ofProduct?.repoDir].find((d) => d && fs.existsSync(d)) || null;
+    // the same person took it on another computer: Orkosi says it is with them, and no folder of it is here
+    const elsewhere =
+      builtBy?.state === 'with_you' && !ws ? { tool: typeof builtBy.tool === 'string' ? builtBy.tool.slice(0, 60) : null } : null;
+    return readiness(
+      { tool, dir, elsewhere },
+      { git: () => git.version(), which: (bin) => which(bin, searchPath), declaredChecks, env: toolEnv },
+    );
   });
 
   // ── Orkosi ────────────────────────────────────────────────────────────────────────────────────────────────────

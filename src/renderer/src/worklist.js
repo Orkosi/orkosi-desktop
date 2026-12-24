@@ -77,12 +77,16 @@ export function linesOf({ workspaces = [], tasks = [], waiting = [], most = 8, a
 /**
  * The steps before a task is built on this computer, each checked against the computer as it is now. `known` is
  * false while the app is still looking (the tools, the products), so nothing is said to be missing too early.
+ * `ready`: what the app read of this computer for the tool that would start (ready.js): the tool step is done only
+ * when a tool is there and nothing that blocks a take is missing (git, a tool too old); null while it is being read.
  */
-export function stepsOf({ state, tools, agents, products, workspaces, built }) {
+export function stepsOf({ state, tools, agents, products, workspaces, built, ready }) {
+  // (undefined: nothing was read for this screen, the tools' list decides; null: still being read)
+  const toolDone = agents.length > 0 && (ready === undefined ? Boolean(tools?.git) : ready !== null && !ready.blocked);
   return [
     { id: 'account', words: 'Sign in to Orkosi', done: Boolean(state.signedIn), known: true },
     { id: 'computer', words: 'Connect this computer', done: Boolean(state.connected), known: true },
-    { id: 'tool', words: 'Your coding tool', done: Boolean(tools?.git) && agents.length > 0, known: Boolean(tools) },
+    { id: 'tool', words: 'Your coding tool', done: toolDone, known: Boolean(tools) && (agents.length === 0 || ready !== null) },
     { id: 'product', words: 'A product to work on', done: (products || []).length > 0, known: products !== null || !state.connected },
     { id: 'task', words: 'Build a task here', done: Boolean(built) || workspaces.some((w) => w.kind !== 'folder'), known: true },
   ];

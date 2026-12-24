@@ -18,6 +18,8 @@ import { startStandIn, PERSON } from './stand-in.mjs';
 const FAKE_TOOL = `#!/bin/sh
 # a stand-in coding tool: says what it was started with, does the task of the brief, commits
 if [ "$1" = "--version" ]; then echo "9.9.9 (stand-in)"; exit 0; fi
+# (asked before a task is taken, ready.js: the options the real one names in its help)
+if [ "$1" = "--help" ]; then printf 'Usage: claude [options]\\n\\nOptions:\\n  --mcp-config <c...>  servers\\n  --settings <f>  settings\\n  --strict-mcp-config  strict\\n  -c, --continue  continue\\n  -r, --resume [id]  resume\\n'; exit 0; fi
 echo "STAND-IN TOOL started in $(basename "$PWD") on $(git branch --show-current)"
 echo "brief: $(head -1 .orkosi/TASK.md)"
 for arg in "$@"; do case "$arg" in *mcp-*.json) echo "connected to Orkosi: $(grep -c orkosi "$arg") server";; esac; done
