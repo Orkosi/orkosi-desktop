@@ -121,6 +121,8 @@ function registerSessionIpc({
   handle('session:second-factor-setup', (input) => session.secondFactorSetup(input?.mfaToken));
   handle('session:second-factor-verify', async (input) => arrived(await session.secondFactorVerify(input?.mfaToken, input?.code)));
   handle('session:register', async (input) => arrived(await session.register(input?.email, input?.password)));
+  // a public route read before a sign-in (the price list a new account is told of): no token is sent
+  handle('session:public', (input) => session.public(input?.path, input?.query));
   handle('session:forgot-password', (email) => session.forgotPassword(email));
   handle('session:provider', (name) => provider.start(String(name)));
   handle('session:provider-cancel', () => provider.cancel());

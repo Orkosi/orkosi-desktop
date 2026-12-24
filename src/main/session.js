@@ -506,6 +506,16 @@ function createSession({
      * A new account: e-mail and password, as the website's "Create account" sends them (pressing the button under
      * the notice accepts the terms and the privacy policy; `test_fleet: false` says this is a person).
      */
+    /**
+     * A public route of the API (the price list a new account is told of), read without a session and without a
+     * token: GET only, a path of `/api` and nothing else. A refusal carries the server's own words.
+     * @param {string} path @param {Record<string, unknown>} [query]
+     */
+    async public(path, query) {
+      const res = await send('GET', pathOf(path), { query, auth: false });
+      if (!res.ok) throw refusalOf(res.status, res.body);
+      return res.body;
+    },
     async register(email, password) {
       const mail = String(email ?? '').trim();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) throw new SessionError('Write your e-mail address.', 0, 'BAD_EMAIL');

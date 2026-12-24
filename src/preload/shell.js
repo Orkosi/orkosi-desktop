@@ -18,6 +18,7 @@ const INVOKE = [
   'session:second-factor-setup',
   'session:second-factor-verify',
   'session:register',
+  'session:public',
   'session:forgot-password',
   'session:provider',
   'session:provider-cancel',
