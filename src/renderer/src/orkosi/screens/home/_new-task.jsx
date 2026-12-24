@@ -12,6 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, itemOf, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { Field, Modal, useLoad } from '../../kit.jsx';
+import { bumpPlanLimits } from '../../use-plan-limits.js';
 import { PickFiles, sendFiles } from './_task-files.jsx';
 import { TYPES, creditsFigure, quoteWords } from './_words.js';
 
@@ -19,7 +20,7 @@ const SAME = 'A task with this title is already open, so it was not created agai
 
 /** @param {{ onClose: () => void, onMade: (id: number|null) => void, start?: { title?: string, description?: string } }} props */
 export function NewTask({ onClose, onMade, start = {} }) {
-  const { product, products, toast } = useOrkosi();
+  const { product, products, toast, wall } = useOrkosi();
   const [form, setForm] = useState({
     title: start.title || '',
     description: start.description || '',
@@ -60,9 +61,12 @@ export function NewTask({ onClose, onMade, start = {} }) {
       const left = made.id ? await sendFiles(made.id, files) : [];
       if (left.length) toast(`The task is created, without ${left.join(' ')}`);
       else toast('Task created. It is in your task list and starts when its turn comes.', 'ok');
+      bumpPlanLimits(); // (a task spends credits: the meters read again)
       onMade(made.id ? Number(made.id) : null);
     } catch (err) {
-      setRefused({ message: err.message, held: err.status === 402 });
+      // (a refusal at a limit of the plan opens the wall over this form; the words stay here for when it closes)
+      const walled = Boolean(wall?.(err));
+      setRefused({ message: err.message, held: err.status === 402 && !walled });
     } finally {
       setBusy(false);
     }

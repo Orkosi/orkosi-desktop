@@ -2,6 +2,8 @@
  * Place.jsx — the page of Orkosi in front, as a screen of the app. Each page of the bar has its screen in
  * `screens/<group>/<page id>.jsx` (a `:` of an id is written `-`), read when the page is first opened. A page whose
  * screen is not in the app yet says so and offers the page on the website in the person's browser.
+ * The frame over every screen carries the two meters of a free workspace (the chat messages and the credits of
+ * the day) and holds the one wall a limit of the plan opens (Wall.jsx), handed to the screens through the context.
  */
 import { Component, Suspense, lazy, useMemo } from 'react';
 import { Icon } from '../icons.jsx';
@@ -9,6 +11,7 @@ import { OrkosiContext } from './context.js';
 import { fileOf, groupOf, webPathOf } from './nav.js';
 import { Empty, InBrowser, Loading, Page } from './kit.jsx';
 import { setCurrency } from './format.js';
+import { FrameMeters, useWall } from './Wall.jsx';
 
 const files = import.meta.glob('./screens/*/*.jsx');
 const loaders = new Map(
@@ -60,33 +63,38 @@ class Guard extends Component {
  * @param {{ page: any, params: Record<string, any>, orkosi: Omit<import('./context.js').Orkosi, 'page'|'params'>, stage: { id: string, label: string } }} props
  */
 export default function Place({ page, params, orkosi, stage }) {
-  const value = useMemo(() => ({ ...orkosi, page, params }), [orkosi, page, params]);
+  const wall = useWall();
+  const value = useMemo(
+    () => ({ ...orkosi, page, params, wall: wall.show, openWall: wall.open }),
+    [orkosi, page, params, wall.show, wall.open],
+  );
   // an amount with no currency of its own is written in the account's: the product's, else the workspace's
   setCurrency(orkosi.product?.currency || orkosi.me?.company?.currency || orkosi.me?.currency);
   const group = groupOf(page.group);
   const Screen = screenOf(page.id);
   const needsProduct = page.scope === 'product' && !orkosi.product;
   return (
-    <section className="ok-place pane">
-      <header className="bar drag">
-        <div className="ok-crumb">
-          {orkosi.product && page.scope === 'product' && (
-            <>
-              <span>{orkosi.product.name}</span>
-              <Icon name="chevron-right" size={10} />
-            </>
-          )}
-          {group && group.label !== page.label && (
-            <>
-              <span>{group.label}</span>
-              <Icon name="chevron-right" size={10} />
-            </>
-          )}
-          <strong>{page.label}</strong>
-        </div>
-        {stage.id !== 'production' && <span className="chip chip-warn no-drag">{stage.label}</span>}
-      </header>
-      <OrkosiContext.Provider value={value}>
+    <OrkosiContext.Provider value={value}>
+      <section className="ok-place pane">
+        <header className="bar drag">
+          <div className="ok-crumb">
+            {orkosi.product && page.scope === 'product' && (
+              <>
+                <span>{orkosi.product.name}</span>
+                <Icon name="chevron-right" size={10} />
+              </>
+            )}
+            {group && group.label !== page.label && (
+              <>
+                <span>{group.label}</span>
+                <Icon name="chevron-right" size={10} />
+              </>
+            )}
+            <strong>{page.label}</strong>
+          </div>
+          <FrameMeters />
+          {stage.id !== 'production' && <span className="chip chip-warn no-drag">{stage.label}</span>}
+        </header>
         <Guard key={`${page.id}:${orkosi.product?.id || ''}`}>
           {needsProduct ? (
             <Page>
@@ -112,7 +120,8 @@ export default function Place({ page, params, orkosi, stage }) {
             </Page>
           )}
         </Guard>
-      </OrkosiContext.Provider>
-    </section>
+        {wall.shown}
+      </section>
+    </OrkosiContext.Provider>
   );
 }
