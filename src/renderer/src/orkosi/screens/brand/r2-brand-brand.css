@@ -99,3 +99,90 @@
 .r2b-intro {
   margin: 0 0 12px;
 }
+
+/* Now and With <look>, side by side in the dialog that changes the look (r2-brand-compare.jsx); the look's own
+   colours and typefaces are painted only inside the .bk-sample preview box of each scene */
+.r2c-compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.r2c-scene {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  min-width: 0;
+}
+.r2c-scene .bk-sample {
+  min-height: 118px;
+}
+.r2c-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12.5px;
+}
+.r2c-caption .muted {
+  font-size: 12px;
+}
+
+/* "Type that was read" on a design reference (r2-brand-type.jsx): the other site's typeface, its weight and its case
+   are painted only inside .r2t-sample */
+.r2t-type {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.r2t-heading {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.r2t-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.r2t-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.r2t-sample {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  overflow: hidden;
+  padding: 10px 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: 1.2;
+  color: var(--text);
+  background: var(--hover);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.r2t-sample[data-scale='display'] {
+  font-size: 26px;
+}
+.r2t-sample[data-scale='text'] {
+  font-size: 14px;
+}
+.r2t-facts {
+  font-size: 12px;
+  color: var(--muted);
+}
+.r2t-facts strong {
+  color: var(--text);
+  font-weight: 500;
+}
+.r2t-note {
+  margin: 0;
+  font-size: 12px;
+}

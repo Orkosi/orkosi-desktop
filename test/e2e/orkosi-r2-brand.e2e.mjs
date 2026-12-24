@@ -166,3 +166,156 @@ test('brand: your brand everywhere, and a file of the ads look removed', { timeo
     await run.done();
   }
 });
+
+test('social: the set as slots with their sizes, one drawn from an empty slot, the Draw cards dialog', { timeout: 180000 }, async () => {
+  const run = await signedIn({ name: 'r2-social' });
+  const { shell } = run;
+  const says = (words) => shell.waitForSelector(`text=${words}`, { timeout: 15000 });
+  try {
+    const page = await run.open('g-brand', 'brand-social');
+    // three groups, each with how many of its slots are filled; an empty slot states its size and the two ways to fill it
+    const group = (name) => page.getByRole('region', { name, exact: true });
+    await group('Link preview cards').waitFor();
+    assert.match(await group('Link preview cards').innerText(), /2 of 2/);
+    assert.match(await group('Social cards').innerText(), /2 of 6/);
+    assert.match(await group('Thumbnails and icon').innerText(), /1 of 3/);
+    const empty = page.locator('[data-slot="linkedin_card:dark"]');
+    assert.equal(await empty.getAttribute('data-filled'), 'false');
+    assert.match(await empty.innerText(), /LinkedIn card · Dark[\s\S]*Empty[\s\S]*1200 × 627/);
+    assert.equal(await page.locator('[data-slot][data-filled="false"]').count(), 6);
+    assert.equal(await page.locator('[data-slot][data-filled="true"]').count(), 5);
+    has(run.asked(), 'GET /media/variants');
+    await group('Social cards').scrollIntoViewIfNeeded();
+    await run.shot('r2-social-slots');
+    // drawing one empty slot asks for that card only and follows the job
+    run.asked();
+    await empty.getByRole('button', { name: 'Draw it' }).click();
+    await says('The cards were drawn again.');
+    let asked = run.asked();
+    has(asked, 'POST /media/generate');
+    has(asked, 'GET /media/jobs/');
+    // the dialog: a page needs a headline before the cards can be drawn; the default set is seven
+    await press(page, 'Draw cards…');
+    const dialog = shell.locator('[role="dialog"]').last();
+    await dialog.getByRole('button', { name: 'Draw 7 cards' }).waitFor();
+    await dialog.getByLabel('About').selectOption('page');
+    await says('A headline is needed for this subject.');
+    assert.equal(await dialog.getByRole('button', { name: 'Draw 7 cards' }).isDisabled(), true);
+    await dialog.getByLabel('Path of the page').fill('/menu');
+    await dialog.getByLabel('Headline').fill('The winter menu');
+    await dialog.getByLabel('Story').check();
+    await dialog.getByLabel('Theme').selectOption('dark');
+    await run.shot('r2-social-dialog');
+    run.asked();
+    await dialog.getByRole('button', { name: 'Draw 8 cards' }).click();
+    await dialog.waitFor({ state: 'detached' });
+    await says('The cards were drawn again.');
+    asked = run.asked();
+    has(asked, 'POST /media/generate');
+    run.clean();
+  } finally {
+    await run.done();
+  }
+});
+
+test('look: Now and With the look, side by side, from the estimate', { timeout: 180000 }, async () => {
+  const run = await signedIn({ name: 'r2-look' });
+  const { shell } = run;
+  try {
+    const page = await run.open('g-brand', 'brand');
+    await page.getByRole('tab', { name: 'Look of the site' }).click();
+    await shell.waitForSelector('.bk-sample');
+    await page.getByRole('group', { name: 'Look' }).getByRole('button').nth(1).click();
+    const dialog = shell.locator('[role="dialog"]').last();
+    // two scenes: the look worn now and the one picked, each a preview box with its typefaces under it
+    await dialog.locator('.r2c-scene[data-scene="next"]').waitFor();
+    assert.equal(await dialog.locator('[data-state="loading"]').count(), 0);
+    assert.match(await dialog.locator('.r2c-scene[data-scene="now"]').innerText(), /Now[\s\S]*Manrope \/ Inter/);
+    assert.match(await dialog.locator('.r2c-scene[data-scene="next"]').innerText(), /With Canopy[\s\S]*Young Serif \/ Nunito Sans/);
+    assert.match(await dialog.innerText(), /What changes: the ground, the button colour and the typefaces/);
+    // the person's own typefaces kept: the new scene wears them, and the words say so
+    await dialog.getByRole('switch', { name: /Keep my typefaces/ }).check({ force: true });
+    assert.match(await dialog.locator('.r2c-scene[data-scene="next"]').innerText(), /Manrope \/ Inter/);
+    assert.match(await dialog.innerText(), /What changes: the ground and the button colour\./);
+    await run.shot('r2-brand-look-compare');
+    has(run.asked(), 'POST /customer-apps/');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    run.clean();
+  } finally {
+    await run.done();
+  }
+});
+
+test('references: the type that was read, drawn at its weight', { timeout: 180000 }, async () => {
+  const run = await signedIn({ name: 'r2-references' });
+  try {
+    const page = await run.open('g-brand', 'brand');
+    await page.getByRole('tab', { name: 'References' }).click();
+    const type = page.locator('.r2t-type').first();
+    await type.waitFor();
+    // the two samples, each in the family and at the weight that were read, with the facts under them
+    const heading = type.locator('.r2t-row[data-type="heading"] .r2t-sample');
+    assert.equal(await heading.evaluate((el) => getComputedStyle(el).fontWeight), '600');
+    assert.match(await heading.evaluate((el) => getComputedStyle(el).fontFamily), /Playfair Display/);
+    assert.equal(await type.locator('.r2t-row[data-type="body"] .r2t-sample').evaluate((el) => getComputedStyle(el).fontWeight), '400');
+    assert.match(await type.innerText(), /Headings: Playfair Display, 64 px, semibold[\s\S]*Running text: Lora, 18 px, regular/);
+    await type.scrollIntoViewIfNeeded();
+    await run.shot('r2-brand-references-type');
+    run.clean();
+  } finally {
+    await run.done();
+  }
+});
+
+test('create for my brand: the two ways in, and an idea that opens the studio on its brief', { timeout: 180000 }, async () => {
+  const run = await signedIn({ name: 'r2-create' });
+  const { shell } = run;
+  try {
+    const page = await run.open('g-creative', 'brand-create');
+    // the lead-in cards, then eight ideas per studio written from the product's words
+    assert.equal(await page.locator('.r2i-way').count(), 2);
+    const pictures = page.getByRole('list', { name: 'Ideas for a picture' });
+    await pictures.waitFor();
+    assert.equal(await pictures.getAttribute('data-ideas'), '8');
+    assert.equal(await page.getByRole('list', { name: 'Ideas for a clip' }).getAttribute('data-ideas'), '8');
+    assert.match(await pictures.innerText(), /Homepage hero for Harbor Cafe[\s\S]*Feature visual: Order ahead/);
+    await run.shot('r2-create-ideas');
+    // an idea opens the studio with its brief and its shape already written
+    await pictures.locator('[data-idea="email"]').click();
+    await shell.waitForSelector('[data-screen="image-generation"]');
+    const studio = shell.locator('[data-screen="image-generation"]');
+    await studio.getByLabel('Brief').waitFor();
+    assert.match(await studio.getByLabel('Brief').inputValue(), /^A wide header banner for Harbor Cafe e-mails: Terrace tables/);
+    // the other way in: the canvas
+    const back = await run.open('g-creative', 'brand-create');
+    await back.locator('.r2i-way[data-way="canvas"]').getByRole('button', { name: 'Open the canvas' }).click();
+    await shell.waitForSelector('[data-screen="brand-canvas"]');
+    run.clean();
+  } finally {
+    await run.done();
+  }
+});
+
+test('converts: a template tile says its kind and its ratio, and the tabs count the templates', { timeout: 180000 }, async () => {
+  const run = await signedIn({ name: 'r2-converts' });
+  try {
+    const page = await run.open('g-creative', 'brand-converts');
+    const hero = page.locator('.r2x-tile[data-template="hero-clean"]');
+    await hero.waitFor();
+    assert.match(await hero.innerText(), /Picture[\s\S]*16:9[\s\S]*Clean homepage hero/);
+    const reel = page.locator('.r2x-tile[data-template="reel-bold"]');
+    assert.match(await reel.innerText(), /Clip[\s\S]*9:16[\s\S]*Bold reel/);
+    assert.match(await page.locator('.r2x-tile[data-template="link-preview"]').innerText(), /1\.91:1/);
+    // the stand-in's product meets every need, so no tile says one
+    assert.equal(await page.locator('.r2x-tile[data-needs]:not([data-needs="0"])').count(), 0);
+    const tabs = page.getByRole('tablist', { name: 'Show' });
+    assert.match(await tabs.innerText(), /All templates\s*20[\s\S]*Pictures\s*12[\s\S]*Clips\s*8/);
+    await run.shot('r2-converts-tiles');
+    await page.getByRole('tab', { name: /^Clips/ }).click();
+    assert.equal(await page.locator('.r2x-tile').count(), 8);
+    assert.equal(await page.locator('.r2x-tile[data-kind="image"]').count(), 0);
+    run.clean();
+  } finally {
+    await run.done();
+  }
+});

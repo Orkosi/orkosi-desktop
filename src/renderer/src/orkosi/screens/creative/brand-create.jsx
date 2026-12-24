@@ -10,6 +10,7 @@ import { useOrkosi } from '../../context.js';
 import { Icon, Load, Page, Panel, Picture, Rows, useLoad } from '../../kit.jsx';
 import { formatOf } from './_briefs.js';
 import { upTo } from './_requests.js';
+import { IdeaStrip, LeadIns } from './r2-brand-ideas.jsx';
 import './creative.css';
 
 const FREE = [
@@ -41,24 +42,27 @@ export default function BrandCreate() {
   const images = useLoad(() => api.get('/creative/images/options', { product_slug: product.slug }).then(itemOf), [product.slug]);
   const videos = useLoad(() => api.get('/creative/videos/options', { product_slug: product.slug }).then(itemOf), [product.slug]);
   return (
-    <Page
-      hint="Pick what you need. Every image and clip comes out in your logo, colours, type and tone. The price is shown before anything is charged."
-      actions={
-        <>
-          <button type="button" className="btn" onClick={() => go('brand-converts')}>
-            Templates
-          </button>
-          <button type="button" className="btn" onClick={() => go('brand-canvas')}>
-            Design canvas
-          </button>
-        </>
-      }
-    >
-      <Panel title="Images" flush>
-        <Load state={images}>{(options) => <Kinds options={options} page="image-generation" />}</Load>
+    <Page hint="Pick what you need. Every image and clip comes out in your logo, colours, type and tone. The price is shown before anything is charged.">
+      <LeadIns />
+      <Panel title="Images" hint="Ideas written from your brand and your product first; every kind of picture under them." flush>
+        <Load state={images}>
+          {(options) => (
+            <>
+              <IdeaStrip kind="image" options={options} />
+              <Kinds options={options} page="image-generation" />
+            </>
+          )}
+        </Load>
       </Panel>
-      <Panel title="Videos" flush>
-        <Load state={videos}>{(options) => <Kinds options={options} page="video-generation" />}</Load>
+      <Panel title="Videos" hint="Short clips with sound and your logo end-card, from one description." flush>
+        <Load state={videos}>
+          {(options) => (
+            <>
+              <IdeaStrip kind="video" options={options} />
+              <Kinds options={options} page="video-generation" />
+            </>
+          )}
+        </Load>
       </Panel>
       <Panel title="Already in your brand kit" hint="No credits." flush>
         <Rows items={FREE.map((f) => ({ ...f, right: <Icon name="chevron-right" size={12} /> }))} onOpen={(f) => go(f.page)} />

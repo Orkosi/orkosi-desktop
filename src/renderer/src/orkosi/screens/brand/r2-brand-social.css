@@ -1,0 +1,79 @@
+/* r2-brand-social.css — Social & sharing as slots (round two, branch r2-brand); `.r2s-` is its. An empty slot is a
+   frame in the card's own ratio, drawn with the app's tokens only; a filled one is the page's own card. */
+
+.r2s-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.r2s-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.r2s-slots {
+  grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+}
+.r2s-slot {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.r2s-slot > .bk-media {
+  flex: 1;
+}
+/* the empty frame: the card's own ratio, capped so a story does not tower over the row */
+.r2s-frame {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  aspect-ratio: var(--r2s-ratio, 16 / 9);
+  max-height: 240px;
+  color: var(--muted);
+  font-size: 12px;
+  background: repeating-linear-gradient(135deg, var(--hover) 0 8px, var(--card) 8px 16px);
+  border-bottom: 1px dashed var(--border);
+}
+
+/* the Generate dialog */
+.r2s-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.r2s-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.r2s-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.r2s-picks legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+.r2s-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.r2s-pick .muted {
+  margin-left: auto;
+  font-size: 12px;
+}
+.r2s-problem {
+  margin: 0;
+}

@@ -27,10 +27,11 @@ export default function ImageGeneration() {
     <Studio kind="image" options={options} appId={product.appId}>
       {(made) => (
         <NewPicture
-          key={`${product.slug}:${params.use_case || ''}`}
+          key={`${product.slug}:${params.use_case || ''}:${params.brief || ''}`}
           options={options.data}
           appId={product.appId}
           useCaseId={params.use_case}
+          opening={params}
           onMade={made}
         />
       )}
@@ -38,15 +39,18 @@ export default function ImageGeneration() {
   );
 }
 
-function NewPicture({ options, appId, useCaseId, onMade }) {
+/** `opening`: what the page was opened with; an idea of Create for my brand brings its `brief` and `preset` */
+function NewPicture({ options, appId, useCaseId, opening = {}, onMade }) {
   const { product, go } = useOrkosi();
   const { make, busy, asking } = useMake('image');
-  const [form, setForm] = useState(() =>
-    formFor('image', options, {
+  const [form, setForm] = useState(() => ({
+    ...formFor('image', options, {
       goal: useCaseId ? goalForUseCase(options, useCaseId) : options.goals?.[0],
       useCase: caseOf(options, useCaseId) || undefined,
     }),
-  );
+    ...(opening.brief ? { brief: String(opening.brief) } : {}),
+    ...(opening.preset && (options.presets || []).some((p) => p.id === opening.preset) ? { formats: [opening.preset] } : {}),
+  }));
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
   const goal = goalOf(options, form.goal);
   const useCase = caseOf(options, form.use_case);
