@@ -16,6 +16,7 @@ import { envWord, versionName } from './_words.js';
 import { AddWindow } from './_architecture-add.jsx';
 import { DataStore, KINDS, Part, STORES, engineOf, placementWords, storageWords } from './_architecture-part.jsx';
 import { Usage } from './_hosting-usage.jsx';
+import { Diagram } from './r2-host-architecture.jsx';
 
 const HTTPS = { active: ['HTTPS on', 'ok'], pending: ['HTTPS being set up', 'info'], failed: ['HTTPS needs attention', 'bad'] };
 const DOMAIN = { active: 'ok', failed: 'bad', removing: 'muted' };
@@ -284,6 +285,7 @@ function Architecture({ app }) {
                   {at?.status === 'paused' && (
                     <Note tone="warn">{envWord(env)} is paused: its address does not answer until it is resumed.</Note>
                   )}
+                  <Diagram data={data} env={env} onOpen={setOpen} />
                   <Picture data={data} env={env} onOpen={setOpen} />
                   {now && (
                     <Panel

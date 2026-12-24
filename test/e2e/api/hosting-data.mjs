@@ -337,31 +337,47 @@ const JOB = (name, more) => ({
   schedule: 'cron(0 9 * * ? *)',
   schedule_text: 'Every day at 09:00',
   timezone: 'Europe/Lisbon',
+  target: { kind: 'path', value: `/jobs/${name}` },
   next_run_at: later(12),
+  next_run_within_sec: null,
   last_run: null,
   actions: { run: true, toggle: true, edit: true, remove: true },
   ...more,
 });
+// the shape of backend lib/hosting/app-jobs.js normalizeBackground: queued_at, not created_at
 export const BACKGROUND = [
   {
     id: 'b1',
     name: 'send-booking-email',
     status: 'done',
-    error: null,
-    attempts: 1,
-    created_at: ago(1),
+    queued_at: ago(1),
     started_at: ago(1),
     finished_at: ago(1),
+    duration_ms: 1840,
+    attempts: 1,
+    error: null,
   },
   {
     id: 'b2',
     name: 'resize-picture',
     status: 'failed',
-    error: 'The picture could not be opened.',
-    attempts: 3,
-    created_at: ago(5),
+    queued_at: ago(5),
     started_at: ago(5),
     finished_at: ago(5),
+    duration_ms: 12300,
+    attempts: 3,
+    error: 'The picture could not be opened.',
+  },
+  {
+    id: 'b3',
+    name: 'send-weekly-digest',
+    status: 'queued',
+    queued_at: ago(0),
+    started_at: null,
+    finished_at: null,
+    duration_ms: null,
+    attempts: 0,
+    error: null,
   },
 ];
 export const variable = (key, value, more) => ({
@@ -445,7 +461,10 @@ export function architecture({ hosting }) {
         ]),
       ),
     })),
-    edges: [],
+    // (the server derives the edges from depends_on, between parts it knows: lib/hosting/architecture.js)
+    edges: hosting.components.flatMap((c) =>
+      (c.depends_on || []).filter((d) => hosting.components.some((m) => m.name === d)).map((d) => ({ from: c.name, to: d })),
+    ),
     repositories: hosting.repos,
     databases: hosting.databases,
     machines: hosting.rented.filter((r) => r.kind === 'machine').map(({ id, name, status, plan_key }) => ({ id, name, status, plan_key })),
@@ -465,6 +484,7 @@ export const COLUMNS = [
   { column_name: 'price_cents', data_type: 'integer', nullable: true, column_default: null },
   { column_name: 'created_at', data_type: 'timestamp with time zone', nullable: true, column_default: 'now()' },
 ];
+export const EMAIL_COLUMN = { column_name: 'email', data_type: 'text', nullable: true, column_default: null };
 export const orders = () =>
   Array.from({ length: 64 }, (_v, i) => ({
     id: i + 1,
@@ -548,13 +568,21 @@ export const storage = ({ environment, folder = '' }) => ({
 
 // ── domains ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const steps = (at) =>
-  ['Added', 'DNS found', 'Certificate', 'Live'].map((label, i) => ({ key: `s${i}`, label, done: i < at, active: i === at }));
+// the four steps of services/domains/domain-manager.js stepsFor, by key; `at` is the step in progress
+const STEP_KEYS = [
+  ['dns_validation', 'Ownership verified'],
+  ['certificate', 'SSL certificate'],
+  ['mapping', 'Connected to hosting'],
+  ['dns_target', 'Domain points at Orkosi'],
+];
+const steps = (at) => STEP_KEYS.map(([key, label], i) => ({ key, label, done: i < at, active: i === at }));
 export const domain = (id, name, more) => ({
   id,
   domain: name,
   dns_mode: 'external',
   status: 'pending_verification',
+  ssl_status: 'pending',
+  attach_status: 'pending',
   is_primary: false,
   created_at: ago(0.1),
   last_checked_at: null,
@@ -564,8 +592,14 @@ export const domain = (id, name, more) => ({
   connect_target: 'sites.orkosi.app',
   name_servers: [],
   dns_records: [
-    { type: 'CNAME', name, value: 'sites.orkosi.app', purpose: 'points the domain at your product' },
-    { type: 'TXT', name: `_orkosi.${name}`, value: 'orkosi-verify=invented-for-the-test', purpose: 'proves the domain is yours' },
+    { type: 'CNAME', name, value: 'sites.orkosi.app', purpose: 'points the domain at your product', status: 'pending' },
+    {
+      type: 'TXT',
+      name: `_orkosi.${name}`,
+      value: 'orkosi-verify=invented-for-the-test',
+      purpose: 'proves the domain is yours',
+      status: 'pending',
+    },
   ],
   next_step: `Create the records below for ${name}. We check every minute and tell you when it is live.`,
   steps: steps(1),
@@ -759,11 +793,31 @@ export const start = () => ({
     jobs: [
       JOB('send-reminders', { last_run: RUN }),
       JOB('clean-old-carts', { enabled: false, schedule: 'rate(1 hour)', schedule_text: 'Every hour', next_run_at: null }),
+      // (a cron part of the product's code that nothing fires yet: app-jobs.js lists it as scheduled: false)
+      JOB('nightly-report', {
+        source: 'component',
+        scheduled: false,
+        enabled: false,
+        schedule: 'cron(0 2 * * ? *)',
+        schedule_text: 'Every day at 02:00',
+        timezone: null,
+        target: { kind: 'command', value: 'node jobs/report.js' },
+        next_run_at: null,
+        actions: { run: false, toggle: false, edit: false, remove: false },
+      }),
     ],
     runs: {
       'send-reminders': [
         RUN,
-        { ...RUN, id: 'r0', status: 'failed', started_at: ago(36), finished_at: ago(36), error: 'The mail server did not answer.' },
+        {
+          ...RUN,
+          id: 'r0',
+          status: 'failed',
+          due_at: ago(36),
+          started_at: ago(36),
+          finished_at: ago(36),
+          error: 'The mail server did not answer.',
+        },
       ],
     },
     vars: { prod: VARS(), dev: VARS() },
@@ -772,8 +826,11 @@ export const start = () => ({
       component('327', 'app', 'backend', {
         port: 3000,
         health_path: '/api/health',
+        depends_on: ['mailer'],
         placements: { dev: { ...PLACED }, prod: { ...PLACED } },
       }),
+      // (the app hands its e-mails to a worker, not placed yet: an edge for the diagram)
+      component('328', 'mailer', 'worker', { placements: {} }),
     ],
     databases: [
       {
@@ -797,6 +854,8 @@ export const start = () => ({
     domains: [
       domain('31', 'harborcafe.example', {
         status: 'active',
+        ssl_status: 'active',
+        attach_status: 'attached',
         is_primary: true,
         created_at: ago(500),
         ownership_verified_at: ago(500),
@@ -807,6 +866,34 @@ export const start = () => ({
         public_url: 'https://harborcafe.example',
         dns_mode: 'route53',
         route53_zone_id: 'zone-1',
+      }),
+      // (a domain whose certificate could not be issued: its ownership record was found, the validation one was not)
+      domain('32', 'shop.harbor.example', {
+        status: 'failed',
+        ssl_status: 'failed',
+        created_at: ago(80),
+        last_checked_at: ago(0.5),
+        ownership_verified_at: ago(79),
+        last_error: 'The certificate could not be issued: the validation record was not found within 72 hours.',
+        next_step: 'Create the validation record below, then press Check again to start over.',
+        steps: steps(1),
+        dns_records: [
+          {
+            type: 'TXT',
+            name: '_orkosi.shop.harbor.example',
+            value: 'orkosi-verify=invented-for-the-test',
+            purpose: 'proves the domain is yours',
+            status: 'ok',
+          },
+          { type: 'CNAME', name: 'shop.harbor.example', value: 'sites.orkosi.app', purpose: 'target', status: 'pending' },
+          {
+            type: 'CNAME',
+            name: '_a1b2c3.shop.harbor.example',
+            value: '_d4e5f6.acm-validations.aws.',
+            purpose: 'validates the certificate',
+            status: 'pending',
+          },
+        ],
       }),
     ],
     redirect: false,

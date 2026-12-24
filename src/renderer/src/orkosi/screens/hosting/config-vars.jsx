@@ -13,8 +13,7 @@ import { Btn, EnvTabs, HostingGate, Note, WithApp, useCanManage, useEnv, useHost
 import { envWord } from './_words.js';
 import { VarEditor, restarts, varsOf } from './_config-editor.jsx';
 import { SavedKeys } from './_saved-keys.jsx';
-
-const DOTS = '••••••••';
+import { revealKey, revealable, valueCell } from './r2-host-vars.js';
 
 function Vars({ app, env }) {
   const can = useCanManage();
@@ -24,7 +23,22 @@ function Vars({ app, env }) {
   const [find, setFind] = useState('');
   const [managed, setManaged] = useState(false);
   const [started, setStarted] = useState(false);
+  // a secret's value, shown only when asked for (GET …/env-vars/:key/reveal, logged by the server); this screen is
+  // remounted for another environment, so nothing revealed carries over
+  const [revealed, setRevealed] = useState({});
+  const [revealing, setRevealing] = useState(null);
   const state = useLoad(async () => itemOf(await api.get(`${app.hub}/hosting/environments/${env}/env-vars`)), [app.id, env]);
+  const reveal = async (v) => {
+    const at = revealKey(v);
+    if (revealed[at] !== undefined) {
+      setRevealed(({ [at]: _gone, ...rest }) => rest);
+      return;
+    }
+    setRevealing(at);
+    const out = await run(() => api.get(`${app.hub}/hosting/environments/${env}/env-vars/${seg(v.key)}/reveal`));
+    setRevealing(null);
+    if (out) setRevealed((prev) => ({ ...prev, [at]: itemOf(out)?.value ?? '' }));
+  };
   const done = (deployment) => {
     setEditing(null);
     setStarted(Boolean(deployment));
@@ -73,16 +87,23 @@ function Vars({ app, env }) {
               key: 'value',
               label: 'Value',
               mono: true,
-              render: (v) =>
-                v.source === 'reference' ? (
-                  <span>from {v.reference}</span>
-                ) : v.source === 'generated' ? (
-                  <span className="muted">{v.generated === 'minted' ? 'Generated' : 'Generated at the first deploy'}</span>
-                ) : v.is_secret ? (
-                  <span aria-label="A secret, not shown">{DOTS}</span>
-                ) : (
-                  <span className="ho-value">{v.value}</span>
-                ),
+              render: (v) => {
+                const cell = valueCell(v, revealed[revealKey(v)]);
+                if (cell.kind === 'dots') return <span aria-label="A secret, not shown">{cell.text}</span>;
+                if (cell.kind === 'clear')
+                  return (
+                    <span className="ho-value" data-revealed="clear">
+                      {cell.text}
+                    </span>
+                  );
+                if (cell.kind === 'empty')
+                  return (
+                    <span className="muted" data-revealed="empty">
+                      {cell.text}
+                    </span>
+                  );
+                return <span className={cell.kind === 'plain' ? 'ho-value' : 'muted'}>{cell.text}</span>;
+              },
             },
             {
               key: 'kind',
@@ -126,7 +147,18 @@ function Vars({ app, env }) {
                       align: 'right',
                       render: (v) => (
                         <span className="ho-acts">
+                          {revealable(v, can) && (
+                            <Btn
+                              icon={revealed[revealKey(v)] !== undefined ? 'eye-off' : 'eye'}
+                              busy={revealing === revealKey(v)}
+                              aria-label={`${revealed[revealKey(v)] !== undefined ? 'Hide' : 'Reveal'} ${v.key}`}
+                              onClick={() => reveal(v)}
+                            >
+                              {revealed[revealKey(v)] !== undefined ? 'Hide' : 'Reveal'}
+                            </Btn>
+                          )}
                           {!v.is_secret && v.value && <Copy text={v.value} />}
+                          {v.is_secret && revealed[revealKey(v)] && <Copy text={revealed[revealKey(v)]} />}
                           {can && (
                             <>
                               <Btn icon="pencil" busy={busy} aria-label={`Change ${v.key}`} onClick={() => setEditing(v)} />

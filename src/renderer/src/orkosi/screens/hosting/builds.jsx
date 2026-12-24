@@ -12,6 +12,28 @@ import { Badge, Empty, Facts, Load, Out, Page, Panel, Table, fmt, useAct, useCon
 import { Btn, LogBox, Note, WithApp, useAgain, useHosting } from './_parts.jsx';
 import { CONFIRM, TRIGGERS, readLine, took } from './_words.js';
 import { Deployment } from './_deployment.jsx';
+import { buildsSummary } from './r2-host-builds.js';
+
+/** The header of the list, the website's: how many builds, one in progress, how many of the loaded ones failed. */
+function Head({ rows, total, loading, onReload }) {
+  const s = buildsSummary(rows, total);
+  return (
+    <div className="ho-bar r2h-builds-head" data-builds-total={s.total} data-builds-active={s.active} data-builds-failed={s.failed}>
+      <Badge>{s.countWords}</Badge>
+      {s.active > 0 && (
+        <Badge tone="info" status="in_progress">
+          In progress
+        </Badge>
+      )}
+      {s.failedWords && <Badge tone={s.failed ? 'bad' : 'ok'}>{s.failedWords}</Badge>}
+      {s.lastPassedAt && <span className="muted">Last passed {fmt.ago(s.lastPassedAt)}</span>}
+      <span className="ho-push" />
+      <Btn icon="rotate-cw" busy={loading} onClick={onReload}>
+        Refresh
+      </Btn>
+    </div>
+  );
+}
 
 /** One word for a build: how it ended, or where it is. */
 function BuildBadge({ build }) {
@@ -107,6 +129,7 @@ function Builds({ app }) {
       >
         {(body) => (
           <Panel flush label="Builds">
+            <Head rows={listOf(body)} total={totalOf(body)} loading={state.loading} onReload={() => state.reload(true)} />
             <Table
               label="Builds"
               rows={listOf(body)}
@@ -131,6 +154,12 @@ function Builds({ app }) {
                 { key: 'sha', label: 'Commit', mono: true, render: (b) => b.head_sha?.slice(0, 7) || '' },
                 { key: 'when', label: 'When', render: (b) => fmt.ago(b.created_at) },
                 { key: 'took', label: 'Took', align: 'right', render: lasted },
+                {
+                  key: 'run',
+                  label: '',
+                  align: 'right',
+                  render: (b) => b.html_url && <Out href={b.html_url}>Open the run</Out>,
+                },
               ]}
             />
             {totalOf(body) > limit && (

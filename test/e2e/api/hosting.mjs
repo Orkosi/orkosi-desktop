@@ -342,9 +342,17 @@ export const routes = {
 
   // ── the database ────────────────────────────────────────────────────────────────────────────────────────────
   [`GET ${E}/database/tables`]: () => ({ data: { schema: 'harbor_cafe', tables: data.TABLES } }),
-  [`GET ${E}/database/tables/:table`]: ({ params }) => ({ data: { table: params.table, columns: data.COLUMNS, primaryKey: ['id'] } }),
-  [`GET ${E}/database/tables/:table/rows`]: ({ query }) => {
-    const rows = data.orders();
+  [`GET ${E}/database/tables/:table`]: ({ params }) => ({
+    data: {
+      table: params.table,
+      columns: params.table === 'bookings' ? [...data.COLUMNS, data.EMAIL_COLUMN] : data.COLUMNS,
+      primaryKey: ['id'],
+    },
+  }),
+  [`GET ${E}/database/tables/:table/rows`]: ({ params, query }) => {
+    // bookings holds a column stored encrypted; a viewer reads it as stored (db-viewer.js: encrypted { columns, readable })
+    const sealed = params.table === 'bookings';
+    const rows = sealed ? data.orders().map((r) => ({ ...r, email: `enc:v1:${r.id.toString(16).padStart(6, '0')}` })) : data.orders();
     if (query.orderBy)
       rows.sort((a, b) => String(a[query.orderBy]).localeCompare(String(b[query.orderBy])) * (query.desc === 'true' ? -1 : 1));
     return {
@@ -353,6 +361,7 @@ export const routes = {
         total: rows.length,
         limit: 50,
         offset: Number(query.offset) || 0,
+        ...(sealed ? { encrypted: { columns: ['email'], readable: false } } : {}),
       },
     };
   },
