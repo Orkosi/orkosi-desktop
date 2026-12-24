@@ -23,11 +23,17 @@
 }
 .check {
   display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.check-row {
+  display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
 }
-.check .px-icon {
+.check-row .px-icon {
   flex: none;
 }
 .check-name {

@@ -492,6 +492,9 @@ function createFixRounds({ runs, workspaces, toolOf, say, enabled, most = MOST_R
       } catch {
         return false;
       }
+      // a run that follows a round says so, so the result reads "2 of 2 passed · after round 1 of 2"
+      const { count } = stateOf(ws.id);
+      if (count > 0) runs.note(ws.id, `after round ${count} of ${most}`);
       after(ws, id).catch(() => {});
       return true;
     },

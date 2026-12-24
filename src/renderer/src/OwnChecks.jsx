@@ -84,20 +84,22 @@ function CheckRow({ item, now }) {
     item.state === 'failed' ? `failed${item.code === null ? '' : ` (exit code ${item.code})`}` : STATE_WORDS[item.state] || item.state;
   return (
     <li className={`check is-${item.state}`} data-check={item.key}>
-      <Icon name={STATE_ICON[item.state] || 'clock'} className={item.state === 'running' ? 'spin' : ''} />
-      <span className="check-name">
-        {item.kind === 'install' ? (
-          nameOf(item)
-        ) : (
-          <>
-            <span className="mono">npm run {item.script}</span> {item.dir === '.' ? 'at the root' : `in ${item.dir}`}
-          </>
-        )}
-      </span>
-      <span className="check-state">
-        {words}
-        {elapsed ? ` · ${elapsed}` : ''}
-      </span>
+      <div className="check-row">
+        <Icon name={STATE_ICON[item.state] || 'clock'} className={item.state === 'running' ? 'spin' : ''} />
+        <span className="check-name">
+          {item.kind === 'install' ? (
+            nameOf(item)
+          ) : (
+            <>
+              <span className="mono">npm run {item.script}</span> {item.dir === '.' ? 'at the root' : `in ${item.dir}`}
+            </>
+          )}
+        </span>
+        <span className="check-state">
+          {words}
+          {elapsed ? ` · ${elapsed}` : ''}
+        </span>
+      </div>
       {item.state === 'could_not_run' && item.words ? <div className="check-why">{item.words}</div> : null}
       {item.state === 'failed' && item.tail?.length ? (
         <pre className="check-tail" aria-label={`What ${nameOf(item)} printed`}>

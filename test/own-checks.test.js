@@ -430,19 +430,22 @@ test('the tool finished a turn: the checks run, what fails is given to it, at mo
   assert.equal(done(), true);
   await runs.end({ failed: 1 });
   assert.equal(said.length, 2);
-  assert.equal(runs.notes.at(-1), 'Round 2 of 2: gave the lint failures to Claude Code');
+  assert.deepEqual(runs.notes.slice(1), ['after round 1 of 2', 'Round 2 of 2: gave the lint failures to Claude Code']);
   // a third red is left for the person, with a line that says so
   assert.equal(done(), true);
   await runs.end({ failed: 1 });
   assert.equal(said.length, 2);
-  assert.equal(runs.notes.at(-1), '2 rounds were given to Claude Code; what still fails is left for you to look at.');
+  assert.deepEqual(runs.notes.slice(3), [
+    'after round 2 of 2',
+    '2 rounds were given to Claude Code; what still fails is left for you to look at.',
+  ]);
   // taken again: the rounds count from nothing
   rounds.reset('w1');
   assert.deepEqual(rounds.stateOf('w1'), { count: 0, off: false, most: 2 });
   assert.equal(done(), true);
   await runs.end({ failed: 0 });
   assert.equal(said.length, 2, 'all green: nothing to give');
-  assert.equal(runs.notes.length, 3);
+  assert.equal(runs.notes.length, 5, 'and no "after round" line: the count starts from nothing');
 });
 
 test('no round without the switch, for a folder, for a task not being built here, or when the tool asks', async () => {
