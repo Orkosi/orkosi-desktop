@@ -160,3 +160,66 @@
 .r2i-idea-top .muted {
   font-size: 11.5px;
 }
+
+/* Creative that converts: a template tile with its kind, its ratio and what it still needs (r2-brand-templates.jsx) */
+.r2x-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.r2x-tile .cr-tile {
+  flex: 1;
+}
+.r2x-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.r2x-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.r2x-ratio {
+  font-variant-numeric: tabular-nums;
+}
+.r2x-needs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0 2px;
+  list-style: none;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.r2x-need {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--muted);
+}
+.r2x-need[data-required='true'] {
+  color: var(--text);
+}
+.r2x-need[data-required='true'] .ok-icon,
+.r2x-need[data-required='true'] svg {
+  color: var(--warn);
+}
+.r2x-need svg {
+  flex: none;
+  margin-top: 2px;
+}
+.r2x-way {
+  padding: 0;
+  font: inherit;
+  color: var(--link);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}

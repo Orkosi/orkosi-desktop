@@ -295,3 +295,27 @@ test('create for my brand: the two ways in, and an idea that opens the studio on
     await run.done();
   }
 });
+
+test('converts: a template tile says its kind and its ratio, and the tabs count the templates', { timeout: 180000 }, async () => {
+  const run = await signedIn({ name: 'r2-converts' });
+  try {
+    const page = await run.open('g-creative', 'brand-converts');
+    const hero = page.locator('.r2x-tile[data-template="hero-clean"]');
+    await hero.waitFor();
+    assert.match(await hero.innerText(), /Picture[\s\S]*16:9[\s\S]*Clean homepage hero/);
+    const reel = page.locator('.r2x-tile[data-template="reel-bold"]');
+    assert.match(await reel.innerText(), /Clip[\s\S]*9:16[\s\S]*Bold reel/);
+    assert.match(await page.locator('.r2x-tile[data-template="link-preview"]').innerText(), /1\.91:1/);
+    // the stand-in's product meets every need, so no tile says one
+    assert.equal(await page.locator('.r2x-tile[data-needs]:not([data-needs="0"])').count(), 0);
+    const tabs = page.getByRole('tablist', { name: 'Show' });
+    assert.match(await tabs.innerText(), /All templates\s*20[\s\S]*Pictures\s*12[\s\S]*Clips\s*8/);
+    await run.shot('r2-converts-tiles');
+    await page.getByRole('tab', { name: /^Clips/ }).click();
+    assert.equal(await page.locator('.r2x-tile').count(), 8);
+    assert.equal(await page.locator('.r2x-tile[data-kind="image"]').count(), 0);
+    run.clean();
+  } finally {
+    await run.done();
+  }
+});

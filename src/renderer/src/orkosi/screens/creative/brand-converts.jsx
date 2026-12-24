@@ -14,10 +14,11 @@ import { useOrkosi } from '../../context.js';
 import { Columns, Icon, Load, Page, Panel, Picture, Tabs, useLoad } from '../../kit.jsx';
 import { Angles } from './_angles.jsx';
 import { formatOf, lookSkipped } from './_briefs.js';
-import { Clip, Formats, PlanNote, Tiles, usePrice } from './_parts.jsx';
+import { Clip, Formats, PlanNote, usePrice } from './_parts.jsx';
 import { goalForUseCase, imageBodies, imagePrices, isReady, upTo, caseOf, videoBody, videoPrice } from './_requests.js';
 import { useMake } from './_studio.jsx';
 import { TEMPLATES, clipOf, exampleOf, formOfTemplate, templateOf } from './_templates.js';
+import { TemplateTiles } from './r2-brand-templates.jsx';
 
 const VIEWS = [
   { id: 'all', label: 'All templates' },
@@ -30,25 +31,29 @@ export default function BrandConverts() {
   const { product, params } = useOrkosi();
   const [view, setView] = useState(params.view || 'all');
   const [open, setOpen] = useState(params.template || null);
+  // what each studio offers this product: a template's tile says what it still needs from the product
+  const images = useLoad(() => api.get('/creative/images/options', { product_slug: product.slug }).then(itemOf), [product.slug]);
+  const videos = useLoad(() => api.get('/creative/videos/options', { product_slug: product.slug }).then(itemOf), [product.slug]);
   const template = templateOf(open);
   if (template) return <Template key={open} template={template} appId={product.appId} onBack={() => setOpen(null)} />;
+  const count = (id) => TEMPLATES.filter((t) => id === 'all' || t.kind === id).length;
   return (
     <Page hint={view === 'angles' ? undefined : 'Pick a template and a format. It is made with your logo, your colours and your words.'}>
-      <Tabs label="Show" items={VIEWS} value={view} onChange={setView} />
+      <Tabs label="Show" items={VIEWS.map((v) => (v.id === 'angles' ? v : { ...v, count: count(v.id) }))} value={view} onChange={setView} />
       {view === 'angles' ? (
         <Angles appId={product.appId} />
       ) : (
-        <Tiles
-          label="Templates"
-          onPick={setOpen}
-          items={TEMPLATES.filter((t) => view === 'all' || t.kind === view).map((t) => ({
-            id: t.id,
-            label: t.label,
-            short: t.short,
-            picture: exampleOf(t),
-            icon: t.kind === 'video' ? 'film' : 'image',
-          }))}
-        />
+        <>
+          <TemplateTiles
+            templates={TEMPLATES.filter((t) => view === 'all' || t.kind === view)}
+            studios={{ image: images.data || null, video: videos.data || null }}
+            onPick={setOpen}
+          />
+          <p className="muted cr-words">
+            Every picture and clip above is real: Orkosi made it for itself with that template. Yours shows your own product, in your logo,
+            colours and type.
+          </p>
+        </>
       )}
     </Page>
   );
