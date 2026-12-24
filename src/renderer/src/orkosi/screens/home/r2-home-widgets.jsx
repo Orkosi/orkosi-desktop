@@ -8,6 +8,8 @@ import { useState } from 'react';
 import { api, itemOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { Icon, Panel, Skeleton, fmt, useLoad } from '../../kit.jsx';
+import { labelEvery, tickCountFor, ticksOf } from '../../chart-scale.js';
+import { useChartWidth } from '../../chart-size.js';
 import { creditsFigure, money, pageOf } from './_words.js';
 import { healthWords, homeChartSeries, taskBuckets, tasksCounted, uptimeTone } from './r2-home-model.js';
 import './r2-home.css';
@@ -256,11 +258,6 @@ export function HealthTiles({ data }) {
 // ── visitors and sales this month ─────────────────────────────────────────────────────────────────────────────────
 
 const dayWord = (day) => new Date(`${String(day).slice(0, 10)}T00:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }); // prettier-ignore
-const nice = (top) => {
-  if (!(top > 0)) return 1;
-  const pow = 10 ** Math.floor(Math.log10(top));
-  return [1, 2, 5, 10].map((m) => m * pow).find((v) => v >= top) || top;
-};
 
 /**
  * Two series over the same days in two units: visitors as a line on the left scale, sales as bars on the right
@@ -268,33 +265,36 @@ const nice = (top) => {
  */
 export function DualChart({ rows, visitors, sales, currency, height = 200, label }) {
   const [at, setAt] = useState(null);
-  const W = 720;
+  const [box, W] = useChartWidth();
   const H = height;
   const pad = { l: 48, r: sales ? 64 : 12, t: 10, b: 22 };
   const n = rows.length;
-  const topV = nice(Math.max(...rows.map((r) => Number(r.visitors) || 0)));
-  // (a month with no sale yet is drawn on a scale of one unit of money, not of one cent)
-  const topS = nice(Math.max(100, ...rows.map((r) => Number(r.sales_cents) || 0)));
+  const count = tickCountFor(H - pad.t - pad.b);
+  const ticksV = ticksOf(Math.max(1, ...rows.map((r) => Number(r.visitors) || 0)), { whole: true, count });
+  // (a month with no sale yet is drawn on a scale of one unit of money, not of one cent; the two scales share
+  // their lines, so the money ticks are the visitor ticks' share of the money top)
+  const topV = ticksV[ticksV.length - 1];
+  const topS = ticksOf(Math.max(100, ...rows.map((r) => Number(r.sales_cents) || 0)), { whole: true, count }).pop();
   const band = (W - pad.l - pad.r) / Math.max(1, n);
   const xOf = (i) => pad.l + band * (i + 0.5);
   const yV = (v) => pad.t + (1 - (Number(v) || 0) / topV) * (H - pad.t - pad.b);
   const yS = (v) => pad.t + (1 - (Number(v) || 0) / topS) * (H - pad.t - pad.b);
-  const moneyOf = (c) => fmt.money(c, currency || 'USD');
-  const every = Math.max(1, Math.ceil(n / 7));
+  const moneyOf = (c, round = false) => fmt.money(c, currency, { round });
+  const every = labelEvery(n, W - pad.l - pad.r);
   return (
-    <figure className="ok-chart r2-dual" aria-label={label}>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} onMouseLeave={() => setAt(null)}>
-        {[0, 0.5, 1].map((part) => (
-          <g key={part}>
-            <line className="ok-chart-grid" x1={pad.l} x2={W - pad.r} y1={yV(topV * part)} y2={yV(topV * part)} />
+    <figure className="ok-chart r2-dual" aria-label={label} ref={box}>
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={label} onMouseLeave={() => setAt(null)}>
+        {ticksV.map((t) => (
+          <g key={t}>
+            <line className="ok-chart-grid" x1={pad.l} x2={W - pad.r} y1={yV(t)} y2={yV(t)} />
             {visitors && (
-              <text className="ok-chart-axis" x={pad.l - 6} y={yV(topV * part) + 3} textAnchor="end">
-                {fmt.num(topV * part, true)}
+              <text className="ok-chart-axis" x={pad.l - 6} y={yV(t) + 4} textAnchor="end">
+                {fmt.num(t, true)}
               </text>
             )}
             {sales && (
-              <text className="ok-chart-axis" x={W - pad.r + 6} y={yS(topS * part) + 3} textAnchor="start">
-                {moneyOf(topS * part)}
+              <text className="ok-chart-axis" x={W - pad.r + 6} y={yV(t) + 4} textAnchor="start">
+                {moneyOf((topS * t) / topV, true)}
               </text>
             )}
           </g>
@@ -348,7 +348,7 @@ export function chartSubtitle({ visitors7d, salesMonthCents, currency, reading }
     ? 'sales being read'
     : salesMonthCents === null
       ? 'no sales data yet'
-      : `${fmt.money(salesMonthCents, currency || 'USD')} in sales this month`;
+      : `${fmt.money(salesMonthCents, currency)} in sales this month`;
   return `${v} · ${s}`;
 }
 
