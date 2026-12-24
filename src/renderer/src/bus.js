@@ -18,3 +18,7 @@ export const onShowPage = (listener) => hear('page', listener);
 /** Builds a task on this computer: the Build place takes it into a folder and starts the coding tool. */
 export const buildTaskHere = (taskId) => tell('build-task', { taskId: Number(taskId) });
 export const onBuildTaskHere = (listener) => hear('build-task', listener);
+
+/** Starts a chat with the coding tool in a folder of this computer: the "New chat" of the left bar, from a screen. */
+export const startChat = () => tell('new-chat', {});
+export const onStartChat = (listener) => hear('new-chat', listener);

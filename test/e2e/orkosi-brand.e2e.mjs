@@ -1,7 +1,7 @@
 /**
  * orkosi-brand.e2e.mjs — Brand kit, Social & sharing and the creative pages as screens of the app, against the local
  * stand-in: the kit changed and refused, a file added, a look changed, a card made, a picture and a clip created with
- * their price asked first, a template, an angle, and a board of the canvas.
+ * their price asked first, a template and an angle. (The design canvas is a page of the website, not of the app.)
  *
  *   node --test test/e2e/orkosi-brand.e2e.mjs      SHOTS=<dir> keeps pictures
  */
@@ -250,32 +250,6 @@ test('creating: a picture, a clip, a template, an angle, a board', { timeout: 24
     await yes(run, 'Film it for up to 62 credits');
     await shell.waitForSelector('[data-screen="video-generation"]');
     has(run.asked(), 'POST /creative/cards/');
-
-    page = await run.open('g-creative', 'brand-canvas');
-    await page.locator('.cr-tile:has-text("Summer terrace")').click();
-    await shell.waitForSelector('.cr-board .cr-node.is-text');
-    await run.shot('t-board');
-    await press(page, 'Remove background');
-    await yes(run, 'Remove background');
-    await says('The terrace, remove background');
-    await page.getByLabel('Upload files').setInputFiles([PNG, { ...PNG, name: 'evening.png' }]);
-    await says('They are on the board.');
-    await page.locator('.cr-output:has-text("evening")').waitFor();
-    await run.shot('t-board-upload');
-    has(run.asked(), 'POST /creative/canvas/assets/upload');
-    await press(page, 'Add from a link');
-    await shell.getByLabel('Link of the picture').fill('https://harbor.example/page.html');
-    await yes(run, 'Add it');
-    await says('This link is not a picture.');
-    await yes(run, 'Cancel');
-    await press(page, 'Rename');
-    await shell.locator('[role="dialog"] input').fill('Winter terrace');
-    await yes(run, 'Rename');
-    await shell.waitForSelector('h1:has-text("Winter terrace")');
-    await press(page, 'Delete');
-    await yes(run, 'Delete the board');
-    await says('No board yet');
-    has(run.asked(), 'DELETE /creative/canvas/boards/');
     run.clean();
   } finally {
     await run.done();

@@ -1,4 +1,4 @@
-/* product.css — the pages of the Product group (preview, code, editor, environments, product health) */
+/* product.css — the pages of the Product group (preview, code, environments, product health) */
 
 /* a code pane has a height of its own: the editor inside it scrolls */
 .pd-code {
@@ -7,17 +7,6 @@
   overflow: hidden;
   background: var(--term-bg);
   user-select: text;
-}
-.pd-short .pd-code {
-  height: auto;
-  min-height: 0;
-  max-height: 300px;
-  display: flex;
-  flex-direction: column;
-}
-.pd-short .cm-editor {
-  height: auto;
-  min-height: 0;
 }
 
 /* the files beside the file */
@@ -109,12 +98,6 @@
   white-space: nowrap;
   font-size: 12.5px;
   user-select: text;
-}
-.pd-file-foot {
-  padding: 7px 12px;
-  border-top: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 12px;
 }
 .pd-crumbs {
   display: flex;
@@ -252,49 +235,6 @@
   user-select: text;
 }
 
-/* the choices of the page's design */
-.pd-choices {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 10px;
-}
-.pd-choice {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  padding: 11px 12px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--card);
-  text-align: left;
-}
-.pd-choice:hover:not(:disabled) {
-  background: var(--hover);
-}
-.pd-choice.is-on {
-  border-color: var(--primary);
-  background: var(--active);
-}
-.pd-choice > .px-icon {
-  flex: none;
-  margin-top: 2px;
-  color: var(--muted);
-}
-.pd-choice.is-on > .px-icon {
-  color: var(--link);
-}
-.pd-choice span {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.pd-choice strong {
-  font-weight: 500;
-}
-.pd-match {
-  font-family: var(--mono);
-  font-size: 12px;
-}
 .pd-hit {
   display: block;
 }

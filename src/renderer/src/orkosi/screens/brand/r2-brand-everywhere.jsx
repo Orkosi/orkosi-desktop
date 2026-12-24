@@ -7,9 +7,11 @@
  *   GET /api/customer-apps/:app/brand/showcase   { image, video, converts, product_slug, product_name }
  *   GET /api/media?product_slug=&kind=social_card   the product's own link preview card, when one was drawn
  */
+import { call } from '../../../desktop.js';
 import { api, itemOf, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { Badge, Icon, Panel, Picture, Skeleton, fmt, useLoad, useMediaUrl } from '../../kit.jsx';
+import { webPathOfLeftOut } from '../../nav.js';
 import { TOOLS, fitOfPiece, inkFor, kitBadges, ownPiece } from './r2-brand-everywhere-model.js';
 import './r2-brand-brand.css';
 
@@ -110,18 +112,20 @@ function ToolTile({ tool, item, brand, loading }) {
 
 /** @param {{ base: string, brand: any }} props */
 export function Everywhere({ base, brand }) {
-  const { go, product } = useOrkosi();
+  const { origin, product } = useOrkosi();
   const made = useLoad(() => api.get(`${base}/brand/showcase`).then(itemOf), [base]);
   // (the product's own link preview card, light, when the kit has drawn one; nothing is drawn for this tile)
   const cards = useLoad(() => api.get('/media', { product_slug: product.slug, kind: 'social_card', limit: 12 }), [product.slug]);
   const card = listOf(cards.data, 'items').find((m) => m.variant === 'og' && m.theme !== 'dark' && m.url)?.url || null;
   const showcase = made.error ? null : made.data;
+  // (the design canvas is a page of the website, not of the app: drawing on a board happens in the browser)
+  const canvas = `${origin}${webPathOfLeftOut('brand-canvas', product)}`;
   return (
     <Panel
       title="Your brand, everywhere"
       actions={
-        <button type="button" className="btn btn-sm" onClick={() => go('brand-canvas')}>
-          <Icon name="pen-tool" /> Open the design canvas
+        <button type="button" className="btn btn-sm" title={canvas} onClick={() => call('open:external', canvas).catch(() => {})}>
+          <Icon name="pen-tool" /> Open the design canvas in your browser <Icon name="external-link" size={12} />
         </button>
       }
     >

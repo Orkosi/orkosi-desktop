@@ -156,9 +156,11 @@ const PAGE_OF = {
   'email/contacts': 'email-contacts',
   'email/campaigns': 'email-campaigns',
   'env-vars': 'config-vars',
+  // (the website's editor is not a page of the app: its code is read on Code and changed on this computer)
+  editor: 'code',
 };
 const SAME =
-  'dashboard tasks mission journey preview editor code environments brand files email leads crm bookings payments integrations install credits invoices builds pipeline database architecture widgets team activity'.split(
+  'dashboard tasks mission journey preview code environments brand files email leads crm bookings payments integrations install credits invoices builds pipeline database architecture widgets team activity'.split(
     ' ',
   );
 export function pageOf(section) {

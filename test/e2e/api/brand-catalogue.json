@@ -1786,51 +1786,6 @@
       "content_types": ["image/png", "image/jpeg", "image/webp"]
     }
   },
-  "canvas": {
-    "tools": [
-      {
-        "id": "remove_background",
-        "label": "Remove background",
-        "hint": "Keeps the subject and makes everything behind it transparent.",
-        "credits": 3,
-        "cents": 3,
-        "needs": null,
-        "available": true
-      },
-      {
-        "id": "upscale",
-        "label": "Upscale",
-        "hint": "The same picture at twice the size, with the detail sharpened.",
-        "credits": 6,
-        "cents": 6,
-        "needs": null,
-        "available": true
-      },
-      {
-        "id": "split_layers",
-        "label": "Split layers",
-        "hint": "Separates the picture into transparent layers you can move one by one.",
-        "credits": 7,
-        "cents": 7,
-        "needs": null,
-        "available": true
-      },
-      {
-        "id": "edit_area",
-        "label": "Edit an area",
-        "hint": "Paint over a part of the picture and say what should be there instead.",
-        "credits": 11,
-        "cents": 11,
-        "needs": "area",
-        "available": true
-      }
-    ],
-    "limits": {
-      "nodes_max": 300,
-      "import_max_mb": 15,
-      "page_images_max": 24
-    }
-  },
   "look": {
     "present": {
       "family": "arcade",

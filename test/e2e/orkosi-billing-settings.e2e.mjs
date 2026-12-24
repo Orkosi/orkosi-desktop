@@ -1,8 +1,8 @@
 /**
- * orkosi-billing-settings.e2e.mjs — Billing and ten pages of Settings as screens of the app, against the local
+ * orkosi-billing-settings.e2e.mjs — Billing and eight pages of Settings as screens of the app, against the local
  * stand-in: credits bought in the browser, plans, budgets, refunds and an invoice kept; the person, the second step,
- * the devices, the workspace and its team; models, webhooks, notices and instructions; and the danger zone, where
- * nothing goes without its words typed and a yes.
+ * the devices, the workspace and its team; models, webhooks, notices and instructions; and a new password, which
+ * ends every session.
  *
  *   node --test test/e2e/orkosi-billing-settings.e2e.mjs      SHOTS=<dir> keeps pictures
  */
@@ -283,9 +283,6 @@ test('the person, the second step, the devices, the workspace and its team', { t
     await yes('Remove');
     await says('carla is removed.');
     asked(/DELETE \/organizations\/.*\/members\/79/);
-
-    await run.open(S, 'settings:referral');
-    await says(/\/register\?ref=REF-HARBOR01/);
     run.clean();
   } finally {
     await run.done();
@@ -404,44 +401,10 @@ test('models, webhooks, notices and instructions', { timeout: 240000 }, async ()
   }
 });
 
-test('the danger zone, then a new password', { timeout: 240000 }, () =>
-  keeping('danger', async ({ run, shell, dialog, says, press, yes, asked, not }, saved) => {
-    await run.open(S, 'settings:danger-zone');
-    await press('Export data');
-    await says('Your data is saved in 2 files.');
-    assert.equal(fs.readdirSync(saved).filter((f) => f.startsWith('orkosi-data-export-')).length, 2);
-
-    // a product: its name typed as it is, then a yes; a "no" deletes nothing
-    await press('Delete Harbor Cafe');
-    const typed = dialog().locator('input');
-    await typed.fill('harbor');
-    const button = dialog().getByRole('button', { name: 'Delete in 7 days', exact: true });
-    assert.ok(await button.isDisabled());
-    await typed.fill('Harbor Cafe');
-    await run.shot('t-delete-product');
-    run.asked();
-    await button.click();
-    await yes('Cancel');
-    not('POST');
-    await press('Delete Harbor Cafe');
-    await dialog().locator('input').fill('Harbor Cafe');
-    await yes('Delete in 7 days');
-    await yes('Delete in 7 days');
-    await says('Harbor Cafe is waiting to be deleted');
-    asked(/POST \/products\/harbor-cafe\/deletion$/);
-    await run.shot('t-danger-waiting');
-    await press('Restore');
-    await says('Harbor Cafe is restored. Nothing was removed.');
-
-    await press('Delete account');
-    assert.ok(await dialog().getByRole('button', { name: 'Continue' }).isDisabled());
-    await dialog().locator('input').fill('delete my account');
-    await run.shot('t-delete-account');
-    await yes('Continue');
-    await yes('Delete my account');
-    await says('You are the only owner of Harbor. Give it another owner before you delete your account.');
-    asked(/DELETE \/settings\/account/);
-
+// (the website's danger zone is not a page of the app: nothing here exports data or deletes an account or a product)
+test('a new password ends every session', { timeout: 240000 }, async () => {
+  const { run, shell, says, press, yes } = await begin('password');
+  try {
     // a new password ends every session: the app goes back to its sign-in
     const page = await run.open(S, 'settings:security');
     const now = page.locator('[name="current"]');
@@ -457,5 +420,8 @@ test('the danger zone, then a new password', { timeout: 240000 }, () =>
     await press('Change password');
     await yes('Change password');
     await shell.waitForSelector('.signin');
-  }),
-);
+    run.clean();
+  } finally {
+    await run.done();
+  }
+});

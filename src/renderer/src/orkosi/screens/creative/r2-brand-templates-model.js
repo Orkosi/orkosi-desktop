@@ -55,12 +55,12 @@ export function tileOf(template, studios) {
 
 /**
  * The page of the app where a missing thing is added, or null when it has no page of its own (a product photo is
- * given in the request; a picture is selected on the board the person is on).
+ * given in the request; a picture is selected on a board of the design canvas, which is a page of the website, not
+ * of the app).
  */
 export function pageFor(action) {
   const target = action?.target;
   if (target === 'brand_look') return { page: 'brand', params: { view: 'ads' } };
   if (target === 'publish') return { page: 'deploys' };
-  if (target === 'board') return { page: 'brand-canvas' };
   return null;
 }

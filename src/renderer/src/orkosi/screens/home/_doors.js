@@ -1,9 +1,13 @@
-/** _doors.js — the doors of the overview, in the website's three groups and words, and the first connections. */
+/**
+ * _doors.js — the doors of the overview, in the website's three groups and words, and the first connections. The
+ * website's first door, its code editor, is not a page of the app: the door here is Code, where the product's files
+ * are read; they are changed on this computer, in the Build place.
+ */
 export const DOORS = [
   {
     title: 'Your site',
     doors: [
-      ['editor', 'braces', 'Edit site', 'Change text, images and pages'],
+      ['code', 'braces', 'Code', 'The files of your product, read here and changed on this computer'],
       ['preview', 'monitor-play', 'Preview', 'See it as your visitors do'],
       ['brand', 'palette', 'Brand kit', 'Logo, colours and type'],
       ['hosting', 'boxes', 'Hosting', 'Where your site runs and how it is doing'],

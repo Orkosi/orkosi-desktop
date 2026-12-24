@@ -1,7 +1,7 @@
 /**
  * orkosi-product.e2e.mjs — the pages of Product, Connections and Files done by a person: publishing, going back to a
- * deploy, a fix task, changing a file and being refused, accepting what the assistant wrote, connecting services and
- * managing files. Each press is checked twice: what Orkosi was asked, and what the screen says after.
+ * deploy, a fix task, the code read and its door to this computer, connecting services and managing files. Each
+ * press is checked twice: what Orkosi was asked, and what the screen says after.
  *
  *   ORKOSI_DESKTOP_DEV_URL=http://localhost:<port> node --test test/e2e/orkosi-product.e2e.mjs
  */
@@ -92,6 +92,10 @@ test('Product, Connections and Files as screens of the app', { timeout: 110000 }
     await yes('Apply');
     await says('Nothing is waiting');
     asked(/POST .*\/pending-changes\/12\/apply/);
+    // changing the code is done on this computer: the door leads to the Build place, not to a page of Orkosi
+    await press('Change it on this computer');
+    await shell.waitForSelector('.build');
+    assert.equal(await shell.locator('[data-screen="editor"]').count(), 0, "the website's editor is not a screen of the app");
 
     // ── product health ──────────────────────────────────────────────────────────────────────────────────────────
     await run.open('g-editor', 'launch-readiness');
@@ -105,66 +109,6 @@ test('Product, Connections and Files as screens of the app', { timeout: 110000 }
     await yes('Create the task');
     await shell.waitForSelector('[data-screen="tasks"]');
     asked(/POST .*\/launch-readiness\/fix(?!\/)/);
-
-    // ── the editor: a file refused, then saved; the assistant; the page; the versions ───────────────────────────
-    await run.open('g-editor', 'editor');
-    await place.getByRole('treeitem', { name: 'README.md' }).click();
-    const code = place.locator('.cm-content');
-    await code.click();
-    await shell.keyboard.type('REFUSE ');
-    await press('Save');
-    await says('This file has a key in it. Keep it in the config vars.');
-    for (let i = 0; i < 7; i += 1) await shell.keyboard.press('Backspace').catch(() => {});
-    await code.click();
-    await shell.keyboard.press('ControlOrMeta+a');
-    await shell.keyboard.type('# Harbor Cafe, open all year');
-    await run.shot('editor-file');
-    await press('Save');
-    await says(/Saved to dev as version/);
-    asked(/PUT .*\/editor\/file/);
-    await place
-      .locator('input[type="file"]')
-      .setInputFiles({ name: 'robots.txt', mimeType: 'text/plain', buffer: Buffer.from('User-agent: *') });
-    await place.getByRole('treeitem', { name: 'robots.txt' }).waitFor();
-    asked(/POST .*\/editor\/upload/);
-
-    await press('Start the live preview');
-    await says('The live preview shows dev.');
-    await press('Open it in the browser');
-    await shell.waitForTimeout(200);
-    assert.deepEqual(await opened(), ['https://harbor-cafe.preview.orkosi.test/']);
-
-    await tab('Page and texts');
-    await place.getByRole('radio', { name: /Centred/ }).click();
-    await press('Save design');
-    await says('The page is saved.');
-    asked(/PUT .*\/landing-design/);
-    await place.getByLabel('The words on the page now').fill('Coffee by the water');
-    await press('Find them');
-    await place.getByLabel('The new words').fill('Coffee on the quay');
-    await run.shot('editor-page');
-    await press('Change the words');
-    await says('The words are changed.');
-    asked(/POST .*\/visual-edit/);
-
-    await tab('Assistant');
-    await place.getByLabel('What to change').fill('Something expensive');
-    await press('Ask');
-    await says('You need 50 credits for a change and have 12.');
-    await place.getByRole('button', { name: /Make the opening hours stand out/ }).click();
-    await place.getByRole('button', { name: 'client/src/parts/Hours.jsx' }).click();
-    await place.locator('.cm-deletedChunk').first().waitFor();
-    await run.shot('editor-assistant');
-    await press('Accept the change');
-    await says('The change is in your code.');
-    asked(/POST .*\/proposals\/7\/accept/);
-
-    await tab('Versions');
-    await place.locator('li', { hasText: 'Change the headline' }).getByRole('button', { name: 'Go back' }).click();
-    await says('client/src/pages/Home.jsx');
-    await yes('Go back to it');
-    await place.locator('li', { hasText: 'Go back to an earlier version' }).getByText('Now').waitFor();
-    asked(/POST .*\/versions\/2+\/restore/);
 
     // ── connections: a sign-in in the browser, a key refused then taken, a channel, a disconnect ────────────────
     await run.open('g-connections', 'marketing-connections');

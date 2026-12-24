@@ -242,16 +242,26 @@ function Paper({ template, scope }) {
   const mail = itemOf(state.data);
   const words = mail ? paperWords(String(mail.text || '').trim() || htmlToText(mail.html)) : '';
   const drawn = Boolean(mail?.html);
+  // (a frame takes a moment to draw its document: until it has, the card is still loading and shows its skeleton)
+  const [shown, setShown] = useState('');
+  const waiting = (state.data === undefined && !state.error) || (drawn && shown !== mail.html);
   return (
-    <div
-      className={`rm-paper${drawn ? ' is-drawn' : ''}`}
-      aria-hidden="true"
-      data-state={state.data === undefined && !state.error ? 'loading' : 'ready'}
-    >
+    <div className={`rm-paper${drawn ? ' is-drawn' : ''}`} aria-hidden="true" data-state={waiting ? 'loading' : 'ready'}>
       {state.error ? (
         <span>The picture of this e-mail could not be drawn.</span>
       ) : drawn ? (
-        <iframe title="" tabIndex={-1} sandbox="" srcDoc={mail.html} className="rm-paper-frame" data-testid="template-thumb" />
+        <>
+          {waiting && <Skeleton lines={3} />}
+          <iframe
+            title=""
+            tabIndex={-1}
+            sandbox=""
+            srcDoc={mail.html}
+            onLoad={() => setShown(mail.html)}
+            className={`rm-paper-frame${waiting ? ' is-waiting' : ''}`}
+            data-testid="template-thumb"
+          />
+        </>
       ) : mail ? (
         <>
           <strong>{mail.subject || template.subject}</strong>

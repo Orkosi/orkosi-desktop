@@ -1,7 +1,7 @@
 /**
- * api/product.mjs — the routes behind the pages of Product (preview, code editor, code, product health), Connections
- * and Files. The apps, the pictures of a site and the pull requests waiting are home.mjs's; the environments and
- * their deployments are hosting.mjs's.
+ * api/product.mjs — the routes behind the pages of Product (preview, code, product health), Connections and Files.
+ * The apps, the pictures of a site and the pull requests waiting are home.mjs's; the environments and their
+ * deployments are hosting.mjs's. (The website's code editor is not a page of the app: its routes are not here.)
  */
 import { refuse } from './index.mjs';
 
@@ -34,20 +34,6 @@ const rule = (id, title, section, status, extra = {}) => ({
   owner: 'customer',
   ...extra,
 });
-
-const OPTIONS = {
-  layouts: [
-    { id: 'split', label: 'Side by side', description: 'The headline on the left and the picture on the right.' },
-    { id: 'centered', label: 'Centred', description: 'The headline in the middle and the picture across the page under it.' },
-  ],
-  visuals: [
-    { id: 'emblem', label: 'Logo', description: 'Your logo on its own, large, with nothing drawn or moving around it.' },
-    { id: 'bento', label: 'Feature cards', description: 'A mosaic of small cards: progress, a checklist, a chart and switches.' },
-  ],
-  defaults: { layout: 'split', visual: 'emblem' },
-  sections: [{ id: 'showcase', label: 'Product preview', description: 'A drawn screen of the product under the features.', default: true }],
-  notes: {},
-};
 
 const social = (id, label, extra = {}) => ({
   id,
@@ -100,10 +86,6 @@ export const seed = () => ({
     { name: 'edit/menu', sha: sha(4), protected: false, kind: 'edit', label: null, platform: false },
     { name: 'main', sha: sha(1), protected: true, kind: 'production', label: null, platform: false },
   ],
-  pdSettings: { branch_mode: 'branch', working_branch: null },
-  pdPull: null,
-  pdPreview: null,
-  pdDesign: { hero: { layout: 'split', visual: 'emblem' }, sections: { showcase: true } },
   pdVersions: [
     {
       sha: sha(3),
@@ -117,31 +99,6 @@ export const seed = () => ({
       task_title: 'Add the opening hours to the home page',
     },
     { sha: sha(2), short: '2222222', subject: 'Change the headline', at: ago(28), by: 'Ana', kind: 'edit', url: `${REPO}/commit/2` },
-  ],
-  pdProposals: [
-    {
-      id: 7,
-      prompt: 'Make the opening hours stand out',
-      mode: 'inline',
-      summary: 'The opening hours are bold now.',
-      status: 'proposed',
-      stage: 'proposed',
-      commit_sha: null,
-      task_id: null,
-      credits_charged: 5,
-      error: null,
-      created_at: ago(1),
-      branch: 'dev',
-      details: null,
-      files: [
-        {
-          path: 'client/src/parts/Hours.jsx',
-          action: 'update',
-          before: FILES['client/src/parts/Hours.jsx'],
-          content: 'export const Hours = () => <strong>Open every day from 8 to 18</strong>;\n',
-        },
-      ],
-    },
   ],
   pdIssues: [
     {
@@ -230,31 +187,10 @@ export const seed = () => ({
 
 // ── the parts several routes say ────────────────────────────────────────────────────────────────────────────────
 
-const commit = (state, subject, branch = 'dev') => {
-  const id = `${state.pdVersions.length + 5}`.repeat(40).slice(0, 40);
-  state.pdVersions.unshift({
-    sha: id,
-    short: id.slice(0, 7),
-    subject,
-    at: new Date().toISOString(),
-    by: 'Ana',
-    kind: 'edit',
-    url: `${REPO}/commit/${id}`,
-  });
-  return { sha: id, url: `${REPO}/commit/${id}`, branch };
-};
 const fileOf = (state, path) => {
   if (!(path in state.pdFiles)) throw refuse(404, 'NOT_FOUND', `${path} is not on this branch`);
   const content = state.pdFiles[path];
   return { path, sha: `s${content.length}`, size: content.length, content, binary: false };
-};
-const search = (state, q) =>
-  Object.entries(state.pdFiles).flatMap(([path, text]) =>
-    text.split('\n').flatMap((line, i) => (line.includes(q) ? [{ path, line: i + 1, column: line.indexOf(q) + 1, text: line }] : [])),
-  );
-const proposal = (state, id) => state.pdProposals.find((p) => p.id === Number(id)) || refuseNow(404, 'NOT_FOUND', 'Proposal not found');
-const refuseNow = (...why) => {
-  throw refuse(...why);
 };
 const A = '/customer-apps/:id';
 const E = `${A}/editor`;
@@ -372,176 +308,8 @@ export const routes = {
     return { data: { number: Number(params.number), merged: params.how === 'apply' } };
   },
 
-  // ── the editor ────────────────────────────────────────────────────────────────────────────────────────────────
-  [`GET ${E}`]: ({ query, state }) => {
-    const branch = query.branch || 'dev';
-    return {
-      data: {
-        entitlement: { allowed: true, code: null, reason: null, tier: 'pro' },
-        repo: { owner: 'harbor-test', name: 'harbor-cafe', url: REPO },
-        head: state.pdVersions[0].sha,
-        branch,
-        protected_branch: 'main',
-        writable: branch !== 'main',
-        project: { kind: 'template', own_code: false, has_page: true, preview_supported: true },
-        settings: state.pdSettings,
-        prices: { question_cents: 2, change_cents: 50 },
-      },
-    };
-  },
+  // ── the editor (a page of the website, not of the app; the preview still asks whether the project has a page) ──
   [`GET ${E}/project`]: () => ({ data: { project: { kind: 'template', own_code: false, has_page: true, preview_supported: true } } }),
-  [`GET ${E}/tree`]: ({ state }) => ({
-    data: {
-      head: state.pdVersions[0].sha,
-      truncated: false,
-      entries: Object.keys(state.pdFiles).map((path) => ({ path, type: 'file', size: null, sha: 'x', editable: true })),
-    },
-  }),
-  [`GET ${E}/file`]: ({ query, state }) => ({ data: fileOf(state, query.path) }),
-  [`PUT ${E}/file`]: ({ body, state }) => {
-    if (body.sha !== fileOf(state, body.path).sha) throw refuse(409, 'FILE_CHANGED', 'This file changed since you opened it.');
-    if (body.content.includes('REFUSE')) throw refuse(422, 'SECRET_FOUND', 'This file has a key in it. Keep it in the config vars.');
-    state.pdFiles[body.path] = body.content;
-    return [
-      201,
-      { data: { commit: commit(state, `Update ${body.path}`, body.branch), file: { path: body.path, sha: `s${body.content.length}` } } },
-    ];
-  },
-  [`POST ${E}/commit`]: ({ body, state }) => {
-    for (const f of body.files) {
-      if (f.action === 'delete') delete state.pdFiles[f.path];
-      else state.pdFiles[f.path] = f.content;
-    }
-    return [201, { data: { commit: commit(state, body.message, body.branch) } }];
-  },
-  [`POST ${E}/move`]: ({ body, state }) => {
-    state.pdFiles[body.to] = state.pdFiles[body.from];
-    delete state.pdFiles[body.from];
-    return { data: { commit: commit(state, `Rename ${body.from}`), moved: [{ from: body.from, to: body.to }] } };
-  },
-  [`POST ${E}/upload`]: ({ body, state }) => {
-    for (const f of body.files)
-      state.pdFiles[body.dir ? `${body.dir}/${f.name}` : f.name] = Buffer.from(f.data_base64, 'base64').toString();
-    return [201, { data: { commit: commit(state, 'Add files'), files: body.files.map((f) => ({ path: f.name, action: 'create' })) } }];
-  },
-  [`GET ${E}/search`]: ({ query, state }) => ({ data: { query: query.q, matches: search(state, query.q), partial: false, branch: 'dev' } }),
-  [`POST ${E}/replace`]: ({ body, state }) => {
-    const paths = [...new Set(search(state, body.q).map((m) => m.path))];
-    for (const p of paths) state.pdFiles[p] = state.pdFiles[p].replaceAll(body.q, body.replace);
-    return {
-      data: { commit: commit(state, 'Replace words'), files: paths.length, replacements: paths.length, lines: paths.length, paths },
-    };
-  },
-  [`GET ${E}/branches`]: ({ state }) => ({
-    data: { branches: state.pdBranches, platform_count: 4, dev: 'dev', prod: 'main', dev_ahead_of_prod: 2, dev_behind_prod: 0 },
-  }),
-  [`POST ${E}/branches`]: ({ body, state }) => {
-    if (state.pdBranches.some((b) => b.name === body.name)) throw refuse(409, 'BRANCH_EXISTS', 'A branch with that name is there already.');
-    state.pdBranches.push({ name: body.name, sha: sha(3), protected: false, kind: 'edit', label: null, platform: false });
-    return [201, { data: { branch: { name: body.name, sha: sha(3), from: body.from } } }];
-  },
-  [`DELETE ${E}/branches/:name`]: ({ params, state }) => {
-    state.pdBranches = state.pdBranches.filter((b) => b.name !== params.name);
-    return { data: { branch: { name: params.name, deleted: true } } };
-  },
-  [`GET ${E}/branches/:name/pull-request`]: ({ state }) => ({ data: { pull_request: state.pdPull } }),
-  [`POST ${E}/branches/:name/pull-request`]: ({ params, state }) => {
-    state.pdPull = {
-      number: 31,
-      url: `${REPO}/pull/31`,
-      state: 'open',
-      title: 'Edits',
-      head: params.name,
-      base: 'dev',
-      next: { state: 'waiting', reason: 'The checks start by themselves.', wait_minutes: 2 },
-    };
-    return [201, { data: { pull_request: state.pdPull } }];
-  },
-  [`PATCH ${E}/settings`]: ({ body, state }) => ({ data: { settings: Object.assign(state.pdSettings, body) } }),
-  [`GET ${E}/preview`]: ({ state }) => ({
-    data: { preview: { enabled: true, workspace: state.pdPreview, unavailable_reason: null, idle_minutes: 30 } },
-  }),
-  [`POST ${E}/preview`]: ({ body, state }) => {
-    state.pdPreview = {
-      status: 'ready',
-      branch: body.branch,
-      url: 'https://harbor-cafe.preview.orkosi.test/',
-      error: null,
-      last_change_at: ago(0.01),
-    };
-    return [202, { data: { preview: { enabled: true, workspace: state.pdPreview, unavailable_reason: null } } }];
-  },
-  [`DELETE ${E}/preview`]: ({ state }) => ((state.pdPreview = null), { data: { stopped: true } }),
-  [`GET ${E}/landing-design`]: ({ state }) => ({
-    data: {
-      supported: true,
-      file: 'client/src/config/@custom/landing.json',
-      options: OPTIONS,
-      design: state.pdDesign,
-      branch: 'dev',
-      writable: true,
-    },
-  }),
-  [`PUT ${E}/landing-design`]: ({ body, state }) => {
-    state.pdDesign = { hero: { ...state.pdDesign.hero, ...body.hero }, sections: { ...state.pdDesign.sections, ...body.sections } };
-    return [201, { data: { changed: true, commit: commit(state, 'Page design'), design: state.pdDesign } }];
-  },
-  [`POST ${A}/visual-edit`]: ({ body, state }) => {
-    if (!state.pdFiles[body.path]?.includes(body.old)) throw refuse(409, 'STALE_TEXT', 'The page changed since. Look at it again.');
-    state.pdFiles[body.path] = state.pdFiles[body.path].replace(body.old, body.new);
-    return [201, { data: { commit: commit(state, 'Change the words'), file: { path: body.path, line: 6 }, credits: 0 } }];
-  },
-  [`GET ${E}/proposals`]: ({ state }) => ({ data: state.pdProposals.map((p) => ({ ...p, files: undefined })) }),
-  [`GET ${E}/proposals/:proposal`]: ({ params, state }) => ({ data: proposal(state, params.proposal) }),
-  [`POST ${E}/assist`]: ({ body, state }) => {
-    if (/expensive/.test(body.prompt)) throw refuse(402, 'INSUFFICIENT_CREDITS', 'You need 50 credits for a change and have 12.');
-    const made = {
-      id: 8,
-      prompt: body.prompt,
-      mode: 'answer',
-      summary: 'The cafe opens at 8.',
-      status: 'accepted',
-      stage: 'answered',
-      commit_sha: null,
-      task_id: null,
-      credits_charged: 2,
-      error: null,
-      created_at: new Date().toISOString(),
-      branch: body.branch,
-      details: null,
-      files: [],
-    };
-    state.pdProposals.unshift(made);
-    return [202, { data: { proposal: made } }];
-  },
-  [`POST ${E}/proposals/:proposal/accept`]: ({ params, state }) => {
-    const p = proposal(state, params.proposal);
-    for (const f of p.files) state.pdFiles[f.path] = f.content;
-    Object.assign(p, { status: 'accepted', stage: 'saved', commit_sha: commit(state, p.prompt).sha });
-    return { data: { proposal: p, commit: { sha: p.commit_sha } } };
-  },
-  [`POST ${E}/proposals/:proposal/reject`]: ({ params, state }) => ({
-    data: { proposal: Object.assign(proposal(state, params.proposal), { status: 'rejected', stage: 'rejected' }) },
-  }),
-  [`POST ${E}/proposals/:proposal/cancel`]: ({ params, state }) => ({
-    data: { proposal: Object.assign(proposal(state, params.proposal), { status: 'cancelled', stage: 'cancelled' }) },
-  }),
-  [`GET ${E}/versions`]: ({ state }) => ({
-    data: { versions: state.pdVersions.map((v, i) => ({ ...v, is_head: i === 0 })), page: 1, has_more: false, branch: 'dev' },
-  }),
-  [`GET ${E}/versions/:sha/changes`]: ({ params, state }) => ({
-    data: {
-      version: params.sha,
-      head: state.pdVersions[0].sha,
-      files: [{ path: 'client/src/pages/Home.jsx', action: 'update' }],
-      total: 1,
-      restorable: true,
-    },
-  }),
-  [`POST ${E}/versions/:sha/restore`]: ({ params, state }) => [
-    201,
-    { data: { commit: commit(state, 'Go back to an earlier version'), restored: params.sha, files: 1 } },
-  ],
 
   // ── product health ────────────────────────────────────────────────────────────────────────────────────────────
   [`GET ${LR}`]: () => ({

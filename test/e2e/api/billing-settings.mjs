@@ -1,7 +1,8 @@
 /**
- * api/billing-settings.mjs — the billing pages and ten of the settings pages: plan, credits, invoices; profile,
- * security, organization, models, webhooks, notifications, referral, instructions, danger zone, team. The shapes are
- * the real server's, cut to a few rows; the people, the products and every number are invented.
+ * api/billing-settings.mjs — the billing pages and eight of the settings pages: plan, credits, invoices; profile,
+ * security, organization, models, webhooks, notifications, instructions, team; and the deletion of a product, which
+ * Settings › Products asks. The shapes are the real server's, cut to a few rows; the people, the products and every
+ * number are invented. (Referral and the danger zone are pages of the website, not of the app: not here.)
  */
 import { ORG } from './core.mjs';
 import { file, refuse } from './index.mjs';
@@ -1127,17 +1128,6 @@ export const routes = {
     state.bsInvites = state.bsInvites.filter((i) => i.id !== params.inviteId);
     return { data: { cancelled: true } };
   },
-  'GET /referrals/summary': () => ({
-    data: {
-      code: 'REF-HARBOR01',
-      program: { enabled: true, friend_credits: 500, referrer_credits: 500, monthly_reward_cap: 10 },
-      stats: { joined: 1, pending: 1, confirmed: 1, credits_earned: 500, rewarded_this_month: 1 },
-      referrals: [
-        { id: 1, friend: 'T***', status: 'rewarded', credits_awarded: 500, joined_at: at(-9) },
-        { id: 2, friend: 'M***', status: 'pending', credits_awarded: 0, joined_at: at(-1) },
-      ],
-    },
-  }),
   'GET /customer/rules': ({ state }) => ({ rules: state.bsRules, count: state.bsRules.length, max: 5 }),
   'POST /customer/rules': ({ body, state }) => {
     const rule = { id: `r-${state.bsRules.length + 1}-new`, rule: body.rule };
@@ -1371,27 +1361,7 @@ export const routes = {
     return reachDoc(state);
   },
 
-  // ── settings: danger zone ───────────────────────────────────────────────────────────────────────────────────────
-  'GET /gdpr/my-data': ({ query }) =>
-    file(
-      'application/json',
-      'orkosi-data-export.json',
-      JSON.stringify({
-        contents: query.only
-          ? [{ key: query.only, included: true, complete: true }]
-          : [
-              { key: 'account', included: true, complete: true },
-              { key: 'api_requests', included: true, complete: false, next: '/api/gdpr/my-data?only=api_requests&before=2026-10-01' },
-            ],
-      }),
-    ),
-  'DELETE /settings/account': () => {
-    throw refuse(
-      409,
-      'OWNERSHIP_TRANSFER_REQUIRED',
-      'You are the only owner of Harbor. Give it another owner before you delete your account.',
-    );
-  },
+  // ── a product deleted or kept (Settings › Products; the website's danger zone is not a page of the app) ────────
   'GET /products/deletions/pending': ({ state }) => paged(state.bsDeletions),
   'GET /products/:slug/deletion': ({ params, state }) => {
     const product = productOf(state, params.slug);

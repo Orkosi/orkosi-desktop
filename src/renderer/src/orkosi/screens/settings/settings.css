@@ -197,10 +197,6 @@
 .st-filters .ok-search {
   flex: 0 1 320px;
 }
-.st-touch {
-  max-height: 300px;
-  overflow: auto;
-}
 .st-matrix .st-words .muted {
   font-weight: 400;
   font-size: 12px;

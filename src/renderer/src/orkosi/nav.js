@@ -53,3 +53,12 @@ export function webPathOf(page, product) {
   if (!product.appId) return '/app';
   return `/app/${encodeURIComponent(product.appId)}${page.path ? `/${page.path}` : ''}`;
 }
+
+/**
+ * Where a page the app leaves out (nav-desktop.json) is on the website: the door a screen keeps to it opens that
+ * page in the person's browser. `/app` when the id is not a page of the website's bar.
+ */
+export function webPathOfLeftOut(id, product) {
+  const page = data.pages.find((p) => p.id === id);
+  return page ? webPathOf(page, product) : '/app';
+}

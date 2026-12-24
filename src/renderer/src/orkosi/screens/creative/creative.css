@@ -1,4 +1,4 @@
-/* creative.css — what the creative pages (create, templates, pictures, clips, canvas) add to the kit; `.cr-` is theirs. */
+/* creative.css — what the creative pages (create, templates, pictures, clips) add to the kit; `.cr-` is theirs. */
 
 .cr-grid {
   display: grid;
@@ -196,45 +196,6 @@
   padding-top: 0;
 }
 
-/* a board seen as a picture: the sheet is the page's own colour, everything on it is placed where the board has it */
-.cr-board {
-  position: relative;
-  width: 100%;
-  overflow: hidden;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-.cr-node {
-  position: absolute;
-  overflow: hidden;
-  transform-origin: center;
-}
-.cr-node .ok-picture {
-  width: 100%;
-  height: 100%;
-  border-radius: 0;
-}
-.cr-node.is-frame {
-  border: 1px solid var(--border);
-  background: var(--card);
-}
-.cr-node.is-note {
-  padding: 2px 4px;
-  background: var(--soft);
-  border: 1px dashed var(--border);
-}
-.cr-node.is-text {
-  overflow: visible;
-  white-space: pre-wrap;
-  line-height: 1.2;
-}
-.cr-chat {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  font-size: 13px;
-}
 @media (max-width: 900px) {
   .cr-make {
     flex-wrap: wrap;

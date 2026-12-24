@@ -5,6 +5,7 @@
  *
  *   GET /api/customer-apps/:appId/integrations   { data: [service], meta: { total, on }, built_in: { platforms, fee_pct } }
  */
+import { startChat } from '../../../bus.js';
 import { api, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { NetworkMark } from '../../NetworkMark.jsx';
@@ -90,7 +91,7 @@ function Services({ rows, meta }) {
 }
 
 function Platforms({ builtIn }) {
-  const { go, product, origin } = useOrkosi();
+  const { origin } = useOrkosi();
   const fee = Number(builtIn.fee_pct);
   const smallest = Number(builtIn.smallest_charge_usd);
   return (
@@ -108,12 +109,14 @@ function Platforms({ builtIn }) {
       actions={
         <div className="row">
           <Out href={`${origin}/pricing`}>See the price list</Out>
+          {/* (the website's assistant is not a page of the app: the chat here is the left bar's, with the coding tool) */}
           <button
             type="button"
             className="btn btn-sm"
-            onClick={() => go('assistant', { ask: `Use one of the built-in platforms for ${product.name}. What I need: ` })}
+            title="Starts a chat with your coding tool in a folder of this computer, as New chat in the left bar does"
+            onClick={startChat}
           >
-            <Icon name="message-square" /> Ask the assistant
+            <Icon name="message-square" /> Chat with your coding tool
           </button>
         </div>
       }
