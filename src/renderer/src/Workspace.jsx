@@ -21,6 +21,7 @@ import Kit from './Kit.jsx';
 import Side from './Side.jsx';
 import RemoteSide from './RemoteSide.jsx';
 import { SentBack, TaskChip, TaskReport, useTaskState } from './TaskState.jsx';
+import Told from './Told.jsx';
 import { unsavedIn } from './unsaved.js';
 
 const MOST_PANES = 4; // terminals drawn at one time
@@ -828,6 +829,7 @@ export default function Workspace({
       </header>
 
       <SentBack workspace={workspace} task={task} busy={retaking} onAgain={buildAgain} />
+      <Told workspace={workspace} tool={tool} onOpen={(path) => openFile({ path, view: 'file', asked: Date.now() })} />
       <div className={`ws-body ${sideHidden ? 'no-side' : ''}`}>
         <div className="ws-terms">
           <div className={`term-stack ${split ? `is-split panes-${panes.length} ${stacked ? 'is-stacked' : ''}` : ''}`}>

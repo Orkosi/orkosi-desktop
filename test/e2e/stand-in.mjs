@@ -12,6 +12,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { loadApi } from './api/index.mjs';
 import { ME, ORG } from './api/core.mjs';
+import { BRIEF_501 } from './brief-of-the-cafe.mjs';
 
 const KEY = `ak_${'ab12'.repeat(12)}`;
 /** The person of the stand-in, and the password the sign-in screen is given. */
@@ -481,6 +482,8 @@ export async function startStandIn({ dir, role = 'owner' }) {
           repository: { full_name: 'Orkosi/harbor-cafe', clone_url: bare },
           branches: { start_from: 'dev', push_to: branch, never_push_to: ['dev', 'main'] },
           rules: ['Push only the branch named in push_to.', 'Never put a key, a password or a token in a commit.'],
+          // what Orkosi's own builder is told of the product (brief.js): the seeded task has it, a new task none
+          ...(task.id === '501' ? { brief: BRIEF_501 } : {}),
         },
       });
     }

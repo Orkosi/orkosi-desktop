@@ -1,0 +1,31 @@
+/* what the coding tool was told about the task: one quiet line under the bar (Told.jsx) */
+.told {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+.told > .px-icon {
+  flex: none;
+}
+.told-words {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.told .told-file {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration-color: color-mix(in srgb, var(--muted) 50%, transparent);
+}
+.told .told-file:hover,
+.told .told-file:focus-visible {
+  color: var(--text);
+}
