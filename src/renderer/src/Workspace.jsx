@@ -22,6 +22,7 @@ import Side from './Side.jsx';
 import RemoteSide from './RemoteSide.jsx';
 import { SentBack, TaskChip, TaskReport, useTaskState } from './TaskState.jsx';
 import Told from './Told.jsx';
+import { ChecksLine } from './OwnChecks.jsx';
 import { unsavedIn } from './unsaved.js';
 
 const MOST_PANES = 4; // terminals drawn at one time
@@ -830,6 +831,7 @@ export default function Workspace({
 
       <SentBack workspace={workspace} task={task} busy={retaking} onAgain={buildAgain} />
       <Told workspace={workspace} tool={tool} onOpen={(path) => openFile({ path, view: 'file', asked: Date.now() })} />
+      <ChecksLine workspace={workspace} />
       <div className={`ws-body ${sideHidden ? 'no-side' : ''}`}>
         <div className="ws-terms">
           <div className={`term-stack ${split ? `is-split panes-${panes.length} ${stacked ? 'is-stacked' : ''}` : ''}`}>
@@ -994,8 +996,14 @@ export default function Workspace({
         <HandBack
           workspace={workspace}
           status={status}
+          tool={askTool}
           toast={toast}
           onCancel={() => setDialog(null)}
+          onAsked={(asked) => {
+            setDialog(null);
+            show(asked.id);
+            toast(`Gave the failures to ${asked.name}.`, 'ok');
+          }}
           onDone={() => {
             setDialog(null);
             toast('Handed back. Orkosi runs its checks and review now.', 'ok');

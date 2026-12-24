@@ -31,8 +31,12 @@ const git = (cwd, ...args) =>
     },
   }).trim();
 
-/** A product repository with a `dev` branch, as a bare repo the app clones from and pushes to. */
-function makeRepository(dir) {
+/**
+ * A product repository with a `dev` branch, as a bare repo the app clones from and pushes to.
+ * `product`: more of the repository, when a run needs it: `package` is merged into its package.json (a product that
+ * declares checks for Orkosi puts them in `orkosi.ciMirror` there), `files` are written beside it (path → text).
+ */
+function makeRepository(dir, product = {}) {
   const seed = path.join(dir, 'seed');
   const bare = path.join(dir, 'harbor-cafe.git');
   fs.mkdirSync(seed, { recursive: true });
@@ -40,8 +44,12 @@ function makeRepository(dir) {
   fs.writeFileSync(path.join(seed, 'README.md'), '# Harbor Cafe\n\nThe website of a cafe by the harbor.\n');
   fs.writeFileSync(
     path.join(seed, 'package.json'),
-    `${JSON.stringify({ name: 'harbor-cafe', private: true, scripts: { test: 'node --test' } }, null, 2)}\n`,
+    `${JSON.stringify({ name: 'harbor-cafe', private: true, scripts: { test: 'node --test' }, ...(product.package || {}) }, null, 2)}\n`,
   );
+  for (const [file, text] of Object.entries(product.files || {})) {
+    fs.mkdirSync(path.dirname(path.join(seed, file)), { recursive: true });
+    fs.writeFileSync(path.join(seed, file), text);
+  }
   git(seed, 'add', '-A');
   git(seed, 'commit', '-q', '-m', 'first version');
   git(dir, 'clone', '-q', '--bare', seed, bare);
@@ -49,12 +57,13 @@ function makeRepository(dir) {
 }
 
 /**
- * @param {{ dir: string }} opts
- * `role`: the person's role in their workspace (an owner unless a run says otherwise).
+ * @param {{ dir: string, role?: string, product?: { package?: object, files?: Record<string, string> } }} opts
+ * `role`: the person's role in their workspace (an owner unless a run says otherwise); `product`: more of the
+ * product's repository (makeRepository).
  * @returns {Promise<{ origin: string, key: string, bare: string, calls: any[], tasks: any[], asked: string[], missing: string[],
  *   api: { state: any }, sessions: Set<string>, keys: any[], close(): Promise<void> }>}
  */
-export async function startStandIn({ dir, role = 'owner' }) {
+export async function startStandIn({ dir, role = 'owner', product = {} }) {
   const api = await loadApi();
   const sessions = new Set(); // the access tokens that are good now
   const refreshes = new Set();
@@ -77,7 +86,7 @@ export async function startStandIn({ dir, role = 'owner' }) {
     effective_role: role,
     companies: ME.companies.map((c) => (c.id === ORG ? { ...c, role } : c)),
   });
-  const bare = makeRepository(dir);
+  const bare = makeRepository(dir, product);
   const calls = [];
   const devices = new Map();
   const tasks = [

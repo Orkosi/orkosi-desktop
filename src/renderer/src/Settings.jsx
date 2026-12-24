@@ -303,6 +303,18 @@ export default function Settings({ state, onState, toast }) {
             </label>
           </div>
           <div className="row between">
+            <p>Run the product&apos;s checks when the tool is done, and give it what fails, up to two rounds (tasks of Orkosi only)</p>
+            <label className="row">
+              <input
+                type="checkbox"
+                aria-label="Run the product's checks when the tool is done, and give it what fails"
+                checked={state.ownFixRounds !== false}
+                onChange={(e) => call('settings:set', { ownFixRounds: e.target.checked }).then(onState)}
+              />
+              <span>On</span>
+            </label>
+          </div>
+          <div className="row between">
             <p>Say when a newer version of this app is out (one read of its public release page a day; nothing about you is sent)</p>
             <label className="row">
               <input

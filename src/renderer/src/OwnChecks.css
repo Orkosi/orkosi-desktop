@@ -1,0 +1,118 @@
+/* the product's own checks, run on this computer (OwnChecks.jsx): the list in the hand-back window, the line in the
+   workspace's header, the files that look like secrets */
+.checks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 12px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 12.5px;
+}
+.checks-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.checks-head .link {
+  margin-left: auto;
+}
+.check {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.check-row .px-icon {
+  flex: none;
+}
+.check-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.check-name .mono {
+  font-size: 12px;
+}
+.check-state {
+  flex: none;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.check.is-running .px-icon,
+.check.is-running .check-state {
+  color: var(--text);
+}
+.check.is-passed .px-icon,
+.check.is-passed .check-state {
+  color: var(--ok);
+}
+.check.is-failed .px-icon,
+.check.is-failed .check-state {
+  color: var(--danger);
+}
+.check.is-could_not_run .px-icon,
+.check.is-could_not_run .check-state {
+  color: var(--warn);
+}
+.check-why {
+  margin: -2px 0 0 23px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.check-tail {
+  margin: 0 0 0 23px;
+  max-height: 120px;
+  overflow: auto;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+/* the second, quiet way out of the window: hand it back although a check is red */
+.checks-anyway {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+/* the files that look like secrets, before the commit */
+.secrets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--border));
+  border-radius: var(--radius);
+  font-size: 12.5px;
+}
+.secrets ul {
+  margin: 0;
+  padding: 0 0 0 18px;
+}
+.secrets li {
+  padding: 1px 0;
+}
+/* the line under the header of a task's workspace while its checks run, and what they came to */
+.checks-line .check-state {
+  color: var(--text);
+}
