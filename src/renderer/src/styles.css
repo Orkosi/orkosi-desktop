@@ -975,6 +975,11 @@ textarea.input {
 }
 .toast-error {
   pointer-events: auto;
+/* with a dialog open, the notices stand at the top of the window, where no dialog has its buttons */
+body:has(> .overlay) .toasts {
+  top: 48px;
+  bottom: auto;
+}
 }
 .toast-close {
   flex: none;
