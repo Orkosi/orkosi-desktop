@@ -224,6 +224,18 @@ test('Hosting read as dashboards: usage, deploys, the database', timeout, async 
     assert.equal(await live.getByRole('list', { name: /Steps to connect/ }).count(), 0, 'a live domain shows no steps');
     await look('domains');
 
+    // ── builds: the header counts what the server answered; one in progress since the deploy above ──────────────
+    await open('builds');
+    const head = place.locator('.r2h-builds-head');
+    await head.waitFor();
+    const buildRows = await place.getByRole('table', { name: 'Builds' }).getByRole('row').count();
+    assert.equal(Number(await head.getAttribute('data-builds-total')), buildRows - 1, 'the count is the rows answered');
+    await head.locator('.ok-badge[data-status="in_progress"]').waitFor();
+    assert.ok(Number(await head.getAttribute('data-builds-failed')) >= 1, 'the failed build is counted');
+    await head.getByText(/failed/).waitFor();
+    await head.getByText(/Last passed/).waitFor();
+    await look('builds');
+
     // ── architecture: the diagram drawn from the edges, a connector per relation, a box that opens its part ─────
     await open('architecture');
     const diagram = place.locator('.r2h-diagram');
