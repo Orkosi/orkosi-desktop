@@ -279,7 +279,19 @@ export default function Settings({ state, onState, toast }) {
             </select>
           </div>
           <div className="row between">
-            <p>Keep the computer awake while a coding tool works (the screen may still turn off)</p>
+            <p>Keep this computer awake while a task is being built (the screen may still turn off)</p>
+            <label className="row">
+              <input
+                type="checkbox"
+                aria-label="Keep this computer awake while a task is being built"
+                checked={state.keepAwakeTasks !== false}
+                onChange={(e) => call('settings:set', { keepAwakeTasks: e.target.checked }).then(onState)}
+              />
+              <span>On</span>
+            </label>
+          </div>
+          <div className="row between">
+            <p>Also while a coding tool works in any other folder</p>
             <label className="row">
               <input
                 type="checkbox"

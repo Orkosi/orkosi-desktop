@@ -11,6 +11,7 @@ import { ToolIcon } from './ToolIcon.jsx';
 import { call } from './desktop.js';
 import { STATUS_WORDS, TAKEABLE } from './task-words.js';
 import { showPage } from './bus.js';
+import { ReadyLines } from './Ready.jsx';
 
 /** One step: its mark (done, the one to do now, or later), its words, and what is under it while it is the one to do. */
 function Step({ n, step, now, title, detail, children, action }) {
@@ -70,7 +71,7 @@ function Install({ tool, toast }) {
 /**
  * @param {{
  *   me: object|null, onState: (s: object) => void, toast: Function, steps: Array<object>,
- *   tools: object|null, agents: Array<object>, agent: string, product: object|null, loadError: string,
+ *   tools: object|null, readiness: object|null, agents: Array<object>, agent: string, product: object|null, loadError: string,
  *   tasks: Array<object>|null, hereOf: (taskId: any) => object|null, opening: any,
  *   onBuild: (task: object) => void, onOpen: (workspaceId: string) => void, onFolder: () => void,
  *   onNewTask: () => void, onLook: () => Promise<any>,
@@ -82,6 +83,7 @@ export default function Welcome({
   toast,
   steps,
   tools,
+  readiness = null,
   agents,
   agent,
   product,
@@ -197,23 +199,9 @@ export default function Welcome({
                 <>
                   <ul className="start-installs" aria-label="Coding tools to install">
                     {agents.length === 0 && missing.slice(0, 2).map((a) => <Install key={a.id} tool={a} toast={toast} />)}
-                    {tools && !tools.git && (
-                      <li className="start-install">
-                        <Icon name="git-branch" />
-                        <span className="start-install-words">
-                          <strong>git</strong>
-                          <span className="muted">Not installed. The code of a product is downloaded with it.</span>
-                        </span>
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-ghost"
-                          onClick={() => call('open:external', 'https://git-scm.com/downloads').catch(() => {})}
-                        >
-                          Guide
-                        </button>
-                      </li>
-                    )}
                   </ul>
+                  {/* what else this computer lacks for a task built here, as the app read it: the same lines the take shows */}
+                  <ReadyLines ready={readiness} toast={toast} except={['installed']} />
                   {agents.length === 0 && missing.length > 2 && (
                     <p className="muted start-others">
                       Also started from here once it is on this computer:{' '}
@@ -228,7 +216,11 @@ export default function Welcome({
                     <button type="button" className="btn btn-primary" onClick={look} disabled={busy === 'look'}>
                       <Icon name={busy === 'look' ? 'loader-circle' : 'refresh-cw'} className={busy === 'look' ? 'spin' : ''} /> Look again
                     </button>
-                    <span className="muted">Install one in a terminal, sign in to it there once, then look again.</span>
+                    <span className="muted">
+                      {agents.length === 0
+                        ? 'Install one in a terminal, sign in to it there once, then look again.'
+                        : 'Fix it in a terminal, then look again.'}
+                    </span>
                   </div>
                 </>
               )}

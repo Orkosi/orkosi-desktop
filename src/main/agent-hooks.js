@@ -43,24 +43,75 @@ exit 0
 `;
 
 /**
- * Writes the script and the settings file into the app's own data folder.
- * @param {string} dir @returns {{ script: string, claudeSettings: string }}
+ * The same post, as a Node script for a computer without `sh` and `curl` (Windows): run by the app's own runtime
+ * (`process.execPath` as plain Node, the way the terminals' process is started: pty-client.js). The event comes on
+ * its standard input, or as its last argument (Codex's notify). It ends well whatever happened.
  */
-function installHookFiles(dir) {
+const HOOK_NODE_SCRIPT = `// Orkosi for desktop: tells the app what the coding tool in this terminal is doing. Safe to delete.
+'use strict';
+const http = require('node:http');
+const port = Number(process.env.ORKOSI_HOOK_PORT || 0);
+if (!port) process.exit(0);
+const send = (body) => {
+  const req = http.request(
+    { host: '127.0.0.1', port, path: '/hook', method: 'POST', timeout: 1500,
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (process.env.ORKOSI_HOOK_TOKEN || ''),
+        'X-Orkosi-Terminal': process.env.ORKOSI_TERMINAL_ID || '' } },
+    (res) => { res.resume(); res.on('end', () => process.exit(0)); },
+  );
+  req.on('error', () => process.exit(0));
+  req.on('timeout', () => { req.destroy(); process.exit(0); });
+  req.end(body);
+};
+if (process.argv.length > 2) send(process.argv[process.argv.length - 1]);
+else {
+  const chunks = [];
+  process.stdin.on('data', (c) => chunks.push(c));
+  process.stdin.on('end', () => send(Buffer.concat(chunks)));
+  process.stdin.on('error', () => process.exit(0));
+  setTimeout(() => process.exit(0), 2500).unref();
+}
+`;
+
+/**
+ * The hook entry Claude Code runs on each platform (its documentation, "Hooks reference": a shell-form command is
+ * run by `sh -c` on macOS and Linux and by Git Bash on Windows, or by PowerShell when Git Bash is not installed;
+ * `shell: "powershell"` chooses PowerShell outright, where a program is run with `&` before its quoted path and a
+ * variable is written `$env:NAME`). On Windows the command is therefore PowerShell, which every Windows has, and it
+ * runs the Node script with the app's own runtime; `sh` is never assumed there. Pure: nothing is written.
+ * @param {{ platform: string, script: string, nodeScript: string, execPath: string }} of
+ * @returns {{ command: string, shell?: string }}
+ */
+function hookCommandOf({ platform, script, nodeScript, execPath }) {
+  if (platform === 'win32') {
+    const quoted = (s) => `'${String(s).replace(/'/g, "''")}'`;
+    return { command: `$env:ELECTRON_RUN_AS_NODE='1'; & ${quoted(execPath)} ${quoted(nodeScript)}`, shell: 'powershell' };
+  }
+  return { command: `sh ${JSON.stringify(script)}` };
+}
+
+/**
+ * Writes the scripts and the settings file into the app's own data folder.
+ * @param {string} dir @param {{ platform?: string, execPath?: string }} [opts]
+ * @returns {{ script: string, nodeScript: string, hookCommand: string, claudeSettings: string }}
+ */
+function installHookFiles(dir, { platform = process.platform, execPath = process.execPath } = {}) {
   fs.mkdirSync(dir, { recursive: true });
   const script = path.join(dir, 'agent-hook.sh');
   fs.writeFileSync(script, HOOK_SCRIPT, { mode: 0o700 });
   fs.chmodSync(script, 0o700);
-  const command = `sh ${JSON.stringify(script)}`;
+  const nodeScript = path.join(dir, 'agent-hook.js');
+  fs.writeFileSync(nodeScript, HOOK_NODE_SCRIPT, { mode: 0o600 });
+  const entry = hookCommandOf({ platform, script, nodeScript, execPath });
   const hooks = Object.fromEntries(
     CLAUDE_EVENTS.map((name) => [
       name,
-      [{ ...(WITH_MATCHER.has(name) ? { matcher: '*' } : {}), hooks: [{ type: 'command', command, timeout: 5 }] }],
+      [{ ...(WITH_MATCHER.has(name) ? { matcher: '*' } : {}), hooks: [{ type: 'command', ...entry, timeout: 5 }] }],
     ]),
   );
   const claudeSettings = path.join(dir, 'claude-hooks.json');
   fs.writeFileSync(claudeSettings, `${JSON.stringify({ hooks }, null, 2)}\n`, { mode: 0o600 });
-  return { script, claudeSettings };
+  return { script, nodeScript, hookCommand: entry.command, claudeSettings };
 }
 
 /**
@@ -168,4 +219,4 @@ function createHookServer({ onEvent, onAsk = null, port = 0, token = crypto.rand
   });
 }
 
-module.exports = { CLAUDE_EVENTS, installHookFiles, statusOf, createHookServer };
+module.exports = { CLAUDE_EVENTS, HOOK_NODE_SCRIPT, hookCommandOf, installHookFiles, statusOf, createHookServer };

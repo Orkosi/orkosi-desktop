@@ -21,6 +21,7 @@ import { RemoteDialog } from './Dialogs.jsx';
 import NewTask from './NewTask.jsx';
 import OwnToolAsk from './OwnToolAsk.jsx';
 import StopAsk from './StopAsk.jsx';
+import { ReadyAsk } from './Ready.jsx';
 import { onBuildTaskHere, onStartChat, showPage } from './bus.js';
 import { PAGES } from './orkosi/nav.js';
 import Welcome from './Welcome.jsx';
@@ -236,6 +237,20 @@ export default function BuildTab({
     detect();
     loadWorkspaces();
   }, [detect, loadWorkspaces]);
+  // what this computer still lacks for a task built here with the tool that would start (ready.js): read with the
+  // tools, and again with every "Look again"; the steps screen and the take show these lines
+  const [ready, setReady] = useState(null);
+  useEffect(() => {
+    if (!tools) return undefined;
+    let gone = false;
+    call('ready:check', { agent })
+      .then((now) => !gone && setReady(now))
+      .catch(() => !gone && setReady({ checks: [], blocked: false })); // (nothing could be read: nothing is said)
+    return () => {
+      gone = true;
+    };
+  }, [tools, agent]);
+  const [readyAsk, setReadyAsk] = useState(null); // a take that found something missing: { task, ready, tool }
   useEffect(() => {
     if (state.connected) loadProducts();
   }, [state.connected, loadProducts]);
@@ -423,9 +438,24 @@ export default function BuildTab({
         // pressed in the first moment after the app opened: what this computer has is asked for now, not guessed
         const has = tools || (await call('tools:detect').catch(() => null));
         if (has && !tools) setTools(has);
-        if (has && !has.git) throw new Error('git is not installed on this computer. Install it, then try again.');
         const installed = (has?.agents || []).filter((a) => a.installed);
         const tool = installed.find((a) => a.id === state.defaultAgent)?.id || installed[0]?.id || '';
+        // what the take needs is looked at first (ready.js): what is missing is shown, with its fix, and nothing is
+        // taken while git, the tool or a tool new enough is missing. The rest is said once; "Go on" comes back here
+        if (!task.readyChecked) {
+          const now = await call('ready:check', {
+            agent: tool || state.defaultAgent || (has?.agents || [])[0]?.id || null,
+            taskId: task.id,
+            productSlug: task.product_slug || product,
+            builtBy: task.built_by || null,
+          }).catch(() => null);
+          if (now) setReady(now);
+          if (now && now.checks.some((c) => !c.ok)) {
+            setReadyAsk({ task, ready: now, tool: tool || null });
+            return;
+          }
+        }
+        if (has && !has.git) throw new Error('git is not installed on this computer. Install it, then try again.');
         const opened = await call('ws:open', { taskId: task.id, agent: tool, productSlug: task.product_slug || product });
         const { workspace } = opened;
         await loadWorkspaces();
@@ -437,14 +467,16 @@ export default function BuildTab({
         setBuilt(true);
         loadTasks(product);
       } catch (err) {
+        // (a take asked for again after a refusal is the same press: this computer is not looked at a second time)
+        const again = { ...task, readyChecked: true };
         // the product's owner never said yes to their own coding tool: asked for in place, then taken again
-        if (err.code === 'OWN_BUILD_SWITCH_OFF') setOwnAsk(task);
+        if (err.code === 'OWN_BUILD_SWITCH_OFF') setOwnAsk(again);
         // Orkosi began on it (a new task is started the moment it exists): asked once whether to stop that work
-        else if (err.code === 'OWN_BUILD_RUNNING' && !task.letGoBy) setStopAsk(task);
+        else if (err.code === 'OWN_BUILD_RUNNING' && !task.letGoBy) setStopAsk(again);
         // asked to stop already: its builder lets go when its step ends, or after the quarter hour it holds a
         // paused task. The task waits in the list and is asked for again (the timer below)
         else if (err.code === 'OWN_BUILD_RUNNING' && Date.now() < task.letGoBy) {
-          setLetGo((list) => (list.some((t) => Number(t.id) === Number(task.id)) ? list : [...list, task]));
+          setLetGo((list) => (list.some((t) => Number(t.id) === Number(task.id)) ? list : [...list, again]));
           if (!task.asked)
             toast(
               `Orkosi’s builder already has task #${task.id}. It usually lets go within a quarter of an hour, and the task opens here by itself then. You can go on working meanwhile.`,
@@ -545,8 +577,8 @@ export default function BuildTab({
   });
   const days = useMemo(() => byDay(listed.lines), [listed]);
   const steps = useMemo(
-    () => stepsOf({ state, tools, agents, products, workspaces, built }),
-    [state, tools, agents, products, workspaces, built],
+    () => stepsOf({ state, tools, agents, products, workspaces, built, ready }),
+    [state, tools, agents, products, workspaces, built, ready],
   );
   const stepsDone = steps.filter((s) => s.done).length;
   const toolName = agents.find((a) => a.id === agent)?.name || 'your coding tool';
@@ -989,6 +1021,7 @@ export default function BuildTab({
                 toast={toast}
                 steps={steps}
                 tools={tools}
+                readiness={ready}
                 agents={agents}
                 agent={agent}
                 product={products?.find((p) => p.slug === product) || null}
@@ -1071,6 +1104,41 @@ export default function BuildTab({
             toolName={agents.find((a) => a.id === state.defaultAgent)?.name || agents[0]?.name}
             onCancel={() => setStopAsk(null)}
             onYes={() => stopAndBuild(stopAsk)}
+          />
+        )}
+        {readyAsk && (
+          <ReadyAsk
+            task={readyAsk.task}
+            ready={readyAsk.ready}
+            toolName={(tools?.agents || []).find((a) => a.id === readyAsk.tool)?.name}
+            toast={toast}
+            onCancel={() => setReadyAsk(null)}
+            onLook={async () => {
+              // looked at again: the tools too, so a tool installed meanwhile is found; all well → taken
+              const has = await call('tools:detect').catch(() => null);
+              if (has) setTools(has);
+              const task = readyAsk.task;
+              const installed = (has?.agents || []).filter((a) => a.installed);
+              const tool = installed.find((a) => a.id === state.defaultAgent)?.id || installed[0]?.id || null;
+              const now = await call('ready:check', {
+                agent: tool || readyAsk.tool,
+                taskId: task.id,
+                productSlug: task.product_slug || product,
+                builtBy: task.built_by || null,
+              }).catch(() => null);
+              if (!now) return;
+              setReady(now);
+              if (now.checks.some((c) => !c.ok)) setReadyAsk({ task, ready: now, tool });
+              else {
+                setReadyAsk(null);
+                build({ ...task, readyChecked: true });
+              }
+            }}
+            onGoOn={() => {
+              const task = readyAsk.task;
+              setReadyAsk(null);
+              build({ ...task, readyChecked: true });
+            }}
           />
         )}
         {need && active && (

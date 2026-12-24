@@ -211,11 +211,16 @@ function start() {
       exists: (id) => Boolean(workspaces.byId(id)),
       onChange: (now) => main?.send('workspace:unread', now),
     });
-    // the computer kept awake while a coding tool works, when Settings says so (awake.js)
+    // the computer kept awake while a task is being built here (on unless Settings says no), and while any coding
+    // tool works when Settings asks for that (awake.js)
+    const inTask = (s) =>
+      s.running && s.activity === 'working' && s.kind === 'agent' && !s.remote && workspaces.byId(s.workspaceId)?.kind === 'task';
     const awake = createAwake({
       blocker: powerSaveBlocker,
       wanted: () => store.get('keepAwake') === true,
       working: () => terminals.working() + direct.working(),
+      tasksWanted: () => store.get('keepAwakeTasks') !== false,
+      tasksWorking: () => [...terminals.list(), ...direct.list()].filter(inTask).length,
     });
     // Orkosi in the menu bar or the notification area (tray.js): made once the window is there
     let tray = null;
