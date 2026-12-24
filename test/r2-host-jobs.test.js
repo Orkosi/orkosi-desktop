@@ -66,3 +66,25 @@ test("a background job's row reads the server's queued_at, never another field",
   assert.deepEqual(jobStatus('done'), ['Finished', 'ok']);
   assert.deepEqual(jobStatus('toString'), ['Unknown', 'muted']);
 });
+
+test('a recorded run: its status, who started it, when it stands for, how long it took', async () => {
+  const { runStatus, triggerLabel, lastRunAt, runLasted, NO_RUNS_LABEL, jobSentence } = await load();
+  assert.deepEqual(runStatus('succeeded'), ['Succeeded', 'ok']);
+  assert.deepEqual(runStatus('hasOwnProperty'), ['Unknown', 'muted']);
+  assert.equal(triggerLabel('schedule'), 'On schedule');
+  assert.equal(triggerLabel('manual'), 'Run now');
+  assert.equal(triggerLabel(null), 'Unknown');
+  assert.equal(lastRunAt({ started_at: 's', due_at: 'd' }), 's');
+  assert.equal(lastRunAt({ due_at: 'd' }), 'd');
+  assert.equal(lastRunAt(null), null);
+  const took = (ms) => (ms === null || ms === undefined ? '' : `${ms} ms`);
+  assert.equal(runLasted({ status: 'running', duration_ms: null }, took), 'Still running');
+  assert.equal(runLasted({ status: 'succeeded', duration_ms: 2310 }, took), '2310 ms');
+  assert.equal(runLasted({ status: 'failed', duration_ms: null }, took), '');
+  assert.equal(NO_RUNS_LABEL, 'No runs recorded yet');
+  assert.equal(
+    jobSentence({ scheduled: true, enabled: true, timezone: 'Europe/Lisbon' }, 30),
+    'On. Time zone Europe/Lisbon. Runs are kept for 30 days. A run you start with Run now is always listed; a run the schedule starts is listed when your product reports it.',
+  );
+  assert.match(jobSentence({ scheduled: false }, null), /^Not scheduled yet\. A run you start/);
+});

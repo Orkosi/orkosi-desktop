@@ -337,7 +337,9 @@ const JOB = (name, more) => ({
   schedule: 'cron(0 9 * * ? *)',
   schedule_text: 'Every day at 09:00',
   timezone: 'Europe/Lisbon',
+  target: { kind: 'path', value: `/jobs/${name}` },
   next_run_at: later(12),
+  next_run_within_sec: null,
   last_run: null,
   actions: { run: true, toggle: true, edit: true, remove: true },
   ...more,
@@ -777,11 +779,31 @@ export const start = () => ({
     jobs: [
       JOB('send-reminders', { last_run: RUN }),
       JOB('clean-old-carts', { enabled: false, schedule: 'rate(1 hour)', schedule_text: 'Every hour', next_run_at: null }),
+      // (a cron part of the product's code that nothing fires yet: app-jobs.js lists it as scheduled: false)
+      JOB('nightly-report', {
+        source: 'component',
+        scheduled: false,
+        enabled: false,
+        schedule: 'cron(0 2 * * ? *)',
+        schedule_text: 'Every day at 02:00',
+        timezone: null,
+        target: { kind: 'command', value: 'node jobs/report.js' },
+        next_run_at: null,
+        actions: { run: false, toggle: false, edit: false, remove: false },
+      }),
     ],
     runs: {
       'send-reminders': [
         RUN,
-        { ...RUN, id: 'r0', status: 'failed', started_at: ago(36), finished_at: ago(36), error: 'The mail server did not answer.' },
+        {
+          ...RUN,
+          id: 'r0',
+          status: 'failed',
+          due_at: ago(36),
+          started_at: ago(36),
+          finished_at: ago(36),
+          error: 'The mail server did not answer.',
+        },
       ],
     },
     vars: { prod: VARS(), dev: VARS() },

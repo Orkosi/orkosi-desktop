@@ -121,7 +121,33 @@ test('Hosting read as dashboards: usage, deploys, the database', timeout, async 
       .getByRole('row', { name: /send-weekly-digest/ })
       .getByText('Not started')
       .waitFor();
+    // the scheduled jobs as the website says them: the schedule in words over its stored form, Off, the next run,
+    // a cron part of the code that nothing fires yet, and a job's recorded runs with who started each
+    const scheduled = place.getByRole('table', { name: 'Scheduled jobs' });
+    const reminders = scheduled.getByRole('row', { name: /send-reminders/ });
+    await reminders.getByText('Every day at 09:00', { exact: true }).waitFor();
+    await reminders.getByText('cron(0 9 * * ? *)').waitFor();
+    await reminders.getByText('/jobs/send-reminders').waitFor();
+    assert.match(await reminders.innerText(), /Succeeded[\s\S]*ago[\s\S]*\d{1,2} \w{3}, \d\d:\d\d/, 'the last run and the next one');
+    const carts = scheduled.getByRole('row', { name: /clean-old-carts/ });
+    await carts.locator('.ok-badge[data-status="off"]').waitFor();
+    await carts.getByText('Switched off').waitFor();
+    await carts.getByText('No runs recorded yet').waitFor();
+    const nightly = scheduled.getByRole('row', { name: /nightly-report/ });
+    await nightly.getByText('Every day at 02:00 (starts with the next deploy)').waitFor();
+    await nightly.getByText('Not scheduled').waitFor();
     await look('jobs');
+    await reminders.getByRole('button', { name: 'send-reminders', exact: true }).click();
+    await says('Runs are kept for 30 days.');
+    const runs = place.getByRole('table', { name: 'Runs' });
+    await runs.getByText('On schedule').first().waitFor();
+    assert.equal(await runs.getByText('On schedule').count(), 2, 'who started each run');
+    await runs
+      .getByRole('row', { name: /The mail server did not answer/ })
+      .getByText('Failed')
+      .waitFor();
+    await look('job-runs');
+    await place.getByRole('button', { name: 'All jobs', exact: true }).click();
 
     // ── logs: a log viewer with the level in its column, a search that marks its hit, the window's word ────────
     await open('logs');

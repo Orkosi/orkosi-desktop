@@ -83,3 +83,33 @@ export function backgroundWords(job, took) {
   else if (started && job.duration_ms !== null && job.duration_ms !== undefined) lasted = took(job.duration_ms);
   return { queued, started: started || 'Not started', lasted };
 }
+
+/** What a schedule with no recorded run says. Never a status: nothing is known about a run nobody recorded. */
+export const NO_RUNS_LABEL = 'No runs recorded yet';
+
+/** A recorded run of a scheduled job (app_cron_runs.status), in words and a tone. */
+const RUN_STATUS = { running: ['Running', 'info'], succeeded: ['Succeeded', 'ok'], failed: ['Failed', 'bad'] };
+export const runStatus = (status) => (Object.hasOwn(RUN_STATUS, status) ? RUN_STATUS[status] : ['Unknown', 'muted']);
+
+/** Who started a run (app_cron_runs.trigger). */
+const TRIGGERS = { schedule: 'On schedule', manual: 'Run now' };
+export const triggerLabel = (trigger) => (Object.hasOwn(TRIGGERS, trigger) ? TRIGGERS[trigger] : 'Unknown');
+
+/** The moment a last run stands for: when it finished, else when it started, else when it was due. */
+export const lastRunAt = (run) => run?.finished_at || run?.started_at || run?.due_at || null;
+
+/** How long a run took: "Still running" while it runs, nothing when the server measured nothing. */
+export const runLasted = (run, took) => (run?.status === 'running' ? 'Still running' : took(run?.duration_ms));
+
+/** The sentence under an opened job: on or off, its time zone, how long runs are kept, what the list is. */
+export function jobSentence(job, retentionDays) {
+  return [
+    job?.scheduled ? (job.enabled ? 'On' : 'Switched off') : 'Not scheduled yet',
+    job?.timezone ? `Time zone ${job.timezone}` : '',
+    retentionWords(retentionDays),
+    'A run you start with Run now is always listed; a run the schedule starts is listed when your product reports it.',
+  ]
+    .filter(Boolean)
+    .map((s) => (s.endsWith('.') ? s : `${s}.`))
+    .join(' ');
+}

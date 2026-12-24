@@ -14,18 +14,33 @@ import { useOrkosi } from '../../context.js';
 import { Badge, Empty, Field, Load, Modal, Page, Panel, Table, Tabs, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { Btn, EnvTabs, HostingGate, Note, Pager, Pick, WithApp, useAgain, useEnv, useHosting } from './_parts.jsx';
 import { envWord, took } from './_words.js';
-import { backgroundWords } from './r2-host-jobs.js';
+import {
+  NO_RUNS_LABEL,
+  backgroundWords,
+  jobSentence,
+  jobStatus,
+  lastRunAt,
+  nextRun,
+  runLasted,
+  runStatus,
+  scheduleExpression,
+  scheduleWords,
+  triggerLabel,
+} from './r2-host-jobs.js';
 
-const RUN = {
-  succeeded: ['Succeeded', 'ok'],
-  done: ['Done', 'ok'],
-  failed: ['Failed', 'bad'],
-  running: ['Running', 'info'],
-  queued: ['Queued', 'warn'],
+/** A recorded run of a scheduled job, or a piece of background work (`job`), in the website's words. */
+const RunBadge = ({ status, job }) => {
+  const [word, tone] = (job ? jobStatus : runStatus)(status);
+  return (
+    <Badge tone={tone} status={status}>
+      {word}
+    </Badge>
+  );
 };
-const RunBadge = ({ status }) => {
-  const [word, tone] = RUN[status] || [fmt.words(status), 'muted'];
-  return <Badge tone={tone}>{word}</Badge>;
+/** When a job runs next: a moment as a clock time, else the website's words (Switched off, Paused, Within an hour). */
+const NextRun = ({ job, paused }) => {
+  const next = nextRun(job, { paused });
+  return next.at ? <span>{fmt.time(next.at)}</span> : <span className="muted">{next.text}</span>;
 };
 const PRESETS = [
   ['rate(5 minutes)', 'Every 5 minutes'],
@@ -130,10 +145,20 @@ function Runs({ app, env, job }) {
             <Table
               label="Runs"
               rows={listOf(body)}
-              empty="It has not run yet."
+              empty={`${NO_RUNS_LABEL}. Nothing has been recorded for this job here. Press Run now to run it once and see the result.`}
               cols={[
-                { key: 'started', label: 'Started', render: (r) => fmt.time(r.started_at || r.due_at) },
-                { key: 'trigger', label: 'By', render: (r) => (r.trigger === 'manual' ? 'A person' : 'Its schedule') },
+                { key: 'started', label: 'Started', render: (r) => (r.started_at ? fmt.time(r.started_at) : 'Not started') },
+                {
+                  key: 'trigger',
+                  label: 'By',
+                  render: (r) => (
+                    <span className="ho-cell">
+                      <span>{triggerLabel(r.trigger)}</span>
+                      {r.trigger === 'schedule' && r.due_at && <span className="muted">Due {fmt.time(r.due_at)}</span>}
+                      {r.attempt > 1 && <span className="muted">Attempt {fmt.num(r.attempt)}</span>}
+                    </span>
+                  ),
+                },
                 {
                   key: 'status',
                   label: 'Result',
@@ -146,7 +171,8 @@ function Runs({ app, env, job }) {
                     </span>
                   ),
                 },
-                { key: 'took', label: 'Took', align: 'right', render: (r) => took(r.duration_ms) },
+                { key: 'finished', label: 'Finished', render: (r) => (r.finished_at ? fmt.time(r.finished_at) : '') },
+                { key: 'took', label: 'Took', align: 'right', render: (r) => runLasted(r, took) },
                 {
                   key: 'logs',
                   label: '',
@@ -219,7 +245,7 @@ function Background({ app, env }) {
                     </span>
                   ),
                 },
-                { key: 'status', label: 'State', render: (r) => <RunBadge status={r.status} /> },
+                { key: 'status', label: 'State', render: (r) => <RunBadge status={r.status} job /> },
                 {
                   key: 'attempts',
                   label: 'Tries',
@@ -283,13 +309,16 @@ function Scheduled({ app, env, open, setOpen }) {
             {job ? (
               <>
                 <Panel
-                  title={job.schedule_text || job.schedule || 'No schedule'}
-                  hint={job.next_run_at ? `Next: ${fmt.time(job.next_run_at)}` : 'It does not run by itself now.'}
+                  title={scheduleWords(job)}
+                  hint={
+                    <>
+                      Next run: <NextRun job={job} paused={Boolean(meta?.paused)} />
+                    </>
+                  }
                   actions={buttons(job)}
                 >
-                  <p className="ho-sentence muted">
-                    {job.enabled ? 'On' : 'Paused'}. Time zone {job.timezone || 'UTC'}. Runs are kept for {meta?.retention_days || 30} days.
-                  </p>
+                  {job.target?.value && <p className="ho-sentence mono muted">{job.target.value}</p>}
+                  <p className="ho-sentence muted">{jobSentence(job, meta?.retention_days)}</p>
                 </Panel>
                 <Runs app={app} env={env} job={job} />
               </>
@@ -320,14 +349,26 @@ function Scheduled({ app, env, open, setOpen }) {
                             <button type="button" className="ok-out" onClick={() => setOpen(j.name)}>
                               {j.name}
                             </button>
-                            <span className="muted">{j.schedule_text || j.schedule}</span>
+                            {j.target?.value && <span className="muted mono">{j.target.value}</span>}
                           </span>
                         ),
                       },
                       {
-                        key: 'on',
-                        label: 'State',
-                        render: (j) => <Badge tone={j.enabled ? 'ok' : 'muted'}>{j.enabled ? 'On' : 'Paused'}</Badge>,
+                        key: 'schedule',
+                        label: 'Schedule',
+                        render: (j) => (
+                          <span className="ho-cell">
+                            <span>
+                              {scheduleWords(j)}{' '}
+                              {j.scheduled && !j.enabled && (
+                                <Badge tone="muted" status="off">
+                                  Off
+                                </Badge>
+                              )}
+                            </span>
+                            {scheduleExpression(j) && <span className="muted mono">{scheduleExpression(j)}</span>}
+                          </span>
+                        ),
                       },
                       {
                         key: 'last',
@@ -338,13 +379,15 @@ function Scheduled({ app, env, open, setOpen }) {
                               <span>
                                 <RunBadge status={j.last_run.status} />
                               </span>
-                              <span className="muted">{fmt.ago(j.last_run.started_at || j.last_run.due_at)}</span>
+                              <span className="muted" title={fmt.time(lastRunAt(j.last_run))}>
+                                {fmt.ago(lastRunAt(j.last_run))}
+                              </span>
                             </span>
                           ) : (
-                            'Never'
+                            <span className="muted">{NO_RUNS_LABEL}</span>
                           ),
                       },
-                      { key: 'next', label: 'Next run', render: (j) => fmt.time(j.next_run_at) },
+                      { key: 'next', label: 'Next run', render: (j) => <NextRun job={j} paused={Boolean(meta?.paused)} /> },
                       { key: 'acts', label: '', align: 'right', render: buttons },
                     ]}
                   />
