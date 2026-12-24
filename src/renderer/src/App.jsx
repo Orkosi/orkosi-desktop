@@ -16,7 +16,7 @@ import { setTerminalSize } from './TerminalView.jsx';
 import SignIn from './orkosi/SignIn.jsx';
 import Place from './orkosi/Place.jsx';
 import { api, listOf } from './orkosi/api.js';
-import { HOME, barFor, pageOf } from './orkosi/nav.js';
+import { HOME, barFor, pageOf, placeOf } from './orkosi/nav.js';
 import { canBack, canForward, moved, seen, settled, startPlaces } from './places.js';
 import './orkosi/orkosi.css';
 
@@ -357,7 +357,9 @@ export default function App() {
     [toast],
   );
   const go = useCallback(
-    (page, params = {}) => {
+    (asked, given = {}) => {
+      // (a page the app shows inside another one leads to that one, at the tab that holds it)
+      const { page, params } = placeOf(asked, given);
       if (!pageOf(page)) return;
       const next = { page, params };
       setAt(next);

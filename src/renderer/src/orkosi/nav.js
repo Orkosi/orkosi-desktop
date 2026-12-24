@@ -9,11 +9,33 @@ import desktop from './nav-desktop.json';
 
 /** What the desktop app leaves out of the website's bar: `[{ id, reason }]`. */
 export const LEFT_OUT = desktop.leftOut;
-const out = new Set(LEFT_OUT.map((p) => p.id));
+/**
+ * Pages of the website's bar whose content the app shows inside another page: `[{ id, into, tab?, reason }]`. The
+ * row leaves the bar; the page's id still leads somewhere (`placeOf`), to the page that holds it now, at its tab.
+ */
+export const MERGED = desktop.merged || [];
+const mergedById = new Map(MERGED.map((m) => [m.id, m]));
+const gone = new Set([...LEFT_OUT.map((p) => p.id), ...mergedById.keys()]);
+/** A page that holds more than its website name says is named for what it holds (nav-desktop.json `labels`). */
+const named = desktop.labels || {};
 
-export const PAGES = data.pages.filter((p) => !out.has(p.id));
+export const PAGES = data.pages.filter((p) => !gone.has(p.id)).map((p) => (named[p.id] ? { ...p, label: named[p.id] } : p));
 export const GROUPS = data.groups.filter((g) => PAGES.some((p) => p.group === g.id));
 export const SECTIONS = data.sections.filter((s) => GROUPS.some((g) => g.section === s.id));
+/** What a search finds by name: the pages of the bar and the merged ones, each under the name the website gives it. */
+export const FINDABLE = [...PAGES, ...data.pages.filter((p) => mergedById.has(p.id))];
+
+/**
+ * Where a page id leads: itself, or for a merged page the page that holds it, at the tab that holds it.
+ * @param {string} id
+ * @param {Record<string, any>} [params]
+ * @returns {{ page: string, params: Record<string, any> }}
+ */
+export function placeOf(id, params = {}) {
+  const m = mergedById.get(id);
+  if (!m) return { page: id, params };
+  return { page: m.into, params: m.tab ? { tab: m.tab, ...params } : params };
+}
 
 const byId = new Map(PAGES.map((p) => [p.id, p]));
 const groupById = new Map(GROUPS.map((g) => [g.id, g]));

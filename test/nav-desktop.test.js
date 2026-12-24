@@ -1,6 +1,7 @@
 /**
- * nav-desktop.test.js — the pages the desktop app leaves out of the website's left bar: each one is a real page of
- * that bar and says why, nothing else is missing, and no screen or group is left behind for a page that is gone.
+ * nav-desktop.test.js — what the desktop app changes in the website's left bar. A page left out is a real page of
+ * that bar and says why; a page merged into another names a page that stays and says why; nothing else is missing,
+ * and no screen or group is left behind for a page that is gone.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -9,7 +10,9 @@ const path = require('node:path');
 
 const dir = path.join(__dirname, '..', 'src', 'renderer', 'src', 'orkosi');
 const web = JSON.parse(fs.readFileSync(path.join(dir, 'nav.json'), 'utf8'));
-const { leftOut } = JSON.parse(fs.readFileSync(path.join(dir, 'nav-desktop.json'), 'utf8'));
+const { leftOut, merged = [], labels = {} } = JSON.parse(fs.readFileSync(path.join(dir, 'nav-desktop.json'), 'utf8'));
+/** The pages that are no row of the app's bar: left out, or shown inside another page. */
+const gone = new Set([...leftOut.map((p) => p.id), ...merged.map((p) => p.id)]);
 const fileOf = (id) => String(id).replace(/:/g, '-');
 const screens = fs
   .readdirSync(path.join(dir, 'screens'), { withFileTypes: true })
@@ -27,9 +30,40 @@ test('every page left out is a page of the website and says why', () => {
   assert.equal(new Set(leftOut.map((p) => p.id)).size, leftOut.length, 'no page is listed twice');
 });
 
-test('every page that stays has a screen, and a page left out has none', () => {
+test('a merged page is a page of the website, leads to a page that stays and says why', () => {
+  const ids = new Set(web.pages.map((p) => p.id));
   const out = new Set(leftOut.map((p) => p.id));
-  const stays = web.pages.filter((p) => !out.has(p.id));
+  const mergedIds = new Set(merged.map((p) => p.id));
+  for (const page of merged) {
+    assert.ok(ids.has(page.id), `${page.id} is not a page of the website's bar any more: take it off the list`);
+    assert.ok(!out.has(page.id), `${page.id} is left out and merged at once`);
+    assert.ok(ids.has(page.into) && !gone.has(page.into), `${page.id} leads to ${page.into}, which is no page of the app's bar`);
+    assert.ok(String(page.reason || '').length >= 40, `${page.id} needs its reason in a sentence`);
+    if (page.tab !== undefined) assert.match(String(page.tab), /^[a-z0-9-]+$/, `${page.id}: a tab is written as its id`);
+  }
+  assert.equal(mergedIds.size, merged.length, 'no page is merged twice');
+  for (const id of Object.keys(labels)) {
+    assert.ok(ids.has(id) && !gone.has(id), `${id} has a new name and is no page of the app's bar`);
+    assert.ok(String(labels[id]).trim().length > 0, `${id} needs its name`);
+  }
+});
+
+test('the app follows a merged page to the page that holds it', async () => {
+  // (nav.js is the renderer's own module: read as text, its rule is small enough to hold here)
+  const text = fs.readFileSync(path.join(dir, 'nav.js'), 'utf8');
+  assert.match(text, /export function placeOf\(/);
+  assert.match(text, /export const FINDABLE = /);
+  const app = fs.readFileSync(path.join(dir, '..', 'App.jsx'), 'utf8');
+  assert.match(app, /placeOf\(asked, given\)/, "the app's own navigation asks where a page id leads");
+});
+
+test('every page that stays has a screen, and a page left out or merged has none of its own', () => {
+  const stays = web.pages.filter((p) => !gone.has(p.id));
+  assert.deepEqual(
+    merged.filter((p) => screens.includes(fileOf(p.id))).map((p) => p.id),
+    [],
+    'a merged page that still has a screen file of its own (its parts belong in files of the page that holds it)',
+  );
   assert.deepEqual(
     stays.filter((p) => !screens.includes(fileOf(p.id))).map((p) => p.id),
     [],
@@ -44,9 +78,9 @@ test('every page that stays has a screen, and a page left out has none', () => {
 
 test('what is left of the bar: the sections and groups that still hold a page', () => {
   const out = new Set(leftOut.map((p) => p.id));
-  const stays = web.pages.filter((p) => !out.has(p.id));
+  const stays = web.pages.filter((p) => !gone.has(p.id));
   const groups = web.groups.filter((g) => stays.some((p) => p.group === g.id));
-  assert.equal(stays.length, web.pages.length - leftOut.length);
+  assert.equal(stays.length, web.pages.length - leftOut.length - merged.length);
   assert.ok(!groups.some((g) => g.id === 'g-whitelabel'), 'the Whitelabel group goes with its only page');
   assert.ok(stays.some((p) => p.id === 'social') && stays.some((p) => p.id === 'seo') && stays.some((p) => p.id === 'ads'));
   // the five pages that make sense only on the website leave; their groups stay, each with its other pages
@@ -64,8 +98,7 @@ test('what is left of the bar: the sections and groups that still hold a page', 
 });
 
 test('the README says how big the bar is', () => {
-  const out = new Set(leftOut.map((p) => p.id));
-  const stays = web.pages.filter((p) => !out.has(p.id));
+  const stays = web.pages.filter((p) => !gone.has(p.id));
   const groups = web.groups.filter((g) => stays.some((p) => p.group === g.id));
   const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
   const said = [...readme.matchAll(/\((\d+) groups, (\d+) pages\)/g)].map((m) => [Number(m[1]), Number(m[2])]);

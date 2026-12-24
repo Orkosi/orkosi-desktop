@@ -1,5 +1,5 @@
 {
-  "about": "Pages of the website's left bar that the desktop app leaves out, each with its reason. nav.json stays a whole copy of the website's bar (scripts/sync-nav.mjs); nav.js takes these out. To bring one back: delete its line here and give it a screen.",
+  "about": "What the desktop app changes in the website's left bar. nav.json stays a whole copy of that bar (scripts/sync-nav.mjs); nav.js applies this file. leftOut: pages that only make sense on the website, each with its reason; to bring one back, delete its line and give it a screen. merged: pages whose content the app shows inside another page (into), at the tab that holds it, each with its reason: the row leaves the bar, the page id still leads there. labels: the name of a page that now holds more than its website name says.",
   "leftOut": [
     {
       "id": "settings:white-label",
@@ -29,5 +29,7 @@
       "id": "settings:danger-zone",
       "reason": "Deleting an account or a product is done once, deliberately, on the website; the app keeps no door to it."
     }
-  ]
+  ],
+  "merged": [],
+  "labels": {}
 }

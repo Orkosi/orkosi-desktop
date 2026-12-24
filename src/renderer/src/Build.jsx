@@ -23,7 +23,7 @@ import OwnToolAsk from './OwnToolAsk.jsx';
 import StopAsk from './StopAsk.jsx';
 import { ReadyAsk } from './Ready.jsx';
 import { onBuildTaskHere, onStartChat, showPage } from './bus.js';
-import { PAGES } from './orkosi/nav.js';
+import { FINDABLE } from './orkosi/nav.js';
 import Welcome from './Welcome.jsx';
 import RowMarks, { useUnread } from './RowMarks.jsx';
 import { ageOf, byDay, dayOf, farStateOf, groupLineOf, groupsOf, linesOf, stepsOf, usedOf, whoOf } from './worklist.js';
@@ -1210,7 +1210,7 @@ export default function BuildTab({
           current={ws || null}
           toolName={agents.find((a) => a.id === (ws?.agent || agent))?.name || agents[0]?.name || null}
           canResume={Boolean((tools?.agents || []).find((a) => a.id === (ws?.agent || agent))?.canResume)}
-          pages={state.signedIn ? PAGES : []}
+          pages={state.signedIn ? FINDABLE : []}
           away={!active}
           onClose={closePalette}
           onWorkspace={(id) => (setCurrent(id), toWork())}
