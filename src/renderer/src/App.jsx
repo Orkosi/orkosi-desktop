@@ -19,6 +19,7 @@ import { api, listOf } from './orkosi/api.js';
 import { HOME, barFor, pageOf, placeOf } from './orkosi/nav.js';
 import { canBack, canForward, moved, seen, settled, startPlaces } from './places.js';
 import { createNoticeBox } from './toasts.js';
+import { cutClass, useCutEdges } from './cut-edges.js';
 import './orkosi/orkosi.css';
 
 const kept = (name, fallback) => {
@@ -390,6 +391,7 @@ export default function App() {
       keep('orkosi:nav-folded', next);
       return next;
     });
+  const [railScroll, cut] = useCutEdges(); // the edges the bar's list runs under are marked with a line
   const [slot, setSlot] = useState(null); // where the work on this computer is listed, inside the bar
   const [footSlot, setFootSlot] = useState(null); // where the steps still open are told, at the foot of the bar
 
@@ -544,7 +546,7 @@ export default function App() {
           <Icon name="arrow-right" />
         </button>
       </div>
-      <aside className="rail drag" hidden={railHidden}>
+      <aside className={`rail drag ${cutClass(cut)}`} hidden={railHidden}>
         <div className="rail-top">
           {signedIn ? (
             <ProductSwitch
@@ -562,7 +564,7 @@ export default function App() {
             </div>
           )}
         </div>
-        <div className="rail-scroll no-drag">
+        <div className="rail-scroll no-drag" ref={railScroll}>
           <div className="nav-section nav-work" ref={setSlot} />
           <nav aria-label="Orkosi">{bar.map(section)}</nav>
           {!signedIn && (

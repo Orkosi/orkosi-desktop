@@ -12,6 +12,7 @@ import { Icon } from './icons.jsx';
 import { ToolIcon } from './ToolIcon.jsx';
 import { call, desktop } from './desktop.js';
 import { ContextRing, ModeMenu, ModelMenu, short } from './ChatControls.jsx';
+import { cutClass, useCutEdges } from './cut-edges.js';
 
 const same = (a, b) => String(a).replace(/\s+/g, ' ').trim() === String(b).replace(/\s+/g, ' ').trim();
 
@@ -448,6 +449,7 @@ export default function ChatView({
   const [mention, setMention] = useState(null); // { from, to, list, at }
   const files = useRef(null);
   const scroller = useRef(null);
+  const [watchCut, cut] = useCutEdges();
   const input = useRef(null);
   const stick = useRef(true);
 
@@ -622,10 +624,17 @@ export default function ChatView({
   const models = direct && Array.isArray(term?.models) ? term.models : [];
   const chosenModel = models.some((m) => m.value === term?.wanted) ? term.wanted : models[0]?.value || '';
   return (
-    <div className={`term-pane chat place-${place} ${direct ? 'is-direct' : ''}`} hidden={!active} onMouseDownCapture={onFocus}>
+    <div
+      className={`term-pane chat place-${place} ${direct ? 'is-direct' : ''} ${cutClass(cut)}`}
+      hidden={!active}
+      onMouseDownCapture={onFocus}
+    >
       <div
         className="chat-scroll"
-        ref={scroller}
+        ref={(el) => {
+          scroller.current = el;
+          watchCut(el); // (the tabs over the conversation get a line under them while it is scrolled)
+        }}
         onScroll={(event) => {
           const el = event.currentTarget;
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
