@@ -8,10 +8,11 @@ import { useState } from 'react';
 import { call } from '../../../desktop.js';
 import { api, itemOf, listOf, seg, totalOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Empty, Facts, Icon, Load, Page, Panel, Stats, Table, fmt, useLoad } from '../../kit.jsx';
+import { Badge, Empty, Facts, Icon, Load, Page, Panel, Skeleton, Stats, Table, fmt, useLoad } from '../../kit.jsx';
 import { Pager, Pick } from './_parts.jsx';
 import { Payments } from './_payments.jsx';
 import { cap, count, usedWords } from './_words.js';
+import { tokenRows } from './r2-acct-invoices.js';
 
 const SIZE = 20;
 const STATUSES = [
@@ -52,7 +53,9 @@ export default function Invoices() {
   if (open) return <Invoice invoice={open} onBack={() => setOpen(null)} />;
   return (
     <Page title="Invoices & receipts" hint="Billing history, the PDF of an invoice, and what you spend each month.">
-      <Load state={top}>{(data) => <Period data={data} />}</Load>
+      <Load state={top} skeleton={<Skeleton tiles={3} />}>
+        {(data) => <Period data={data} />}
+      </Load>
       <Payments onChanged={() => list.reload(true)} />
       <Panel
         flush
@@ -72,6 +75,7 @@ export default function Invoices() {
       >
         <Load
           state={list}
+          skeleton={<Skeleton rows={5} cols={6} />}
           isEmpty={(b) => status === 'all' && !listOf(b).length}
           empty={
             <Empty icon="receipt" title="No invoices yet">
@@ -136,6 +140,7 @@ function Invoice({ invoice, onBack }) {
   const { origin, toast } = useOrkosi();
   const [busy, setBusy] = useState(false);
   const money = (cents) => fmt.money(cents ?? 0, invoice.currency);
+  const tokens = tokenRows(invoice, fmt.num);
   const path = `/billing/dashboard/invoices/${seg(invoice.id)}/pdf`;
   const save = async () => {
     setBusy(true);
@@ -207,6 +212,11 @@ function Invoice({ invoice, onBack }) {
           <strong>{money(invoice.total_cents)}</strong>
         </div>
       </Panel>
+      {tokens.length > 0 && (
+        <Panel title="Tokens" hint="What the AI models read and wrote in this period.">
+          <Facts items={tokens} />
+        </Panel>
+      )}
     </Page>
   );
 }

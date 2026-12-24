@@ -1,7 +1,8 @@
 /**
- * orkosi-r2-acct.e2e.mjs — Billing › Credits as a dashboard, in the real app against the local stand-in: the figures
- * of the period and its two charts, where the month is heading, the credits by kind of work, product, teammate and
- * model, and the AI usage with the model calls and where every credit went.
+ * orkosi-r2-acct.e2e.mjs — the billing, account and settings screens brought to the website's level, in the real app
+ * against the local stand-in: Credits as a dashboard, the Plan overview and its meter, Setup (paused, running with
+ * the time left ticking, what to build next, a booked retry), Activity as a timeline, Products with tiles and prices,
+ * the agents' week, the team tiles, a locked model, the repositories meter, a device's region, an invoice's tokens.
  *
  *   node --test --test-concurrency=1 test/e2e/orkosi-r2-acct.e2e.mjs      SHOTS=<dir> keeps pictures, SCHEME=dark the dark look
  */
@@ -441,3 +442,19 @@ test(
     }
   },
 );
+
+test('invoices: the tokens an invoice carries', { timeout: 240000 }, async () => {
+  const run = await signedIn({ name: 'r2-acct-invoices' });
+  try {
+    const page = await run.open('g-billing', 'invoices');
+    await page.getByText('HARBOR-0012').first().click();
+    await page.getByText('1 × Orkosi Starter (at $25.00 / month)').waitFor();
+    const tokens = page.locator('.ok-panel', { hasText: 'Tokens' });
+    await tokens.getByText('620,000').waitFor();
+    await tokens.getByText('120,000').waitFor();
+    await tokens.getByText('Over the plan').waitFor();
+    await look(run, 'invoice-tokens', tokens);
+  } finally {
+    await run.done();
+  }
+});
