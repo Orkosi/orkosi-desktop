@@ -18,10 +18,12 @@ import { startStandIn, PERSON } from './stand-in.mjs';
 
 const read = (name) =>
   JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', '..', 'src', 'renderer', 'src', 'orkosi', name), 'utf8'));
-// (the app's bar: the website's, less the pages the desktop leaves out with a reason; test/nav-desktop.test.js holds that list to account)
+// (the app's bar: the website's, less the pages the desktop leaves out or shows inside another page, each with a
+// reason; test/nav-desktop.test.js holds those lists to account)
 const web = read('nav.json');
-const leftOut = read('nav-desktop.json').leftOut.map((p) => p.id);
-const pagesOfApp = web.pages.filter((p) => !leftOut.includes(p.id));
+const desktop = read('nav-desktop.json');
+const gone = [...desktop.leftOut, ...(desktop.merged || [])].map((p) => p.id);
+const pagesOfApp = web.pages.filter((p) => !gone.includes(p.id));
 const groupsOfApp = web.groups.filter((g) => pagesOfApp.some((p) => p.group === g.id));
 const nav = { pages: pagesOfApp, groups: groupsOfApp, sections: web.sections.filter((s) => groupsOfApp.some((g) => g.section === s.id)) };
 const only = (process.env.ONLY || '').split(',').filter(Boolean);

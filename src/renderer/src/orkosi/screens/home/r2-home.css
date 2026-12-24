@@ -283,7 +283,7 @@
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  color: var(--primary);
+  color: var(--link);
 }
 .r2-next.is-attention .r2-next-head {
   color: var(--warn);
@@ -323,7 +323,7 @@
 }
 .r2-ranks li[aria-current] {
   border-color: var(--primary);
-  color: var(--primary);
+  color: var(--link);
 }
 .r2-ranks li .px-icon {
   color: var(--ok);
