@@ -48,6 +48,7 @@ const { createPullRequests, openThreads, reviewMessage, checksMessage } = requir
 const { registerSourceControlIpc } = require('./source-control-ipc');
 const { createIssues, messageOf, pullMessageOf } = require('./issues');
 const { defaultRoot, declaredChecks } = require('./workspaces');
+const { nextTerminalTitle } = require('./terminal-names');
 const { readiness } = require('./ready');
 const { createCheckRuns, createFixRounds, notesWithChecks } = require('./own-checks');
 const { openOutside, openPreview, pointInPreview, pointingInPreview } = require('./window');
@@ -1188,10 +1189,18 @@ function registerIpc(ctx) {
    * shell in that folder or for a coding tool there. Nothing of this computer goes along: no key of Orkosi, no
    * report of the tool's state (it is read from its screen).
    */
+  // a folder's second terminal is "Terminal 2"
+  const shellTitle = (ws) =>
+    nextTerminalTitle(
+      terminals
+        .list(ws.id)
+        .filter((t) => t.kind === 'shell')
+        .map((t) => t.title),
+    );
   const startRemote = async (ws, { kind, agent, resume, cols, rows }, said) => {
     const { host, dir } = ws.remote;
     const common = { workspaceId: ws.id, cwd: ws.dir, env: await childEnv(), cols, rows, remote: true };
-    if (kind !== 'agent') return terminals.start({ ...common, ...(await remote.shell(host, dir)), title: 'Terminal', kind: 'shell' });
+    if (kind !== 'agent') return terminals.start({ ...common, ...(await remote.shell(host, dir)), title: shellTitle(ws), kind: 'shell' });
     const tool = agentById(agent);
     if (!tool) throw new Error('Choose a coding tool first.');
     if (!(ws.remote.tools || []).includes(tool.id)) throw new Error(`${tool.name} was not found on ${host}.`);
@@ -1215,7 +1224,7 @@ function registerIpc(ctx) {
       return terminals.start({
         workspaceId,
         cwd: ws.dir,
-        title: 'Terminal',
+        title: shellTitle(ws),
         kind: 'shell',
         env: await childEnv(await commandEnv()),
         cols,

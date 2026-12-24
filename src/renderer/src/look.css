@@ -684,8 +684,9 @@
     max-width: 38%;
   }
 }
+/* the strip claims room for every tab's name (about 120px each, up to half the line): the path gives way before a name is cut to nothing; past that the strip scrolls and the tab in front is brought into view */
 .ws > .bar > .tabs {
-  flex-basis: 240px;
+  flex-basis: min(calc(var(--tabs, 1) * 120px + 40px), 50%);
 }
 
 /* ── the message box: how much the tool asks (a shield and its menu), how hard it thinks, how full it is ───── */

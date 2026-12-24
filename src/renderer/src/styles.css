@@ -1715,18 +1715,32 @@ textarea.chat-input {
   box-shadow: 0 0 0 1px var(--border);
 }
 
-/* many tabs: they give way (down to their icon) so that what is done with a folder stays within reach */
+/* many tabs: they give way (down to their icon and the start of their name) so that what is done with a folder
+   stays within reach; the name is cut at its end, never pushed out by what stands after it */
 .tab {
   flex: 0 1 auto;
-  min-width: 58px;
+  min-width: 96px;
   overflow: hidden;
+}
+.tab.is-active {
+  min-width: 128px;
 }
 .tab-main {
   flex: 1;
   min-width: 0;
 }
 .tab-words {
+  flex: 0 1 auto;
   min-width: 0;
+}
+.tab-main > .pulse,
+.tab-main > .dot,
+.tab-ended {
+  flex: none;
+}
+.tab-ended {
+  color: var(--muted);
+  opacity: 0.7;
 }
 .tab-x {
   flex: none;
