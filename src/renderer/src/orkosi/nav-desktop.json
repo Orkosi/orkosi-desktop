@@ -30,6 +30,21 @@
       "reason": "Deleting an account or a product is done once, deliberately, on the website; the app keeps no door to it."
     }
   ],
-  "merged": [],
-  "labels": {}
+  "merged": [
+    {
+      "id": "email-kit",
+      "into": "email-transactional",
+      "tab": "kit",
+      "reason": "The kit is the ready-made side of the same topic as Transactional: the e-mails the product sends to one person at a time. One page shows the product's own templates and their log on one tab and the ready-made e-mails of its app on the other."
+    },
+    {
+      "id": "settings:email-provider",
+      "into": "email-sender",
+      "tab": "provider",
+      "reason": "The provider and the sender both answer who the workspace's e-mails come from: the address they carry and the service they leave through. One page named Sending holds the address on one tab and the person's own provider on the other."
+    }
+  ],
+  "labels": {
+    "email-sender": "Sending"
+  }
 }

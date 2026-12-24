@@ -187,3 +187,8 @@
   min-width: 160px;
   flex: none;
 }
+
+/* ── a form shown as a tab of a wide page keeps a form's width ──────────────────────────────────────────────── */
+.r2-narrow {
+  max-width: 760px;
+}

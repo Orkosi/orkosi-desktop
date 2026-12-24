@@ -1,12 +1,13 @@
 /**
- * Settings › Email provider: the person's own e-mail service for everything the workspace sends. A key or a password
- * is written here and never shown back: the route answers a masked form of it, and that is what is shown.
+ * _provider.jsx: the "Your own provider" tab of E-mail › Sending (the website's Settings › Email provider page): the
+ * person's own e-mail service for everything the workspace sends. A key or a password is written here and never
+ * shown back: the route answers a masked form of it, and that is what is shown.
  * Routes: GET/PUT/PATCH/DELETE /settings/email, POST /settings/email/test, POST /settings/email/verify-domain.
  */
 import { useState } from 'react';
 import { api, itemOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Facts, Icon, Load, Page, Panel, Toggle, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { Badge, Facts, Icon, Load, Panel, Toggle, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { DnsTable, Note, Pick, Text } from './_parts.jsx';
 import { providerState } from './_r2-send-model.js';
 
@@ -33,21 +34,22 @@ const KEYS = {
   ],
 };
 
-export default function EmailProvider() {
+/** The workspace's own provider: what is in use now and the form that sets or changes it. A form's width, not a page's. */
+export function Provider() {
   const state = useLoad(() => api.get('/settings/email'), []);
   return (
-    <Page narrow>
+    <div className="r2-narrow">
       <Load state={state}>
         {(body) => {
           const data = itemOf(body) || {};
-          return <Provider key={data.config?.provider || 'none'} data={data} reload={() => state.reload(true)} />;
+          return <ProviderForm key={data.config?.provider || 'none'} data={data} reload={() => state.reload(true)} />;
         }}
       </Load>
-    </Page>
+    </div>
   );
 }
 
-function Provider({ data, reload }) {
+function ProviderForm({ data, reload }) {
   const { toast } = useOrkosi();
   const { run, busy } = useAct();
   const [confirm, asking] = useConfirm();
