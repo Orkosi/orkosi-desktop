@@ -40,7 +40,6 @@
   flex: none;
   min-width: 130px;
   color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 .sched-run-what {
   flex: 1;

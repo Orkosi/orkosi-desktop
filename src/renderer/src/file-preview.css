@@ -35,7 +35,6 @@
   background: var(--bg);
   color: var(--muted);
   font-size: 12px;
-  font-variant-numeric: tabular-nums;
 }
 .pic-bar .btn.is-on {
   background: var(--active);
@@ -83,7 +82,6 @@
   color: var(--muted);
   font-weight: 400;
   text-align: right;
-  font-variant-numeric: tabular-nums;
   user-select: none;
 }
 .csv thead .csv-n {

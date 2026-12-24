@@ -38,7 +38,6 @@
   padding: 0 4px;
   color: var(--muted);
   font-size: 12px;
-  font-variant-numeric: tabular-nums;
   text-align: center;
   white-space: nowrap;
 }

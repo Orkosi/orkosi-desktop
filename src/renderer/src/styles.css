@@ -1903,7 +1903,6 @@ textarea.chat-input {
 }
 .usage-table .num {
   text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 .usage-bar {
   width: 22%;
@@ -2446,7 +2445,6 @@ textarea.chat-input {
   background: var(--nav-active);
   color: var(--muted);
   font-size: 11px;
-  font-variant-numeric: tabular-nums;
 }
 .rail-foot {
   flex: none;
@@ -2509,7 +2507,6 @@ textarea.chat-input {
   color: var(--muted);
   font-size: 12px;
   text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 .rail .task {
   border-radius: 8px;
@@ -2873,7 +2870,6 @@ textarea.chat-input::placeholder {
 }
 .start-card-title .muted {
   font-weight: 400;
-  font-variant-numeric: tabular-nums;
 }
 .start-card-next {
   font-size: 12px;
@@ -2964,7 +2960,6 @@ textarea.chat-input::placeholder {
   gap: 7px;
   color: var(--muted);
   font-size: 12px;
-  font-variant-numeric: tabular-nums;
 }
 .start-steps,
 .start-tasks {
@@ -2996,7 +2991,6 @@ textarea.chat-input::placeholder {
   color: var(--muted);
   font-size: 12px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 .start-step.is-done .start-mark {
   border-color: var(--accent);
@@ -3389,5 +3383,4 @@ svg.tool-icon.is-plain {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-variant-numeric: tabular-nums;
 }

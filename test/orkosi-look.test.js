@@ -24,10 +24,12 @@ const files = (dir, ext, out = []) => {
 const read = (file) => fs.readFileSync(file, 'utf8');
 const kitCss = () => read(path.join(root, 'orkosi.css'));
 
-test('no tabular figures anywhere in the stylesheets of Orkosi’s screens', () => {
-  const wrong = files(root, /\.css$/).filter((f) => /font-variant-numeric:\s*tabular-nums/.test(read(f)));
+test('no tabular figures anywhere in the stylesheets of the app', () => {
+  // (the whole interface, the window and the Build place too: the face is the same one)
+  const all = path.join(root, '..');
+  const wrong = files(all, /\.css$/).filter((f) => /font-variant-numeric:\s*tabular-nums/.test(read(f)));
   assert.deepEqual(
-    wrong.map((f) => path.relative(root, f)),
+    wrong.map((f) => path.relative(all, f)),
     [],
   );
 });

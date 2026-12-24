@@ -473,7 +473,6 @@
 }
 .side-count {
   color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 .side-count.is-some {
   color: var(--ok);
@@ -818,7 +817,6 @@
   background: none;
   color: inherit;
   font: inherit;
-  font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
 .status-item:hover:not(:disabled),
@@ -920,9 +918,6 @@
   font-size: 12px;
   font-weight: 500;
   min-width: 78px;
-}
-.computer-figures strong {
-  font-variant-numeric: tabular-nums;
 }
 .computer-figures small {
   text-align: right;
