@@ -2624,7 +2624,8 @@ textarea.chat-input::placeholder {
   border-radius: 14px;
   background: var(--card);
 }
-.chat.is-direct .chat-ask {
+/* what the tool asks, over the message box: the same frame whether the tool is driven here or from its terminal */
+.chat .chat-ask {
   width: calc(100% - 40px);
   max-width: 760px;
   margin: 0 auto 8px;

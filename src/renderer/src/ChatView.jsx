@@ -663,7 +663,7 @@ export default function ChatView({
                 Earlier messages are {direct ? '' : 'in the terminal and '}in {toolName}&apos;s own history.
               </div>
             )}
-            {chat.items.length === 0 && pending.length === 0 && (
+            {chat.items.length === 0 && pending.length === 0 && !working && (
               <div className="chat-hello">
                 <Icon name="message-square" size={26} />
                 <h2>What should {toolName} do here?</h2>
