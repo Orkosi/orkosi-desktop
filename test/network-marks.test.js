@@ -67,6 +67,7 @@ test('every network and provider a screen names has its mark, by id and by alias
     ['amazon', 'amazon'],
     ['slack', 'slack'],
     ['devto', 'devto'],
+    ['github', 'github'],
     ['hashnode', 'hashnode'],
     ['google_search_console', 'googlesearchconsole'],
     ['line', 'line'],
