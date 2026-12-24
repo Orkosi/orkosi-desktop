@@ -278,21 +278,33 @@ function Scheduled({ app, env, open, setOpen }) {
   const acts = useJobActs(app, env, () => state.reload(true));
   const job = open && rows.find((j) => j.name === open);
   const can = state.data?.meta?.can_manage;
+  // (every action has its place in every row, kept empty when the row does not have it, so they line up)
+  const slot = <span className="ok-slot" aria-hidden="true" />;
   const buttons = (j) => (
     <span className="ho-acts">
-      {j.actions?.run && (
+      {j.actions?.run ? (
         <Btn icon="play" busy={acts.busy} onClick={() => acts.runNow(j)}>
           Run now
         </Btn>
+      ) : (
+        <span className="ok-slot is-words" aria-hidden="true" />
       )}
-      {j.actions?.toggle && (
+      {j.actions?.toggle ? (
         <Btn busy={acts.busy} onClick={() => acts.toggle(j)}>
           {j.enabled ? 'Pause' : 'Turn on'}
         </Btn>
+      ) : (
+        <span className="ok-slot is-words" aria-hidden="true" />
       )}
-      {j.actions?.edit && <Btn icon="pencil" kind="btn-ghost" aria-label={`Change when ${j.name} runs`} onClick={() => setEditing(j)} />}
-      {j.actions?.remove && (
+      {j.actions?.edit ? (
+        <Btn icon="pencil" kind="btn-ghost" aria-label={`Change when ${j.name} runs`} onClick={() => setEditing(j)} />
+      ) : (
+        slot
+      )}
+      {j.actions?.remove ? (
         <Btn icon="trash-2" kind="btn-ghost" busy={acts.busy} aria-label={`Remove ${j.name}`} onClick={() => acts.remove(j)} />
+      ) : (
+        slot
       )}
     </span>
   );

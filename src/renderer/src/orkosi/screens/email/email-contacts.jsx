@@ -251,7 +251,7 @@ export default function EmailContacts() {
       width: 72,
       render: (row) => (
         <span className="row" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} role="presentation">
-          {row.status === 'subscribed' && (
+          {row.status === 'subscribed' ? (
             <button
               type="button"
               className="icon-btn"
@@ -262,6 +262,8 @@ export default function EmailContacts() {
             >
               <Icon name="user-minus" />
             </button>
+          ) : (
+            <span className="ok-slot" />
           )}
           <button
             type="button"
