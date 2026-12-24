@@ -184,6 +184,9 @@ folder is connected to those tools by itself once the computer is connected.
   starts your coding tool on the brief. "Hand back" gives the branch to Orkosi's checks and review. The first time
   on a product, the app asks for what Orkosi needs (your GitHub account, connected on GitHub's own page, then your
   yes for that product) and takes the task again by itself.
+- **Built the way Orkosi builds.** Your tool is told what Orkosi's own builder is told (the product's facts, the
+  brand rule, the design procedure, what the review checks), the product's checks run on your computer before the
+  work goes back, and what fails is given to your tool, up to two rounds, instead of reaching the review red.
 - **A chat with your coding tool.** Messages, what the tool did, its questions and requests for leave answered in
   place; the model and effort your tool offers; how much it asks before it acts, with full access only behind a
   second yes; a ring for how full the conversation is.
@@ -324,6 +327,21 @@ What the Build place does today:
   web named in a page is only a link. For a folder on another computer the page and the table work, the rest not
 - commit (all that changed, or the files left ticked), push, get the latest of the branch when that only moves it
   forward; hand back to Orkosi's checks and review
+- before a task is taken, the app checks git, the coding tool, whether the tool is new enough for what the app
+  passes it (read from its own `--help`), Node when the product declares checks, and the tool's sign-in through
+  the tool's own status command; what is missing is shown with its fix and nothing is taken until it is in place
+- besides `.orkosi/TASK.md`, what Orkosi's own builder is told (the product's facts, what the workspace owns, the
+  brand rule, the design procedure for a page, what the review will check, the protected files) as files of the
+  task's folder (`.orkosi/*.md`, `.claude/skills/orkosi-*/SKILL.md`), named at the top of TASK.md and listed in
+  the task's "Told to" line; they are kept out of git through the repository's exclude file and are never
+  committed or pushed, and a file the repository already tracks is left as it is
+- before a task is handed back, the checks the product declares for Orkosi (`orkosi.ciMirror`) run on this
+  computer and each result is shown; what fails can be given to the coding tool in one message, or the task handed
+  back anyway; what was checked goes with the hand-back's notes
+- when the tool finishes a turn on a task, the app runs those checks and gives it what fails, up to two rounds
+  (a switch in Settings, on by default; never for a folder of the person's own)
+- files that look like secrets (`.env`, keys, credentials) stop the hand-back until the person leaves them out or
+  says they belong in the work
 - for a repository of GitHub (the person's own `gh`): a pull request opened from the app; its state and what its
   checks say; what its review still asks for, listed beside the changes and opened at the line; the review, or the
   checks that failed, handed to the coding tool at work in the folder as one message; a merged one says so and
@@ -342,7 +360,8 @@ What the Build place does today:
   Settings; a folder can be muted from its own menu: it announces nothing and still shows its state
 - a folder whose tool finished or asked while the person was elsewhere keeps a mark in the left bar until it is opened
 - a note of the person's own on a folder, shown under its name in the list and on the board
-- the computer kept awake while a coding tool works, when the switch in Settings is on (off until then)
+- the computer kept awake while a task is being built here (Settings turns it off), and while a coding tool works
+  in any other folder when that switch in Settings is on (off until then)
 - more than one account of Claude Code or Codex (a work one and a personal one): each account is a folder of the
   tool's own settings, which the tool is pointed at with its own variable (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`) and
   signs in to itself in its terminal. The app never reads or copies a sign-in. The account chosen in Settings is
@@ -433,6 +452,10 @@ never reads, stores or forwards that sign-in.
 | Their host  | a detached process that owns the terminals, so they outlive the app                | `src/daemon/pty-host.js`            |
 | Orkosi      | the device sign-in and the public API (`take`, `hand-back`, `give-back`)           | `src/main/device-auth.js`, `api.js` |
 | A task here | one clone per product, one git worktree per task, the brief in `.orkosi/TASK.md`   | `src/main/workspaces.js`            |
+| Its brief   | what Orkosi's own builder is told, as files of the folder that git never sees      | `src/main/brief.js`                 |
+| Its checks  | the product's declared checks run before a hand back; what fails goes to the tool  | `src/main/own-checks.js`            |
+| Secrets     | files that look like secrets stop a hand back until left out or allowed            | `src/main/own-secrets.js`           |
+| Ready       | what a computer lacks for a task, said before the task is taken                    | `src/main/ready.js`                 |
 | After that  | the task followed in Orkosi after a hand back (`GET /tasks/:id` of the public API) | `src/main/task-watch.js`            |
 | Waiting     | the tasks that wait for the person, and the answer they give (`decide`)            | `src/main/needs.js`                 |
 | Tool state  | a loopback listener the tool's own hooks post to                                   | `src/main/agent-hooks.js`           |
@@ -455,7 +478,7 @@ never reads, stores or forwards that sign-in.
 | Jira        | the person's issues, read with their own token                                     | `src/main/jira.js`                  |
 | GitLab      | issues, merge requests, their pipeline and review, through `glab`                  | `src/main/gitlab.js`                |
 | Ports       | the ports the programs of a folder listen on, as the system says                   | `src/main/ports.js`                 |
-| Awake       | the computer kept awake while a coding tool works, when asked for                  | `src/main/awake.js`                 |
+| Awake       | the computer kept awake while a task is built, or a tool works when asked for      | `src/main/awake.js`                 |
 | Menu bar    | Orkosi in the menu bar or notification area: the tools that wait, by their folder  | `src/main/tray.js`                  |
 | Accounts    | more than one account of a coding tool: a folder of the tool's settings for each   | `src/main/accounts.js`              |
 | Kit         | the skills and servers the tools have in a folder, read from the tools' own files  | `src/main/kit.js`                   |

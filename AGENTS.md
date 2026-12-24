@@ -93,6 +93,12 @@ terminals, branches in folders of their own, a chat with the coding tool, commit
 - A coding tool the app starts in a task's folder is connected to Orkosi's own tools (MCP) once the computer is
   connected. The brief of the task is in `.orkosi/TASK.md` of that folder. When the work is done and committed, the
   person presses "Hand back": Orkosi's checks, review and deploy take it from there.
+- A task built here follows Orkosi's own pipeline: the tool is told what Orkosi's builder is told (`src/main/brief.js`
+  writes the `brief` of the take answer as files git never sees), the product's declared checks run before the
+  hand-back and after each turn of the tool, with what fails given back to it for up to two rounds
+  (`src/main/own-checks.js`), files that look like secrets stop the hand-back (`src/main/own-secrets.js`), and what a
+  computer lacks is said before the task is taken (`src/main/ready.js`). On Windows the Claude Code hooks run in
+  PowerShell with the app's own runtime; that path is untested on a Windows computer.
 - Inside a terminal of the app, `orkosi-desktop` (also `$ORKOSI_DESKTOP_CLI`) lets the tool at work start other
   tools in folders of their own, wait for them and read what they came to. `orkosi-desktop help` lists it.
 - Without the app, an assistant reaches Orkosi through its connector or its REST API:
