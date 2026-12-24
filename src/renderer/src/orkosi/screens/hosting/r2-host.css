@@ -348,3 +348,26 @@
   color: var(--muted);
   font-size: 12px;
 }
+
+/* the steps of connecting a domain: the name of what is being done, its state in words under it */
+.r2h-domain-steps li {
+  align-items: flex-start;
+}
+.r2h-domain-steps li > span {
+  display: flex;
+  flex-direction: column;
+}
+.r2h-domain-steps li > span > small {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.r2h-domain-steps .is-done > span > small {
+  color: var(--ok);
+}
+.r2h-domain-steps .is-failed > span > small {
+  color: var(--danger);
+}
+.r2h-domain-steps .px-icon {
+  margin-top: 2px;
+}

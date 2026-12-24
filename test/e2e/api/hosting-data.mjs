@@ -568,13 +568,21 @@ export const storage = ({ environment, folder = '' }) => ({
 
 // ── domains ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const steps = (at) =>
-  ['Added', 'DNS found', 'Certificate', 'Live'].map((label, i) => ({ key: `s${i}`, label, done: i < at, active: i === at }));
+// the four steps of services/domains/domain-manager.js stepsFor, by key; `at` is the step in progress
+const STEP_KEYS = [
+  ['dns_validation', 'Ownership verified'],
+  ['certificate', 'SSL certificate'],
+  ['mapping', 'Connected to hosting'],
+  ['dns_target', 'Domain points at Orkosi'],
+];
+const steps = (at) => STEP_KEYS.map(([key, label], i) => ({ key, label, done: i < at, active: i === at }));
 export const domain = (id, name, more) => ({
   id,
   domain: name,
   dns_mode: 'external',
   status: 'pending_verification',
+  ssl_status: 'pending',
+  attach_status: 'pending',
   is_primary: false,
   created_at: ago(0.1),
   last_checked_at: null,
@@ -584,8 +592,14 @@ export const domain = (id, name, more) => ({
   connect_target: 'sites.orkosi.app',
   name_servers: [],
   dns_records: [
-    { type: 'CNAME', name, value: 'sites.orkosi.app', purpose: 'points the domain at your product' },
-    { type: 'TXT', name: `_orkosi.${name}`, value: 'orkosi-verify=invented-for-the-test', purpose: 'proves the domain is yours' },
+    { type: 'CNAME', name, value: 'sites.orkosi.app', purpose: 'points the domain at your product', status: 'pending' },
+    {
+      type: 'TXT',
+      name: `_orkosi.${name}`,
+      value: 'orkosi-verify=invented-for-the-test',
+      purpose: 'proves the domain is yours',
+      status: 'pending',
+    },
   ],
   next_step: `Create the records below for ${name}. We check every minute and tell you when it is live.`,
   steps: steps(1),
@@ -840,6 +854,8 @@ export const start = () => ({
     domains: [
       domain('31', 'harborcafe.example', {
         status: 'active',
+        ssl_status: 'active',
+        attach_status: 'attached',
         is_primary: true,
         created_at: ago(500),
         ownership_verified_at: ago(500),
@@ -850,6 +866,34 @@ export const start = () => ({
         public_url: 'https://harborcafe.example',
         dns_mode: 'route53',
         route53_zone_id: 'zone-1',
+      }),
+      // (a domain whose certificate could not be issued: its ownership record was found, the validation one was not)
+      domain('32', 'shop.harbor.example', {
+        status: 'failed',
+        ssl_status: 'failed',
+        created_at: ago(80),
+        last_checked_at: ago(0.5),
+        ownership_verified_at: ago(79),
+        last_error: 'The certificate could not be issued: the validation record was not found within 72 hours.',
+        next_step: 'Create the validation record below, then press Check again to start over.',
+        steps: steps(1),
+        dns_records: [
+          {
+            type: 'TXT',
+            name: '_orkosi.shop.harbor.example',
+            value: 'orkosi-verify=invented-for-the-test',
+            purpose: 'proves the domain is yours',
+            status: 'ok',
+          },
+          { type: 'CNAME', name: 'shop.harbor.example', value: 'sites.orkosi.app', purpose: 'target', status: 'pending' },
+          {
+            type: 'CNAME',
+            name: '_a1b2c3.shop.harbor.example',
+            value: '_d4e5f6.acm-validations.aws.',
+            purpose: 'validates the certificate',
+            status: 'pending',
+          },
+        ],
       }),
     ],
     redirect: false,

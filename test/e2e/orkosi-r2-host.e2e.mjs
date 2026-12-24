@@ -196,6 +196,34 @@ test('Hosting read as dashboards: usage, deploys, the database', timeout, async 
       .waitFor();
     assert.equal(await managed.getByRole('button', { name: /^Reveal / }).count(), 0, 'a secret Orkosi manages is never revealed');
 
+    // ── domains: the steps named for what is being done with their states, and the state of every record ───────
+    await open('hosting-domains');
+    const shop = place.getByRole('region', { name: 'shop.harbor.example', exact: true });
+    const shopSteps = shop.getByRole('list', { name: 'Steps to connect shop.harbor.example' });
+    await shopSteps.waitFor();
+    assert.equal(await shopSteps.locator('[data-step="dns_validation"][data-state="done"]').count(), 1);
+    assert.equal(await shopSteps.locator('[data-step="certificate"][data-state="failed"]').count(), 1, 'it stopped at the certificate');
+    assert.equal(await shopSteps.locator('[data-state="waiting"]').count(), 2, 'the steps after it wait');
+    await shop.getByText('Ownership check').waitFor();
+    await shop.getByText('Certificate failed.').waitFor();
+    await shop.getByText('The certificate could not be issued', { exact: false }).waitFor();
+    await shop.getByText('1 of 3 records found').waitFor();
+    const shopRecords = shop.getByRole('table', { name: 'DNS records to set' });
+    assert.equal(await shopRecords.locator('.ok-badge[data-status="found"]').count(), 1);
+    assert.equal(await shopRecords.locator('.ok-badge[data-status="waiting"]').count(), 2);
+    assert.equal(
+      await shopRecords
+        .getByRole('row', { name: /_orkosi\.shop/ })
+        .getByRole('button', { name: 'Copy' })
+        .count(),
+      0,
+      'a record found needs no copying',
+    );
+    const live = place.getByRole('region', { name: 'harborcafe.example', exact: true });
+    await live.locator('.ok-badge').getByText('Live', { exact: true }).waitFor();
+    assert.equal(await live.getByRole('list', { name: /Steps to connect/ }).count(), 0, 'a live domain shows no steps');
+    await look('domains');
+
     // ── architecture: the diagram drawn from the edges, a connector per relation, a box that opens its part ─────
     await open('architecture');
     const diagram = place.locator('.r2h-diagram');
