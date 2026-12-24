@@ -19,6 +19,8 @@ import { startStandIn, PERSON } from './stand-in.mjs';
 const FAKE_TOOL = `#!/bin/sh
 # a stand-in coding tool: says which files it was given, does the task of the brief, commits
 if [ "$1" = "--version" ]; then echo "9.9.9 (stand-in)"; exit 0; fi
+# (asked before a task is taken, ready.js: the options the real one names in its help)
+if [ "$1" = "--help" ]; then printf 'Usage: claude [options]\\n\\nOptions:\\n  --mcp-config <c...>  servers\\n  --settings <f>  settings\\n  --strict-mcp-config  strict\\n  -c, --continue  continue\\n  -r, --resume [id]  resume\\n'; exit 0; fi
 echo "STAND-IN TOOL started in $(basename "$PWD") on $(git branch --show-current)"
 for f in .orkosi/*.md .claude/skills/orkosi-*/SKILL.md; do echo "given $f"; done
 grep -q 'Read these before you start' .orkosi/TASK.md && echo "TASK.md names what to read first"
