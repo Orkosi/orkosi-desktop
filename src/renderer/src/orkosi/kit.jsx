@@ -223,7 +223,7 @@ export function Panel({ title, hint, actions, flush = false, children, label }) 
 /** Headline numbers: `[{ label, value, hint, tone: 'ok'|'warn'|'bad' }]`. */
 export function Stats({ items }) {
   return (
-    <div className="ok-stats">
+    <div className="ok-stats" data-count={items.length}>
       {items.map((item) => (
         <div key={item.label} className="ok-stat">
           <span className="ok-stat-label">{item.label}</span>

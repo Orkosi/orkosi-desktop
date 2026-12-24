@@ -152,6 +152,20 @@
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 12px;
 }
+/* six figures sit in one row, or three and three, or two by two: never five with one left alone under them */
+.ok-stats[data-count='6'] {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+@media (max-width: 1280px) {
+  .ok-stats[data-count='6'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .ok-stats[data-count='6'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .ok-stat {
   display: flex;
   flex-direction: column;

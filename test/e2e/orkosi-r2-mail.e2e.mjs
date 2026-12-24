@@ -155,7 +155,7 @@ test('Email (marketing): overview dashboard, campaigns, a report, contacts, temp
     await place
       .locator('.em-card', { hasText: 'Season news' })
       .frameLocator('iframe[data-testid="template-thumb"]')
-      .getByRole('heading', { name: 'A table by the window' })
+      .getByText('A table by the window is waiting.')
       .waitFor();
     await press('Look at Season news');
     await modal.getByRole('tab', { name: 'Phone' }).click();
