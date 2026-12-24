@@ -338,3 +338,61 @@ test(
     }
   },
 );
+
+test('account: the activity as a timeline, the products with their prices, the agents with their week', { timeout: 240000 }, async () => {
+  const run = await signedIn({ name: 'r2-acct-account' });
+  const state = run.standIn.api.state;
+  try {
+    // the activity: a rail of marks, the sentence, then when · who · kind; a spend says what was charged and refunded
+    state.accountEvents0.unshift({
+      id: 'billing-9',
+      kind: 'billing',
+      action: 'billing.spend',
+      actor: null,
+      actor_user_id: null,
+      title: null,
+      details: { amount_cents: -180, spent_cents: 220, refunded_cents: 40, category: 'task', task_id: 502 },
+      created_at: new Date(Date.now() - 3600000).toISOString(),
+    });
+    let page = await run.open('g-settings', 'activity');
+    const timeline = page.getByTestId('activity-timeline');
+    await timeline.getByText(/^180 credits spent on Task #502 \(220 credits charged, 40 credits refunded\)$/).waitFor();
+    await timeline.getByText('1 hour ago · Orkosi · Credits').waitFor();
+    await timeline
+      .getByText(/· You · Tasks$/) // Ana is the signed-in person
+      .first()
+      .waitFor();
+    assert.ok((await timeline.locator('li[data-kind]').count()) >= 5, 'the rows stand on the rail');
+    await look(run, 'activity-timeline');
+    await page.getByLabel('Activity type').selectOption('team');
+    await timeline.getByText('ben@harbor.test was invited as member').waitFor();
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await timeline.getByText('1 hour ago · Orkosi · Credits').waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Clear filters' }).count(), 0);
+
+    // the products: three tiles, a price line per product, what the next product adds to the bill
+    state.accountQuote = 'billed_line';
+    page = await run.open('g-settings', 'products');
+    await page.getByText('Monthly cost').waitFor();
+    await page.getByText('per month, every product together').waitFor();
+    await page
+      .getByText(/\$49\.00 a month · Pro plan/)
+      .first()
+      .waitFor();
+    await page
+      .getByTestId('next-product-price')
+      .getByText(/^This product starts on Starter: \$25\.00 a month\./)
+      .waitFor();
+    await look(run, 'products-tiles');
+
+    // the agents: the week of credits on the first view
+    page = await run.open('g-settings', 'persona-agents');
+    const week = page.getByTestId('agents-week');
+    await week.getByRole('img', { name: 'Credits per day' }).waitFor();
+    await page.getByText(/^\d[\d,]* credits in 14 turns\.$/).waitFor();
+    await look(run, 'agents-week');
+    run.clean();
+  } finally {
+    await run.done();
+  }
+});

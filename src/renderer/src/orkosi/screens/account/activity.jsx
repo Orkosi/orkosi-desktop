@@ -7,9 +7,11 @@
 import { useState } from 'react';
 import { api, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Empty, Icon, Load, Page, Panel, SearchBox, Tabs, fmt } from '../../kit.jsx';
+import { Empty, Icon, Load, Page, Panel, SearchBox, Skeleton, Tabs } from '../../kit.jsx';
 import { DAYS, KINDS, iconOf, placeOf, sentenceOf } from './_activity.js';
-import { Lines, More, Pick, WithApp, useApp, useCredits, useParts } from './_parts.jsx';
+import { More, Pick, WithApp, useApp, useCredits, useParts } from './_parts.jsx';
+import { whoOf } from './r2-acct-account.js';
+import { Timeline } from './r2-acct-account.jsx';
 
 const PART = 40;
 
@@ -72,21 +74,35 @@ function Feed({ path }) {
         <button type="button" className="btn btn-sm" onClick={list.reload}>
           <Icon name="refresh-cw" /> Refresh
         </button>
+        {(find || kind || days !== '30') && (
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost"
+            onClick={() => {
+              setFind('');
+              setKind('');
+              setDays('30');
+            }}
+          >
+            Clear filters
+          </button>
+        )}
       </div>
       <Panel label="Activity" flush>
-        <Load state={list.state}>
+        <Load state={list.state} skeleton={<Skeleton rows={6} />}>
           {() =>
             shown.length ? (
-              <Lines
+              <Timeline
                 label="Activity, newest first"
                 items={shown.map(({ row, words }) => {
                   const place = placeOf(row);
                   return {
                     id: row.id,
                     ...iconOf(row),
-                    title: words,
+                    words,
+                    who: whoOf(row, me?.id),
+                    row,
                     onOpen: place ? () => go(...place) : undefined,
-                    right: <span title={fmt.time(row.created_at)}>{fmt.ago(row.created_at)}</span>,
                   };
                 })}
               />

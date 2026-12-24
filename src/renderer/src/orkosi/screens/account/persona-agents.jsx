@@ -19,6 +19,7 @@ import { Routines } from './_agent-routines.jsx';
 import { ASKS } from './_agents.js';
 import { Face } from './_face.jsx';
 import { Lines, countOf, useCredits } from './_parts.jsx';
+import { WeekBars } from './r2-acct-account.jsx';
 
 const BASE = '/persona-agents';
 
@@ -108,6 +109,7 @@ function TheAgents({ agents, reload, onNew, onEdit, onTalk }) {
     );
   return (
     <>
+      <WeekBars />
       <Panel title="Your agents" hint="Each agent speaks in its own voice, on the model your workspace chose, within its own caps." flush>
         <Lines
           label="Your agents"

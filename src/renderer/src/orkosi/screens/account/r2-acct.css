@@ -4,3 +4,61 @@
   align-items: center;
   gap: 6px;
 }
+
+/* the activity as a timeline: a rail on the left, a round mark per row, the sentence and its second line */
+.ra-timeline {
+  position: relative;
+  margin: 0;
+  padding: 4px 16px;
+  list-style: none;
+}
+.ra-timeline::before {
+  content: '';
+  position: absolute;
+  left: 29px;
+  top: 12px;
+  bottom: 12px;
+  width: 1px;
+  background: var(--border);
+}
+.ra-timeline li {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 8px 0;
+}
+.ra-timeline-mark {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 26px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--panel, var(--bg));
+  color: var(--muted);
+}
+.ra-timeline-mark.is-ok {
+  color: var(--ok);
+}
+.ra-timeline-mark.is-bad {
+  color: var(--danger);
+}
+.ra-timeline-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-top: 3px;
+}
+.ra-timeline-words .muted {
+  font-size: 12px;
+}
+.ra-next-price {
+  margin: 0;
+  font-size: 12.5px;
+}
