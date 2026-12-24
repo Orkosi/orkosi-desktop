@@ -2219,6 +2219,11 @@ textarea.chat-input {
   border-color: var(--accent);
   color: var(--ok);
 }
+/* an action without a shortcut says so in plain words, not as a key */
+.shortcut-keys.is-unset:not(.is-on) {
+  font-family: var(--font);
+  color: var(--muted);
+}
 
 /* a port that listens on the other computer, with the press that brings it here */
 .port-there {

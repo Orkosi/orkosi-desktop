@@ -37,13 +37,16 @@ test('a schedule on chosen days, by an expression, in a new branch, with its run
     await shell.fill('.dialog [aria-label="Cron expression"]', '* * * * *');
     await next('Runs are at least 5 minutes apart.');
     await shell.fill('.dialog [aria-label="Cron expression"]', '30 8 1 * *');
-    await next('At the times of 30 8 1 * *. Next: ');
+    await next('At the times of the cron expression 30 8 1 * *. Next: ');
     await shell.check('.dialog .sched-branch input');
     await shot('65-an-expression');
     await shell.click('.dialog button[type=submit]');
     const tidy = line('Tidy the notes');
     await shell.waitForSelector(tidy);
-    assert.match(await shell.innerText(tidy), /At the times of 30 8 1 \* \* · Claude Code · a new branch folder each time · next /);
+    assert.match(
+      await shell.innerText(tidy),
+      /At the times of the cron expression 30 8 1 \* \* · Claude Code · a new branch folder each time · next /,
+    );
 
     // run now: the tool starts in a folder made for the run, which comes to the front
     await shell.click(`${tidy} button:has-text("Run now")`);

@@ -72,8 +72,8 @@ test('a cron expression in words, when it is a usual one', () => {
   assert.equal(wordsOf(cron('5 7 * * *')), 'Every day at 07:05');
   assert.equal(wordsOf(cron('0 9 * * 1-5')), 'Every weekday at 09:00');
   assert.equal(wordsOf(cron('0 9 * * mon,thu')), 'Every Monday and Thursday at 09:00');
-  assert.equal(wordsOf(cron('0 9 1 * *')), 'At the times of 0 9 1 * *');
-  assert.equal(wordsOf(cron('0 9 1 * 1')), 'At the times of 0 9 1 * 1');
+  assert.equal(wordsOf(cron('0 9 1 * *')), 'At the times of the cron expression 0 9 1 * *');
+  assert.equal(wordsOf(cron('0 9 1 * 1')), 'At the times of the cron expression 0 9 1 * 1');
 });
 
 test('a change of the clock neither skips a fixed time nor runs it twice', { skip: process.platform === 'win32' }, () => {
