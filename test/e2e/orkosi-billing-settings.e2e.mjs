@@ -302,10 +302,11 @@ test('models, webhooks, notices and instructions', { timeout: 240000 }, async ()
     await yes('Change to Best quality');
     await says('The default is Best quality now.');
     await gone();
+    // a model the plan does not include is listed with its reason and cannot be picked (the server would refuse it)
     const tasks = shell.getByLabel('Tasks (code)', { exact: true });
-    const opus = await tasks.locator('option', { hasText: 'Claude Opus 5' }).getAttribute('value');
-    await tasks.selectOption(opus);
-    await says('Claude Opus 5 is not in the Starter plan. Move to a higher plan to use it.');
+    const opus = tasks.locator('option', { hasText: 'Claude Opus 5' });
+    assert.equal(await opus.isDisabled(), true);
+    assert.match(await opus.textContent(), /not in your plan: move to a higher one to use it/);
     const key = shell.getByLabel('OpenRouter key', { exact: true });
     assert.equal(await key.getAttribute('type'), 'password');
     await key.fill('nonsense');

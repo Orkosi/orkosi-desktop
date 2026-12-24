@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { api, listOf, seg } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { Badge, Field, Load, Page, Panel, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { whereWords } from './r2-acct-settings.js';
 import { Password, Setting, leaveSession, plural } from './_parts.jsx';
 import { TwoStep } from './_two-step.jsx';
 
@@ -162,7 +163,7 @@ function Devices() {
                 key={r.id}
                 label={r.current ? `${r.device || 'Unknown device'} (this app)` : r.device || 'Unknown device'}
                 hint={[
-                  place(r.country) || 'Place not known',
+                  whereWords(r, place),
                   r.ip && `address ${r.ip}`,
                   `active ${fmt.ago(r.last_active_at)}`,
                   `signed in ${fmt.date(r.signed_in_at || r.created_at)}`,

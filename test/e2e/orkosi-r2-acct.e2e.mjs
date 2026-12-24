@@ -396,3 +396,48 @@ test('account: the activity as a timeline, the products with their prices, the a
     await run.done();
   }
 });
+
+test(
+  'settings: the team tiles, a locked model said as such, the repositories as a share, the region of a device',
+  { timeout: 240000 },
+  async () => {
+    const run = await signedIn({ name: 'r2-acct-settings' });
+    const state = run.standIn.api.state;
+    try {
+      // the team: two tiles from the two lists already read
+      let page = await run.open('g-settings', 'team');
+      const people = state.bsMembers.length;
+      const pending = state.bsInvites.filter((i) => i.status === 'pending').length;
+      await page.getByText('Pending invitations').waitFor();
+      await page.locator('.ok-stat', { hasText: 'Members' }).getByText(String(people), { exact: true }).waitFor();
+      await page.locator('.ok-stat', { hasText: 'Pending invitations' }).getByText(String(pending), { exact: true }).waitFor();
+      await look(run, 'team-tiles');
+
+      // the models: the locked one is in the list, disabled, with the reason
+      page = await run.open('g-settings', 'settings:models');
+      const option = page.getByLabel('Tasks (code)', { exact: true }).locator('option', { hasText: 'Claude Opus 5' });
+      await option.waitFor({ state: 'attached' });
+      assert.equal(await option.isDisabled(), true);
+      assert.match(await option.textContent(), /\(not in your plan: move to a higher one to use it\)$/);
+
+      // the profile: the repositories open to the person, as a share
+      state.bsGithub = 'ana-harbor';
+      page = await run.open('g-settings', 'settings:profile');
+      await page.getByText('1 of 1 repositories open to you').waitFor();
+      const meter = page.getByTestId('github-repos').getByRole('meter');
+      await meter.waitFor();
+      assert.equal(await meter.getAttribute('aria-valuenow'), '100');
+      await look(run, 'profile-repos', page.getByTestId('github-repos'));
+
+      // security: the region of a device in words when the server names one, never a code
+      state.bsSessions[0].region = 'Lisboa';
+      page = await run.open('g-settings', 'settings:security');
+      await page.getByText(/^Lisboa, Portugal, address 192\.0\.2\.10/).waitFor();
+      await page.getByText(/^Spain, address 192\.0\.2\.44/).waitFor();
+      await look(run, 'security-devices', page.getByText('Signed-in devices'));
+      run.clean();
+    } finally {
+      await run.done();
+    }
+  },
+);

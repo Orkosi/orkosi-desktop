@@ -19,7 +19,11 @@ export function choiceBody(value) {
 
 export const presetName = (doc, id) => (doc.presets || []).find((p) => p.id === id)?.label || id || '';
 
-/** The options of one kind of work: the default, the presets, then the models by name (the plan's own first). */
+/**
+ * The options of one kind of work: the default, the presets, then the models by name (the plan's own first). A model
+ * the plan does not include is listed with its reason and cannot be picked (`[id, words, disabled]`): the server
+ * would refuse it, so the list says so before the press.
+ */
 export function choiceOptions(doc, use) {
   const models = [...(use.options || [])].sort((a, b) => Number(b.included) - Number(a.included));
   const out = [
@@ -27,7 +31,8 @@ export function choiceOptions(doc, use) {
     ...(doc.presets || []).map((p) => [`preset:${p.id}`, p.label]),
     ...models.map((m) => [
       `model:${m.model_id}`,
-      `${m.name}${m.vendor ? `, ${m.vendor}` : ''}${m.included ? '' : ' (needs a higher plan)'}`,
+      `${m.name}${m.vendor ? `, ${m.vendor}` : ''}${m.included ? '' : ' (not in your plan: move to a higher one to use it)'}`,
+      !m.included,
     ]),
   ];
   const now = choiceValue(use.choice);

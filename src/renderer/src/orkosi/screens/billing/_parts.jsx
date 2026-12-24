@@ -23,8 +23,8 @@ export const Note = ({ tone = 'info', title, children, action }) => (
 
 export const Pick = ({ value, onChange, options, label, disabled }) => (
   <select className="input select" value={value} aria-label={label} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
-    {options.map(([id, words]) => (
-      <option key={id} value={id}>
+    {options.map(([id, words, off]) => (
+      <option key={id} value={id} disabled={off || undefined}>
         {words}
       </option>
     ))}
