@@ -182,7 +182,7 @@ export default function BudgetTab({ onOpen }) {
         >
           {(b) => {
             const t = b.totals;
-            const cur = b.currency || t?.currency || 'USD';
+            const cur = b.currency || t?.currency;
             const mixed = !b.currency && Object.keys(b.totals_by_currency || {}).length > 1;
             if (!t)
               return (
@@ -241,7 +241,7 @@ export default function BudgetTab({ onOpen }) {
           </div>
           <div className="ok-stack">
             {selected && <SpendChart campaign={selected} range={range} days={days} />}
-            <BudgetEvents events={read.data?.events} items={items} currency={read.data?.currency || 'USD'} />
+            <BudgetEvents events={read.data?.events} items={items} currency={read.data?.currency} />
             <RailMeter />
           </div>
         </Columns>

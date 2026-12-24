@@ -107,9 +107,7 @@ export default function EventLog({ pixels = [], turn = 0 }) {
                     label: 'Value',
                     align: 'right',
                     render: (e) =>
-                      isSet(e.custom_data?.value)
-                        ? fmt.money(Math.round(Number(e.custom_data.value) * 100), e.custom_data.currency || 'USD')
-                        : '',
+                      isSet(e.custom_data?.value) ? fmt.money(Math.round(Number(e.custom_data.value) * 100), e.custom_data.currency) : '',
                   },
                   { key: 'source', label: 'Source', render: (e) => sourceOf(e.attribution) },
                   {
