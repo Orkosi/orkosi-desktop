@@ -79,18 +79,35 @@ test('E-mail: the sender, the send log, the kit frame and Prospects at the level
     assert.equal(await theirs.getByText(/^0 of/).count(), 0, 'no "0 of" nobody counted');
     assert.equal(await theirs.locator('[role="meter"]').count(), 0, 'no meter without a limit');
     await look('send-transactional-own-provider');
-    // the provider page says where the workspace's e-mail stands in one word
-    const provider = await run.open('g-email', 'settings:email-provider');
+    // the provider, a tab of Sending, says where the workspace's e-mail stands in one word
+    assert.equal(await shell.locator('.rail .nav-sub[data-nav-id="settings:email-provider"]').count(), 0, 'no row of its own');
+    const provider = await run.open('g-email', 'email-sender');
+    await provider.getByRole('tab', { name: 'Your own provider' }).click();
     await provider.locator('.ok-badge[data-status="saved"]', { hasText: 'Saved, send a test to verify' }).waitFor();
     await said('hello@harborcafe.example', provider);
     await look('send-provider-saved');
     state.emProvider = null;
     await run.open('g-email', 'email');
-    const noProvider = await run.open('g-email', 'settings:email-provider');
+    const noProvider = await run.open('g-email', 'email-sender');
+    await noProvider.getByRole('tab', { name: 'Your own provider' }).click();
     await noProvider.locator('.ok-badge[data-status="orkosi"]', { hasText: 'Orkosi sends for you' }).waitFor();
+    await look('send-provider-none');
 
-    // ── the kit: the e-mail drawn in its sandboxed frame, in the product's brand, on a computer and on a phone ─
-    const kit = await run.open('g-email', 'email-kit');
+    // ── the kit: found under its website name from "Go to anything", it opens as its tab of Transactional ────
+    assert.equal(await shell.locator('.rail .nav-sub[data-nav-id="email-kit"]').count(), 0, 'no row of its own');
+    await run.app.evaluate(({ Menu }) => {
+      const build = Menu.getApplicationMenu().items.find((item) => item.label === 'Build');
+      build.submenu.items.find((item) => item.label === 'Go to anything…').click();
+    });
+    await shell.waitForSelector('.palette');
+    await shell.fill('.palette-input', 'Transactional kit');
+    await shell.click('.palette-item:has-text("Transactional kit")');
+    await shell.waitForSelector('.palette', { state: 'detached' });
+    const kit = shell.locator('[data-screen="email-transactional"]');
+    await kit.getByRole('tab', { name: 'Ready-made kit', selected: true }).waitFor();
+    await settled();
+    await look('send-kit');
+    // ── the e-mail drawn in its sandboxed frame, in the product's brand, on a computer and on a phone ──────────
     await kit.getByText('Welcome', { exact: true }).click();
     const frame = kit.locator('[data-testid="kit-preview-frame"]');
     await frame.waitFor();

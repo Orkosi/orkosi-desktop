@@ -249,7 +249,16 @@ test('Email: contacts, campaigns, templates, the mailbox, the sender, prospects 
     await dialog.locator('button[type="submit"]').click();
     await answer('Send 1 test e-mail?', 'Send the test', 'send-test');
     await said('A test e-mail can only go to your own account address or to a member of this workspace.');
-    const kit = await run.open('g-email', 'email-kit');
+    // the door to the provider still works: it lands on the tab of Sending that holds it now
+    await press('Use your own provider', own);
+    const sending = shell.locator('[data-screen="email-sender"]');
+    await sending.getByRole('tab', { name: 'Your own provider', selected: true }).waitFor();
+    await sending.getByLabel('Access key ID').waitFor();
+    // the kit is a tab of Transactional: its own row left the bar
+    assert.equal(await shell.locator('.rail .nav-sub[data-nav-id="email-kit"]').count(), 0, 'Transactional kit has no row of its own');
+    const kit = await run.open('g-email', 'email-transactional');
+    await kit.getByRole('tab', { name: 'Ready-made kit' }).click();
+    await shell.waitForFunction(() => !document.querySelector('.ok-place .ok-state, .ok-place [data-state="loading"]'));
     await kit.getByText('Welcome', { exact: true }).click();
     await kit.getByRole('textbox', { name: 'Subject', exact: true }).fill('Welcome aboard');
     await press('Save', kit);
@@ -281,8 +290,17 @@ test('Email: contacts, campaigns, templates, the mailbox, the sender, prospects 
     await prospects.getByRole('button', { name: 'Approve', exact: true }).waitFor({ state: 'detached' });
     assert.ok(state.emMessages.some((m) => m.status === 'approved'));
 
-    // ── the provider: a key is written, never shown back ────────────────────────────────────────────────────────
-    const provider = await run.open('g-email', 'settings:email-provider');
+    // ── the provider, a tab of Sending: a key is written, never shown back ──────────────────────────────────────
+    assert.equal(
+      await shell.locator('.rail .nav-sub[data-nav-id="settings:email-provider"]').count(),
+      0,
+      'Email provider has no row of its own',
+    );
+    assert.equal(await shell.locator('.rail .nav-sub[data-nav-id="email-sender"] .nav-words').innerText(), 'Sending');
+    const provider = await run.open('g-email', 'email-sender');
+    await provider.getByRole('tab', { name: 'Your address', selected: true }).waitFor();
+    await provider.getByRole('tab', { name: 'Your own provider' }).click();
+    await shell.waitForFunction(() => !document.querySelector('.ok-place .ok-state, .ok-place [data-state="loading"]'));
     const secret = 'invented-secret-of-the-test';
     await provider.getByLabel('Access key ID').fill('AKIAINVENTED');
     await provider.getByLabel('Secret access key').fill(secret);
