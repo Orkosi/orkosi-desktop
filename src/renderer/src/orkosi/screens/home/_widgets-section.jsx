@@ -1,16 +1,18 @@
 /**
- * Home › Widgets — a page the person puts together: the widgets they picked, in their order, over a period they
- * choose. What is picked is kept with their preferences, so the website shows the same page.
+ * _widgets-section.jsx — the last section of Home › Overview, the website's Home › Widgets page: the widgets the person
+ * picked, in their order, over a period they choose. What is picked is kept with their preferences, so the website
+ * shows the same page. What the Overview already shows above is drawn once: the two panels it has (ALREADY) are not
+ * drawn again, and the figures its tiles carry are left out of a widget that repeats them (WITHOUT).
+ * `go('home-widgets')` lands on the Overview with `tab: 'widgets'` (nav-desktop.json), and the section scrolls into view.
  *
  *   GET   /api/settings/preferences       { data: { preferences: { dashboard_widgets: [id], dashboard_widgets_seen } } }
  *   PATCH /api/settings/preferences       { dashboard_widgets, dashboard_widgets_seen }
  *   GET   /api/customer-apps/:appId/insights?range=7d|30d|90d
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, itemOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Icon, Load, Loading, Modal, Page, Panel, Tabs, useAct, useLoad } from '../../kit.jsx';
-import { WithApp, useApp } from './_app.jsx';
+import { Icon, Load, Loading, Modal, Panel, Tabs, useAct, useLoad } from '../../kit.jsx';
 import { NEEDS_NUMBERS, NoWidgets, WIDGETS } from './_widgets.jsx';
 
 const RANGES = [
@@ -21,30 +23,58 @@ const RANGES = [
 /** The most the server keeps. */
 const MOST = 20;
 const USUAL = WIDGETS.filter((w) => w.on).map((w) => w.id);
+/** The widgets whose panel the Overview shows above this section, as it is: not drawn a second time. */
+const ALREADY = new Set(['next-steps', 'improve']);
+/** The figures the Overview's own tiles carry (waits for you, being built, done, credits): a widget leaves them out. */
+const WITHOUT = new Set(['credits', 'running', 'needs_you', 'done']);
 
-export default function HomeWidgets() {
-  const app = useApp();
+export function WidgetsSection({ base }) {
+  const { params } = useOrkosi();
   const [range, setRange] = useState('30d');
   const [picking, setPicking] = useState(false);
   const kept = useLoad(() => api.get('/settings/preferences'), []);
   const saved = itemOf(kept.data)?.preferences?.dashboard_widgets;
   const ids = (Array.isArray(saved) ? saved : USUAL).filter((id) => WIDGETS.some((w) => w.id === id));
+  const here = useRef(null);
+  const asked = params?.tab === 'widgets';
+  useEffect(() => {
+    const el = here.current;
+    if (!asked || !el) return undefined;
+    const put = () => el.scrollIntoView({ block: 'start' });
+    put();
+    // (what the Overview reads above arrives after this section is drawn and pushes it down: follow it for a moment)
+    const watch = new ResizeObserver(put);
+    watch.observe(el.parentElement);
+    const stop = setTimeout(() => watch.disconnect(), 3000);
+    return () => {
+      clearTimeout(stop);
+      watch.disconnect();
+    };
+  }, [asked]);
   return (
-    <Page
-      actions={
-        <>
+    <section className="hm-section" aria-labelledby="hm-widgets-title" data-testid="hm-widgets" ref={here}>
+      <header className="hm-section-head">
+        <div>
+          <h2 id="hm-widgets-title" className="hm-head">
+            Your widgets
+          </h2>
+          <p className="muted">The cards you pick: launch, money, health and reach at a glance.</p>
+        </div>
+        <div className="ok-actions">
           <Tabs label="Period" items={RANGES} value={range} onChange={setRange} />
           <button type="button" className="btn" disabled={!kept.data} onClick={() => setPicking(true)}>
             <Icon name="settings-2" /> Customize dashboard
           </button>
-        </>
-      }
-    >
-      <WithApp app={app} none="These numbers come from a running product, and this one has no hosting yet.">
-        <Load state={kept}>
-          {() => (ids.length ? <Widgets base={app.base} ids={ids} range={range} /> : <NoWidgets onPick={() => setPicking(true)} />)}
-        </Load>
-      </WithApp>
+        </div>
+      </header>
+      <Load state={kept}>
+        {() => {
+          const drawn = ids.filter((id) => !ALREADY.has(id));
+          if (!ids.length) return <NoWidgets onPick={() => setPicking(true)} />;
+          if (!drawn.length) return <p className="muted">The widgets you picked are the panels shown above.</p>;
+          return <Widgets base={base} ids={drawn} range={range} />;
+        }}
+      </Load>
       {picking && (
         <Pick
           ids={ids}
@@ -55,7 +85,7 @@ export default function HomeWidgets() {
           }}
         />
       )}
-    </Page>
+    </section>
   );
 }
 
@@ -82,7 +112,7 @@ function Widgets({ base, ids, range }) {
               {!NEEDS_NUMBERS.has(id) ? (
                 <Draw base={base} data={data} canEdit={role !== 'viewer'} title={label} />
               ) : data ? (
-                <Draw data={data} />
+                <Draw data={data} without={WITHOUT} />
               ) : (
                 <Panel title={label}>{read.error ? <p className="muted">{read.error.message}</p> : <Loading />}</Panel>
               )}
@@ -113,6 +143,7 @@ function Pick({ ids, onClose, onSaved }) {
     <li key={w.id}>
       <span>
         <strong>{w.label}</strong> <span className="muted hm-small">{w.hint}</span>
+        {ALREADY.has(w.id) && <span className="muted hm-small"> Already shown above on the Overview.</span>}
       </span>
       <span className="row">{children}</span>
     </li>

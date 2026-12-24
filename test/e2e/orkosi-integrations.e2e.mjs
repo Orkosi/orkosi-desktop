@@ -253,7 +253,12 @@ test("API keys: this computer's own, a new one shown once, automations", { timeo
 test('the widgets: a switch asked first, settings and their preview', { timeout: 240000 }, async () => {
   const { run, shell, says, press, yes, asked } = await begin('widgets');
   try {
-    let page = await run.open('g-widgets', 'widget-messenger');
+    // (the eight widgets are cards of the one Widgets page, with no row of their own; a card opens the widget in place)
+    const page = await run.open('g-widgets', 'widgets');
+    assert.equal(await shell.locator('.rail .nav-sub[data-nav-id="widget-messenger"]').count(), 0, 'Messenger has no row of its own');
+    await page.locator('[data-widget="messenger"]').waitFor();
+    await page.getByRole('button', { name: 'Open Messenger' }).click();
+    await page.getByRole('heading', { name: 'Messenger' }).waitFor();
     run.asked();
     const greeting = page.getByLabel('Greeting');
     await greeting.fill('test');
@@ -267,7 +272,11 @@ test('the widgets: a switch asked first, settings and their preview', { timeout:
     await says('Test message sent.');
     await run.shot('t-widget-messenger');
 
-    page = await run.open('g-widgets', 'widget-offer-popup');
+    // back to the cards, then the offer popup's own page from its card
+    await page.getByRole('button', { name: 'All widgets' }).click();
+    await page.locator('[data-widget="offer-popup"]').waitFor();
+    await page.getByRole('button', { name: 'Open Offer popup' }).click();
+    await page.getByRole('heading', { name: 'Offer popup' }).waitFor();
     await page.locator('.ok-toggle').first().click();
     await page.locator('input[role="switch"]:checked').first().waitFor({ state: 'attached' });
     await shell.waitForTimeout(300);
@@ -276,6 +285,13 @@ test('the widgets: a switch asked first, settings and their preview', { timeout:
     await page.locator('.ok-toggle').first().click();
     await yes('Switch off');
     asked(/PATCH .*\/widgets\/offer-popup/);
+    // the website's page is still found by its name, and leads to the widget's own page inside Widgets
+    await run.open('g-integrations', 'integrations');
+    await shell.click('.rail-icons [aria-label="Go to anything"]');
+    await shell.fill('.palette-input', 'Offer popup');
+    await shell.click('.palette-item:has-text("Offer popup")');
+    await page.getByRole('heading', { name: 'Offer popup' }).waitFor();
+    await page.getByRole('button', { name: 'All widgets' }).waitFor();
     run.clean();
   } finally {
     await run.done();

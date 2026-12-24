@@ -1,101 +1,59 @@
 /**
- * Widgets › All widgets — every add-on of the product's site with its state, its one next step and its switch.
+ * Widgets — every add-on of the product's site as a card: its name, what it does, its state for this product and its
+ * switch. A card opens that widget's own page (settings, preview, where it runs: _parts.jsx) inside this same screen;
+ * the widget in front is kept in the page's params (`tab`, its id), so the arrows and `go('widget-messenger')` land
+ * on it (nav-desktop.json `merged`).
  *
  *   GET   /api/customer-apps/:appId/widgets        PATCH /api/customer-apps/:appId/widgets/:id { enabled }
  */
 import { listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Empty, Icon, Load, Meter, Page, Panel, Skeleton, Stats, Toggle, fmt } from '../../kit.jsx';
-import { PAGES } from '../../nav.js';
+import { Columns, Empty, Icon, Load, Page, Skeleton, useTab } from '../../kit.jsx';
+import { FINDABLE } from '../../nav.js';
 import { Note, WithApp, pageForPath } from '../integrations/_app.jsx';
-import { versionChip, widgetFigures } from '../integrations/_r2-integ-catalogue.js';
 import '../integrations/r2-integ.css';
-import { NextStep, useSwitch, useWidgets } from './_parts.jsx';
-import { describe, iconOf, runsLine, staleLine, surfaceOf, viewOf } from './_words.js';
+import { Cards, Figures } from './_cards.jsx';
+import { WidgetDetail, useSwitch, useWidgets } from './_parts.jsx';
+import { OWN_PAGES, staleLine, surfaceOf } from './_words.js';
 
-/** The figures over the list: on, live on the site, waiting for their set-up, not installed; the kit's version. */
-function Figures({ body }) {
-  const f = widgetFigures(body);
-  return (
-    <div className="ok-stack r2i-figures">
-      <Stats
-        items={[
-          {
-            label: 'On',
-            value: `${f.on} of ${f.installed}`,
-            hint: f.kit ? `installed, kit v${f.kit}` : 'installed',
-            tone: f.on ? 'ok' : undefined,
-          },
-          { label: 'Live on your site', value: fmt.num(f.live), hint: f.live ? 'seen by a visitor' : 'none seen by a visitor yet' },
-          {
-            label: 'To set up',
-            value: fmt.num(f.setUp),
-            hint: f.setUp ? 'on, nothing on the site yet' : 'nothing waiting',
-            tone: f.setUp ? 'warn' : undefined,
-          },
-          { label: 'Not installed', value: fmt.num(f.notInstalled), hint: f.notInstalled ? 'in the catalogue' : 'every widget is in' },
-        ]}
-      />
-      <Meter value={f.on} of={f.installed} tone="ok" />
-    </div>
-  );
-}
-
-function Row({ widget, busy, change, turn }) {
-  const { go } = useOrkosi();
-  const view = viewOf(widget);
-  const own = PAGES.find((p) => p.id === `widget-${widget.id}`);
-  const surface = pageForPath(surfaceOf(widget));
-  return (
-    <li className="wg-row" data-widget={widget.id}>
-      <div className="wg-row-name">
-        <Icon name={iconOf(widget.id)} />
-        <div>
-          <div className="row">
-            <strong>{widget.name}</strong>
-            {versionChip(widget) && <Badge status="version">{versionChip(widget)}</Badge>}
-            <Badge tone={view.pill[1]}>{view.pill[0]}</Badge>
-          </div>
-          <p className="muted">{describe(widget)}</p>
-          {view.reason && <p className={view.state === 'failed' ? 'is-bad' : 'muted'}>{view.reason}</p>}
-          <p className="muted">{runsLine(widget.delivery)}</p>
-        </div>
-      </div>
-      <div className="wg-row-side">
-        <NextStep widget={widget} view={view} busy={busy} change={change} onSettings={own && (() => go(own.id))} />
-        {surface && view.action !== 'set_up' && (
-          <button type="button" className="btn btn-sm btn-ghost" onClick={() => go(surface.id)}>
-            Open {surface.label}
-          </button>
-        )}
-        {own && (
-          <button type="button" className="btn btn-sm" onClick={() => go(own.id)} aria-label={`Set up ${widget.name}`}>
-            Settings
-          </button>
-        )}
-        <Toggle
-          checked={widget.enabled}
-          disabled={busy || !view.canSwitch}
-          label={<span className="in-hidden">{widget.name}</span>}
-          onChange={(on) => turn(widget, on)}
-        />
-      </div>
-    </li>
-  );
-}
+const ALL = 'all';
+const PAGED = Object.keys(OWN_PAGES);
 
 export default function Widgets() {
+  const { go } = useOrkosi();
   const { app, state, change, busy } = useWidgets();
   const [turn, asking] = useSwitch(change);
+  const list = listOf(state.data);
+  // (the cards, or one widget: the eight with a page on the website and whatever else the product's list holds)
+  const tabs = [ALL, ...new Set([...PAGED, ...list.map((w) => w.id)])];
+  const [tab, setTab] = useTab(tabs, ALL);
+  const one = tab !== ALL;
+  const widget = one ? list.find((w) => w.id === tab) : null;
+  const web = one ? FINDABLE.find((p) => p.id === `widget-${tab}`) : null;
+  const own = (widget && OWN_PAGES[widget.id]) || {};
+  const surface = widget && pageForPath(surfaceOf(widget));
+  const stale = state.data?.meta?.stale;
   return (
     <Page
-      hint="The add-ons of your template, on or off per product. Off keeps your data. A change is checked and built before it goes live, a few minutes."
+      title={one ? widget?.name || web?.label || undefined : undefined}
+      hint={
+        one
+          ? web?.hint || ''
+          : 'The add-ons of your template, on or off per product. Off keeps your data. A change is checked and built before it goes live, a few minutes.'
+      }
+      back={one ? { label: 'All widgets', onClick: () => setTab(ALL) } : undefined}
       actions={
-        app.base && (
-          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => state.reload()}>
-            <Icon name="refresh-cw" /> Refresh
-          </button>
-        )
+        one
+          ? surface && (
+              <button type="button" className="btn" onClick={() => go(surface.id)}>
+                {own.openLabel || `Open ${surface.label}`}
+              </button>
+            )
+          : app.base && (
+              <button type="button" className="btn btn-sm" disabled={busy} onClick={() => state.reload()}>
+                <Icon name="refresh-cw" /> Refresh
+              </button>
+            )
       }
     >
       {asking}
@@ -103,29 +61,42 @@ export default function Widgets() {
         <Load
           state={state}
           skeleton={
-            <div className="ok-stack">
-              <Skeleton tiles={4} />
-              <Skeleton rows={6} cols={3} />
-            </div>
+            one ? (
+              <Columns wide>
+                <Skeleton card />
+                <Skeleton height={280} />
+              </Columns>
+            ) : (
+              <div className="ok-stack">
+                <Skeleton tiles={4} />
+                <Skeleton rows={6} cols={3} />
+              </div>
+            )
           }
-          isEmpty={(body) => !listOf(body).length}
+          isEmpty={(body) => (one ? !widget : !listOf(body).length)}
           empty={
-            <Empty icon="blocks" title="No widgets for this product type yet">
-              Its template has no add-ons to switch on or off.
-            </Empty>
+            one ? (
+              <Empty icon="blocks" title="Not on this product">
+                This product&apos;s template has no such widget.
+              </Empty>
+            ) : (
+              <Empty icon="blocks" title="No widgets for this product type yet">
+                Its template has no add-ons to switch on or off.
+              </Empty>
+            )
           }
         >
           {(body) => (
             <>
-              {body.meta?.stale && <Note icon="clock">{staleLine(body.meta.stale)}</Note>}
-              <Figures body={body} />
-              <Panel flush label="Widgets">
-                <ul className="ok-rows">
-                  {listOf(body).map((w) => (
-                    <Row key={w.id} widget={w} busy={busy} change={change} turn={turn} />
-                  ))}
-                </ul>
-              </Panel>
+              {stale && <Note icon="clock">{staleLine(stale)}</Note>}
+              {one ? (
+                <WidgetDetail widget={widget} app={app} busy={busy} change={change} turn={turn} part={own.part} />
+              ) : (
+                <>
+                  <Figures body={body} />
+                  <Cards body={body} busy={busy} change={change} turn={turn} onOpen={setTab} />
+                </>
+              )}
             </>
           )}
         </Load>

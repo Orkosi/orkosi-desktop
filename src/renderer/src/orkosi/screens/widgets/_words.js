@@ -32,6 +32,22 @@ const ICONS = {
 export const iconOf = (id) => ICONS[id] || 'blocks';
 export const describe = (w) => [w.description, LIKENESS[w.id]].filter(Boolean).join(' ');
 
+/**
+ * The widgets that have a page of their own on the website (`widget-<id>` in its bar), in its order, with what only
+ * that page has: `part` is its element in the embed answer, for one placed on a page; `openLabel` the words of the
+ * button to where its content is managed. The app shows each inside the Widgets page, at the tab of its id.
+ */
+export const OWN_PAGES = {
+  messenger: { openLabel: 'Open Chats' },
+  blog: { part: 'blog', openLabel: 'Open the articles' },
+  contact: { part: 'contact', openLabel: 'Open Leads' },
+  bookings: { openLabel: 'Open Bookings' },
+  legal: {},
+  'cookie-consent': {},
+  'auth-ui': {},
+  'offer-popup': {},
+};
+
 const PERMISSIONS = { db: 'database', email: 'e-mail', network: 'the network', 'platform-ai': 'platform AI', storage: 'file storage' };
 export const usesLine = (list) =>
   list?.length ? `Uses: ${list.map((p) => PERMISSIONS[p] || p).join(', ')}` : 'Uses: nothing outside the template';

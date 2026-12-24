@@ -11,34 +11,67 @@
 .wg-setting .ok-field {
   width: 100%;
 }
-.wg-row-name {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-.wg-row-name > .px-icon {
-  flex: none;
-  margin-top: 2px;
-  color: var(--muted);
-}
-.wg-row {
+/* the cards of the Widgets page: one per widget, its face a door to the widget's own page, its controls under it */
+.wg-items {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 6px 20px;
-  align-items: start;
-  padding: 14px 16px;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.wg-row + .wg-row {
-  border-top: 1px solid var(--border);
+.wg-item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
 }
-.wg-row p {
-  margin: 3px 0 0;
-  font-size: 12.5px;
+.wg-item-open {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding: 14px;
+  border: 0;
+  border-radius: 10px 10px 0 0;
+  background: none;
+  text-align: left;
 }
-.wg-row-side {
+.wg-item-open:hover {
+  background: var(--hover);
+}
+.wg-item-head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
+  min-width: 0;
+}
+.wg-item-head > .px-icon {
+  flex: none;
+  color: var(--muted);
+}
+.wg-item-head strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.wg-item-line {
+  display: block;
+  font-size: 12.5px;
+}
+.wg-item-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
 }
 
 /* the customer's page, in its own light whatever the look of the app: the system's page colours, never the app's */

@@ -152,8 +152,11 @@ export function tasksTileSub(tasks) {
   return `${n(b.running)} running · ${n(b.done)} done · ${waiting} ${waiting === 1 ? 'needs' : 'need'} you`;
 }
 
-/** Key numbers: credits, tasks, spend and health at a glance, each a door. */
-export function KeyNumbers({ data }) {
+/**
+ * Key numbers: credits, tasks, spend and health at a glance, each a door. `without`: the figures the page shows above
+ * already (the Overview's own tiles), left out here so none is shown twice.
+ */
+export function KeyNumbers({ data, without }) {
   const credits = data?.credits;
   const spend = data?.spend;
   const tasks = data?.tasks;
@@ -163,7 +166,7 @@ export function KeyNumbers({ data }) {
     <Panel title="Key numbers">
       <Tiles
         items={[
-          {
+          !without?.has('credits') && {
             label: 'Credit balance',
             icon: 'wallet',
             value: whole(credits?.balance_cents) ? creditsFigure(credits.balance_cents) : 'Not read yet',

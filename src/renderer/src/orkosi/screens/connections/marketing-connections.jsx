@@ -14,7 +14,7 @@
 import { useState } from 'react';
 import { api, itemOf, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { maySee, pageOf } from '../../nav.js';
+import { FINDABLE, maySee, pageOf } from '../../nav.js';
 import { Badge, Columns, Empty, Failed, Icon, Load, Page, Panel, SearchBox, Skeleton, Table, fmt, useLoad, useTab } from '../../kit.jsx';
 import { ELSEWHERE, FAMILIES, MESSAGING, matches, stateOf } from './_model.js';
 import { Row } from './_parts.jsx';
@@ -258,7 +258,9 @@ export default function Connections() {
   const connectedApps = appRows.filter((r) => r.on).length;
   const apps = all || typed || family === 'apps' ? appRows : appRows.slice(0, connectedApps + FIRST_APPS);
 
-  const elsewhere = ELSEWHERE.filter((r) => pageOf(r.page) && maySee(pageOf(r.page), role)).map((r) => ({
+  // (a door may lead to a page the app shows inside another one: it is found by its website name and still opens)
+  const pageOfDoor = (id) => pageOf(id) || FINDABLE.find((p) => p.id === id) || null;
+  const elsewhere = ELSEWHERE.filter((r) => pageOfDoor(r.page) && maySee(pageOfDoor(r.page), role)).map((r) => ({
     ...r,
     mark: markIdOf({ title: r.title }),
     button: 'Open',
