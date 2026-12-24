@@ -50,6 +50,13 @@ function hands(run) {
     await shell.waitForTimeout(80);
     await look(name);
   };
+  // a tab that holds more than one part: the tab, then the view in the row under it
+  const at = async (group, words, name) => {
+    await place.getByRole('tab', { name: group, exact: true }).first().click();
+    await place.locator('.se-views').getByRole('tab', { name: words, exact: true }).click();
+    await shell.waitForTimeout(80);
+    await look(name);
+  };
   const agree = (words) => press(words, modal);
   const asked = (route) => {
     const all = run.asked();
@@ -59,7 +66,7 @@ function hands(run) {
     const changed = run.asked().filter((r) => !r.startsWith('GET'));
     assert.deepEqual(changed, [], 'nothing is changed before the person agrees');
   };
-  return { shell, place, modal, press, field, says, look, tab, agree, asked, quiet, settled };
+  return { shell, place, modal, press, field, says, look, tab, at, agree, asked, quiet, settled };
 }
 
 test('Organic SEO, Keywords: what is known of each, three ways to find more, paid presses that state their price', timeout, async () => {
@@ -187,12 +194,14 @@ test(
     process.env.ORKOSI_DESKTOP_SAVE_DIR = kept;
     const run = await signedIn({ name: 'seo-b-tabs' }).finally(() => delete process.env.ORKOSI_DESKTOP_SAVE_DIR);
     try {
-      const { shell, place, modal, press, says, look, tab, agree, asked, quiet } = hands(run);
+      const { shell, place, modal, press, says, look, tab, at, agree, asked, quiet } = hands(run);
       const state = run.standIn.api.state;
       await run.open('g-seo', 'seo');
 
       // Backlinks: nothing is read until "Read it", which states its price; the kept report says when it was read
-      await tab('Backlinks', 'links-unread');
+      // (Authority holds Backlinks and Competitors, and opens on Backlinks)
+      await tab('Authority', 'links-unread');
+      await place.locator('.se-tabs[data-tab="authority"][data-view="backlinks"]').waitFor();
       assert.equal(await place.locator('[data-state="empty"]').count(), 3, 'the summary, the history and the first list are not read yet');
       run.asked();
       await press(/^Read it · 4 credits/);
@@ -253,7 +262,7 @@ test(
       assert.equal(await place.getByLabel('Sort').count(), 0, 'lost links have no sort order');
 
       // Competitors: the gate, the country, the kept competitors with a suggestion, the overview bought with its price
-      await tab('Competitors', 'rivals');
+      await at('Authority', 'Competitors', 'rivals');
       const rivals = await place.innerText();
       assert.match(rivals, /Search results in/);
       assert.match(rivals, /dock-bakery\.test/, 'a suggested competitor is offered');
@@ -340,7 +349,7 @@ test(
       await look('ai-questions');
 
       // Meta tags: "Write for me" states its price on the button and in the dialog's own button; nothing is sent until it is pressed
-      await tab('Meta tags', 'meta');
+      await at('Site health', 'Meta tags', 'meta');
       run.asked();
       await press(/^Write for me · about 2 credits|^Write for me · 2 credits/);
       await modal.getByRole('button', { name: /^Write them · (about )?2 credits/ }).waitFor();
@@ -349,7 +358,7 @@ test(
       await agree('Close');
 
       // Sitemap and site files: one read, the sitemap, the score, who may read it
-      await tab('Sitemap and site files', 'files');
+      await at('Site health', 'Sitemap and site files', 'files');
       const files = await place.innerText();
       assert.match(files, /sitemap\.xml/);
       assert.match(files, /70 \/ 100\s+Partly ready/, 'the score comes with its verdict');
@@ -390,12 +399,12 @@ test(
   async () => {
     const run = await signedIn({ name: 'seo-b-console' });
     try {
-      const { shell, place, modal, press, says, look, tab, agree, quiet } = hands(run);
+      const { shell, place, modal, press, says, look, at, agree, quiet } = hands(run);
       const state = run.standIn.api.state;
       await run.open('g-seo', 'seo');
 
       // Opportunities: a quick win with its advice and figures, followed with one press; the loss of a page with its badge; the shares
-      await tab('Opportunities', 'opps');
+      await at('Keywords', 'Opportunities', 'opps');
       const opps = await place.innerText();
       assert.match(opps, /harbor brunch menu/);
       assert.match(opps, /Position 11\.4 · 640 searches a month · 1\.4% pressed \(2\.1% is usual\)/);
@@ -421,7 +430,9 @@ test(
       await run.shot('opps-searches');
 
       // Search Console, not connected: the card says what to do, the button opens Google, the history is not asked
-      await tab('Search Console', 'sc-off');
+      await at('Keywords', 'Search Console', 'sc-off');
+      await place.locator('.se-tabs[data-tab="keywords"][data-view="console"]').waitFor();
+      assert.equal(await place.locator('.se-views [aria-selected="true"]').innerText(), 'Search Console');
       assert.equal(await place.locator('[data-state="disconnected"]').count(), 1);
       assert.match(await place.innerText(), /Sign in with the Google account that owns this property/);
       assert.deepEqual(
