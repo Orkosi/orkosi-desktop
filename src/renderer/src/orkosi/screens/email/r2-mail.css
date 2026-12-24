@@ -194,7 +194,7 @@
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-/* the server's drawing of the e-mail, at 600 px wide and shown at two fifths of it: a picture, never pressed */
+/* the server's drawing of the e-mail, at 600 px wide and shown at half of it: a picture, never pressed */
 .rm-paper.is-drawn {
   position: relative;
   height: 200px;
@@ -207,12 +207,18 @@
   top: 0;
   left: 50%;
   width: 600px;
-  height: 500px;
+  height: 400px;
   border: 0;
-  transform: translateX(-50%) scale(0.4);
+  transform: translateX(-50%) scale(0.5);
   transform-origin: top center;
   pointer-events: none;
   background: var(--card);
+}
+.rm-paper-frame.is-waiting {
+  visibility: hidden;
+}
+.rm-paper.is-drawn .ok-skeleton {
+  margin: 12px 14px;
 }
 .rm-paper .ok-skeleton {
   flex: 1;
