@@ -107,11 +107,11 @@ export default function Plan() {
         </>
       }
     >
+      <Tabs items={TABS} value={tab} onChange={setTab} label="Billing section" />
       {pay.waiting}
       <Load state={state} skeleton={<Skeleton tiles={4} />}>
         {(data) => <Now data={data} ending={ending} live={live} pay={pay} />}
       </Load>
-      <Tabs items={TABS} value={tab} onChange={setTab} label="Billing section" />
       {tab === 'plans' && sub && <Plans key={`p${turn}`} sub={sub} live={live} pay={pay} onChanged={again} />}
       {tab === 'products' && <Products key={`r${turn}`} onChanged={again} onCancel={(id) => setCancel({ product: id })} />}
       {tab === 'budgets' && <Budgets key={`b${turn}`} />}

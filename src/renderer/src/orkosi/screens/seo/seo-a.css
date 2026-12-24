@@ -221,7 +221,6 @@
 .se-gauge-in strong {
   font-size: 34px;
   line-height: 1;
-  font-variant-numeric: tabular-nums;
 }
 .se-gauge-in .muted {
   font-size: 12px;
@@ -253,7 +252,6 @@
 }
 .se-delta {
   font-size: 12px;
-  font-variant-numeric: tabular-nums;
 }
 .se-delta.is-ok {
   color: var(--ok);
@@ -297,7 +295,6 @@
   gap: 8px;
   font-size: 26px;
   line-height: 1.1;
-  font-variant-numeric: tabular-nums;
 }
 .se-figure-text {
   font-size: 16px;
@@ -323,7 +320,6 @@
 }
 .se-rates .num {
   text-align: right;
-  font-variant-numeric: tabular-nums;
   color: var(--text);
 }
 
@@ -381,7 +377,6 @@
 }
 .se-bands .num {
   text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 .se-bands .is-none {
   color: var(--muted);

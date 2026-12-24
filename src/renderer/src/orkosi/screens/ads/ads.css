@@ -183,7 +183,7 @@
 }
 .ad-wrap {
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word; /* (a line breaks between words, never inside an amount) */
 }
 .ad-clamp {
   display: -webkit-box;

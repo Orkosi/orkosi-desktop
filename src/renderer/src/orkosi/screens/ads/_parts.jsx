@@ -49,10 +49,14 @@ export const goalWords = (id) =>
 export const ctaWords = (id) => (id === 'NO_BUTTON' ? 'No button' : fmt.words(String(id || '').toLowerCase()));
 
 export const isSet = (v) => v !== null && v !== undefined && v !== '';
-export const money = (cents, currency) => (isSet(cents) ? fmt.money(cents, currency || 'USD') : '');
+/** The currency the ad accounts share (a sum over them is in it); undefined when they differ or none is known. */
+export const adsCurrencyOf = (accounts) => {
+  const codes = [...new Set((accounts || []).map((a) => String(a?.currency || '').toUpperCase()).filter(Boolean))];
+  return codes.length === 1 ? codes[0] : undefined;
+};
+export const money = (cents, currency) => (isSet(cents) ? fmt.money(cents, currency) : '');
 /** An amount for the side of a chart, where cents have no room. */
-export const roundMoney = (cents, currency) =>
-  (Number(cents || 0) / 100).toLocaleString(undefined, { style: 'currency', currency: currency || 'USD', maximumFractionDigits: 0 });
+export const roundMoney = (cents, currency) => fmt.money(Number(cents) || 0, currency, { round: true });
 export const count = (v) => (isSet(v) ? fmt.num(v) : '0');
 
 /** Cents as the text of a field ("12.5"), and the text back as cents (null when it is empty or not a number). */

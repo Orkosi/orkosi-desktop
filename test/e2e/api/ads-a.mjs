@@ -140,7 +140,13 @@ export const routes = {
       to: query.to || day(0),
       levels_synced: one.provider === 'meta',
       rows,
-      totals: { impressions: sum('impressions'), clicks: sum('clicks'), conversions: sum('conversions'), spend_cents: sum('spend_cents') },
+      totals: {
+        impressions: sum('impressions'),
+        clicks: sum('clicks'),
+        conversions: sum('conversions'),
+        spend_cents: sum('spend_cents'),
+        currency: 'EUR',
+      },
       last_synced_at: one.last_synced_at,
     };
   },

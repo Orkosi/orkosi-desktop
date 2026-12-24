@@ -56,6 +56,8 @@ function lineOf(a) {
   return parts.join(', ');
 }
 
+const Slot = () => <span className="ok-slot" aria-hidden="true" />;
+
 function Row({ article: a, withCovers, busy, onOpen, onShare, onAct, onDelete }) {
   const can = actionsFor(a.status);
   const own = ownBlogStatus(a);
@@ -77,24 +79,37 @@ function Row({ article: a, withCovers, busy, onOpen, onShare, onAct, onDelete })
       </div>
       <div className="bl-article-right" aria-label={`Actions for ${a.title}`}>
         <RowButton icon="pen-line" label={`Edit: ${a.title}`} onClick={() => onOpen(a.id)} disabled={busy} />
-        {a.status === 'published' && a.url && a.on_site !== false && (
+        {/* every action has its place in every row, kept empty when the row does not have it, so they line up */}
+        {a.status === 'published' && a.url && a.on_site !== false ? (
           <RowButton
             icon="external-link"
             label={`Open on your site: ${a.title}`}
             onClick={() => call('open:external', a.url).catch(() => {})}
           />
+        ) : (
+          <Slot />
         )}
-        {can.share && <RowButton icon="share-2" label={`Share: ${a.title}`} onClick={() => onShare(a)} disabled={busy} />}
-        {can.publish && <RowButton icon="send" label={`Publish now: ${a.title}`} onClick={() => onAct('publish', a)} disabled={busy} />}
-        {can.unpublish && (
+        {can.share ? <RowButton icon="share-2" label={`Share: ${a.title}`} onClick={() => onShare(a)} disabled={busy} /> : <Slot />}
+        {can.publish ? (
+          <RowButton icon="send" label={`Publish now: ${a.title}`} onClick={() => onAct('publish', a)} disabled={busy} />
+        ) : (
+          <Slot />
+        )}
+        {can.unpublish ? (
           <RowButton
             icon="undo-2"
             label={`${a.status === 'scheduled' ? 'Cancel the schedule' : 'Unpublish'}: ${a.title}`}
             onClick={() => onAct('unpublish', a)}
             disabled={busy}
           />
+        ) : (
+          <Slot />
         )}
-        {can.archive && <RowButton icon="archive" label={`Archive: ${a.title}`} onClick={() => onAct('archive', a)} disabled={busy} />}
+        {can.archive ? (
+          <RowButton icon="archive" label={`Archive: ${a.title}`} onClick={() => onAct('archive', a)} disabled={busy} />
+        ) : (
+          <Slot />
+        )}
         <RowButton icon="trash-2" label={`Delete: ${a.title}`} onClick={() => onDelete(a)} disabled={busy} />
       </div>
     </li>

@@ -36,7 +36,7 @@ function One({ t, onClose, onEdit, onDone }) {
     onClose();
   });
   return (
-    <Modal title={t.name} hint={`${catName(t.category)}, ${languageName(t.language)}`} wide onClose={onClose}>
+    <Modal title={t.name} hint={`${catName(t.category)}, ${languageName(t.language)}`} wide onClose={onClose} footer={null}>
       {asking}
       <div className="ok-stack">
         <span>
@@ -45,7 +45,10 @@ function One({ t, onClose, onEdit, onDone }) {
         {t.rejected_reason && <p className="cm-note is-bad">{t.rejected_reason}</p>}
         {t.not_editable_reason && <p className="cm-note">{t.not_editable_reason}</p>}
         <TemplateLook content={t.content} category={t.category} />
-        <div className="cm-actions">
+        <div className="row end ok-modal-foot">
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
+            Close
+          </button>
           {t.editable && (
             <Btn primary={t.status === 'rejected'} onClick={() => onEdit(t)}>
               Edit

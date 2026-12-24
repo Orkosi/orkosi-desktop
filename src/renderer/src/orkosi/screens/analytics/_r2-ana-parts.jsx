@@ -36,18 +36,17 @@ export function Since({ delta, range, before = null, bad = false, words = null, 
   const earlier = before || `the ${String(rangeWords(range)).replace(/^last /, '')} before`;
   if (!compared || !has(delta))
     return (
-      <>
-        {words}
-        {compared && words && ' · '}
+      <span className="r2a-since">
         {compared && <span className="r2a-same">Nothing in {earlier} to compare with</span>}
-      </>
+        {words && <span className="r2a-words">{words}</span>}
+      </span>
     );
   const n = Number(delta);
   return (
     <span className="r2a-since">
       <Change delta={n} bad={bad} />
       <span>{n === 0 ? `Same as ${earlier}` : `against ${earlier}`}</span>
-      {words && <span className="r2a-dot">· {words}</span>}
+      {words && <span className="r2a-words">{words}</span>}
     </span>
   );
 }

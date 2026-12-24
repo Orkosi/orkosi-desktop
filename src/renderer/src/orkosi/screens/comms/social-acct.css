@@ -83,7 +83,6 @@
 .sa-account .sa-count {
   color: var(--muted);
   font-size: 12.5px;
-  font-variant-numeric: tabular-nums;
 }
 .sa-account .sa-line {
   flex-basis: 100%;
@@ -186,7 +185,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 2px 14px;
-  font-variant-numeric: tabular-nums;
 }
 .sp-metrics .muted {
   margin-right: 4px;
@@ -233,7 +231,6 @@
 }
 .sp-link-row .sp-count {
   flex: none;
-  font-variant-numeric: tabular-nums;
 }
 .sp-thread {
   margin: 0;
@@ -315,7 +312,6 @@
   margin: 1px 0 0;
   font-size: 13px;
   font-weight: 500;
-  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 .sa-note {

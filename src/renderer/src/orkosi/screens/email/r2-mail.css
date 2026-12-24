@@ -44,7 +44,6 @@
   flex-direction: column;
   align-items: flex-end;
   line-height: 1.2;
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .rm-funnel-num strong {
@@ -93,9 +92,6 @@
   height: 9px;
   border-radius: 2px;
   background: var(--primary);
-}
-.rm-key .num {
-  font-variant-numeric: tabular-nums;
 }
 .rm-stack > .is-part-subscribed,
 .rm-key li.is-part-subscribed::before {
@@ -159,9 +155,6 @@
   display: flex;
   justify-content: space-between;
   gap: 8px;
-}
-.rm-rate strong {
-  font-variant-numeric: tabular-nums;
 }
 
 /* a template as a small sheet of paper: the subject and the first words of the e-mail */
@@ -277,7 +270,6 @@
 }
 .rm-chip .num {
   color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 /* a figure that can be pressed to narrow the table under it */
 .rm-stats-press .ok-stat {

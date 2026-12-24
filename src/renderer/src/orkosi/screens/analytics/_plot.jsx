@@ -6,18 +6,10 @@
  *
  *   <Plot rows={daily} x="day" series={[{ key: 'visitors', label: 'Visitors' }]} words={dayWords} />
  */
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { labelEvery, tickCountFor, ticksOf } from '../../chart-scale.js';
+import { useChartWidth } from '../../chart-size.js';
 import { has, short } from './_words.js';
-
-/**
- * A round number at or over `top`, in steps small enough that a chart is not mostly empty. `whole`: things that are
- * counted, so half of it (the line in the middle) is a whole number too.
- */
-function roundUp(top, whole) {
-  const pow = 10 ** Math.floor(Math.log10(top));
-  const steps = [1, 1.5, 2, 3, 4, 5, 6, 8, 10, 20].map((m) => m * pow);
-  return steps.find((v) => v >= top * 0.999 && (!whole || Number.isInteger(v / 2))) || top;
-}
 
 export function Plot({
   rows,
@@ -32,19 +24,9 @@ export function Plot({
   label = 'Chart',
   empty = 'No numbers for this period yet.',
 }) {
-  const box = useRef(null);
-  const [W, setW] = useState(720);
   const [at, setAt] = useState(null);
   const some = rows.some((r) => series.some((s) => has(r[s.key])));
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return undefined;
-    const fit = () => setW(Math.max(260, Math.round(el.clientWidth)));
-    fit();
-    const watch = new ResizeObserver(fit);
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, [some]);
+  const [box, W] = useChartWidth(some);
   if (!some) return <p className="ok-none muted">{empty}</p>;
 
   const H = height;
@@ -55,11 +37,15 @@ export function Plot({
   const sum = (r) => series.reduce((t, s) => t + (Number(r[s.key]) || 0), 0);
   const most = Math.max(...rows.map((r) => (kind === 'bars' ? sum(r) : Math.max(...series.map((s) => Number(r[s.key]) || 0)))));
   const whole = write === short && rows.every((r) => series.every((s) => Number.isInteger(Number(r[s.key] || 0))));
-  const top = to ?? roundUp(most > 0 ? most : 1, whole);
+  // (a scale from nought takes the kit's ticks: whole for counts, as many as the height holds; one that starts
+  // higher, or ends where it was told, keeps its three lines)
+  const ticks = to === undefined && from === 0 ? ticksOf(most > 0 ? most : 1, { whole, count: tickCountFor(tall) }) : null;
+  const top = ticks ? ticks[ticks.length - 1] : (to ?? Math.max(from + 1, most));
   const band = wide / n;
   const xOf = (i) => pad.l + band * (i + 0.5);
   const yOf = (v) => pad.t + (1 - (Math.max(from, Number(v)) - from) / (top - from)) * tall;
-  const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(wide / 74))));
+  const every = labelEvery(n, wide, 74);
+  const lines = ticks || [0, 0.5, 1].map((part) => from + (top - from) * part);
 
   // (a line is drawn piece by piece: where nothing was measured it stops, and a lone moment is a dot)
   const pieces = (key) => {
@@ -78,17 +64,14 @@ export function Plot({
   return (
     <figure className="ok-chart an-plot" aria-label={label} ref={box}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} onMouseLeave={() => setAt(null)}>
-        {[0, 0.5, 1].map((part) => {
-          const v = from + (top - from) * part;
-          return (
-            <g key={part}>
-              <line className="ok-chart-grid" x1={pad.l} x2={W - pad.r} y1={yOf(v)} y2={yOf(v)} />
-              <text className="ok-chart-axis" x={pad.l - 8} y={yOf(v) + 3} textAnchor="end">
-                {write(v)}
-              </text>
-            </g>
-          );
-        })}
+        {lines.map((v) => (
+          <g key={v}>
+            <line className="ok-chart-grid" x1={pad.l} x2={W - pad.r} y1={yOf(v)} y2={yOf(v)} />
+            <text className="ok-chart-axis" x={pad.l - 8} y={yOf(v) + 4} textAnchor="end">
+              {write(v)}
+            </text>
+          </g>
+        ))}
         {rows.map((r, i) =>
           i % every === 0 ? (
             <text key={r[x]} className="ok-chart-axis" x={xOf(i)} y={H - 6} textAnchor="middle">

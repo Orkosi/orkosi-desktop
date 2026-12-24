@@ -16,9 +16,6 @@
 .adb-bar-head .muted {
   white-space: nowrap;
 }
-.adb-bar strong {
-  font-variant-numeric: tabular-nums;
-}
 
 /* the cards of the campaigns on the Budget tab */
 .adb-cards {
@@ -83,7 +80,6 @@
   min-width: 0;
 }
 .adb-figures strong {
-  font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
 .adb-alerts {
@@ -170,7 +166,6 @@
   gap: 2px;
   font-size: 12px;
   font-weight: 500;
-  font-variant-numeric: tabular-nums;
 }
 .adb-delta.is-up {
   color: var(--ok);
@@ -257,7 +252,6 @@
 }
 .adb-share > :last-child {
   text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 .adb-share.is-two {
   grid-template-columns: minmax(150px, 180px) 1fr;
@@ -276,7 +270,6 @@
 }
 .adb-two-bars > div > :last-child {
   text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 
 /* the best ad, first */
@@ -467,7 +460,6 @@
 .adb-score {
   font-size: 28px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
 }
 .adb-score .muted {

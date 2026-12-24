@@ -5,6 +5,8 @@
  * measured it, which is not zero. Tested in test/r2-mail-model.test.js.
  */
 
+import { fmt } from '../../format.js';
+
 const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? 0 : Number(v));
 
 /** `n / d` as a share between 0 and 1, or null when there is nothing under it. */
@@ -202,8 +204,8 @@ export function returnRates(stats = {}) {
   ];
 }
 
-/** The words of a list's chip: "Regulars · 2/3" (website lists strip). */
-export const listChip = (l = {}) => `${num(l.subscribed_count)}/${num(l.member_count)}`;
+/** The words of a list's chip: "Regulars · 2 of 3" (website lists strip). */
+export const listChip = (l = {}) => fmt.of(num(l.subscribed_count), num(l.member_count));
 
 /** The first words of an e-mail for a small paper: one paragraph, at most `most` characters. */
 export function paperWords(text, most = 220) {

@@ -103,7 +103,6 @@
   display: flex;
   justify-content: flex-end;
   gap: 6px;
-  flex-wrap: wrap;
 }
 .ho-value {
   overflow-wrap: anywhere;

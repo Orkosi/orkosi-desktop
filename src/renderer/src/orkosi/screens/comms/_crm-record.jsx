@@ -151,7 +151,7 @@ export function CrmRecord({ base, home, record, onOpen, onChanged, onBack }) {
                   ['Owner', row.owner?.name || 'Nobody'],
                   ['Expected to close on', fmt.date(row.expected_close_on)],
                   ['Closed', fmt.date(row.closed_at)],
-                  ['Came from', row.source],
+                  ['Came from', fmt.words(row.source)],
                   ...own,
                 ]
               : [

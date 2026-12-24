@@ -101,7 +101,6 @@ export default function Seo() {
 
   return (
     <Page
-      title={site ? site.name || hostOf(site.url) : undefined}
       hint={site ? undefined : null}
       actions={
         site && (

@@ -7,7 +7,7 @@
  */
 import { useState } from 'react';
 import { NetworkMark } from '../../NetworkMark.jsx';
-import { Field, Icon, Meter, Toggle } from '../../kit.jsx';
+import { Field, Icon, Meter, Toggle, fmt } from '../../kit.jsx';
 import { Pick } from './_parts.jsx';
 import { MediaField, Thumb } from './_social-compose-media.jsx';
 import { networkCount, textForNetwork, threadModeText } from './_social-planning.js';
@@ -85,9 +85,7 @@ function Counter({ platform, text, enabled, catalogue }) {
           <NetworkMark id={platform.id} size={13} />
           {platform.label}
         </span>
-        <span className={`sc-num ${over ? 'is-over' : ''}`}>
-          {n.toLocaleString()}/{limit ? limit.toLocaleString() : '∞'}
-        </span>
+        <span className={`sc-num ${over ? 'is-over' : ''}`}>{limit ? fmt.of(n, limit) : fmt.num(n)}</span>
       </div>
       {limit ? <Meter value={n} of={limit} /> : null}
     </div>

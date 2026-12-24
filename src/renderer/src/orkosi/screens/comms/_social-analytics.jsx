@@ -43,7 +43,7 @@ function Measure({ measure: { key, label }, series, latest }) {
       <span className="sa-measure-label">{label}</span>
       <strong>{value === null || value === undefined ? <span className="muted">{NOT_YET}</span> : fmt.num(value)}</strong>
       {any ? (
-        <Chart label={label} series={[{ label, points }]} height={96} />
+        <Chart label={label} series={[{ label, points }]} spark height={48} />
       ) : (
         <p className="ok-none muted">Nothing measured in this period.</p>
       )}

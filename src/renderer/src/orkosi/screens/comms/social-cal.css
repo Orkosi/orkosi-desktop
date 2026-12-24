@@ -111,9 +111,6 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.sc-cell-day {
-  font-variant-numeric: tabular-nums;
-}
 .sc-cell.is-out .sc-cell-day,
 .sc-weekday {
   color: var(--muted);
@@ -192,7 +189,6 @@
   color: var(--muted);
   text-align: right;
   font-size: 11px;
-  font-variant-numeric: tabular-nums;
 }
 .sc-col-head {
   display: flex;
@@ -342,7 +338,6 @@
   padding-top: 2px;
   color: var(--muted);
   font-size: 12px;
-  font-variant-numeric: tabular-nums;
 }
 .sc-post-words {
   flex: 1;
@@ -421,7 +416,6 @@
   width: 100%;
   padding-right: 18px;
   color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 .sc-card-words {
   display: -webkit-box;

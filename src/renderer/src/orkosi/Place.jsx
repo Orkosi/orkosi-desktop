@@ -8,6 +8,7 @@ import { Icon } from '../icons.jsx';
 import { OrkosiContext } from './context.js';
 import { fileOf, groupOf, webPathOf } from './nav.js';
 import { Empty, InBrowser, Loading, Page } from './kit.jsx';
+import { setCurrency } from './format.js';
 
 const files = import.meta.glob('./screens/*/*.jsx');
 const loaders = new Map(
@@ -60,6 +61,8 @@ class Guard extends Component {
  */
 export default function Place({ page, params, orkosi, stage }) {
   const value = useMemo(() => ({ ...orkosi, page, params }), [orkosi, page, params]);
+  // an amount with no currency of its own is written in the account's: the product's, else the workspace's
+  setCurrency(orkosi.product?.currency || orkosi.me?.company?.currency || orkosi.me?.currency);
   const group = groupOf(page.group);
   const Screen = screenOf(page.id);
   const needsProduct = page.scope === 'product' && !orkosi.product;

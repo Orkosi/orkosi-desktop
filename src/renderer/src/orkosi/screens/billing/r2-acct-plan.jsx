@@ -62,7 +62,7 @@ export function Overview({ sub, summary, card, balance, lines, creditBalance, li
         },
   ];
   return (
-    <div data-testid="plan-overview">
+    <div className="ok-stack" data-testid="plan-overview">
       <Stats items={items} />
       <Allowed summary={summary} allowance={sub?.credit_allowance} />
     </div>

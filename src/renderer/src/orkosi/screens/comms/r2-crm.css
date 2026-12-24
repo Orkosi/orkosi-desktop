@@ -46,7 +46,6 @@
   text-align: right;
   color: var(--muted);
   font-size: 11px;
-  font-variant-numeric: tabular-nums;
 }
 .bk-col {
   flex: 1 1 0;
@@ -165,9 +164,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.bk-event-line strong {
-  font-variant-numeric: tabular-nums;
-}
 .bk-event-line .icon {
   margin-left: auto;
   flex: 0 0 auto;
@@ -276,11 +272,10 @@
   fill: var(--text);
   font-size: 20px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 .bk-donut-word {
   fill: var(--muted);
-  font-size: 7.5px;
+  font-size: 8.5px; /* 11 px once the 100-unit drawing is 132 px wide */
 }
 .bk-donut ul {
   list-style: none;
@@ -299,7 +294,6 @@
 }
 .bk-donut li .num {
   margin-left: auto;
-  font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
 .bk-key {
@@ -348,7 +342,6 @@
 }
 .bk-rank-line .muted {
   flex: 0 0 auto;
-  font-variant-numeric: tabular-nums;
 }
 .bk-two {
   display: grid;
@@ -379,7 +372,6 @@
   border-radius: 4px;
 }
 .cb-stage .num {
-  font-variant-numeric: tabular-nums;
   color: var(--muted);
   white-space: nowrap;
 }

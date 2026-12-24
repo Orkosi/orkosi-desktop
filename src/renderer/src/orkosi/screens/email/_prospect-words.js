@@ -2,6 +2,7 @@
  * _prospect-words.js: the words of Prospects, as the website says them (pages/Marketing/prospects/prospect-helpers.js).
  * The server decides what a value means; this only turns its codes into the words the screens show. Tones are the kit's.
  */
+import { fmt } from '../../format.js';
 
 /** Why a prospect was picked, in the customer's words. */
 export const SIGNALS = Object.freeze({
@@ -231,7 +232,7 @@ export const suppressionRemovable = (row) => row?.reason === 'manual';
 /** What a step costs, in words ("$0.25"), from the overview's price list, or null when it is not listed. */
 export function priceOf(prices, key) {
   const usd = Number((prices || []).find((p) => p.key === key)?.usd);
-  return Number.isFinite(usd) && usd > 0 ? usd.toLocaleString(undefined, { style: 'currency', currency: 'USD' }) : null;
+  return Number.isFinite(usd) && usd > 0 ? fmt.money(Math.round(usd * 100), 'USD') : null;
 }
 
 /** The tiles above the page, from `stats`: what is in the pipeline now. */

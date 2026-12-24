@@ -37,7 +37,6 @@
   font-weight: 400;
   font-size: 11.5px;
   color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 .bl-count.is-warn {
   color: var(--warn);
@@ -84,7 +83,6 @@
   fill: var(--text);
   font-size: 30px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 .bl-metrics {
   list-style: none;
@@ -112,9 +110,6 @@
   flex: 1;
   min-width: 0;
   color: var(--muted);
-}
-.bl-metrics strong {
-  font-variant-numeric: tabular-nums;
 }
 .bl-dot {
   flex: none;
@@ -361,9 +356,6 @@
   align-items: center;
   gap: 4px;
 }
-.bl-score-pill {
-  font-variant-numeric: tabular-nums;
-}
 
 /* a run: an article being written */
 .bl-run {
@@ -405,7 +397,6 @@
   flex: none;
   width: 36px;
   text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 
 /* the run stage of the generate window */
@@ -471,7 +462,6 @@
 .bl-info dd {
   margin: 0;
   font-weight: 500;
-  font-variant-numeric: tabular-nums;
 }
 
 /* the autopilot card above the list */
@@ -588,7 +578,6 @@
   background: var(--bg);
 }
 .bl-day-number {
-  font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
 .bl-day.is-today .bl-day-number {
@@ -701,7 +690,6 @@
   align-self: flex-end;
   font-size: 11px;
   color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 .bl-count.is-over {
   color: var(--danger);

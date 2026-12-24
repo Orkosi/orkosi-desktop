@@ -232,8 +232,8 @@ export const Events = ({ base, range }) => (
             empty="No custom events yet. Call window.orkosi.track('name') in your product; each call lands here with its sessions and visitors."
             items={events.map((e) => ({
               key: e.name,
-              label: e.name,
-              sub: `${plural(e.visits, 'session')}, ${plural(e.visitors, 'visitor')}`,
+              label: fmt.words(e.name),
+              sub: `${plural(e.visits, 'session')}, ${plural(e.visitors, 'visitor')} · sent as ${e.name}`,
               value: e.count,
             }))}
           />

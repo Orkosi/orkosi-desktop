@@ -184,9 +184,6 @@
   align-items: center;
   gap: 4px;
 }
-.r2x-ratio {
-  font-variant-numeric: tabular-nums;
-}
 .r2x-needs {
   display: flex;
   flex-direction: column;

@@ -19,7 +19,8 @@ import './r2-crm.css';
 function Figures({ b }) {
   const rate = winRate(b);
   const closed = (Number(b.won_this_month?.count) || 0) + (Number(b.lost_this_month?.count) || 0);
-  const money = (bucket) => valueOf(bucket?.value) || (bucket?.count ? 'No amount' : 'None');
+  // (a bucket with nothing in it shows a dash, never a word in the figure's place; its line under says why)
+  const money = (bucket) => valueOf(bucket?.value) || (bucket?.count ? 'No amount' : null);
   return (
     <Stats
       items={[
@@ -33,11 +34,8 @@ function Figures({ b }) {
         { label: 'Lost this month', value: money(b.lost_this_month), hint: totalLine(b.lost_this_month) },
         {
           label: 'Win rate this month',
-          value: rate === null ? 'No deal closed yet' : `${rate}%`,
-          hint:
-            rate === null
-              ? 'Won of the deals closed this month.'
-              : `${plural(b.won_this_month.count, 'deal')} won of ${plural(closed, 'deal')} closed`,
+          value: rate === null ? null : `${rate}%`,
+          hint: rate === null ? 'No deal closed yet' : `${plural(b.won_this_month.count, 'deal')} won of ${plural(closed, 'deal')} closed`,
           tone: rate === null ? undefined : rate >= 50 ? 'ok' : 'warn',
         },
       ]}

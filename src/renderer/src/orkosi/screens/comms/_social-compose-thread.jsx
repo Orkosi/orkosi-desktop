@@ -5,7 +5,7 @@
  * and the first comment can wait before they are sent: a part counts from the part before it, the first comment
  * from the post. The offered waits come from _social-planning.js, the longest from the capabilities.
  */
-import { Icon, Skeleton } from '../../kit.jsx';
+import { Icon, Skeleton, fmt } from '../../kit.jsx';
 import { Pick } from './_parts.jsx';
 import { MediaField } from './_social-compose-media.jsx';
 import {
@@ -148,11 +148,7 @@ export function Thread({
             <div className="sc-textarea-head">
               <span className="ok-field-label">Part {index + 2}</span>
               <span className="cm-actions">
-                {limit !== null && (
-                  <span className={`sc-num ${problems.length ? 'is-over' : ''}`}>
-                    {used}/{limit}
-                  </span>
-                )}
+                {limit !== null && <span className={`sc-num ${problems.length ? 'is-over' : ''}`}>{fmt.of(used, limit)}</span>}
                 <button
                   type="button"
                   className="icon-btn"

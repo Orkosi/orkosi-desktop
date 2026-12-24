@@ -26,7 +26,7 @@ import {
 
 function Goals({ goals, currency, onClose, onSaved }) {
   const { product } = useOrkosi();
-  const cur = goals?.currency || currency || 'USD';
+  const cur = goals?.currency || currency;
   const [form, setForm] = useState({
     revenue_cents: toText(goals?.revenue_cents),
     ad_spend_cents: toText(goals?.ad_spend_cents),

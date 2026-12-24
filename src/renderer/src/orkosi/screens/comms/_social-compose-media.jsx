@@ -38,7 +38,7 @@ function LibraryModal({ onPick, onClose }) {
   const { product } = useOrkosi();
   const items = useLoad(() => api.get('/marketing/media-library', { product_slug: product.slug, limit: 60 }), [product.slug]);
   return (
-    <Modal title="Pick from your media" hint="Pictures and clips made or kept for this product." onClose={onClose} wide>
+    <Modal title="Pick from your media" hint="Pictures and clips made or kept for this product." onClose={onClose}>
       <Load
         state={items}
         skeleton={<Skeleton tiles={4} />}

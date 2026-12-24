@@ -56,6 +56,7 @@ function Health({ app }) {
           const calls = data.api?.summary || {};
           return (
             <>
+              <Tabs items={TABS} value={tab} onChange={setTab} label="App health" />
               <Stats
                 items={[
                   {
@@ -76,7 +77,6 @@ function Health({ app }) {
                   },
                 ]}
               />
-              <Tabs items={TABS} value={tab} onChange={setTab} label="App health" />
               <Shown data={data} base={base} range={range} />
             </>
           );

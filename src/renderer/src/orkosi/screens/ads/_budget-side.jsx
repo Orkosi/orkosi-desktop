@@ -18,7 +18,7 @@ export function SpendChart({ campaign, range, days }) {
     () => api.get(`/marketing/ads/campaigns/${campaign.id}/metrics`, { from: range.from, to: range.to, granularity: 'day' }),
     [campaign.id, range.from, range.to],
   );
-  const cur = campaign.currency || 'USD';
+  const cur = campaign.currency;
   return (
     <Panel title="Spend" hint={`${campaign.name}, the last ${days} days.`}>
       <Load state={read} skeleton={<Skeleton height={180} />}>

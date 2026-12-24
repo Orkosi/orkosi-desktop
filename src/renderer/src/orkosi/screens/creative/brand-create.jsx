@@ -109,12 +109,7 @@ function Kinds({ options, page }) {
         </span>
         <span className="cr-make-end">
           <span className="muted">{upTo(u.credits)}</span>
-          <button
-            type="button"
-            className="btn btn-sm btn-primary"
-            aria-label={`Create ${u.label}`}
-            onClick={() => go(page, { use_case: u.id })}
-          >
+          <button type="button" className="btn btn-sm" aria-label={`Create ${u.label}`} onClick={() => go(page, { use_case: u.id })}>
             Create
           </button>
         </span>

@@ -14,7 +14,7 @@ import { useOrkosi } from '../../context.js';
 import { Badge, Chart, Empty, Icon, Load, Panel, Skeleton, Stats, Tabs, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import CampaignForm from './_campaign-form.jsx';
 import CampaignTable from './_campaign-table.jsx';
-import { count, money, networkWords, roundMoney } from './_parts.jsx';
+import { adsCurrencyOf, count, money, networkWords, roundMoney } from './_parts.jsx';
 
 const STATES = [
   { id: '', label: 'All' },
@@ -125,12 +125,13 @@ function Check({ onOpen, onChanged, show }) {
   );
 }
 
-function Overview({ slug }) {
+function Overview({ slug, currency }) {
   const read = useLoad(() => api.get('/marketing/ads/metrics/overview', { product: slug }), [slug]);
   return (
     <Load state={read} skeleton={<Skeleton tiles={4} />}>
       {(body) => {
-        const t = body.totals || {};
+        // (the totals are in the currency of the ad accounts; without one, the account's)
+        const t = { ...(body.totals || {}), currency: body.totals?.currency || currency };
         const measured = body.series?.length > 0;
         return (
           <>
@@ -198,7 +199,7 @@ export default function CampaignsTab({ onOpen, show }) {
           onSaved={(id) => (form === 'new' ? onOpen(id) : read.reload(true))}
         />
       )}
-      <Overview slug={product.slug} />
+      <Overview slug={product.slug} currency={adsCurrencyOf(listOf(accounts.data))} />
       <Check onOpen={onOpen} show={show} onChanged={() => read.reload(true)} />
       <Panel
         title="Campaigns"

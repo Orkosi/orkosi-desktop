@@ -125,7 +125,6 @@ export function KeyForm({ tool, busy, onClose, onSubmit }) {
   const notes = setupText(tool.key_notes, tool.name);
   return (
     <Modal
-      wide
       title={`Connect ${tool.name}`}
       hint="What you type is stored encrypted and never shown again."
       yes="Save and connect"

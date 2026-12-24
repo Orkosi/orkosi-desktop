@@ -33,7 +33,7 @@ export function Bar({ label, spent, total, currency, alertPct = 80, suffix = '' 
 }
 
 export default function BudgetCard({ c, selected, onSelect, onCap, onOpen, onChanged }) {
-  const cur = c.currency || 'USD';
+  const cur = c.currency;
   const [confirm, asking] = useConfirm();
   const { run, busy } = useAct();
   const pausedByCap = c.paused_reason === 'spend_cap';

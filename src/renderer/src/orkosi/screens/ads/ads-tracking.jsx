@@ -12,7 +12,7 @@ import { api, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { Badge, Chart, Empty, Icon, Load, Page, Panel, Skeleton, Stats, fmt, useLoad } from '../../kit.jsx';
 import { NetworkMark } from '../../NetworkMark.jsx';
-import { count } from './_parts.jsx';
+import { adsCurrencyOf, count } from './_parts.jsx';
 import PixelForm from './_pixel-form.jsx';
 import Pixel from './_pixel.jsx';
 import TrackingHealth from './_tracking-health.jsx';
@@ -24,7 +24,7 @@ import './ads-b.css';
 const DAYS = 14;
 
 /** The four figures of the workspace. Nothing ever received: a dash, never a 0 that reads as a count. */
-function Figures({ stats, anyPixel }) {
+function Figures({ stats, anyPixel, currency }) {
   const total = eventsTotal(stats);
   const by = stats?.by_status || {};
   const notYet = !anyPixel && !total;
@@ -38,10 +38,10 @@ function Figures({ stats, anyPixel }) {
           hint: notYet ? 'Nothing received yet' : `${count(by.sent || 0)} sent from the server`,
         },
         { label: 'Conversions', value: figure(stats?.conversions || 0), hint: 'Purchases, leads, sign-ups' },
-        // (the server gives the worth as a plain number in the workspace's currency, so the formatter's own is used)
+        // (the server gives the worth as a plain number: it is in the currency of the ad accounts, else the account's)
         {
           label: 'Tracked revenue',
-          value: notYet ? null : fmt.money(Math.round((Number(stats?.revenue) || 0) * 100)),
+          value: notYet ? null : fmt.money(Math.round((Number(stats?.revenue) || 0) * 100), stats?.currency || currency),
           hint: 'From the value of the purchases',
         },
         {
@@ -68,6 +68,7 @@ export default function AdsTracking() {
   const pixels = useLoad(() => api.get('/marketing/tracking/pixels', { product: product.slug }), [product.slug]);
   const stats = useLoad(() => api.get('/marketing/tracking/stats', { days: DAYS }), [turn]);
   const health = useLoad(() => api.get('/marketing/tracking/health', { product: product.slug }), [product.slug, turn]);
+  const accounts = useLoad(() => api.get('/marketing/ads/accounts', { product_slug: product.slug }), [product.slug]);
   const known = listOf(platforms.data);
   const rows = listOf(pixels.data);
   const reload = () => {
@@ -111,7 +112,7 @@ export default function AdsTracking() {
       <Load state={stats} skeleton={<Skeleton tiles={4} />}>
         {(s) => (
           <>
-            <Figures stats={s} anyPixel={rows.length > 0} />
+            <Figures stats={s} anyPixel={rows.length > 0} currency={adsCurrencyOf(listOf(accounts.data))} />
             {eventsTotal(s) > 0 && s.series.length > 1 && (
               <Panel title="Events a day" hint={`The last ${DAYS} days, every pixel together.`}>
                 <Chart

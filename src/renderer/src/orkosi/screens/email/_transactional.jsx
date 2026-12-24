@@ -125,7 +125,10 @@ export function Transactional({ hub }) {
                         'Message id',
                         open.mail.ses_message_id && (
                           <span key="id" className="em-badges">
-                            <span className="r2-log-id">{open.mail.ses_message_id}</span> <Copy text={open.mail.ses_message_id} />
+                            <span className="ok-raw" title={open.mail.ses_message_id}>
+                              {open.mail.ses_message_id}
+                            </span>{' '}
+                            <Copy text={open.mail.ses_message_id} />
                           </span>
                         ),
                       ],

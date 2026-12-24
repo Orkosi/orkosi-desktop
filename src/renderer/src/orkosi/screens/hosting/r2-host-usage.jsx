@@ -8,6 +8,8 @@
  */
 import { useMemo, useState } from 'react';
 import { Chart, Icon, Stats, fmt } from '../../kit.jsx';
+import { labelEvery, tickCountFor, ticksOf } from '../../chart-scale.js';
+import { useChartWidth } from '../../chart-size.js';
 import { took } from './_words.js';
 import { NO_READING, axisWord, errorTone, gather, usageCharts, usageReadings } from './r2-host-usage.js';
 import './r2-host.css';
@@ -121,27 +123,24 @@ function ChartCard({ icon, title, hint, why, children }) {
  */
 export function StackedBars({ rows, keys, range, height = 170, label = 'Requests' }) {
   const [at, setAt] = useState(null);
-  const W = 720;
+  const [box, W] = useChartWidth();
   const H = height;
   const pad = { l: 44, r: 10, t: 10, b: 22 };
   const totals = rows.map((row) => keys.reduce((n, k) => n + (Number(row[k.key]) || 0), 0));
-  const top = Math.max(1, ...totals);
-  const nice = (() => {
-    const pow = 10 ** Math.floor(Math.log10(top));
-    return [1, 2, 5, 10].map((m) => m * pow).find((v) => v >= top) || top;
-  })();
+  const ticks = ticksOf(Math.max(1, ...totals), { whole: true, count: tickCountFor(H - pad.t - pad.b) });
+  const nice = ticks[ticks.length - 1];
   const n = rows.length;
   const band = (W - pad.l - pad.r) / n;
   const yOf = (v) => pad.t + (1 - v / nice) * (H - pad.t - pad.b);
-  const every = Math.max(1, Math.ceil(n / 7));
+  const every = labelEvery(n, W - pad.l - pad.r);
   return (
-    <figure className="ok-chart r2h-stack" aria-label={label}>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} onMouseLeave={() => setAt(null)}>
-        {[0, 0.5, 1].map((part) => (
-          <g key={part}>
-            <line className="ok-chart-grid" x1={pad.l} x2={W - pad.r} y1={yOf(nice * part)} y2={yOf(nice * part)} />
-            <text className="ok-chart-axis" x={pad.l - 6} y={yOf(nice * part) + 3} textAnchor="end">
-              {fmt.num(nice * part, true)}
+    <figure className="ok-chart r2h-stack" aria-label={label} ref={box}>
+      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={label} onMouseLeave={() => setAt(null)}>
+        {ticks.map((t) => (
+          <g key={t}>
+            <line className="ok-chart-grid" x1={pad.l} x2={W - pad.r} y1={yOf(t)} y2={yOf(t)} />
+            <text className="ok-chart-axis" x={pad.l - 6} y={yOf(t) + 4} textAnchor="end">
+              {fmt.num(t, true)}
             </text>
           </g>
         ))}

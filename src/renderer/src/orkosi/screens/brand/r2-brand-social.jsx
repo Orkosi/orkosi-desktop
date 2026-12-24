@@ -89,7 +89,7 @@ function EmptySlot({ slot, off, busy, drawing, onDraw, onUpload, onTooBig }) {
           <span className="muted">{size}</span>
         </span>
         <span className="bk-bar">
-          <button type="button" className="btn btn-sm btn-primary" disabled={busy || drawing || Boolean(off)} onClick={onDraw}>
+          <button type="button" className="btn btn-sm" disabled={busy || drawing || Boolean(off)} onClick={onDraw}>
             <Icon name="sparkles" /> Draw it
           </button>
           <PickFile
