@@ -143,7 +143,7 @@ function Pick({ ids, onClose, onSaved }) {
     <li key={w.id}>
       <span>
         <strong>{w.label}</strong> <span className="muted hm-small">{w.hint}</span>
-        {ALREADY.has(w.id) && <span className="muted hm-small"> Already shown above on the Overview.</span>}
+        {ALREADY.has(w.id) && <span className="muted hm-small hm-already">Already shown above on the Overview.</span>}
       </span>
       <span className="row">{children}</span>
     </li>

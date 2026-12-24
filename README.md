@@ -178,7 +178,7 @@ folder is connected to those tools by itself once the computer is connected.
 | ![The model and its effort](docs/pictures/model-and-effort.jpg) | ![How much the tool asks](docs/pictures/how-much-it-asks.jpg)  |
 | The model and how hard it thinks, from your own tool's list     | How much the tool asks before it acts, chosen per conversation |
 
-- **Orkosi, natively.** Every page of Orkosi is a screen of the app (16 groups, 94 pages), drawn from Orkosi's own
+- **Orkosi, natively.** Every page of Orkosi is a screen of the app (16 groups, 83 pages), drawn from Orkosi's own
   API. No web page is shown inside the app.
 - **A task built here.** "Build here" on a task clones the product, makes the task's own folder and branch and
   starts your coding tool on the brief. "Hand back" gives the branch to Orkosi's checks and review. The first time
@@ -207,9 +207,12 @@ folder is connected to those tools by itself once the computer is connected.
 The Orkosi app for macOS, Windows and Linux. It has two places:
 
 - **Orkosi** — every page of Orkosi as a screen of the app itself: you sign in on the app, the left bar is the
-  one of the website (16 groups, 94 pages), and each page is drawn by the app from Orkosi's own API. No web page
+  one of the website (16 groups, 83 pages), and each page is drawn by the app from Orkosi's own API. No web page
   is shown inside the app; only a payment page, another service's consent page or one of the few pages that make
-  sense only on the website (the design canvas, for one) opens, in your own browser.
+  sense only on the website (the design canvas, for one) opens, in your own browser. Where the website spreads one
+  topic over several rows, the app shows it on one page: the eight widgets are cards of the Widgets page, Home's
+  widgets are a section of the Overview, the transactional kit is a tab of Transactional, the e-mail provider a tab
+  of Sending, and Organic SEO has seven tabs for its thirteen parts. The search still finds each under its name.
 - **Build** — your products and their tasks, built on your own computer: take a task, let the coding tool you
   already use (Claude Code, Codex, Gemini CLI, Cursor Agent, opencode, or one of twenty-three others when it is
   installed) work in the task's own folder, and hand the branch back. Orkosi then checks, reviews and ships it as it does for every task. Any other folder of the

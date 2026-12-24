@@ -402,3 +402,8 @@
   aspect-ratio: 16 / 10;
   object-position: top;
 }
+
+/* the picker: a widget the Overview already draws says so on a line of its own */
+.hm-already {
+  display: block;
+}

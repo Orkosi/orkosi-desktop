@@ -135,6 +135,11 @@ Node.js 22 or later. A stage of Orkosi other than production: Settings in the ap
 - Orkosi's pages are screens of the app, drawn from Orkosi's own API (`src/renderer/src/orkosi`). No page of the
   website is shown inside the app and the app has no browser view of it; only a payment page or another service's
   consent page opens, in the person's own browser.
+- The left bar is the website's (`orkosi/nav.json`, a whole copy, never edited by hand) with what the app changes
+  written in `orkosi/nav-desktop.json`: `leftOut` for a page that only makes sense on the website, `merged` for a
+  page whose content is shown inside another page (`into`, at `tab`), `labels` for a page that now holds more than
+  its website name says. Each entry carries its reason. A merged page's id still leads to the page that holds it
+  (`placeOf` in `orkosi/nav.js`) and the search still finds it by name; `test/nav-desktop.test.js` holds the rules.
 - A coding tool is the person's own program with the person's own sign-in. The app never reads, stores or
   forwards that sign-in, and never says it "uses your subscription".
 - Git credentials are the person's own. The app runs their git and explains a refusal in words.
