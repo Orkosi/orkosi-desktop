@@ -39,6 +39,13 @@ function hands(run) {
     await shell.waitForTimeout(80);
     await look(name);
   };
+  // a tab that holds more than one part: the tab, then the view in the row under it
+  const at = async (group, words, name) => {
+    await place.getByRole('tab', { name: group, exact: true }).first().click();
+    await place.locator('.se-views').getByRole('tab', { name: words, exact: true }).click();
+    await shell.waitForTimeout(80);
+    await look(name);
+  };
   const asked = (route) => {
     const all = run.asked();
     assert.ok(all.includes(route), `${route} was not asked: ${all.filter((r) => !r.startsWith('GET')).join(', ')}`);
@@ -47,15 +54,41 @@ function hands(run) {
     const changed = run.asked().filter((r) => !r.startsWith('GET'));
     assert.deepEqual(changed, [], 'nothing is changed before the person agrees');
   };
-  return { shell, place, modal, press, field, says, look, tab, asked, quiet, settled };
+  return { shell, place, modal, press, field, says, look, tab, at, asked, quiet, settled };
 }
 
 test('Organic SEO core: the dashboard, the audit, the plan, the pages, the settings and a first run', timeout, async () => {
   const run = await signedIn({ name: 'seo-a' });
   try {
-    const { shell, place, modal, press, field, says, look, tab, asked, quiet } = hands(run);
+    const { shell, place, modal, press, field, says, look, tab, at, asked, quiet } = hands(run);
     await run.open('g-seo', 'seo');
     await look('a-overview');
+
+    // seven tabs hold the thirteen parts, on one line at this width and at the smallest the window goes
+    const row = place.locator('.se-tabs > .ok-tabs');
+    assert.equal(await row.getByRole('tab').count(), 7, 'seven tabs');
+    assert.deepEqual(
+      await place.locator('.se-views [role="tab"]').allInnerTexts(),
+      ['Overview', 'History'],
+      'Overview holds the overview and the history as its views',
+    );
+    const oneLine = () =>
+      row.evaluate((el) => {
+        const tops = new Set([...el.querySelectorAll('[role="tab"]')].map((b) => b.offsetTop));
+        return tops.size === 1 && el.scrollWidth <= el.clientWidth;
+      });
+    assert.ok(await oneLine(), 'the tab row is one line');
+    const size = await run.app.evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows()[0];
+      const was = win.getSize();
+      win.setSize(960, 600);
+      return was;
+    });
+    await shell.waitForTimeout(300);
+    assert.ok(await oneLine(), 'the tab row is one line at the smallest window');
+    await run.shot('a-tabs-narrow');
+    await run.app.evaluate(({ BrowserWindow }, was) => BrowserWindow.getAllWindows()[0].setSize(was[0], was[1]), size);
+    await shell.waitForTimeout(300);
 
     // the dashboard: a verdict, one next step, the figures; nothing is a 0 nobody measured
     await says('Needs work');
@@ -68,8 +101,22 @@ test('Organic SEO core: the dashboard, the audit, the plan, the pages, the setti
     asked('POST /marketing/seo/sites/7/authority/refresh');
     await look('a-authority-read');
 
+    // an old tab id still leads to its part: the figure asks for the console (show('console')), now a view of Keywords
+    await press('Connect Search Console');
+    await place.locator('.se-tabs[data-tab="keywords"][data-view="console"]').waitFor();
+    assert.equal(await row.locator('[aria-selected="true"]').innerText(), 'Keywords');
+    assert.equal(await place.locator('.se-views [aria-selected="true"]').innerText(), 'Search Console');
+    assert.equal(await place.locator('[data-state="disconnected"]').count(), 1, 'the Search Console card is shown');
+    await look('a-console-by-old-id');
+    // the view is a place of its own: the back arrow returns to the overview
+    await shell.click('.rail-icons [aria-label="Back"]');
+    await place.locator('.se-tabs[data-tab="overview"][data-view="overview"]').waitFor();
+    await says('Needs work');
+
     // the audit: the checks by section, a failing check's pages and fix, the catalogue of what is checked
-    await tab('Audit', 'a-audit');
+    await tab('Site health', 'a-audit');
+    await place.locator('.se-tabs[data-view="audit"]').waitFor();
+    assert.equal(await place.locator('.se-views [aria-selected="true"]').innerText(), 'Audit', 'Site health opens on the audit');
     await says('Titles and descriptions');
     await press(/Affects 3 pages/);
     await says(/70 to 160 characters/);
@@ -81,6 +128,7 @@ test('Organic SEO core: the dashboard, the audit, the plan, the pages, the setti
 
     // the plan: a fix ticked is the reader's own checklist; hidden when asked
     await tab('Plan', 'a-plan');
+    assert.equal(await place.locator('.se-views').count(), 0, 'a tab with one part has no second row');
     await says(/0 of 2 fixes done/);
     await place
       .getByLabel(/^Done: /)
@@ -99,7 +147,8 @@ test('Organic SEO core: the dashboard, the audit, the plan, the pages, the setti
     await says(/Main heading/, modal);
     await run.shot('a-page');
     await shell.keyboard.press('Escape');
-    await tab('History', 'a-history');
+    await at('Overview', 'History', 'a-history');
+    await place.locator('.se-tabs[data-tab="overview"][data-view="history"]').waitFor();
     await says(/78\/100/);
 
     // the settings: the plan's ceiling holds, only what changed is sent

@@ -49,6 +49,13 @@ function hands(run) {
     await shell.waitForTimeout(80);
     await look(name);
   };
+  // a tab that holds more than one part: the tab, then the view in the row under it
+  const at = async (group, words, name) => {
+    await place.getByRole('tab', { name: group, exact: true }).first().click();
+    await place.locator('.se-views').getByRole('tab', { name: words, exact: true }).click();
+    await shell.waitForTimeout(80);
+    await look(name);
+  };
   const agree = (words) => press(words, modal);
   const asked = (route) => {
     const all = run.asked();
@@ -58,30 +65,33 @@ function hands(run) {
     const changed = run.asked().filter((r) => !r.startsWith('GET'));
     assert.deepEqual(changed, [], 'nothing is changed before the person agrees');
   };
-  return { shell, place, modal, press, field, says, look, tab, agree, asked, quiet, settled };
+  return { shell, place, modal, press, field, says, look, tab, at, agree, asked, quiet, settled };
 }
 
 test('Organic SEO: the website, its articles and what is said about it', timeout, async () => {
   const run = await signedIn({ name: 'seo' });
   try {
-    const { shell, place, modal, press, field, says, look, tab, agree, asked, quiet } = hands(run);
+    const { shell, place, modal, press, field, says, look, tab, at, agree, asked, quiet } = hands(run);
     await run.open('g-seo', 'seo');
     await look('seo-overview');
-    for (const [words, name] of [
-      ['Audit', 'seo-audit'],
-      ['Plan', 'seo-plan'],
-      ['Pages', 'seo-pages'],
-      ['Opportunities', 'seo-opportunities'],
-      ['Backlinks', 'seo-backlinks'],
-      ['Competitors', 'seo-competitors'],
-      ['AI visibility', 'seo-ai'],
-      ['Meta tags', 'seo-meta'],
-      ['Sitemap and site files', 'seo-files'],
-      ['Search Console', 'seo-console'],
-      ['History', 'seo-history'],
-      ['Keywords', 'seo-keywords'],
+    // the thirteen parts, each inside its tab: a tab alone, or a tab and then one of its views
+    assert.equal(await place.locator('.se-tabs > .ok-tabs [role="tab"]').count(), 7, 'seven tabs');
+    for (const [group, words, name] of [
+      ['Site health', null, 'seo-audit'],
+      ['Plan', null, 'seo-plan'],
+      ['Pages', null, 'seo-pages'],
+      ['Keywords', 'Opportunities', 'seo-opportunities'],
+      ['Authority', null, 'seo-backlinks'],
+      ['Authority', 'Competitors', 'seo-competitors'],
+      ['AI visibility', null, 'seo-ai'],
+      ['Site health', 'Meta tags', 'seo-meta'],
+      ['Site health', 'Sitemap and site files', 'seo-files'],
+      ['Keywords', 'Search Console', 'seo-console'],
+      ['Overview', 'History', 'seo-history'],
+      ['Keywords', null, 'seo-keywords'],
     ])
-      await tab(words, name);
+      if (words) await at(group, words, name);
+      else await tab(group, name);
     run.asked();
 
     // a check of the positions spends: "no" asks nothing, "yes" is refused in the server's words
@@ -96,7 +106,7 @@ test('Organic SEO: the website, its articles and what is said about it', timeout
     asked('POST /marketing/seo/sites/7/keywords/refresh');
 
     // an audit
-    await tab('Audit', 'seo-audit-again');
+    await tab('Site health', 'seo-audit-again');
     await press(/^Run audit/);
     await modal
       .getByText(/50 credits/)
