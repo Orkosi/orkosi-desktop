@@ -459,7 +459,10 @@ export function architecture({ hosting }) {
         ]),
       ),
     })),
-    edges: [],
+    // (the server derives the edges from depends_on, between parts it knows: lib/hosting/architecture.js)
+    edges: hosting.components.flatMap((c) =>
+      (c.depends_on || []).filter((d) => hosting.components.some((m) => m.name === d)).map((d) => ({ from: c.name, to: d })),
+    ),
     repositories: hosting.repos,
     databases: hosting.databases,
     machines: hosting.rented.filter((r) => r.kind === 'machine').map(({ id, name, status, plan_key }) => ({ id, name, status, plan_key })),
@@ -787,8 +790,11 @@ export const start = () => ({
       component('327', 'app', 'backend', {
         port: 3000,
         health_path: '/api/health',
+        depends_on: ['mailer'],
         placements: { dev: { ...PLACED }, prod: { ...PLACED } },
       }),
+      // (the app hands its e-mails to a worker, not placed yet: an edge for the diagram)
+      component('328', 'mailer', 'worker', { placements: {} }),
     ],
     databases: [
       {

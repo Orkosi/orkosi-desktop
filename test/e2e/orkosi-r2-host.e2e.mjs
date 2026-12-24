@@ -143,6 +143,24 @@ test('Hosting read as dashboards: usage, deploys, the database', timeout, async 
     await look('logs-search');
     await place.getByRole('button', { name: 'Pause', exact: true }).click();
     await place.locator('.ok-badge[data-status="paused"]').waitFor();
+
+    // ── architecture: the diagram drawn from the edges, a connector per relation, a box that opens its part ─────
+    await open('architecture');
+    const diagram = place.locator('.r2h-diagram');
+    await diagram.waitFor();
+    assert.equal(await diagram.getAttribute('data-diagram-nodes'), '5', 'the network, two parts, the database and the rented machine');
+    assert.equal(await diagram.getAttribute('data-diagram-links'), '3', 'the route, the edge, the tie of the database');
+    await diagram.locator('[data-link="depends:327:328"]').waitFor({ state: 'attached' });
+    await says('app depends on mailer.');
+    await says('Traffic to harbor-cafe.orkosi.app reaches app at / :3000.');
+    await says('app reads the Postgres 16 database.');
+    await look('architecture');
+    await diagram.getByRole('button', { name: 'Open mailer' }).click();
+    await says('Background job of your product');
+    await place.getByRole('button', { name: 'The whole product', exact: true }).click();
+    await diagram.waitFor();
+    await tab('Development');
+    await diagram.locator('[data-link="depends:327:328"]').waitFor({ state: 'attached' });
   } catch (err) {
     await run.shot('failed');
     throw err;
