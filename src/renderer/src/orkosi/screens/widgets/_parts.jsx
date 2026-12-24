@@ -1,7 +1,8 @@
 /**
  * _parts.jsx — the one page every widget has: what it is and how it is doing, its switch, its settings (the fields the
  * server names), what it looks like on the customer's site, the words to paste on a website hosted elsewhere, and
- * where it runs. A page file names its widget and adds what is its own.
+ * where it runs. The Widgets screen (widgets.jsx) shows it for the widget whose card was opened, with what is that
+ * widget's own (_words.js OWN_PAGES).
  *
  *   GET   /api/customer-apps/:appId/widgets               { data: [widget], meta: { stale } }
  *   PATCH /api/customer-apps/:appId/widgets/:id           { enabled } or { settings: { … } }, answers the widget
@@ -11,12 +12,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, itemOf, listOf, seg } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Columns, Empty, Field, Icon, Load, Page, Panel, Skeleton, Toggle, useAct, useConfirm, useLoad } from '../../kit.jsx';
-import { Choice, Note, Snippet, WithApp, pageForPath, useApp } from '../integrations/_app.jsx';
+import { Badge, Columns, Field, Icon, Load, Panel, Toggle, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { Choice, Note, Snippet, pageForPath, useApp } from '../integrations/_app.jsx';
 import { versionChip } from '../integrations/_r2-integ-catalogue.js';
 import '../integrations/integrations.css';
 import { Preview } from './_preview.jsx';
-import { describe, settingOf, settingsOf, staleLine, surfaceOf, usesLine, viewOf, waysOf } from './_words.js';
+import { describe, settingOf, settingsOf, surfaceOf, usesLine, viewOf, waysOf } from './_words.js';
 import './widgets.css';
 
 const REREAD_MS = 1500;
@@ -295,106 +296,68 @@ function TestMessage({ base }) {
 }
 
 /**
- * The page of one widget. `id`: the widget's; `part`: its element in the embed answer, for one that is placed on a
- * page; `openLabel`: the words of the button to where its content is managed; `extra`: what only this page has.
- * @param {{ id: string, part?: string, openLabel?: string, extra?: (widget: any) => any }} props
+ * The page of one widget, inside the Widgets screen. `widget`: the one from the list; `app`, `busy`, `change`, `turn`:
+ * the screen's own (useWidgets, useSwitch); `part`: its element in the embed answer, for one that is placed on a page.
+ * @param {{ widget: any, app: any, busy: boolean, change: Function, turn: Function, part?: string }} props
  */
-export function WidgetPage({ id, part, openLabel, extra }) {
+export function WidgetDetail({ widget, app, busy, change, turn, part }) {
   const { go, product } = useOrkosi();
-  const { app, state, change, busy } = useWidgets();
-  const [turn, asking] = useSwitch(change);
-  const widget = listOf(state.data).find((w) => w.id === id);
-  const view = widget && viewOf(widget);
-  const surface = widget && pageForPath(surfaceOf(widget));
-  const stale = state.data?.meta?.stale;
+  const view = viewOf(widget);
   return (
-    <Page
-      actions={
-        surface && (
-          <button type="button" className="btn" onClick={() => go(surface.id)}>
-            {openLabel || `Open ${surface.label}`}
-          </button>
-        )
-      }
-    >
-      {asking}
-      <WithApp app={app} none="Widgets appear once the product is set up.">
-        <Load
-          state={state}
-          skeleton={
-            <Columns wide>
-              <Skeleton card />
-              <Skeleton height={280} />
-            </Columns>
-          }
-          isEmpty={() => !widget}
-          empty={
-            <Empty icon="blocks" title="Not on this product">
-              This product&apos;s template has no such widget.
-            </Empty>
-          }
-        >
-          {() => (
-            <>
-              {stale && <Note icon="clock">{staleLine(stale)}</Note>}
-              <Columns wide>
-                <div className="ok-stack">
-                  <Panel
-                    title="Overview"
-                    actions={
-                      <div className="row">
-                        {versionChip(widget) && <Badge status="version">{versionChip(widget)}</Badge>}
-                        <Badge tone={view.pill[1]}>{view.pill[0]}</Badge>
-                      </div>
-                    }
-                  >
-                    <p>{describe(widget)}</p>
-                    <Toggle
-                      checked={widget.enabled}
-                      disabled={busy || !view.canSwitch}
-                      label={widget.enabled ? 'On' : 'Off'}
-                      hint={view.reason}
-                      onChange={(on) => turn(widget, on)}
-                    />
-                    <div className="row wg-next">
-                      <NextStep widget={widget} view={view} busy={busy} change={change} />
-                    </div>
-                    {view.action === 'test' && <TestMessage base={app.base} />}
-                    {widget.installed && widget.update_available && (
-                      <Note
-                        action={
-                          <button type="button" className="btn btn-sm" onClick={() => go('environments')}>
-                            Update the template
-                          </button>
-                        }
-                      >
-                        New version {widget.latest_version} available.
-                      </Note>
-                    )}
-                    <p className="muted wg-small">
-                      {usesLine(widget.permissions)}.{' '}
-                      {widget.shipping === 'built_in' ? 'Ships with your template.' : `Version ${widget.version || 'not known'}.`}
-                      {widget.embed ? ` Shown at ${String(widget.embed).replace(/^route:/, '')}.` : ''}
-                    </p>
-                  </Panel>
-                  <Settings widget={widget} busy={busy} change={change} />
-                </div>
-                <div className="ok-stack">
-                  <Panel
-                    title="Preview"
-                    hint={widget.enabled ? 'How a visitor sees it, drawn from the settings.' : 'Off: a visitor does not see it.'}
-                  >
-                    <Preview widget={widget} product={product} />
-                  </Panel>
-                  {extra?.(widget)}
-                </div>
-              </Columns>
-              <WhereItRuns widget={widget} />
-              <ForYourSite base={app.base} widget={widget} part={part} />
-            </>
-          )}
-        </Load>
-      </WithApp>
-    </Page>
+    <>
+      <Columns wide>
+        <div className="ok-stack">
+          <Panel
+            title="Overview"
+            actions={
+              <div className="row">
+                {versionChip(widget) && <Badge status="version">{versionChip(widget)}</Badge>}
+                <Badge tone={view.pill[1]}>{view.pill[0]}</Badge>
+              </div>
+            }
+          >
+            <p>{describe(widget)}</p>
+            <Toggle
+              checked={widget.enabled}
+              disabled={busy || !view.canSwitch}
+              label={widget.enabled ? 'On' : 'Off'}
+              hint={view.reason}
+              onChange={(on) => turn(widget, on)}
+            />
+            <div className="row wg-next">
+              <NextStep widget={widget} view={view} busy={busy} change={change} />
+            </div>
+            {view.action === 'test' && <TestMessage base={app.base} />}
+            {widget.installed && widget.update_available && (
+              <Note
+                action={
+                  <button type="button" className="btn btn-sm" onClick={() => go('environments')}>
+                    Update the template
+                  </button>
+                }
+              >
+                New version {widget.latest_version} available.
+              </Note>
+            )}
+            <p className="muted wg-small">
+              {usesLine(widget.permissions)}.{' '}
+              {widget.shipping === 'built_in' ? 'Ships with your template.' : `Version ${widget.version || 'not known'}.`}
+              {widget.embed ? ` Shown at ${String(widget.embed).replace(/^route:/, '')}.` : ''}
+            </p>
+          </Panel>
+          <Settings widget={widget} busy={busy} change={change} />
+        </div>
+        <div className="ok-stack">
+          <Panel
+            title="Preview"
+            hint={widget.enabled ? 'How a visitor sees it, drawn from the settings.' : 'Off: a visitor does not see it.'}
+          >
+            <Preview widget={widget} product={product} />
+          </Panel>
+        </div>
+      </Columns>
+      <WhereItRuns widget={widget} />
+      <ForYourSite base={app.base} widget={widget} part={part} />
+    </>
   );
 }

@@ -179,9 +179,15 @@ test(
       );
       await look('r2-widgets');
 
-      await run.open('g-widgets', 'widget-cookie-consent');
+      // the cookie banner's own page opens from its card, in the same screen; the bar has no row for it
+      assert.equal(await run.shell.locator('.rail .nav-sub[data-nav-id="widget-cookie-consent"]').count(), 0, 'no row of its own');
+      await place.getByRole('button', { name: 'Open Cookie banner' }).click();
+      await place.getByRole('heading', { name: 'Cookie banner' }).waitFor();
       assert.equal(await place.locator('[data-status="version"]').first().innerText(), 'v1.0.0');
       await look('r2-widget-cookie');
+      // the way back is the cards again
+      await place.getByRole('button', { name: 'All widgets' }).click();
+      await place.locator('[data-widget="messenger"]').waitFor();
 
       await run.open(G, 'install');
       assert.match(await tile('Tag seen on'), /1 of 1\s+every website/);

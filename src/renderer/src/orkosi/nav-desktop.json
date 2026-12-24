@@ -30,6 +30,57 @@
       "reason": "Deleting an account or a product is done once, deliberately, on the website; the app keeps no door to it."
     }
   ],
-  "merged": [],
-  "labels": {}
+  "merged": [
+    {
+      "id": "widget-messenger",
+      "into": "widgets",
+      "tab": "messenger",
+      "reason": "The eight widgets are one topic and one list: the Widgets page shows each as a card, and the card opens the chat bubble's own settings in place."
+    },
+    {
+      "id": "widget-blog",
+      "into": "widgets",
+      "tab": "blog",
+      "reason": "The eight widgets are one topic and one list: the Widgets page shows each as a card, and the card opens the blog's own settings in place."
+    },
+    {
+      "id": "widget-contact",
+      "into": "widgets",
+      "tab": "contact",
+      "reason": "The eight widgets are one topic and one list: the Widgets page shows each as a card, and the card opens the contact form's own settings in place."
+    },
+    {
+      "id": "widget-bookings",
+      "into": "widgets",
+      "tab": "bookings",
+      "reason": "The eight widgets are one topic and one list: the Widgets page shows each as a card, and the card opens the bookings button's own settings in place."
+    },
+    {
+      "id": "widget-legal",
+      "into": "widgets",
+      "tab": "legal",
+      "reason": "The eight widgets are one topic and one list: the Widgets page shows each as a card, and the card opens the legal pages' own settings in place."
+    },
+    {
+      "id": "widget-cookie-consent",
+      "into": "widgets",
+      "tab": "cookie-consent",
+      "reason": "The eight widgets are one topic and one list: the Widgets page shows each as a card, and the card opens the cookie banner's own settings in place."
+    },
+    {
+      "id": "widget-auth-ui",
+      "into": "widgets",
+      "tab": "auth-ui",
+      "reason": "The eight widgets are one topic and one list: the Widgets page shows each as a card, and the card opens the sign-up switch's own settings in place."
+    },
+    {
+      "id": "widget-offer-popup",
+      "into": "widgets",
+      "tab": "offer-popup",
+      "reason": "The eight widgets are one topic and one list: the Widgets page shows each as a card, and the card opens the offer popup's own settings in place."
+    }
+  ],
+  "labels": {
+    "widgets": "Widgets"
+  }
 }
