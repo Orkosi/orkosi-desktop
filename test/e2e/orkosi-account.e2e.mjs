@@ -1,7 +1,7 @@
 /**
- * orkosi-account.e2e.mjs — eight pages of Settings in the real app, by their own buttons against the local stand-in:
- * the activity, the problem reports, the agents' library, the assistant, the agents, the products and starting one,
- * the setup and the copied website.
+ * orkosi-account.e2e.mjs — seven pages of Settings in the real app, by their own buttons against the local stand-in:
+ * the activity, the problem reports, the agents' library, the agents, the products and starting one, the setup and
+ * the copied website.
  *
  *   node --test test/e2e/orkosi-account.e2e.mjs      SHOTS=<dir> keeps pictures; ORKOSI_DESKTOP_DEV_URL: a running `vite`
  */
@@ -46,8 +46,8 @@ async function atWork(name) {
   };
 }
 
-test('Settings: activity, problem reports, library, assistant and agents', { timeout: 240000 }, async () => {
-  const { run, shell, state, dialog, press, yes, field, said, closed, wrote, wroteNothing } = await atWork('account');
+test('Settings: activity, problem reports, library and agents', { timeout: 240000 }, async () => {
+  const { run, state, dialog, press, yes, field, said, closed, wrote, wroteNothing } = await atWork('account');
   try {
     // ── the activity: older, one kind, the words, the whole workspace ───────────────────────────────────────────
     const activity = await run.open('g-settings', 'activity');
@@ -155,44 +155,6 @@ test('Settings: activity, problem reports, library, assistant and agents', { tim
     wrote(/^POST .*\/reviews\/grade/);
     await yes('Close');
     await run.shot('library-reviews');
-
-    // ── the assistant: an answer read, a card confirmed, a chat renamed; its manner and memory ──────────────────
-    const assistant = await run.open('g-settings', 'assistant');
-    await press('New chat');
-    await field('Message', assistant).fill('Make a menu page');
-    await press('Send');
-    await assistant.getByText('I can start that. Shall I?').waitFor();
-    await run.shot('chat-card');
-    run.asked();
-    await press('Confirm');
-    await assistant.getByText('The task "Menu page" is created.').first().waitFor();
-    wrote(/^POST .*\/cards\/confirm/);
-    await field('Message', assistant).fill('What waits for me?');
-    await shell.keyboard.press('Enter');
-    await assistant.getByText(/tasks waiting for your answer/).waitFor();
-    await press('Rename', assistant);
-    await field('Name').fill('The menu');
-    await yes('Save');
-    await assistant.getByRole('heading', { name: 'The menu' }).waitFor();
-    run.asked();
-    await press('Delete this chat');
-    wroteNothing();
-    await yes('Delete');
-    await said('Deleted.');
-    assert.equal(state.accountChats.length, 2);
-    await assistant.getByRole('tab', { name: /How it talks/ }).click();
-    await field('Tone', assistant).selectOption('friendly');
-    await press('Save');
-    await said('Saved.');
-    wrote('PATCH /settings/preferences');
-    assert.equal(state.accountStyle.tone, 'friendly');
-    await field('New memory', assistant).fill('I run a cafe.');
-    await press('Remember this');
-    await assistant.getByText('I run a cafe.').waitFor();
-    await press('Forget');
-    await yes('Forget it');
-    await said('Forgotten.');
-    await run.shot('assistant-style');
 
     // ── the agents: a name already taken, a new one, off and on, a talk, a routine, an action taken back ────────
     const agents = await run.open('g-settings', 'persona-agents');

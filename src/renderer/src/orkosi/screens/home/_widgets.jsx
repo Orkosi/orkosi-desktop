@@ -102,7 +102,8 @@ export const WIDGETS = [
   ['traffic-growth', 'Traffic & growth', 'Visitors, pageviews, sign-ups and active users', TrafficGrowth, true],
   ['environments', 'Environments', 'The live site and the test copy', Environments, true],
   ['link-tasks', 'Tasks board', 'Every task and its state', page('tasks', 'list-todo'), false],
-  ['link-editor', 'Editor & preview', 'Change text, images and pages', page('editor', 'braces'), true],
+  // (the website's id is kept so the choice saved there holds; its editor is not a page of the app: the door is Code)
+  ['link-editor', 'Code', 'The files of your product, read here and changed on this computer', page('code', 'braces'), true],
   ['link-brand', 'Brand kit', 'Logo, colours and type', page('brand', 'palette'), false],
   ['link-analytics', 'Analytics', 'Who visits and from where', page('analytics-visitors', 'chart-column'), false],
   ['link-hosting', 'Hosting & domain', 'Where your site runs', page('hosting', 'boxes'), false],

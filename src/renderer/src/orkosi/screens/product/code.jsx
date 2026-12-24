@@ -1,11 +1,13 @@
 /**
  * Product › Code — the repository behind the product, to read: its files, branches and commits, the issues people
- * opened and the pull requests waiting. Changing the code is the Code editor's page.
+ * opened and the pull requests waiting. Changing the code is done on this computer, in the Build place: the product's
+ * folder, the app's own files view and the person's coding tool (the website's code editor is not a page of the app).
  *
  *   GET /api/customer-apps/:app/code?branch=…          the repository, its state in words, the branches
  *   and the routes of each tab: _code-files.jsx, _code-lists.jsx
  */
 import { useState } from 'react';
+import { call } from '../../../desktop.js';
 import { api, itemOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { Copy, Empty, Icon, Load, Out, Page, Tabs, fmt, useLoad } from '../../kit.jsx';
@@ -34,7 +36,7 @@ function driftWords(d) {
 }
 
 function Code({ app }) {
-  const { go, role } = useOrkosi();
+  const { role } = useOrkosi();
   const [tab, setTab] = useState('files');
   const [branch, setBranch] = useState('');
   const code = useLoad(() => api.get(`${appPath(app)}/code`, branch ? { branch } : undefined).then(itemOf), [app.id, branch]);
@@ -46,8 +48,13 @@ function Code({ app }) {
         <>
           {repo?.url && <Copy text={`git clone ${repo.url}.git`} label="Copy clone command" />}
           {role !== 'viewer' && (
-            <button type="button" className="btn btn-primary" onClick={() => go('editor')}>
-              <Icon name="pencil" /> Edit the code
+            <button
+              type="button"
+              className="btn btn-primary"
+              title="The Build place: the product's folder on this computer, its files and your coding tool"
+              onClick={() => call('app:set-tab', 'build').catch(() => {})}
+            >
+              <Icon name="pencil" /> Change it on this computer
             </button>
           )}
         </>

@@ -1,7 +1,7 @@
 /**
  * api/account.mjs — the stand-in's side of the Settings pages about the account and the product as a whole: the
- * activity, the problem reports, the products and starting one, the setup and the copied website. (The assistant,
- * the agents and the library are in account-agents.mjs.) The shapes are the real server's; every name is invented.
+ * activity, the problem reports, the products and starting one, the setup and the copied website. (The agents and
+ * the library are in account-agents.mjs.) The shapes are the real server's; every name is invented.
  *
  * Some routes are read by other pages too, whose files answer them: their answer is kept as it is and only what these
  * pages read is added to it (`adding`). A route another file has already is left to that file.
@@ -602,12 +602,4 @@ export const routes = {
     },
     { adds: true },
   ),
-  'GET /settings/preferences': adding('GET /settings/preferences', (theirs, { state }) => ({
-    ...theirs,
-    preferences: { ...theirs.preferences, chat_style: state.accountStyle, chat_memory: state.accountMemory },
-  })),
-  'PATCH /settings/preferences': adding('PATCH /settings/preferences', (theirs, { body, state }) => {
-    if (body.chat_style) state.accountStyle = { ...state.accountStyle, ...body.chat_style };
-    return { ...theirs, preferences: { ...theirs.preferences, chat_style: state.accountStyle, chat_memory: state.accountMemory } };
-  }),
 };

@@ -100,21 +100,6 @@ const card = (n, angle, hook) => ({
   created_at: DAY,
 });
 
-const node = (id, type, x, y, w, h, extra = {}) => ({
-  id,
-  type,
-  x,
-  y,
-  w,
-  h,
-  rotation: 0,
-  z: 1,
-  name: '',
-  locked: false,
-  hidden: false,
-  ...extra,
-});
-
 export const seed = () => ({
   brandKit: {
     name: 'Harbor Cafe',
@@ -211,45 +196,6 @@ export const seed = () => ({
     }),
   ],
   brandCards: [card(1, 'The view is the reason', 'Your desk has no view')],
-  brandBoards: [
-    {
-      id: uuid(400),
-      name: 'Summer terrace',
-      product_slug: 'harbor-cafe',
-      revision: 3,
-      doc: {
-        nodes: [
-          node('f1', 'frame', 0, 0, 480, 480, { z: 0, text: 'Square post', preset: 'square' }),
-          node('i1', 'image', 24, 24, 432, 270, {
-            key: 'tenants/harbor/creative/terrace.webp',
-            url: drawn('Terrace', '#0b4f6c', '#f4efe6', 1600, 1000),
-            natural_w: 1600,
-            natural_h: 1000,
-            name: 'The terrace',
-            z: 2,
-          }),
-          node('t1', 'text', 24, 320, 432, 60, {
-            text: 'The terrace is open',
-            font_size: 40,
-            weight: 'bold',
-            align: 'left',
-            color: '#c0682f',
-            z: 3,
-          }),
-          node('n1', 'note', 520, 24, 200, 120, { text: 'Try it with evening light', z: 4 }),
-        ],
-        pending: [],
-        viewport: { x: 0, y: 0, zoom: 1 },
-      },
-      messages: [
-        { id: 'a', role: 'user', text: 'Make the headline larger', at: DAY },
-        { id: 'b', role: 'assistant', text: 'The headline is larger now.', at: DAY },
-      ],
-      created_at: DAY,
-      updated_at: DAY,
-    },
-  ],
-  brandRuns: [],
   brandCount: 500,
 });
 
@@ -393,7 +339,7 @@ const keep = ({ params, body, state }) => {
 const B = '/customer-apps/:app';
 const V = '/creative/videos';
 const I = '/creative/images';
-const C = '/creative/canvas';
+// (the design canvas is a page of the website, not of the app: its routes under /creative/canvas are not here)
 
 export const routes = {
   // ── the kit ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -792,105 +738,5 @@ export const routes = {
     });
     it.generation_id = out.data.id;
     return [status, out];
-  },
-
-  // ── the canvas ───────────────────────────────────────────────────────────────────────────────────────────────
-  [`GET ${C}/options`]: () => ({ data: CATALOGUE.canvas }),
-  [`GET ${C}/boards`]: ({ query, state }) => {
-    const rows = state.brandBoards.filter((b) => b.product_slug === query.product_slug);
-    return {
-      data: rows.map((b) => ({
-        id: b.id,
-        name: b.name,
-        revision: b.revision,
-        items: b.doc.nodes.length,
-        cover_url: b.doc.nodes.find((n) => n.type === 'image')?.url || null,
-        created_at: b.created_at,
-        updated_at: b.updated_at,
-      })),
-      page: { limit: 100, offset: 0, total: rows.length },
-    };
-  },
-  [`POST ${C}/boards`]: ({ body, state }) => {
-    const board = {
-      id: next(state),
-      name: body.name || 'Untitled canvas',
-      product_slug: body.product_slug,
-      revision: 0,
-      doc: { nodes: [], pending: [], viewport: { x: 0, y: 0, zoom: 1 } },
-      messages: [],
-      created_at: DAY,
-      updated_at: new Date().toISOString(),
-    };
-    state.brandBoards.unshift(board);
-    return [201, { data: board }];
-  },
-  [`GET ${C}/boards/:id`]: ({ params, state }) => ({ data: find(state.brandBoards, params.id, 'This board does not exist any more.') }),
-  [`PUT ${C}/boards/:id`]: ({ params, body, state }) => {
-    const board = find(state.brandBoards, params.id, 'This board does not exist any more.');
-    if (body.revision !== board.revision)
-      return [
-        409,
-        { error: 'This board was changed in another tab. Reload it to continue.', code: 'STALE_REVISION', current: board.revision },
-      ];
-    if (body.name) board.name = body.name;
-    if (body.doc)
-      board.doc = {
-        ...body.doc,
-        nodes: body.doc.nodes.map((n) => (n.key && !n.url ? { ...n, url: drawn('Terrace', '#e8dcc6', '#102a35') } : n)),
-      };
-    board.revision += 1;
-    return { data: board };
-  },
-  [`DELETE ${C}/boards/:id`]: ({ params, state }) => {
-    state.brandBoards = state.brandBoards.filter((b) => b.id !== params.id);
-    return { data: { id: params.id, deleted: true } };
-  },
-  [`POST ${C}/tools`]: ({ body, state }) => {
-    const row = {
-      id: next(state),
-      tool: body.tool,
-      status: 'queued',
-      canvas_id: body.canvas_id,
-      source_key: body.key,
-      outputs: [],
-      error_code: null,
-      error_message: null,
-    };
-    state.brandRuns.push(row);
-    return [202, { data: row }];
-  },
-  [`GET ${C}/tools/:id`]: ({ params, state }) => ({
-    data: Object.assign(find(state.brandRuns, params.id, 'Run not found'), {
-      status: 'succeeded',
-      outputs: [{ key: 'tenants/harbor/tools/1.png', width: 1600, height: 1000 }],
-    }),
-  }),
-  [`POST ${C}/assets/upload`]: ({ files, state }) => {
-    const [sent] = files;
-    if (sent?.field !== 'body' || !/^(image|video)\//.test(sent.type))
-      return [400, { error: 'This file is not a picture we can read. Use PNG, JPEG, WebP, GIF or SVG.', code: 'VALIDATION' }];
-    const n = (state.brandCount += 1);
-    return [
-      201,
-      {
-        data: {
-          type: 'image',
-          key: `tenants/harbor/upload/${n}.png`,
-          url: drawn('Yours'),
-          width: 800,
-          height: 600,
-          bytes: sent.size,
-          seconds: 0,
-        },
-      },
-    ];
-  },
-  [`POST ${C}/assets/import`]: ({ body }) => {
-    if (/\.html$/.test(body.url)) return [400, { error: 'This link is not a picture.', code: 'VALIDATION' }];
-    return [
-      201,
-      { data: { type: 'image', key: 'tenants/harbor/import/1.png', url: drawn('Imported'), width: 800, height: 600, seconds: 0 } },
-    ];
   },
 };

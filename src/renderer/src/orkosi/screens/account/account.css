@@ -148,7 +148,7 @@
   user-select: text;
 }
 
-/* the conversation with the assistant */
+/* a conversation (with one of the workspace's agents) */
 .ac-chat {
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);
@@ -161,18 +161,6 @@
 .ac-chat > * {
   min-width: 0;
   min-height: 0;
-}
-.ac-chat-list {
-  display: flex;
-  flex-direction: column;
-  border-right: 1px solid var(--border);
-}
-.ac-chat-list > .ac-chat-find {
-  padding: 10px;
-  border-bottom: 1px solid var(--border);
-}
-.ac-chat-list > div:last-child {
-  overflow-y: auto;
 }
 .ac-talk {
   display: flex;
@@ -386,9 +374,6 @@
 
 .ac-stack > .btn {
   align-self: flex-start;
-}
-.ac-chat-find.ac-stack > .btn {
-  align-self: stretch;
 }
 .ac-bar .input.ac-wide {
   flex: 1;

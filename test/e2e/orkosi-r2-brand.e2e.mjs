@@ -286,10 +286,23 @@ test('create for my brand: the two ways in, and an idea that opens the studio on
     const studio = shell.locator('[data-screen="image-generation"]');
     await studio.getByLabel('Brief').waitFor();
     assert.match(await studio.getByLabel('Brief').inputValue(), /^A wide header banner for Harbor Cafe e-mails: Terrace tables/);
-    // the other way in: the canvas
+    // the other way in, the canvas, is a page of the website: its door opens that page in the browser (written down here)
+    await run.app.evaluate(({ shell: os }) => {
+      globalThis.opened = [];
+      os.openExternal = async (url) => void globalThis.opened.push(url);
+    });
     const back = await run.open('g-creative', 'brand-create');
-    await back.locator('.r2i-way[data-way="canvas"]').getByRole('button', { name: 'Open the canvas' }).click();
-    await shell.waitForSelector('[data-screen="brand-canvas"]');
+    await back.locator('.r2i-way[data-way="canvas"]').getByRole('button', { name: 'Open the canvas in your browser' }).click();
+    let opened = [];
+    for (let i = 0; i < 50 && opened.length === 0; i += 1) {
+      await shell.waitForTimeout(100);
+      opened = await run.app.evaluate(() => globalThis.opened.splice(0));
+    }
+    const [canvas] = opened;
+    assert.ok(canvas, 'the door opened the browser');
+    assert.ok(canvas.startsWith(run.standIn.origin), `the website's own address: ${canvas}`);
+    assert.match(canvas, /\/app\/[^/]+\/canvas$/);
+    assert.equal(await shell.locator('[data-screen="brand-canvas"]').count(), 0, 'no screen of the app for it');
     run.clean();
   } finally {
     await run.done();

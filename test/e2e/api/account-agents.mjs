@@ -1,7 +1,8 @@
 /**
- * api/account-agents.mjs — the stand-in's side of the Settings pages about agents: the assistant and its chats, the
- * workspace's own agents with their routines, and the library a product's agents share. The answers of the chat and
- * the grader are written here, in the shapes of the real ones; the people, texts and names are invented.
+ * api/account-agents.mjs — the stand-in's side of the Settings pages about agents: the workspace's own agents with
+ * their routines and the conversation an agent is talked to in, and the library a product's agents share. The answers
+ * of a conversation and the grader are written here, in the shapes of the real ones; the people, texts and names are
+ * invented. (The website's own assistant page is not a page of the app: its chats, manner and memory are not here.)
  */
 import { refuse } from './index.mjs';
 
@@ -61,18 +62,6 @@ const message = (chat, from, content, hours, extra = {}) => ({
   created_at: ago(hours),
   ...extra,
 });
-const chatOf = (id, title, hours, extra = {}) => ({
-  id,
-  channel: 'in_app',
-  kind: 'assistant',
-  title,
-  status: 'open',
-  pinned_at: null,
-  last_message_at: ago(hours),
-  last_message_preview: null,
-  created_at: ago(hours + 1),
-  ...extra,
-});
 const entry = (path, title, content, hours, extra = {}) => ({
   id: next(),
   path,
@@ -95,24 +84,7 @@ const STANDARD = [
 ];
 
 export const seed = () => ({
-  accountStyle: { instructions: null, technical: null, tone: null, emojis: null, language: null },
-  accountMemory: [{ id: uid(1), text: 'Prefers short answers, with prices in euros.', created_at: ago(300) }],
-  accountChats: [
-    chatOf(uid(10), 'Opening hours on the home page', 3),
-    chatOf(uid(11), 'What did last week cost?', 50, { pinned_at: ago(40) }),
-  ],
-  accountSaid: {
-    [uid(10)]: [
-      message(uid(10), 'user', 'Can you put our opening hours on the home page?', 3.1),
-      message(uid(10), 'assistant', 'Yes. I made a task for it:\n\n- **Weekdays**: 8:00 to 18:00\n- **Weekends**: 9:00 to 16:00', 3, {
-        actions: [{ ok: true, card: { type: 'tasks', tasks: [{ id: 501, title: 'Add opening hours to the home page' }] } }],
-      }),
-    ],
-    [uid(11)]: [
-      message(uid(11), 'user', 'What did last week cost?', 50.1),
-      message(uid(11), 'assistant', 'Last week used 412 credits, most of them on two tasks.', 50),
-    ],
-  },
+  accountSaid: {}, // the messages of each conversation, by its id (an agent's thread is the agent's id)
   accountAgents: [
     agent(21, 'Nova', 'Marketing lead', { is_primary: true, goals: 'More people at breakfast on weekdays.' }),
     agent(22, 'Atlas', 'Support agent', { face_key: 'mascot-3-7-1', credits_spent_cents: '9', turns_total: 49 }),
@@ -238,52 +210,17 @@ export const seed = () => ({
   accountMediaMode: 'required',
 });
 
-// ── the assistant ───────────────────────────────────────────────────────────────────────────────────────────────
+// ── a conversation (the thread an agent is talked to in: _talk.jsx reads it, sends to it, confirms its cards) ────
 const CHAT = '/messaging/conversations';
 const threadOf = (state, id) => (state.accountSaid[id] ||= []);
 function reply(state, id, content, extra) {
-  const chat = state.accountChats.find((c) => c.id === id);
   threadOf(state, id).push(message(id, 'assistant', content, 0, extra));
-  if (chat) chat.last_message_at = new Date().toISOString();
 }
-const assistantRoutes = {
-  'POST /settings/preferences/memory': ({ body, state }) => {
-    const item = { id: next(), text: body.text, created_at: new Date().toISOString() };
-    state.accountMemory.push(item);
-    return [201, { data: { item, chat_memory: state.accountMemory } }];
-  },
-  'PATCH /settings/preferences/memory/:id': ({ params, body, state }) => {
-    const item = Object.assign(find(state.accountMemory, params.id), { text: body.text });
-    return { data: { item, chat_memory: state.accountMemory } };
-  },
-  'DELETE /settings/preferences/memory/:id': ({ params, state }) => {
-    state.accountMemory = state.accountMemory.filter((m) => m.id !== params.id);
-    return { data: { chat_memory: state.accountMemory } };
-  },
-  [`GET ${CHAT}`]: ({ query, state }) => ({
-    data: { conversations: state.accountChats.filter((c) => !query.q || (c.title || '').toLowerCase().includes(query.q.toLowerCase())) },
-  }),
-  [`POST ${CHAT}`]: ({ state }) => {
-    const chat = chatOf(next(), null, 0);
-    state.accountChats.unshift(chat);
-    return [201, { data: { conversation: chat } }];
-  },
-  [`PATCH ${CHAT}/:id`]: ({ params, body, state }) => {
-    const chat = find(state.accountChats, params.id);
-    if (body.title) chat.title = body.title;
-    if ('pinned' in body) chat.pinned_at = body.pinned ? new Date().toISOString() : null;
-    return { data: { conversation: chat } };
-  },
-  [`DELETE ${CHAT}/:id`]: ({ params, state }) => {
-    state.accountChats = state.accountChats.filter((c) => c.id !== params.id);
-    return { data: { deleted: true } };
-  },
+const conversationRoutes = {
   [`GET ${CHAT}/:id/messages`]: ({ params, state }) => ({ data: { messages: threadOf(state, params.id), has_more: false } }),
   [`POST ${CHAT}/:id/messages`]: ({ params, body, state }) => {
     const said = message(params.id, 'user', body.content, 0);
     threadOf(state, params.id).push(said);
-    const chat = find(state.accountChats, params.id);
-    chat.title ||= body.content.slice(0, 60);
     const spends = /build|make/i.test(body.content);
     const proposed = new Date().toISOString();
     reply(
@@ -320,14 +257,6 @@ const assistantRoutes = {
   [`POST ${CHAT}/:id/read`]: () => ({ data: { read: true } }),
   [`POST ${CHAT}/:id/stop`]: () => ({ data: { stopped: true } }),
   [`POST ${CHAT}/:id/attachments`]: ({ files }) => [201, { data: { url: `/api/media/chat/${files[0].name}`, filename: files[0].name } }],
-  [`POST ${CHAT}/:id/escalate`]: ({ params, state }) => (
-    (find(state.accountChats, params.id).status = 'escalated'),
-    { data: { ok: true } }
-  ),
-  [`POST ${CHAT}/:id/escalate/cancel`]: ({ params, state }) => (
-    (find(state.accountChats, params.id).status = 'open'),
-    { data: { ok: true } }
-  ),
   [`POST ${CHAT}/:id/cards/confirm`]: ({ params, state }) => {
     reply(state, params.id, 'The task is created. I will tell you when it is ready.');
     return { data: { message: 'The task "Menu page" is created.' } };
@@ -661,4 +590,4 @@ const libraryRoutes = {
   }),
 };
 
-export const routes = { ...assistantRoutes, ...agentRoutes, ...libraryRoutes };
+export const routes = { ...conversationRoutes, ...agentRoutes, ...libraryRoutes };

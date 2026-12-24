@@ -49,4 +49,46 @@ test('what is left of the bar: the sections and groups that still hold a page', 
   assert.equal(stays.length, web.pages.length - leftOut.length);
   assert.ok(!groups.some((g) => g.id === 'g-whitelabel'), 'the Whitelabel group goes with its only page');
   assert.ok(stays.some((p) => p.id === 'social') && stays.some((p) => p.id === 'seo') && stays.some((p) => p.id === 'ads'));
+  // the five pages that make sense only on the website leave; their groups stay, each with its other pages
+  for (const id of ['editor', 'assistant', 'brand-canvas', 'settings:referral', 'settings:danger-zone']) assert.ok(out.has(id), id);
+  for (const id of ['g-editor', 'g-creative', 'g-settings'])
+    assert.ok(
+      groups.some((g) => g.id === id),
+      `${id} stays`,
+    );
+  for (const id of ['code', 'preview', 'brand-create', 'settings:profile', 'products'])
+    assert.ok(
+      stays.some((p) => p.id === id),
+      id,
+    );
+});
+
+test('the README says how big the bar is', () => {
+  const out = new Set(leftOut.map((p) => p.id));
+  const stays = web.pages.filter((p) => !out.has(p.id));
+  const groups = web.groups.filter((g) => stays.some((p) => p.group === g.id));
+  const readme = fs.readFileSync(path.join(__dirname, '..', 'README.md'), 'utf8');
+  const said = [...readme.matchAll(/\((\d+) groups, (\d+) pages\)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+  assert.ok(said.length >= 1, 'the README names the bar as (N groups, M pages)');
+  for (const [g, p] of said) assert.deepEqual([g, p], [groups.length, stays.length], 'the README count is the bar');
+});
+
+test('no screen keeps a door to a page that left', () => {
+  const dir = path.join(__dirname, '..', 'src', 'renderer', 'src');
+  const files = [];
+  const walk = (at) => {
+    for (const d of fs.readdirSync(at, { withFileTypes: true }))
+      if (d.isDirectory()) walk(path.join(at, d.name));
+      else if (/\.(jsx?|mjs)$/.test(d.name)) files.push(path.join(at, d.name));
+  };
+  walk(dir);
+  const doors = [];
+  for (const file of files) {
+    const text = fs.readFileSync(file, 'utf8');
+    for (const page of leftOut) {
+      const re = new RegExp(`go\\(\\s*['"]${page.id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}['"]`);
+      if (re.test(text)) doors.push(`${path.relative(dir, file)} → ${page.id}`);
+    }
+  }
+  assert.deepEqual(doors, [], 'a go() to a page the app left out');
 });

@@ -59,7 +59,8 @@ test('where a missing thing is added, in the app', async () => {
   const { pageFor } = await load();
   assert.deepEqual(pageFor(mascot.action), { page: 'brand', params: { view: 'ads' } });
   assert.deepEqual(pageFor(site.action), { page: 'deploys' });
-  assert.deepEqual(pageFor({ label: 'Select a picture', target: 'board' }), { page: 'brand-canvas' });
+  // (the design canvas is not a page of the app: a board's picture has no door here)
+  assert.equal(pageFor({ label: 'Select a picture', target: 'board' }), null);
   assert.equal(pageFor({ label: 'Add a product photo', target: 'product_photos' }), null);
   assert.equal(pageFor(null), null);
 });

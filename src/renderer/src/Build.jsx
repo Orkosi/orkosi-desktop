@@ -21,7 +21,7 @@ import { RemoteDialog } from './Dialogs.jsx';
 import NewTask from './NewTask.jsx';
 import OwnToolAsk from './OwnToolAsk.jsx';
 import StopAsk from './StopAsk.jsx';
-import { onBuildTaskHere, showPage } from './bus.js';
+import { onBuildTaskHere, onStartChat, showPage } from './bus.js';
 import { PAGES } from './orkosi/nav.js';
 import Welcome from './Welcome.jsx';
 import RowMarks, { useUnread } from './RowMarks.jsx';
@@ -507,6 +507,8 @@ export default function BuildTab({
     () => onBuildTaskHere(({ taskId }) => build((tasks || []).find((t) => Number(t.id) === Number(taskId)) || { id: taskId })),
     [build, tasks],
   );
+  // a screen of Orkosi asked for a chat with the coding tool: the "New chat" of the left bar, a folder of this computer
+  useEffect(() => onStartChat(() => addFolder()), [addFolder]);
 
   const here = (taskId) => workspaces.find((w) => w.taskId === Number(taskId)) || null;
   /** What a folder of work is, in a few words under its name. */

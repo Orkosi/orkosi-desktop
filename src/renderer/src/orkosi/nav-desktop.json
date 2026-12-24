@@ -8,6 +8,26 @@
     {
       "id": "free-tools",
       "reason": "The free tools are public pages of orkosi.com for visitors who have no account yet. A person signed in to the app has the real tools of their product in the bar already."
+    },
+    {
+      "id": "editor",
+      "reason": "The app works on the product's real folder with the person's own editor and coding tool, and has its own files and review views: a second editor inside a page is a duplicate."
+    },
+    {
+      "id": "assistant",
+      "reason": "It is the website's own chat assistant; in the app the chat is the one of the left panel, with the coding tool in a folder of this computer."
+    },
+    {
+      "id": "brand-canvas",
+      "reason": "Drawing on a board happens in the browser; the page here only listed the boards. A door to the canvas opens the website's page in the person's own browser."
+    },
+    {
+      "id": "settings:referral",
+      "reason": "A link to share, nothing to run: the referral page is read once on the website and its link copied from there."
+    },
+    {
+      "id": "settings:danger-zone",
+      "reason": "Deleting an account or a product is done once, deliberately, on the website; the app keeps no door to it."
     }
   ]
 }
