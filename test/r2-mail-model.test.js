@@ -137,7 +137,7 @@ test('leftOutSentence and returnRates', async () => {
 
 test('listChip and paperWords', async () => {
   const { listChip, paperWords } = await load();
-  assert.equal(listChip({ subscribed_count: 2, member_count: 3 }), '2/3');
+  assert.equal(listChip({ subscribed_count: 2, member_count: 3 }), '2 of 3');
   assert.equal(paperWords('  Hello   there \n new line '), 'Hello there new line');
   const long = paperWords('word '.repeat(100), 60);
   assert.ok(long.length <= 61 && long.endsWith('…'));

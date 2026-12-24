@@ -99,7 +99,7 @@ test('Social: the composer as a screen of the app', { timeout: 240000 }, async (
       .getByRole('textbox', { name: 'Text', exact: true })
       .fill('Fresh beans at the harbor this weekend. https://harbor.cafe/beans');
     const counter = place.locator('[data-network="facebook"] .sc-num');
-    assert.match(await counter.innerText(), /\/63,206$/);
+    assert.match(await counter.innerText(), / of 63,206$/);
 
     // ── words of its own for one network, and the preview of what that network receives ────────────────────────
     await place.locator('.sc-help .sc-link', { hasText: 'Facebook Page' }).click();

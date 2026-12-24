@@ -125,7 +125,7 @@ test('Email (marketing): overview dashboard, campaigns, a report, contacts, temp
     await run.open('g-email', 'email-contacts');
     await place.getByText('marta@example.com').waitFor();
     const contacts = await look('contacts');
-    assert.match(contacts, /Regulars\s+2\/3/, "subscribed of members, the server's own counts");
+    assert.match(contacts, /Regulars\s+2 of 3/, "subscribed of members, the server's own counts");
     assert.match(contacts, /Deliverable\s+2\s+Press to show/);
     assert.ok(await place.getByLabel('Unsubscribe marta@example.com').isVisible(), 'a subscribed contact can be unsubscribed from its row');
     run.asked();
