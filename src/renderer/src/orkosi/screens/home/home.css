@@ -318,6 +318,30 @@
 }
 
 /* ── widgets ─────────────────────────────────────────────────────────────────────────────────────────────────── */
+/* the person's own widgets, the last section of the Overview: its own heading row, then the cards */
+.hm-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 8px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+  scroll-margin-top: 12px;
+}
+.hm-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+.hm-section-head .hm-head {
+  margin: 0;
+}
+.hm-section-head p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+}
 .hm-widgets {
   columns: 2;
   column-gap: 16px;

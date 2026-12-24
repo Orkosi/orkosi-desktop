@@ -7,7 +7,8 @@
  *   GET  /api/tasks?product=<slug>                 the latest tasks, with the counts by state (`meta.counts`)
  *   GET  /api/credits/balance
  *   GET  /api/customer-apps/:appId/pending-changes, POST /api/apps/:appId/pending-changes/:number/apply | /dismiss
- *   (the goal: _goal.jsx; the next steps and tasks: _next.jsx)
+ *   (the goal: _goal.jsx; the next steps and tasks: _next.jsx; the widgets the person picks, the website's Home ›
+ *   Widgets page, as the last section: _widgets-section.jsx)
  */
 import { api, itemOf, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
@@ -22,6 +23,7 @@ import { creditsFigure, money, stateOf } from './_words.js';
 import { Notices, SiteDoors, StatusWord, useInsights } from './r2-home-notices.jsx';
 import { SetupStrip } from './r2-home-strip.jsx';
 import { Tiles } from './r2-home-widgets.jsx';
+import { WidgetsSection } from './_widgets-section.jsx';
 
 /** What stopped the pipeline, by the kind the server names. */
 const STUCK = {
@@ -195,6 +197,7 @@ export default function Overview() {
           ))}
         </div>
       </Columns>
+      {app.base && <WidgetsSection base={app.base} />}
     </Page>
   );
 }

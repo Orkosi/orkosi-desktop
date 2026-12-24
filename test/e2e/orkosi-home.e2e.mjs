@@ -194,8 +194,17 @@ test('Home: tasks, the overview, the mission, the journey and the widgets', { ti
     await yes('It is done');
     await said(/Ticked by you/);
     assert.equal(state.homeTicked.note, 'People who walk by the water.');
-    const widgets = await run.open('g-home', 'home-widgets');
+    // (Home › Widgets is the last section of the Overview: no row of its own under Home, the old id still leads there)
+    const overview = await run.open('g-home', 'dashboard');
+    assert.equal(await shell.locator('.rail .nav-sub[data-nav-id="home-widgets"]').count(), 0, 'Widgets has no row under Home');
+    const widgets = overview.getByTestId('hm-widgets');
+    await widgets.getByRole('heading', { name: 'Your widgets' }).waitFor();
     await widgets.locator('[data-widget="health"]').waitFor();
+    // the figures the Overview's tiles carry are not drawn a second time in a widget
+    await widgets.locator('[data-widget="overview-stats"]').getByText('Monthly spend').waitFor();
+    assert.equal(await widgets.locator('[data-widget="overview-stats"]').getByText('Credit balance').count(), 0, 'credits once');
+    await widgets.scrollIntoViewIfNeeded();
+    await run.shot('widgets-section');
     await press('Customize dashboard');
     await run.shot('widgets-pick');
     await press('Remove App health');
@@ -212,6 +221,17 @@ test('Home: tasks, the overview, the mission, the journey and the widgets', { ti
       run.asked().some((r) => /^GET \/customer-apps\/[^/]+\/insights$/.test(r)),
       'the numbers of the new period were asked',
     );
+    // the website's page is still found by its name, and leads to the Overview scrolled to the section
+    await run.open('g-home', 'tasks');
+    await shell.click('.rail-icons [aria-label="Go to anything"]');
+    await shell.fill('.palette-input', 'cards you pick');
+    await shell.click('.palette-item:has-text("Widgets")');
+    await shell.waitForSelector('[data-screen="dashboard"]');
+    await widgets.getByRole('heading', { name: 'Your widgets' }).waitFor();
+    await shell.waitForFunction(() => {
+      const box = document.querySelector('[data-testid="hm-widgets"]')?.getBoundingClientRect();
+      return box && box.top >= 0 && box.top < window.innerHeight;
+    });
     run.clean();
   } catch (err) {
     await run.shot('failed');

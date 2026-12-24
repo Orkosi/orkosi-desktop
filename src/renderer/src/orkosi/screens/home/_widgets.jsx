@@ -11,17 +11,18 @@ import { TrafficGrowth } from './r2-home-growth.jsx';
 import { Revenue } from './r2-home-revenue.jsx';
 import { HealthTiles, KeyNumbers, TasksRing, VisitorsSales } from './r2-home-widgets.jsx';
 
-const Doing = ({ data }) => {
+/** `without`: the figures the page shows above already (the Overview's tiles), left out here so none is shown twice. */
+const Doing = ({ data, without }) => {
   const b = data.tasks?.board || {};
   return (
     <Panel title="Tasks running and done">
       <Stats
         items={[
-          { label: 'Running', value: fmt.num(b.running ?? 0) },
-          { label: 'Queued', value: fmt.num(b.queued ?? 0) },
-          { label: 'Needs you', value: fmt.num(b.needs_you ?? 0), tone: b.needs_you ? 'warn' : undefined },
-          { label: 'Done', value: fmt.num(b.done ?? 0) },
-        ]}
+          { figure: 'running', label: 'Running', value: fmt.num(b.running ?? 0) },
+          { figure: 'queued', label: 'Queued', value: fmt.num(b.queued ?? 0) },
+          { figure: 'needs_you', label: 'Needs you', value: fmt.num(b.needs_you ?? 0), tone: b.needs_you ? 'warn' : undefined },
+          { figure: 'done', label: 'Done', value: fmt.num(b.done ?? 0) },
+        ].filter((s) => !without?.has(s.figure))}
       />
       <Chart
         label="Tasks a day"

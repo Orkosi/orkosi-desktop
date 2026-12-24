@@ -78,6 +78,12 @@
       "into": "widgets",
       "tab": "offer-popup",
       "reason": "The eight widgets are one topic and one list: the Widgets page shows each as a card, and the card opens the offer popup's own settings in place."
+    },
+    {
+      "id": "home-widgets",
+      "into": "dashboard",
+      "tab": "widgets",
+      "reason": "The cards a person picks are the Overview's own last section, under what it already shows; the Overview scrolls to them when asked for this page."
     }
   ],
   "labels": {

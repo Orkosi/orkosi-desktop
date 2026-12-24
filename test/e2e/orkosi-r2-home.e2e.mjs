@@ -37,7 +37,10 @@ test('Home dashboards: the ring of tasks, the door tiles, the month chart, the j
     // an account opened from Orkosi, near the rail's lifetime limit
     Object.assign(run.standIn.api.state.integStripe, { mode: 'express', connected: true, can_pay: true, state: 'enabled' });
     Object.assign(run.standIn.api.state.integStripe.rail, { revenue_cents: 91250, held_cents: 500, limited: true });
-    const widgets = await run.open('g-home', 'home-widgets');
+    // (the widgets are the last section of the Overview: Home has no Widgets row, the section holds every card)
+    assert.equal(await shell.locator('.rail .nav-sub[data-nav-id="home-widgets"]').count(), 0, 'no Widgets row under Home');
+    const widgets = (await run.open('g-home', 'dashboard')).getByTestId('hm-widgets');
+    await widgets.getByRole('heading', { name: 'Your widgets' }).waitFor();
     const ring = widgets.locator('[data-widget="tasks"]');
     await ring.locator('.r2-ring').waitFor();
     const total = Number(await ring.locator('.r2-ring-row').getAttribute('data-total'));
@@ -124,9 +127,9 @@ test('Home dashboards: the ring of tasks, the door tiles, the month chart, the j
     // the next stop's door: the page of its section
     await home.getByRole('button', { name: 'Next: Connect your socials' }).click();
     await shell.locator('[data-screen="social"]').waitFor();
-    // a figure tile opens the Tasks page on its state
+    // a figure tile opens the Tasks page on its state (the first row of tiles: the ring's legend below has a Done too)
     const back = await run.open('g-home', 'dashboard');
-    await back.getByRole('button', { name: /^Done/ }).click();
+    await back.locator('.ok-stats').first().getByRole('button', { name: /^Done/ }).click();
     await shell.locator('[data-screen="tasks"]').getByRole('tab', { name: /^Done/, selected: true }).waitFor();
 
     // ── Overview notices: the site paused by its owner, a renewal that failed ────────────────────────────────────
