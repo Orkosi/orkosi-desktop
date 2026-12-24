@@ -8,7 +8,8 @@
  *                                         to start from and the one branch the person may push
  *   folder      one clone per product (`<root>/<repo>/repo`) and one git worktree per task (`<root>/<repo>/task-<id>`)
  *               on that branch, so several tasks of a product are built side by side
- *   brief       `.orkosi/TASK.md` in the folder: what the coding tool reads first (never committed)
+ *   brief       `.orkosi/TASK.md` in the folder: what the coding tool reads first, with the other files Orkosi's
+ *               own builder is given (brief.js; none of them is ever committed)
  *   hand back   commit what is left, push the branch, POST /tasks/:id/hand-back: Orkosi's checks and review go on
  *
  * A workspace is a plain record kept in the settings; everything else is read from git and from Orkosi each time.
@@ -18,7 +19,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { BRIEF_FILE } = require('./agents');
+const { BRIEF_FILE, MANIFEST_FILE, briefFiles, toldOf, declaredChecks, isBriefPath, briefOf } = require('./brief');
 const { pullRequestUrl } = require('./config');
 const { mergeRequestUrl } = require('./gitlab');
 const { projectOf, setupScriptOf, issueCommandOf, copyIncluded } = require('./setup');
@@ -35,101 +36,6 @@ const safeName = (value) =>
     .replace(/[^A-Za-z0-9._-]+/g, '-')
     .replace(/^[-.]+|[-.]+$/g, '')
     .slice(0, 80) || 'product';
-
-const list = (value) => (Array.isArray(value) ? value : value ? [value] : []);
-const lines = (items) =>
-  list(items)
-    .map((item) => (typeof item === 'string' ? item : item?.text || item?.title || item?.label || JSON.stringify(item)))
-    .filter(Boolean)
-    .map((text) => `- ${String(text).trim()}`)
-    .join('\n');
-
-/**
- * The checks a product's repository declares for Orkosi's builds: `orkosi.ciMirror` in the package.json at its root,
- * each entry `<directory>:<script>` (a dot is the root). Read so that the brief can name every command.
- * @param {string} dir the folder of the repository
- * @returns {{ dir: string, script: string }[]}
- */
-function declaredChecks(dir) {
-  try {
-    const declared = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))?.orkosi?.ciMirror;
-    return list(declared)
-      .map((entry) => /^([\w.@/-]+):([\w:.-]+)$/.exec(typeof entry === 'string' ? entry.trim() : ''))
-      .filter((m) => m && !m[1].includes('..'))
-      .slice(0, 20)
-      .map((m) => ({ dir: m[1], script: m[2] }));
-  } catch {
-    return [];
-  }
-}
-
-/**
- * The brief the coding tool reads: Orkosi's own words of the take answer, in one file.
- * @param {any} taken the answer of POST /tasks/:id/take
- */
-function briefOf(taken, declared = []) {
-  const task = taken.task || {};
-  const b = taken.branches || {};
-  const part = (title, body) => (body && String(body).trim() ? `## ${title}\n\n${String(body).trim()}\n` : '');
-  const checks = taken.checks && typeof taken.checks === 'object' ? taken.checks : null;
-  const never = list(b.never_push_to).join(', ');
-  return [
-    `# Task ${task.id ?? taken.task_id}: ${task.title || 'Untitled task'}`,
-    '',
-    "You are building this task of an Orkosi product on its owner's computer. This folder is the product's repository, on the branch the work goes back on.",
-    '',
-    part('What to build', task.description),
-    part('Done when', typeof task.acceptance === 'string' ? task.acceptance : lines(task.acceptance)),
-    part('Checklist', lines(task.checklist)),
-    part('Sent back because', typeof task.sent_back_because === 'string' ? task.sent_back_because : lines(task.sent_back_because)),
-    part(
-      'Branches',
-      [
-        `- You are on \`${b.push_to}\`, started from \`${b.start_from}\`. Commit here.`,
-        never ? `- Never push to: ${never}.` : '',
-        '- Do not push at all: the person hands the branch back from the Orkosi app when the work is ready.',
-      ]
-        .filter(Boolean)
-        .join('\n'),
-    ),
-    part('Rules of this repository', lines(taken.rules)),
-    part(
-      'Checks Orkosi runs after the hand back',
-      checks || declared.length
-        ? [
-            'Orkosi runs these on your work and sends the task back when one of them is red. Run each of them before you say the work is done, and fix what it says in the files you changed:',
-            '',
-            // the commands themselves, read from the repository's own list, so no check is left to be found
-            lines(declared.map((c) => `\`npm run ${c.script}\` ${c.dir === '.' ? 'at the root of the repository' : `in \`${c.dir}\``}`)),
-            '',
-            // and Orkosi's own words about them (where the list is, what to do without one, a red that is not yours)
-            lines(
-              (checks
-                ? [
-                    checks.declared_in && `The list is in ${checks.declared_in}.`,
-                    checks.entry,
-                    !declared.length && checks.without_a_list,
-                    checks.a_red_that_is_not_yours,
-                  ]
-                : []
-              ).filter(Boolean),
-            ),
-            declared.length
-              ? '- A check that cannot run on this computer (it needs a database or a browser that is not here): say which one in what you tell the person.'
-              : '',
-          ]
-            .filter((line, i) => line || i === 1)
-            .join('\n')
-        : '',
-    ),
-    part(
-      'When you are done',
-      'Commit everything on this branch with a message that says what changed, then tell the person in one short paragraph what you built and how you checked it.',
-    ),
-  ]
-    .filter((s) => s !== '')
-    .join('\n');
-}
 
 /**
  * @param {{
@@ -183,8 +89,40 @@ function createWorkspaces({ api, git, store, envId }) {
     await git.run(['clone', cloneUrl, repoDir], { timeout: 900000 });
   }
 
-  function writeBrief(ws, taken) {
-    writeNote(ws.repoDir, path.join(ws.dir, BRIEF_FILE), briefOf(taken, declaredChecks(ws.dir)));
+  /**
+   * Writes what the coding tool is told (brief.js) into the task's folder, every file kept out of git. A file the
+   * repository itself tracks is the product's own and is left alone; a file of an earlier take that the answer no
+   * longer carries is removed (the manifest `.orkosi/brief.json` remembers what was written).
+   * @returns {Promise<{ words: string, path: string }[]>} what was told, for the workspace's line (toldOf)
+   */
+  async function writeBrief(ws, taken) {
+    const wanted = briefFiles(taken, declaredChecks(ws.dir));
+    const theirs = new Set(
+      (await git.run(['ls-files', '-z', '--', ...wanted.map((f) => f.path)], { cwd: ws.dir, allowFail: true })).split('\0').filter(Boolean),
+    );
+    const tracked = (file) => theirs.has(file);
+    const files = briefFiles(taken, declaredChecks(ws.dir), { tracked });
+    const manifest = path.join(ws.dir, MANIFEST_FILE);
+    let before = [];
+    try {
+      before = JSON.parse(fs.readFileSync(manifest, 'utf8')).files.filter((f) => typeof f === 'string');
+    } catch {
+      /* a first take, or nothing readable: nothing to remove */
+    }
+    for (const file of files) writeNote(ws.repoDir, path.join(ws.dir, file.path), file.text, ['.orkosi/', '.claude/skills/orkosi-*/']);
+    const now = new Set(files.map((f) => f.path));
+    for (const file of before) {
+      if (now.has(file) || !isBriefPath(file) || tracked(file)) continue;
+      fs.rmSync(path.join(ws.dir, file), { force: true });
+      try {
+        fs.rmdirSync(path.dirname(path.join(ws.dir, file))); // (a skill's folder, when nothing else is in it)
+      } catch {
+        /* .orkosi itself, or a folder that holds something of the repository's */
+      }
+    }
+    writeNote(ws.repoDir, manifest, `${JSON.stringify({ files: [...now] }, null, 2)}\n`);
+    // (a skill the repository has already stands in TASK.md, which says so)
+    return toldOf(taken).map((told) => (tracked(told.path) ? { ...told, path: BRIEF_FILE } : told));
   }
 
   /**
@@ -213,16 +151,20 @@ function createWorkspaces({ api, git, store, envId }) {
     return path.join(dotGit, 'info', 'exclude');
   }
 
-  /** A file the app writes for the coding tool into a folder of a repository, kept out of every commit. */
-  function writeNote(repoDir, file, text) {
+  /**
+   * A file the app writes for the coding tool into a folder of a repository, kept out of every commit: through the
+   * repository's own exclude file (shared by its worktrees), never .gitignore. `patterns`: the lines that keep it out.
+   */
+  function writeNote(repoDir, file, text, patterns = ['.orkosi/']) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, text);
-    // through the repository's own exclude file (shared by its worktrees), never .gitignore
     const exclude = excludeOf(repoDir);
-    const have = fs.existsSync(exclude) ? fs.readFileSync(exclude, 'utf8') : '';
-    if (!/^\.orkosi\/$/m.test(have)) {
+    let have = fs.existsSync(exclude) ? fs.readFileSync(exclude, 'utf8') : '';
+    for (const pattern of patterns) {
+      if (have.split('\n').includes(pattern)) continue;
       fs.mkdirSync(path.dirname(exclude), { recursive: true });
-      fs.appendFileSync(exclude, `${have.endsWith('\n') || !have ? '' : '\n'}.orkosi/\n`);
+      have = `${have}${have.endsWith('\n') || !have ? '' : '\n'}${pattern}\n`;
+      fs.writeFileSync(exclude, have);
     }
   }
 
@@ -273,7 +215,7 @@ function createWorkspaces({ api, git, store, envId }) {
     }
     // taken again after Orkosi sent it back: the tool goes on from what Orkosi kept of the first hand-back
     if (taken.again) await holdOrkosisCopy(ws, { quiet: true });
-    writeBrief(ws, taken);
+    ws.told = await writeBrief(ws, taken); // (what the tool was told, for the workspace's line: Told.jsx)
     return { workspace: save(ws), again: Boolean(taken.again) };
   }
 
