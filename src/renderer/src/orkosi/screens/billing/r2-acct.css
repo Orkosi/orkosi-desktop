@@ -1,0 +1,144 @@
+/* r2-acct.css — the Credits dashboard: share bars with their figures, a table of breakdowns, the row of a model. */
+.ra-shares {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ra-share {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 10px;
+  align-items: baseline;
+  font-size: 12.5px;
+}
+.ra-share .ok-meter {
+  grid-column: 1 / -1;
+}
+.ra-share-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.ra-share-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ra-share-figure {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ra-share.is-back .ra-share-figure {
+  color: var(--muted);
+}
+.ra-sub {
+  display: block;
+  font-size: 11.5px;
+}
+.ra-model {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.ra-model .px-icon {
+  flex: none;
+  color: var(--muted);
+}
+.ra-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr);
+  gap: 16px 24px;
+  align-items: start;
+}
+@media (max-width: 960px) {
+  .ra-heading {
+    grid-template-columns: 1fr;
+  }
+}
+.ra-heading h3,
+.ra-part h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+.ra-part {
+  min-width: 0;
+}
+/* the four breakdowns two by two: a table of four columns needs the room */
+.ra-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.ra-grid .ok-panel {
+  min-width: 0;
+}
+.ra-range {
+  margin: 0;
+}
+
+/* the Plan overview: what the plan allows, one row per allowance with its figure, meter and words */
+.ra-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px 28px;
+}
+.ra-row {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.ra-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+.ra-row-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.ra-row-head strong {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.ra-row-words {
+  font-size: 12.5px;
+  display: grid;
+  gap: 4px;
+}
+.ra-row-words p {
+  margin: 0;
+}
+
+/* the Meter tab: the alerts of the month, the spending limit's form */
+.ra-alerts {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.ra-alerts li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.ra-cap {
+  grid-template-columns: minmax(160px, 220px) auto auto 1fr;
+  align-items: end;
+}
+@media (max-width: 720px) {
+  .ra-cap {
+    grid-template-columns: 1fr;
+  }
+}
