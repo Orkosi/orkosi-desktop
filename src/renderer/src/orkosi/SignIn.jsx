@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon, Mark } from '../icons.jsx';
 import { ToolIcon } from '../ToolIcon.jsx';
 import { call, desktop } from '../desktop.js';
+import { freeOffer } from './plan-limits.js';
 
 const PROVIDERS = [
   { id: 'google', label: 'Continue with Google' },
@@ -81,8 +82,23 @@ export default function SignIn({ stage, onSignedIn, onWithout }) {
   const [setup, setSetup] = useState(null); // the secret of a second factor being added
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // what a new account gets for nothing, in the price list's own words (GET /pricing, read without a session);
+  // nothing is said while the list is not read, and nothing when it says the plan is not open to a new person
+  const [offer, setOffer] = useState(null);
   const done = useRef(onSignedIn);
   done.current = onSignedIn;
+
+  useEffect(() => {
+    if (view !== 'new') return undefined;
+    let live = true;
+    call('session:public', { path: '/pricing' }).then(
+      (body) => live && setOffer(freeOffer(body)),
+      () => live && setOffer(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, [view]);
 
   // the browser came back from Google / GitHub (the app is told by its own address)
   useEffect(() => {
@@ -219,6 +235,29 @@ export default function SignIn({ stage, onSignedIn, onWithout }) {
             )}
             {stage.id !== 'production' && <span className="chip chip-warn">{stage.label}</span>}
           </div>
+          {view === 'new' && offer && (
+            <div className="signin-free" role="note" data-testid="free-start">
+              <span className="signin-reason-icon">
+                <Icon name="sparkles" size={16} />
+              </span>
+              <span>
+                <strong>Start free, with no card.</strong>
+                <span className="muted">
+                  {[
+                    `The ${offer.name} plan${offer.credits_label ? ` gives you ${offer.credits_label}` : ''}`,
+                    ...offer.features.slice(0, 4),
+                  ]
+                    .map((line) =>
+                      String(line)
+                        .trim()
+                        .replace(/[.\s]+$/, ''),
+                    )
+                    .filter(Boolean)
+                    .join('. ') + '.'}
+                </span>
+              </span>
+            </div>
+          )}
           {error && (
             <div className="signin-error" role="alert">
               {error}
