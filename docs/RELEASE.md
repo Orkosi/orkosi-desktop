@@ -130,6 +130,17 @@ place with its two colours and fails when there is one. A colour is corrected at
 app), not at the place that showed it. A logo in its maker's own colours and a drawing in several colours (a face)
 are not judged.
 
+## Before a version: in step with the website
+
+`npm run web:check -- <path of the Orkosi repository>` reads the website's `origin/dev` and answers two questions.
+Has its left bar or its icon set changed since the app's copy (`scripts/sync-nav.mjs --check`)? Does the service still
+answer every route a screen asks (`scripts/api-check.mjs`: the routes of the stand-in, which are all the routes the
+screens ask, looked up in the service's inventory of routes)? `IN STEP` twice, or the version waits: a page the
+website gained is taken with `node scripts/sync-nav.mjs <path> --ref origin/dev` and then drawn as a screen, or given
+its line in `src/renderer/src/orkosi/nav-desktop.json` saying why the app leaves it out (`test/nav-desktop.test.js`
+fails until one of the two is done); a route that is gone is a screen to change. The website's repository is private,
+so this runs on a computer that holds it, not on GitHub's.
+
 ## Publishing a version
 
 1. Raise `version` in `package.json`, commit, tag `v<version>`, push the tag.

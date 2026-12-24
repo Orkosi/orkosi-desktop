@@ -1,5 +1,6 @@
 {
   "from": "frontend/src/components/CustomerSidebar/navPages.js",
+  "source": { "ref": "origin/dev", "commit": "61674b01da", "date": "2026-12-24T17:47:54Z" },
   "sections": [
     { "id": "build", "label": "Build" },
     { "id": "grow", "label": "Grow" },

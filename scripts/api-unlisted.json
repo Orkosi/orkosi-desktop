@@ -1,0 +1,93 @@
+{
+  "why": "Routes of Orkosi's service that exist and that its inventory (docs/api/ROUTES.md) does not list as the stand-in writes them. Two kinds. 'file' and 'find': the file that declares the route does it through a helper or a loop the inventory's generator does not read; scripts/api-check.mjs proves the file still holds those words. 'stands_for': the stand-in answers several routes of the service with one line that leaves a word open; each route it stands for is looked up in the inventory. So a line here can never hide a route that is really gone.",
+  "routes": [
+    {
+      "route": "GET /marketing/seo/sites/:id/overview",
+      "file": "backend/routes/marketing/seo-insights.js",
+      "find": "siteRead('/sites/:id/overview'"
+    },
+    {
+      "route": "GET /marketing/seo/sites/:id/content-decay",
+      "file": "backend/routes/marketing/seo-insights.js",
+      "find": "'/sites/:id/content-decay'"
+    },
+    {
+      "route": "GET /marketing/seo/sites/:id/share-of-voice",
+      "file": "backend/routes/marketing/seo-insights.js",
+      "find": "'/sites/:id/share-of-voice'"
+    },
+    {
+      "route": "GET /marketing/seo/sites/:id/quick-wins",
+      "file": "backend/routes/marketing/seo-insights.js",
+      "find": "'/sites/:id/quick-wins'"
+    },
+    {
+      "route": "GET /marketing/seo/sites/:id/performance/articles",
+      "file": "backend/routes/marketing/seo-insights.js",
+      "find": "siteRead('/sites/:id/performance/articles'"
+    },
+    {
+      "route": "GET /marketing/seo/sites/:id/performance",
+      "file": "backend/routes/marketing/seo-insights.js",
+      "find": "siteRead('/sites/:id/performance'"
+    },
+    {
+      "route": "GET /customer-apps/:id/bookings/services",
+      "file": "backend/routes/customer-apps/bookings-catalog.js",
+      "find": "path: '/services'"
+    },
+    {
+      "route": "POST /customer-apps/:id/bookings/services",
+      "file": "backend/routes/customer-apps/bookings-catalog.js",
+      "find": "path: '/services'"
+    },
+    {
+      "route": "GET /customer-apps/:id/bookings/resources",
+      "file": "backend/routes/customer-apps/bookings-catalog.js",
+      "find": "path: '/resources'"
+    },
+    {
+      "route": "POST /customer-apps/:id/bookings/resources",
+      "file": "backend/routes/customer-apps/bookings-catalog.js",
+      "find": "path: '/resources'"
+    },
+    {
+      "route": "GET /customer-apps/:id/bookings/staff",
+      "file": "backend/routes/customer-apps/bookings-catalog.js",
+      "find": "path: '/staff'"
+    },
+    {
+      "route": "POST /customer-apps/:id/bookings/staff",
+      "file": "backend/routes/customer-apps/bookings-catalog.js",
+      "find": "path: '/staff'"
+    },
+    {
+      "route": "GET /customer-apps/:id/bookings/locations",
+      "file": "backend/routes/customer-apps/bookings-catalog.js",
+      "find": "path: '/locations'"
+    },
+    {
+      "route": "POST /customer-apps/:id/bookings/locations",
+      "file": "backend/routes/customer-apps/bookings-catalog.js",
+      "find": "path: '/locations'"
+    },
+    {
+      "route": "POST /marketing/social/accounts/:account/:act",
+      "stands_for": [
+        "POST /marketing/social/accounts/:id/pause",
+        "POST /marketing/social/accounts/:id/resume",
+        "POST /marketing/social/accounts/:id/refresh"
+      ]
+    },
+    {
+      "route": "POST /marketing/messaging/channels/:kind",
+      "stands_for": [
+        "POST /marketing/messaging/channels/whatsapp",
+        "POST /marketing/messaging/channels/line",
+        "POST /marketing/messaging/channels/wechat",
+        "POST /marketing/messaging/channels/imessage",
+        "POST /marketing/messaging/channels/slack"
+      ]
+    }
+  ]
+}

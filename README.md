@@ -495,7 +495,10 @@ never reads, stores or forwards that sign-in.
 `src/main/index.js` lists every module of the main process in its header. The interface reaches the computer only
 through the fixed list of requests in `src/preload/shell.js`. A screen asks Orkosi with one of them (`api:request`:
 a method and a path under `/api` of the stage in use, nothing else); the session's tokens never reach the interface.
-The left bar and the pixel icons are copied from the website's own files by `node scripts/sync-nav.mjs <monorepo>`.
+The left bar and the pixel icons are copied from the website's own files by `node scripts/sync-nav.mjs <monorepo>`
+(`--ref origin/dev` reads that branch; the copy remembers the commit it was taken from). `npm run web:check -- <monorepo>`
+says whether the app is in step with the website: what the bar and the icon set changed since the copy, and whether
+the service still answers every route a screen asks (`scripts/api-check.mjs`, against the service's own inventory).
 
 ## Run it
 

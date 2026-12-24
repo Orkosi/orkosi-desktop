@@ -26,7 +26,8 @@
     "dist": "node scripts/dist.mjs",
     "release:assets": "node scripts/release-assets.mjs",
     "test:e2e": "node --test --test-concurrency=1 test/e2e/*.e2e.mjs",
-    "contrast": "node scripts/contrast.mjs"
+    "contrast": "node scripts/contrast.mjs",
+    "web:check": "node scripts/web-check.mjs"
   },
   "devDependencies": {
     "@codemirror/commands": "^6.11.2",
