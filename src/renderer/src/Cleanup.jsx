@@ -61,7 +61,7 @@ export default function Cleanup({ onClose, onRemoved, toast }) {
   const folders = found?.folders || [];
   const whyKept = (id) => kept.find((k) => k.id === id)?.why || null;
   return (
-    <Dialog label="Clean up finished folders" wide onClose={() => !busy && onClose()} onSubmit={remove}>
+    <Dialog label="Clean up finished folders" size="mid" onClose={() => !busy && onClose()} onSubmit={remove}>
       <h2>Clean up finished folders</h2>
       <p className="muted">
         The folders this app made whose work is finished, with nothing uncommitted and no terminal running in them. A folder goes, its

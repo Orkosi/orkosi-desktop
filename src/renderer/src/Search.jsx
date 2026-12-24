@@ -66,7 +66,7 @@ export default function Search({ workspaces, allAgents, onClose, onOpen }) {
   const folder = (id) => workspaces.find((w) => w.id === id)?.title || 'A folder';
   const tool = (id) => allAgents.find((a) => a.id === id)?.name || id;
   return (
-    <Dialog label="Find in earlier conversations" wide onClose={onClose}>
+    <Dialog label="Find in earlier conversations" size="mid" onClose={onClose}>
       <h2>Find in earlier conversations</h2>
       <p className="muted">
         What you and your coding tools said, in every folder of this app. Read from the tools’ own records on this computer; nothing is sent

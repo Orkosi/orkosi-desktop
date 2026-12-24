@@ -53,7 +53,7 @@ export default function Kit({ workspace, onClose, toast }) {
   };
   const mine = (s) => s.tool === 'Claude Code' && (s.from === 'project' || s.from === 'yours, for this folder');
   return (
-    <Dialog label="Skills and servers of the coding tools" wide onClose={onClose}>
+    <Dialog label="Skills and servers of the coding tools" size="mid" onClose={onClose}>
       <h2>Skills and servers of the coding tools</h2>
       <p className="muted">
         What Claude Code and Codex have to work with in this folder, read from their own files on this computer. A server is shown by its

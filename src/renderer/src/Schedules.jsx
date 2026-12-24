@@ -85,7 +85,7 @@ export default function Schedules({ workspace, agents, defaultAgent, onClose, on
   };
 
   return (
-    <Dialog label="On a schedule" wide onClose={onClose} onSubmit={add}>
+    <Dialog label="On a schedule" onClose={onClose} onSubmit={add}>
       <h2>On a schedule in this folder</h2>
       <p className="muted">
         At its time the coding tool is started in a terminal of this folder on the message you wrote, as when you start it yourself. It runs

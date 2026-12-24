@@ -34,7 +34,8 @@ export async function liftPause(taskId) {
   }
 }
 
-export function Dialog({ label, wide, onClose, onSubmit, children }) {
+/** `size`: 'mid' for two panes or a long list, 'wide' for a board or a log; a form or a short list takes the plain width. */
+export function Dialog({ label, wide, size = wide ? 'wide' : '', onClose, onSubmit, children }) {
   useEffect(() => {
     const key = (event) => event.key === 'Escape' && onClose();
     window.addEventListener('keydown', key);
@@ -62,7 +63,7 @@ export function Dialog({ label, wide, onClose, onSubmit, children }) {
         if (e.key === 'Escape' && !e.defaultPrevented) onClose();
       }}
     >
-      <Box className={`dialog ${wide ? 'dialog-wide' : ''}`} onSubmit={onSubmit ? mine(onSubmit) : undefined} onClick={mine()}>
+      <Box className={`dialog ${size ? `dialog-${size}` : ''}`} onSubmit={onSubmit ? mine(onSubmit) : undefined} onClick={mine()}>
         {children}
       </Box>
     </div>,

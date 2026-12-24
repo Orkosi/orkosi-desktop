@@ -92,7 +92,7 @@ export function TaskReport({ workspace }) {
         <Icon name="file-diff" /> Report
       </button>
       {open && (
-        <Dialog label="Report of the task" wide onClose={() => setOpen(false)}>
+        <Dialog label="Report of the task" size="mid" onClose={() => setOpen(false)}>
           <h2>{report?.title || workspace.title}</h2>
           {failed ? (
             <p className="muted">{failed}</p>
