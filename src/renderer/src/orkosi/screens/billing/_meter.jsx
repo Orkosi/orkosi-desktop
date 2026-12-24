@@ -28,7 +28,7 @@ function Lines({ meters }) {
                 ? 'not measured yet'
                 : `${amount(m.used, m.unit)} of ${m.unlimited || known(m.included) === null || Number(m.included) < 0 ? 'no limit' : amount(m.included, m.unit)}`}
             </span>
-            <Meter value={m.used} of={m.included} />
+            {m.metered !== false && !m.unlimited && <Meter value={m.used} of={m.included} />}
             {over > 0 && (
               <span className="muted bl-over">
                 {amount(over, m.unit)} over what is included{cost > 0 ? `, ${fmt.money(cost * 100)}` : ''}

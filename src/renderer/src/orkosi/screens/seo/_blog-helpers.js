@@ -7,6 +7,7 @@
  * The limits are NOT declared here: the server sends them (GET /api/marketing/blog/settings → `limits`) and every
  * helper takes them as an argument.
  */
+import { fmt } from '../../format.js';
 
 /** The text fields of an article the editor holds as strings ('' = empty). */
 export const TEXT_KEYS = Object.freeze([
@@ -69,7 +70,7 @@ export function counter(text, { max, ideal } = {}) {
     left: cap === null ? null : cap - length,
     over,
     tone,
-    label: cap === null ? String(length) : `${length} of ${cap}`,
+    label: fmt.of(length, cap),
   };
 }
 

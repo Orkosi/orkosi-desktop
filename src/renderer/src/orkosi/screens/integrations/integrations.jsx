@@ -145,7 +145,7 @@ function Figures({ rows, meta, builtIn }) {
         items={[
           {
             label: 'Services on',
-            value: `${f.on} of ${f.total}`,
+            value: fmt.of(f.on, f.total),
             hint: f.needs ? `${f.needs} need${f.needs === 1 ? 's' : ''} setup` : 'all working',
             tone: f.needs ? 'warn' : 'ok',
           },
@@ -157,7 +157,6 @@ function Figures({ rows, meta, builtIn }) {
           },
         ]}
       />
-      <Meter value={f.on} of={f.total} tone="ok" />
     </div>
   );
 }
