@@ -141,6 +141,7 @@ export function OneNumber({ n, status, onClose, onDone, onFix }) {
       hint={[countryName(n.country), kindLabel(n.number_type), n.product_name].filter(Boolean).join(' · ')}
       wide
       onClose={onClose}
+      footer={null}
     >
       {asking}
       <div className="ok-stack">
@@ -201,21 +202,24 @@ export function OneNumber({ n, status, onClose, onDone, onFix }) {
         {n.registration?.steps?.length > 0 && (
           <Facts items={n.registration.steps.map((s, i) => [`Step ${i + 1}`, `${s.label}${s.done ? ' Done.' : ''}`])} />
         )}
-        {held && (
-          <div className="cm-actions">
-            {live && (
-              <Btn primary icon="phone-forwarded" onClick={() => setForm('routing')}>
-                Change what calls and texts do
-              </Btn>
-            )}
-            {n.registration && (
-              <Btn
-                disabled={busy}
-                onClick={() => act(() => api.post(`${PHONE}/numbers/${n.id}/registration/check`, {}), 'Asked the carrier again.')}
-              >
-                Ask the carrier again
-              </Btn>
-            )}
+        <div className="row end ok-modal-foot">
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
+            Close
+          </button>
+          {held && live && (
+            <Btn primary icon="phone-forwarded" onClick={() => setForm('routing')}>
+              Change what calls and texts do
+            </Btn>
+          )}
+          {held && n.registration && (
+            <Btn
+              disabled={busy}
+              onClick={() => act(() => api.post(`${PHONE}/numbers/${n.id}/registration/check`, {}), 'Asked the carrier again.')}
+            >
+              Ask the carrier again
+            </Btn>
+          )}
+          {held && (
             <Btn
               danger
               icon="trash-2"
@@ -234,8 +238,8 @@ export function OneNumber({ n, status, onClose, onDone, onFix }) {
             >
               Give it back
             </Btn>
-          </div>
-        )}
+          )}
+        </div>
       </div>
       {form === 'routing' && <Routing n={n} assistant={status?.assistant || {}} onClose={() => setForm('')} onDone={onDone} />}
       {form === 'tollfree' && <TollFree n={n} onClose={() => setForm('')} onDone={onDone} />}

@@ -18,7 +18,7 @@ export default function PickPicture({ onClose, onPick, title = 'Your pictures' }
     [product.slug, size],
   );
   return (
-    <Modal title={title} onClose={onClose} onSubmit={() => onPick(picked.url, picked.words)} yes="Use it" disabled={!picked} wide>
+    <Modal title={title} onClose={onClose} onSubmit={() => onPick(picked.url, picked.words)} yes="Use it" disabled={!picked}>
       <Load
         state={read}
         skeleton={<Skeleton tiles={6} />}

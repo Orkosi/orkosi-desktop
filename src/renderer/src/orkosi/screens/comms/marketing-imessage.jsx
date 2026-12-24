@@ -75,7 +75,7 @@ function Line({ id, onClose, onDone }) {
     }
   };
   return (
-    <Modal title="The line" wide onClose={onClose}>
+    <Modal title="The line" wide onClose={onClose} footer={null}>
       {asking}
       <Load state={line}>
         {(body) => {
@@ -103,7 +103,10 @@ function Line({ id, onClose, onDone }) {
                   <Used label="Follow-ups today" used={l.limits.follow_ups_today} limit={l.limits.daily_follow_ups} />
                 </div>
               )}
-              <div className="cm-actions">
+              <div className="row end ok-modal-foot">
+                <button type="button" className="btn btn-ghost" onClick={onClose}>
+                  Close
+                </button>
                 <button type="button" className="btn btn-sm" onClick={() => setForm(true)}>
                   Rename
                 </button>
