@@ -341,6 +341,9 @@ What the Build place does today:
 - before a task is handed back, the checks the product declares for Orkosi (`orkosi.ciMirror`) run on this
   computer and each result is shown; what fails can be given to the coding tool in one message, or the task handed
   back anyway; what was checked goes with the hand-back's notes
+- they run the way Orkosi's own builder runs them: with `CI=true`, `NODE_ENV=test` and `ORKOSI_CI_MIRROR=1`, the
+  client built first, and a Playwright `test:e2e` on one Chromium project with no retries, so a red here is a red
+  there and nothing else is; the brief names each command the same way
 - when the tool finishes a turn on a task, the app runs those checks and gives it what fails, up to two rounds
   (a switch in Settings, on by default; never for a folder of the person's own)
 - files that look like secrets (`.env`, keys, credentials) stop the hand-back until the person leaves them out or
@@ -457,6 +460,7 @@ never reads, stores or forwards that sign-in.
 | A task here | one clone per product, one git worktree per task, the brief in `.orkosi/TASK.md`   | `src/main/workspaces.js`            |
 | Its brief   | what Orkosi's own builder is told, as files of the folder that git never sees      | `src/main/brief.js`                 |
 | Its checks  | the product's declared checks run before a hand back; what fails goes to the tool  | `src/main/own-checks.js`            |
+| Their shape | how Orkosi's builder runs a check: its settings, the client build, the browser run | `src/main/gate.js`                  |
 | Secrets     | files that look like secrets stop a hand back until left out or allowed            | `src/main/own-secrets.js`           |
 | Ready       | what a computer lacks for a task, said before the task is taken                    | `src/main/ready.js`                 |
 | After that  | the task followed in Orkosi after a hand back (`GET /tasks/:id` of the public API) | `src/main/task-watch.js`            |

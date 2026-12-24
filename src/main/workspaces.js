@@ -26,6 +26,7 @@ const { projectOf, setupScriptOf, issueCommandOf, copyIncluded } = require('./se
 const { messageOf, pullMessageOf } = require('./issues');
 const { linearBriefOf, linearMessageOf, ISSUE_FILE } = require('./linear');
 const { secretFilesOf } = require('./own-secrets');
+const { gateSteps } = require('./gate');
 
 const defaultRoot = (home = os.homedir()) => path.join(home, 'orkosi-workspaces');
 
@@ -97,12 +98,13 @@ function createWorkspaces({ api, git, store, envId }) {
    * @returns {Promise<{ words: string, path: string }[]>} what was told, for the workspace's line (toldOf)
    */
   async function writeBrief(ws, taken) {
-    const wanted = briefFiles(taken, declaredChecks(ws.dir));
+    const checks = gateSteps(ws.dir, declaredChecks(ws.dir)); // as Orkosi's builder runs them (gate.js)
+    const wanted = briefFiles(taken, checks);
     const theirs = new Set(
       (await git.run(['ls-files', '-z', '--', ...wanted.map((f) => f.path)], { cwd: ws.dir, allowFail: true })).split('\0').filter(Boolean),
     );
     const tracked = (file) => theirs.has(file);
-    const files = briefFiles(taken, declaredChecks(ws.dir), { tracked });
+    const files = briefFiles(taken, checks, { tracked });
     const manifest = path.join(ws.dir, MANIFEST_FILE);
     let before = [];
     try {

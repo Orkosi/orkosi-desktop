@@ -22,6 +22,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { BRIEF_FILE } = require('./agents');
+const { commandOf, gateEnvWords } = require('./gate');
 
 /** The list of the files the app wrote for the tool, so a later take removes the ones no longer sent. */
 const MANIFEST_FILE = '.orkosi/brief.json';
@@ -197,7 +198,7 @@ function briefOf(taken, declared = [], { tracked = () => false } = {}) {
             'Orkosi runs these on your work and sends the task back when one of them is red. Run each of them before you say the work is done, and fix what it says in the files you changed:',
             '',
             // the commands themselves, read from the repository's own list, so no check is left to be found
-            lines(declared.map((c) => `\`npm run ${c.script}\` ${c.dir === '.' ? 'at the root of the repository' : `in \`${c.dir}\``}`)),
+            lines(declared.map((c) => `\`${commandOf(c)}\` ${c.dir === '.' ? 'at the root of the repository' : `in \`${c.dir}\``}`)),
             '',
             // and Orkosi's own words about them (where the list is, what to do without one, a red that is not yours)
             lines(
@@ -211,6 +212,9 @@ function briefOf(taken, declared = [], { tracked = () => false } = {}) {
                 : []
               ).filter(Boolean),
             ),
+            declared.length
+              ? `- Orkosi's builder sets ${gateEnvWords()} when it runs them: set the same three when you run them here, so that you see what it will see.`
+              : '',
             declared.length
               ? '- A check that cannot run on this computer (it needs a database or a browser that is not here): say which one in what you tell the person.'
               : '',

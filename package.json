@@ -1,7 +1,7 @@
 {
   "name": "orkosi-desktop",
   "productName": "Orkosi",
-  "version": "0.13.5",
+  "version": "0.13.6",
   "private": true,
   "description": "Orkosi for macOS, Windows and Linux: the Orkosi app, plus a workspace where your own coding tool builds your products on your computer.",
   "author": {
