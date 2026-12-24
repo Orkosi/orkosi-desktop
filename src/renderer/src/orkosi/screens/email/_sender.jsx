@@ -1,13 +1,13 @@
 /**
- * E-mail › Sender: the address and name your e-mails carry, the DNS records that prove the address is yours, where
- * answers go, and the footer of every campaign.
+ * _sender.jsx: the "Your address" tab of E-mail › Sending (the website's Sender page): the address and name your
+ * e-mails carry, the DNS records that prove the address is yours, where answers go, and the footer of every campaign.
  * Routes: GET/PUT/DELETE /email-marketing/sender, POST …/sender/check, POST …/sender/reply-to/resend,
  * GET/PUT …/sender/details, GET /domain-purchases, POST /domain-purchases/:id/email.
  */
 import { useState } from 'react';
 import { api, itemOf, listOf, seg } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Columns, Facts, Icon, Load, Page, Panel, Skeleton, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { Badge, Columns, Facts, Icon, Load, Panel, Skeleton, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { DnsTable, Note, Pick, Text } from './_parts.jsx';
 import { ManagedDns } from './_r2-send-dns.jsx';
 import { checkWords, groupBadge, groupsOf, senderState } from './_r2-send-model.js';
@@ -31,7 +31,7 @@ function nextLine(identity) {
     .join(' ');
 }
 
-export default function EmailSender() {
+export function Sender() {
   const { product, role, toast } = useOrkosi();
   const { run, busy } = useAct();
   const [confirm, asking] = useConfirm();
@@ -60,7 +60,7 @@ export default function EmailSender() {
   };
 
   return (
-    <Page>
+    <>
       {asking}
       <Load
         state={sender}
@@ -207,7 +207,7 @@ export default function EmailSender() {
           );
         }}
       </Load>
-    </Page>
+    </>
   );
 }
 

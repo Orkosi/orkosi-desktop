@@ -99,8 +99,8 @@ export const RECIPIENT_STATUS = {
 
 /** Where the thing that stops a campaign is put right. */
 export const BLOCKER_PAGE = {
-  SENDER_ADDRESS_REQUIRED: ['email-sender', 'Open Sender'],
-  SENDER_REQUIRED: ['email-sender', 'Open Sender'],
+  SENDER_ADDRESS_REQUIRED: ['email-sender', 'Open Sending'],
+  SENDER_REQUIRED: ['email-sender', 'Open Sending'],
   NO_RECIPIENTS: ['email-contacts', 'Open Contacts'],
   ADDRESSES_HELD_BACK: ['email-contacts', 'Open Contacts'],
   PLAN_REQUIRED: ['plan', 'See the plans'],
