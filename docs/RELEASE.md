@@ -63,6 +63,13 @@ where:
   written in the app, built by Claude Code with the model chosen in the app, handed back, reviewed and shipped).
   The 0.13.5 run is what found that the app ran a product's checks more strictly than Orkosi's builder does,
   solved in 0.13.6 and seen there on the same task (6 of 6 checks passed where 1 of 5 had failed).
+- 0.13.7, on an Apple silicon Mac: the whole suite in the light and the dark look with the contrast read, on the
+  source and against the packaged app taken from the installer (100 of 100 light both times; dark 99 and 98 of
+  100 while the two runs shared the computer, and the three that ran out of time passed when run alone, the
+  packaged ones in both looks); every screen could be read. The installers were built in a second copy of the
+  commit with dependencies of its own (`git worktree add`, `npm ci`), because `npm run dist` swaps the terminal
+  module and another copy that shares `node_modules` may be running its tests. The published one-liner then put
+  0.13.7 into an empty folder with its seal whole.
 - Linux on Intel or AMD: by `test/install.test.js` acting as that system only.
 - `install.ps1` was not run at all: no Windows computer and no PowerShell were at hand. `docs/ci/ci.yml` runs it on
   GitHub's Windows runner once it is switched on.
