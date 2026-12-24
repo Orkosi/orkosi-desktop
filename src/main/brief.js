@@ -34,6 +34,7 @@ const INLINE_CHARS = 4000;
 /** How a section is named in the workspace's line ("Told to Claude Code: …"); any other id by its title. */
 const TOLD_WORDS = {
   product_facts: "the product's facts",
+  platform_context: 'what the workspace owns',
   brand: 'the brand rule',
   design_procedure: 'the design procedure',
   completion_checklist: 'the completion checklist',

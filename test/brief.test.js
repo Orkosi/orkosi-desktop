@@ -169,3 +169,24 @@ test('every value is data from a server: hostile ids, sizes and counts are reduc
   assert.equal(isBriefPath('.claude/skills/orkosi-a/SKILL.md'), true);
   assert.equal(isBriefPath('.claude/skills/their-own/SKILL.md'), false);
 });
+
+test('the sections the server sends today each have their plain words in the line of what the tool was told', () => {
+  // (backend/lib/tasks/own-build-brief.js: product_facts, platform_context, brand, design_procedure, review, protected)
+  const ids = ['product_facts', 'platform_context', 'brand', 'design_procedure', 'review', 'protected'];
+  const taken = {
+    task: { id: 1, title: 'T' },
+    brief: { sections: ids.map((id) => ({ id, title: `Title of ${id}`, body: 'One line.' })), skills: [] },
+  };
+  assert.deepEqual(
+    toldOf(taken).map((t) => t.words),
+    [
+      'the task',
+      "the product's facts",
+      'what the workspace owns',
+      'the brand rule',
+      'the design procedure',
+      'what review looks at',
+      'the protected files',
+    ],
+  );
+});
