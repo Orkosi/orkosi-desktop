@@ -1,30 +1,16 @@
 /**
- * E-mail › Transactional kit: the ready-made e-mails an app sends by name: whether the product's app is connected,
- * each e-mail with the values it takes, how it reads in five languages, its own words, a test, and the request.
+ * _kit.jsx: the "Ready-made kit" tab of E-mail › Transactional (the website's Transactional kit page): the ready-made
+ * e-mails an app sends by name: whether the product's app is connected, each e-mail with the values it takes, how it
+ * reads in five languages, its own words, a test, and the request. The page keeps which e-mail is open
+ * (`opened`, `onOpen`) so its header can name it and lead back to the list.
  * Routes (all /email-marketing/transactional, with ?app_id): GET /connection, GET /templates,
  * GET/POST /templates/:key/preview, PUT/DELETE /templates/:key, POST /templates/:key/test.
  */
 import { useEffect, useState } from 'react';
 import { api, itemOf, listOf, seg } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import {
-  Badge,
-  Copy,
-  Facts,
-  Load,
-  Page,
-  Panel,
-  Rows,
-  Skeleton,
-  Table,
-  Tabs,
-  Toggle,
-  fmt,
-  useAct,
-  useConfirm,
-  useLoad,
-} from '../../kit.jsx';
-import { Note, Pick, Text, WithHub } from './_parts.jsx';
+import { Badge, Copy, Facts, Load, Panel, Rows, Skeleton, Table, Tabs, Toggle, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { Note, Pick, Text } from './_parts.jsx';
 import { DeviceSwitch, MailFrame } from './_r2-send-frame.jsx';
 import {
   KIT_LANGUAGES,
@@ -45,32 +31,11 @@ import { testSentence } from './_words.js';
 
 const BASE = '/email-marketing/transactional';
 
-export default function EmailKit() {
-  const [key, setKey] = useState(null);
-  const [title, setTitle] = useState(null);
-  return (
-    <Page
-      title={key ? title?.label : undefined}
-      hint={key ? title?.description : undefined}
-      back={key ? { label: 'Transactional kit', onClick: () => setKey(null) } : undefined}
-    >
-      <WithHub>
-        {(hub) => (
-          <Kit
-            hub={hub}
-            opened={key}
-            onOpen={(t) => {
-              setTitle(t);
-              setKey(t.key);
-            }}
-          />
-        )}
-      </WithHub>
-    </Page>
-  );
-}
-
-function Kit({ hub, opened, onOpen }) {
+/**
+ * The kit of a product's app: its list, or the e-mail `opened` (its key). `onOpen(template)` hands the page the
+ * e-mail chosen, with its `key`, `label` and `description` for the header.
+ */
+export function Kit({ hub, opened, onOpen }) {
   const scope = { app_id: hub };
   const connection = useLoad(() => api.get(`${BASE}/connection`, scope), [hub]);
   const templates = useLoad(() => api.get(`${BASE}/templates`, scope), [hub]);
