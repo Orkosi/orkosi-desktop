@@ -88,7 +88,6 @@
 .ph-dial-in strong {
   font-size: 30px;
   line-height: 1;
-  font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
 }
 .ph-dial-in .muted {
@@ -137,7 +136,6 @@
 .ph-section strong {
   font-size: 20px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 .ph-section.is-ok strong {
   color: var(--ok);
@@ -262,7 +260,6 @@
 .ph-figure strong {
   font-size: 18px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 .ph-figure .muted {
   font-size: 12px;

@@ -224,7 +224,6 @@
   flex: none;
   min-width: 5.5ch;
   text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 
 /* ── the server log as a log viewer: the level's code in its column, the match marked, the way to the newest ─── */

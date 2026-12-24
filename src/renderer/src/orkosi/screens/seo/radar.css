@@ -64,7 +64,6 @@
   font-weight: 600;
   line-height: 1.2;
   color: var(--text);
-  font-variant-numeric: tabular-nums;
 }
 .rd-tile .rd-figure.is-bad {
   color: var(--danger);

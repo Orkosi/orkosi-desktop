@@ -14,7 +14,6 @@
 .se-score strong {
   font-size: 32px;
   line-height: 1;
-  font-variant-numeric: tabular-nums;
 }
 .se-score.is-ok strong {
   color: var(--ok);
@@ -39,7 +38,6 @@
 }
 .se-cats .num {
   text-align: right;
-  font-variant-numeric: tabular-nums;
 }
 
 /* an issue of the audit */

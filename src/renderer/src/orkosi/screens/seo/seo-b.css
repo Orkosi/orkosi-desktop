@@ -1,18 +1,12 @@
 /* seo-b.css — what the research tabs of Organic SEO (Keywords, Opportunities, Backlinks, Competitors, AI visibility,
    Meta tags, Sitemap and site files, Search Console) add to the kit and to seo.css. Tokens only. */
 
-/* a figure of a table, digits of one width */
-.se-num {
-  font-variant-numeric: tabular-nums;
-}
-
 /* how a position moved since the check before: up is better, said in green; down in the danger colour */
 .se-delta {
   display: inline-flex;
   align-items: center;
   gap: 1px;
   font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
 }
 .se-delta.is-up {
   color: var(--ok);
@@ -220,11 +214,9 @@
 .se-gain strong {
   font-size: 14px;
   color: var(--ok);
-  font-variant-numeric: tabular-nums;
 }
 .se-loss {
   color: var(--danger);
-  font-variant-numeric: tabular-nums;
 }
 
 /* the name over a chart */
@@ -276,7 +268,6 @@
 }
 .se-figure strong {
   font-size: 24px;
-  font-variant-numeric: tabular-nums;
 }
 .se-figure.is-lead {
   background: var(--bg);

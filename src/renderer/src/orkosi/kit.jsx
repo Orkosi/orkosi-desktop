@@ -10,13 +10,14 @@
  *     </Load>
  *   </Page>
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons.jsx';
 import { Dialog } from '../Dialogs.jsx';
 import { Rich } from '../ChatView.jsx';
 import { call } from '../desktop.js';
 import { useOrkosi } from './context.js';
 import { api } from './api.js';
+import { fmt } from './format.js';
 import { skeletonPlan } from './skeleton-shape.js';
 import { statusLabel, statusTone } from './status-tones.js';
 import { tabOf } from './tabs.js';
@@ -90,87 +91,7 @@ export function useAct() {
   return { run, busy };
 }
 
-// ── words for numbers and dates ───────────────────────────────────────────────────────────────────────────────────
-
-const asDate = (value) => {
-  if (value === null || value === undefined || value === '') return null;
-  // (a day written alone, 2026-12-22, is that day here: read as a moment it is the evening before, west of Greenwich)
-  const day = typeof value === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
-  if (day) return new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]));
-  const d = value instanceof Date ? value : new Date(typeof value === 'number' && value < 1e12 ? value * 1000 : value);
-  return Number.isNaN(d.getTime()) ? null : d;
-};
-export const fmt = {
-  /** 22 Dec 2026 */
-  date: (value) => asDate(value)?.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) ?? '',
-  /** 22 Dec, 14:05 */
-  time: (value) => asDate(value)?.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) ?? '',
-  /** 3 minutes ago, 2 days ago; a date once it is more than a month */
-  ago(value) {
-    const d = asDate(value);
-    if (!d) return '';
-    const s = Math.round((Date.now() - d.getTime()) / 1000);
-    if (s < 0) return fmt.time(d);
-    if (s < 60) return 'just now';
-    const steps = [
-      [60, 'minute'],
-      [24, 'hour'],
-      [30, 'day'],
-    ];
-    let n = Math.floor(s / 60);
-    for (const [size, word] of steps) {
-      if (n < size) return `${n} ${word}${n === 1 ? '' : 's'} ago`;
-      n = Math.floor(n / size);
-    }
-    return fmt.date(d);
-  },
-  /** 12,480 · 1.2M with `short` */
-  num: (value, short = false) => {
-    const n = Number(value);
-    if (value === null || value === undefined || value === '' || !Number.isFinite(n)) return '—';
-    return short ? new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(n) : n.toLocaleString();
-  },
-  /** An amount kept in cents: `fmt.money(1290, 'EUR')` → €12.90 */
-  money: (cents, currency = 'USD') => {
-    const n = Number(cents);
-    if (cents === null || cents === undefined || cents === '' || !Number.isFinite(n)) return '—';
-    try {
-      // (the plain sign of the currency, "$50.00", as the website writes it, never "US$50.00")
-      return new Intl.NumberFormat(undefined, {
-        style: 'currency',
-        currency: String(currency || 'USD').toUpperCase(),
-        currencyDisplay: 'narrowSymbol',
-      }).format(n / 100);
-    } catch {
-      return `${(n / 100).toFixed(2)} ${currency}`;
-    }
-  },
-  /** A share: `fmt.pct(0.124)` → 12.4% (give `whole` when the value is already 12.4) */
-  pct: (value, whole = false) => {
-    const n = Number(value);
-    if (value === null || value === undefined || !Number.isFinite(n)) return '—';
-    return `${(whole ? n : n * 100).toFixed(Math.abs(whole ? n : n * 100) < 10 ? 1 : 0)}%`;
-  },
-  /** 1.4 MB */
-  bytes: (value) => {
-    let n = Number(value);
-    if (!Number.isFinite(n) || value === null || value === undefined) return '—';
-    const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-    let u = 0;
-    while (n >= 1024 && u < units.length - 1) {
-      n /= 1024;
-      u += 1;
-    }
-    return `${n >= 10 || u === 0 ? Math.round(n) : n.toFixed(1)} ${units[u]}`;
-  },
-  /** `in_progress` → In progress */
-  words: (value) => {
-    const s = String(value ?? '')
-      .replace(/[_-]+/g, ' ')
-      .trim();
-    return s ? s[0].toUpperCase() + s.slice(1) : '';
-  },
-};
+// ── words for numbers and dates: format.js (`fmt`), re-exported below ─────────────────────────────────────────────
 
 // ── the frame of a page ───────────────────────────────────────────────────────────────────────────────────────────
 
@@ -220,15 +141,25 @@ export function Panel({ title, hint, actions, flush = false, children, label }) 
   );
 }
 
-/** Headline numbers: `[{ label, value, hint, tone: 'ok'|'warn'|'bad' }]`. */
+/**
+ * Headline numbers: `[{ label, value, hint, tone: 'ok'|'warn'|'bad' }]`. One shape for every tile: the label on
+ * one line, the figure under it at the same height on every tile, and a line of words under the figure (empty
+ * when there is none, so the figures of a row line up). A tile with no figure shows a dash, never a word in the
+ * figure's place. `hint` may be a list: each part on a line of its own.
+ */
 export function Stats({ items }) {
+  const dash = (value) => value === null || value === undefined || value === '';
   return (
     <div className="ok-stats" data-count={items.length}>
       {items.map((item) => (
         <div key={item.label} className="ok-stat">
-          <span className="ok-stat-label">{item.label}</span>
-          <strong className={item.tone ? `is-${item.tone}` : ''}>{item.value ?? '—'}</strong>
-          {item.hint && <span className="muted">{item.hint}</span>}
+          <span className="ok-stat-label" title={typeof item.label === 'string' ? item.label : undefined}>
+            {item.label}
+          </span>
+          <strong className={item.tone ? `is-${item.tone}` : ''}>{dash(item.value) ? '—' : item.value}</strong>
+          <span className="muted ok-stat-hint">
+            {Array.isArray(item.hint) ? item.hint.filter(Boolean).map((part, i) => <span key={i}>{part}</span>) : item.hint}
+          </span>
         </div>
       ))}
     </div>
@@ -592,8 +523,11 @@ export function SearchBox({ value, onChange, placeholder = 'Search', wait = 250 
 }
 
 /**
- * A window over the page with a form or details. `onSubmit` makes it a form (Enter sends it); `footer` replaces
- * the usual Cancel / `yes` buttons.
+ * A window over the page with a form or details: its title and footer stay in place, the body scrolls, and it is
+ * never taller than the window. `onSubmit` makes it a form (Enter sends it). `size`: 'narrow' for one small thing
+ * (a picker, a key), 'wide' for a form in two columns (`wide` says the same), 'full' for a board or a wide table.
+ * `actions`: more buttons of the dialog's own, in the one footer row beside Close / `yes`; `footer` replaces the
+ * whole row.
  */
 export function Modal({
   title,
@@ -605,6 +539,8 @@ export function Modal({
   danger = false,
   disabled = false,
   wide = false,
+  size,
+  actions,
   footer,
   children,
 }) {
@@ -614,18 +550,33 @@ export function Modal({
         if (!busy && !disabled) onSubmit();
       }
     : undefined;
+  const body = useRef(null);
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const el = body.current;
+    if (!el) return undefined;
+    const look = () => setScrolls(el.scrollHeight > el.clientHeight + 1);
+    look();
+    const watch = new ResizeObserver(look);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  const shape = size || (wide ? 'wide' : undefined);
   return (
-    <Dialog label={title} wide={wide} onClose={() => !busy && onClose()} onSubmit={submit}>
+    <Dialog label={title} wide={shape === 'full'} onClose={() => !busy && onClose()} onSubmit={submit}>
       <h2>{title}</h2>
       {hint && <p className="muted">{hint}</p>}
-      <div className="ok-modal-body">{children}</div>
+      <div className={`ok-modal-body ${scrolls ? 'is-scroll' : ''}`} data-size={shape} ref={body}>
+        {children}
+      </div>
       {footer !== undefined ? (
         footer
       ) : (
-        <div className="row end">
+        <div className="row end ok-modal-foot">
           <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
             {onSubmit ? 'Cancel' : 'Close'}
           </button>
+          {actions}
           {onSubmit && (
             <button type="submit" className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`} disabled={busy || disabled}>
               {busy && <Icon name="loader-circle" className="spin" />} {yes}
@@ -755,149 +706,6 @@ export function Copy({ text, label = 'Copy' }) {
 }
 
 /**
- * A small chart of values over time or by name. `series`: `[{ label, points: [{ x, y }] }]` (`x` a date or a name);
- * `kind`: 'line' (one line per series) or 'bars' (the first series). The values are also read out in a table for
- * a screen reader. A point without a value (`y: null`) is a gap: nothing was measured there, which is not zero.
- */
-export function Chart({ series, kind = 'line', height = 180, format = (v) => fmt.num(v, true), label = 'Chart' }) {
-  const shown = useMemo(() => (series || []).filter((s) => s?.points?.length), [series]);
-  const [at, setAt] = useState(null);
-  if (!shown.length) return <p className="ok-none muted">No numbers for this period yet.</p>;
-  const W = 720;
-  const H = height;
-  const xs = shown[0].points.map((p) => p.x);
-  const has = (p) => p && p.y !== null && p.y !== undefined && p.y !== '' && Number.isFinite(Number(p.y));
-  const top = Math.max(1, ...shown.flatMap((s) => s.points.map((p) => Number(p.y) || 0)));
-  const nice = (() => {
-    const pow = 10 ** Math.floor(Math.log10(top));
-    return [1, 2, 5, 10].map((m) => m * pow).find((v) => v >= top) || top;
-  })();
-  // (the left edge gives the longest word of the scale its room: an amount with its currency is longer than a count)
-  const widest = Math.max(...[0, 0.5, 1].map((part) => String(format(nice * part)).length));
-  const pad = { l: Math.max(44, Math.min(96, 12 + widest * 6.4)), r: 10, t: 10, b: 22 };
-  // a line is drawn in the runs that have values: it does not fall to zero where nothing was measured
-  const runsOf = (points) => {
-    const runs = [];
-    let run = [];
-    points.forEach((p, i) => {
-      if (has(p)) run.push(`${xOf(i)},${yOf(p.y)}`);
-      else if (run.length) {
-        runs.push(run);
-        run = [];
-      }
-    });
-    if (run.length) runs.push(run);
-    return runs;
-  };
-  const n = xs.length;
-  const xOf = (i) => pad.l + (n === 1 ? (W - pad.l - pad.r) / 2 : (i * (W - pad.l - pad.r)) / (n - 1));
-  const yOf = (v) => pad.t + (1 - (Number(v) || 0) / nice) * (H - pad.t - pad.b);
-  const band = (W - pad.l - pad.r) / n;
-  const wordOf = (x) =>
-    asDate(x) && !/^\d{1,4}$/.test(String(x)) ? asDate(x).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : String(x);
-  const every = Math.max(1, Math.ceil(n / 7));
-  return (
-    <figure className="ok-chart" aria-label={label}>
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} onMouseLeave={() => setAt(null)}>
-        {[0, 0.5, 1].map((part) => (
-          <g key={part}>
-            <line className="ok-chart-grid" x1={pad.l} x2={W - pad.r} y1={yOf(nice * part)} y2={yOf(nice * part)} />
-            <text className="ok-chart-axis" x={pad.l - 6} y={yOf(nice * part) + 3} textAnchor="end">
-              {format(nice * part)}
-            </text>
-          </g>
-        ))}
-        {xs.map((x, i) =>
-          i % every === 0 ? (
-            // (the first and the last word of a line start and end with the plot, so neither is cut at its edge)
-            <text
-              key={i}
-              className="ok-chart-axis"
-              x={kind === 'bars' ? pad.l + band * (i + 0.5) : xOf(i)}
-              y={H - 6}
-              textAnchor={kind === 'bars' || n === 1 ? 'middle' : i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}
-            >
-              {wordOf(x)}
-            </text>
-          ) : null,
-        )}
-        {kind === 'bars'
-          ? shown[0].points.map((p, i) =>
-              !has(p) ? null : (
-                <rect
-                  key={i}
-                  className={`ok-chart-bar ${at === i ? 'is-at' : ''}`}
-                  x={pad.l + band * i + band * 0.15}
-                  width={Math.max(1, band * 0.7)}
-                  y={yOf(p.y)}
-                  height={Math.max(0, H - pad.b - yOf(p.y))}
-                  onMouseEnter={() => setAt(i)}
-                />
-              ),
-            )
-          : shown.flatMap((s, k) =>
-              runsOf(s.points).map((run, r) =>
-                run.length === 1 ? (
-                  <circle
-                    key={`${s.label || k}:${r}`}
-                    className={`ok-chart-dot is-${k % 4}`}
-                    cx={run[0].split(',')[0]}
-                    cy={run[0].split(',')[1]}
-                    r="2"
-                  />
-                ) : (
-                  <polyline key={`${s.label || k}:${r}`} className={`ok-chart-line is-${k % 4}`} points={run.join(' ')} />
-                ),
-              ),
-            )}
-        {kind !== 'bars' &&
-          xs.map((x, i) => (
-            <rect key={i} className="ok-chart-hit" x={xOf(i) - band / 2} width={band} y={0} height={H} onMouseEnter={() => setAt(i)} />
-          ))}
-        {kind !== 'bars' && at !== null && <line className="ok-chart-at" x1={xOf(at)} x2={xOf(at)} y1={pad.t} y2={H - pad.b} />}
-      </svg>
-      <figcaption>
-        {at !== null ? (
-          <>
-            <strong>{wordOf(xs[at])}</strong>
-            {shown.map((s, k) => (
-              <span key={s.label || k} className={`ok-chart-key is-${k % 4}`}>
-                {s.label ? `${s.label}: ` : ''}
-                {has(s.points[at]) ? format(s.points[at].y) : 'not measured'}
-              </span>
-            ))}
-          </>
-        ) : (
-          shown.map((s, k) =>
-            s.label ? (
-              <span key={s.label} className={`ok-chart-key is-${k % 4}`}>
-                {s.label}
-              </span>
-            ) : null,
-          )
-        )}
-      </figcaption>
-    </figure>
-  );
-}
-
-/** A share of a whole as a bar: `<Meter value={320} of={1000} />`. */
-export function Meter({ value, of, tone }) {
-  const part = of > 0 ? Math.max(0, Math.min(1, Number(value) / Number(of))) : 0;
-  return (
-    <span
-      className={`ok-meter ${tone ? `is-${tone}` : part > 0.9 ? 'is-bad' : part > 0.7 ? 'is-warn' : ''}`}
-      role="meter"
-      aria-valuenow={Math.round(part * 100)}
-      aria-valuemin={0}
-      aria-valuemax={100}
-    >
-      <span style={{ width: `${part * 100}%` }} />
-    </span>
-  );
-}
-
-/**
  * A screen of something the app does not do itself yet (a drawing canvas, a code editor of the hosted product):
  * said plainly, with what the page is for and the way to it in the browser. Used only where a part truly is not
  * in the app; everything that can be read or changed through Orkosi's routes is a screen of its own.
@@ -916,4 +724,5 @@ export function InBrowser({ what, path, children }) {
   );
 }
 
-export { Icon };
+export { Icon, fmt };
+export { Chart, Meter } from './kit-chart.jsx';

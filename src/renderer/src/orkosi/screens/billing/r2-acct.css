@@ -30,7 +30,6 @@
 }
 .ra-share-figure {
   white-space: nowrap;
-  font-variant-numeric: tabular-nums;
 }
 .ra-share.is-back .ra-share-figure {
   color: var(--muted);
@@ -108,7 +107,6 @@
 }
 .ra-row-head strong {
   font-size: 15px;
-  font-variant-numeric: tabular-nums;
 }
 .ra-row-words {
   font-size: 12.5px;

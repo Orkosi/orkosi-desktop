@@ -9,6 +9,10 @@
 .r2a-since .an-change {
   font-weight: 600;
 }
+/* the words of a tile take a line of their own under its change: never a lone dot at the start of a line */
+.r2a-words {
+  flex-basis: 100%;
+}
 .r2a-groups {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
@@ -24,7 +28,6 @@
 .r2a-group strong {
   font-size: 18px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 .r2a-group span {
   font-size: 12px;

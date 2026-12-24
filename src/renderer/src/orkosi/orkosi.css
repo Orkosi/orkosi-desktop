@@ -1,6 +1,10 @@
 /*
  * orkosi.css — the look of Orkosi's pages as screens of the app (orkosi/kit.jsx) and of the sign-in screen. The
  * colours and the type are the app's own (styles.css); nothing of a website is drawn here.
+ *
+ * Figures: never tabular ones (`font-variant-numeric`) here or in a screen's stylesheet. Onest (the app's face) pads
+ * its tabular 1 to the width of a 0, so "11 Dec" and "12" read as "1 1 Dec" and "1 2"; numbers that must line up
+ * are right-aligned instead (test/orkosi-look.test.js holds the rule).
  */
 
 /* ── the frame of a page ───────────────────────────────────────────────────────────────────────────────────────── */
@@ -176,14 +180,17 @@
   border-radius: 10px;
   min-width: 0;
 }
+/* one shape: the label on one line, the figure at the same height on every tile, a line of words under it */
 .ok-stat-label {
   color: var(--muted);
   font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .ok-stat strong {
   font-size: 22px;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -191,6 +198,11 @@
 }
 .ok-stat .muted {
   font-size: 12px;
+}
+.ok-stat-hint {
+  display: flex;
+  flex-direction: column;
+  min-height: 16px;
 }
 .is-ok {
   color: var(--ok);
@@ -434,7 +446,6 @@
   border-radius: 8px;
   background: var(--hover);
   font-size: 11px;
-  font-variant-numeric: tabular-nums;
 }
 
 /* ── tables and rows ───────────────────────────────────────────────────────────────────────────────────────────── */
@@ -468,8 +479,11 @@
 }
 .ok-table .num {
   text-align: right;
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+/* a cell drawn as a row of parts (a figure with its mark) ends at the right like the plain ones */
+.ok-table td.num > * {
+  justify-content: flex-end;
 }
 .ok-table tr.is-press {
   cursor: pointer;
@@ -646,6 +660,8 @@ button.ok-row:hover,
 .ok-search .input {
   padding-left: 29px;
 }
+/* a dialog: title and footer in place, the body scrolls, never taller than the window (the box is styles.css
+   .dialog, 520 px); a body marked by its Modal (kit.jsx `size`) sets the width of its dialog */
 .ok-modal-body {
   display: flex;
   flex-direction: column;
@@ -656,6 +672,57 @@ button.ok-row:hover,
   /* room for the ring of a field in front, which a scrolling box would cut at its edges */
   margin: -3px;
   padding: 3px;
+}
+/* a body that scrolls shows where it ends: a line between it and the footer */
+.ok-modal-body.is-scroll {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 12px;
+}
+.dialog:has(> .ok-modal-body[data-size='narrow']) {
+  width: 420px;
+}
+.dialog:has(> .ok-modal-body[data-size='wide']) {
+  width: 760px;
+}
+.ok-modal-foot {
+  flex-wrap: wrap;
+}
+/* the dialog's own buttons sit before the main one; Close / Cancel stays at the left of them */
+.ok-modal-foot > .btn-ghost:first-child {
+  margin-right: auto;
+}
+/* the browser's own date, time and number boxes look like the app's fields in both looks: the app's colour scheme,
+   the calendar glyph muted, no spinner arrows, no resize grip on a text area */
+.input[type='date'],
+.input[type='time'],
+.input[type='datetime-local'],
+.input[type='month'],
+.input[type='week'] {
+  appearance: none;
+  -webkit-appearance: none;
+}
+.input::-webkit-calendar-picker-indicator {
+  opacity: 0.55;
+  cursor: pointer;
+}
+.input::-webkit-calendar-picker-indicator:hover {
+  opacity: 0.9;
+}
+.input[value='']::-webkit-datetime-edit {
+  color: var(--muted);
+}
+.input[type='number']::-webkit-inner-spin-button,
+.input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.ok-page textarea.input,
+.dialog textarea.input {
+  resize: none;
 }
 /* a row with buttons of its own beside the one that opens it */
 .ok-rows > li.has-actions {
@@ -673,13 +740,70 @@ button.ok-row:hover,
   gap: 6px;
   padding: 0 12px 0 4px;
 }
+/* a removing action is outlined in the danger colour, never filled: one filled button per view, the next real action */
 .btn-danger {
-  background: var(--danger);
-  border-color: var(--danger);
-  color: var(--on-danger);
+  background: transparent;
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
+  color: var(--danger);
 }
 .btn-danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--danger) 86%, #000);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+/* a filled button that repeats on every row or card of a list is drawn outlined: the filled one is the page's own */
+.ok-table .btn-primary,
+.ok-rows .btn-primary,
+.ok-repeat .btn-primary {
+  background: var(--card);
+  border-color: var(--border);
+  color: var(--text);
+}
+.ok-table .btn-primary:hover:not(:disabled),
+.ok-rows .btn-primary:hover:not(:disabled),
+.ok-repeat .btn-primary:hover:not(:disabled) {
+  background: var(--hover);
+}
+/* a button that cannot be pressed says so plainly: flat, in the muted colour, not a faded copy of a live one */
+.ok-page .btn:disabled,
+.dialog .btn:disabled {
+  opacity: 1;
+  background: transparent;
+  border-color: var(--border);
+  color: var(--muted);
+}
+.ok-page .btn-primary:disabled,
+.dialog .btn-primary:disabled {
+  background: var(--soft);
+  border-color: var(--soft);
+  color: color-mix(in srgb, var(--text) 55%, var(--soft));
+}
+.ok-page .btn-ghost:disabled,
+.dialog .btn-ghost:disabled {
+  border-color: transparent;
+}
+/* a place kept for a row action a row does not have, so the actions of every row stand in the same columns */
+.ok-slot {
+  display: inline-block;
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+/* the place of a small button with words on it (Run now, Pause) */
+.ok-slot.is-words {
+  width: 84px;
+}
+/* a raw value a person may need (an id, an expression): plain words first, this second, and never broken mid-token */
+.ok-raw {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  display: inline-block;
+  vertical-align: bottom;
 }
 
 /* ── pictures, text, links ─────────────────────────────────────────────────────────────────────────────────────── */
@@ -733,10 +857,13 @@ img.ok-picture {
   stroke: var(--border);
   stroke-width: 1;
 }
+/* the ticks: 11 px, the floor (chart-scale.js AXIS_FONT_PX); a chart is drawn at its real width, so never scaled down */
 .ok-chart-axis {
   fill: var(--muted);
-  font-size: 10.5px;
-  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+}
+.ok-chart.is-spark svg {
+  width: 100%;
 }
 .ok-chart-line {
   fill: none;
@@ -782,7 +909,8 @@ img.ok-picture {
 }
 .ok-chart figcaption {
   display: flex;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 4px 14px;
   min-height: 20px;
   padding: 4px 0 0 44px;
   color: var(--muted);

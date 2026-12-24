@@ -224,7 +224,6 @@
   width: 22px;
   color: var(--muted);
   font-size: 12px;
-  font-variant-numeric: tabular-nums;
 }
 .pd-rule-body {
   display: flex;
