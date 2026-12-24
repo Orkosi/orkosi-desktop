@@ -62,3 +62,15 @@ test('the share of the size each table takes, largest first', async () => {
   assert.equal(tableSizes([]).whole, 0);
   assert.equal(tableSizes([{ table_name: 'x' }]).shares.get('x'), 0);
 });
+
+test("the note of encrypted columns reads the server's { columns, readable }, never its keys", async () => {
+  const { encryptedNote } = await load();
+  assert.equal(encryptedNote(undefined), '');
+  assert.equal(encryptedNote({ columns: [], readable: false }), '');
+  const stored = encryptedNote({ columns: ['email', 'phone'], readable: false });
+  assert.match(stored, /^Stored encrypted and shown as stored \("enc:…"\): email, phone\./);
+  assert.ok(!/columns, readable/.test(stored), 'the keys of the answer are not read as column names');
+  assert.match(encryptedNote({ columns: ['email'], readable: true }), /shown here in clear, as under Leads: email\./);
+  assert.match(encryptedNote(['email']), /shown as stored/);
+  assert.match(encryptedNote([{ column: 'phone' }]), /: phone\./);
+});

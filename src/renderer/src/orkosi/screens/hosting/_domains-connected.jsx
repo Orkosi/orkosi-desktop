@@ -13,6 +13,7 @@ import { api, itemOf } from '../../api.js';
 import { Badge, Copy, Field, Icon, Modal, Out, Table, Toggle, fmt, useAct, useConfirm } from '../../kit.jsx';
 import { Btn, Note, Pick, useCanManage } from './_parts.jsx';
 import { DnsRecords } from './_domains-dns.jsx';
+import { certificateWords, recordState, recordsSummary, recordsToShow, stepStates } from './r2-host-domains.js';
 
 const STATES = {
   pending_verification: ['Waiting for DNS', 'warn'],
@@ -23,22 +24,51 @@ const STATES = {
   failed: ['Failed', 'bad'],
 };
 
-/** The steps of something on its way: `[{ key, label, done, active }]`. */
+const STEP_ICON = { done: 'circle-check', active: 'circle-dot', failed: 'circle-alert', waiting: 'circle' };
+const STEP_CLASS = { done: 'is-done', active: 'is-now', failed: 'is-failed', waiting: '' };
+
+/**
+ * The steps of connecting a domain (`[{ key, done, active }]` of the server), each named for what is being done and
+ * carrying its state in words: a step that has not happened yet cannot be read as done.
+ */
 export const Steps = ({ steps, failed, label }) => (
-  <ol className="ho-steps" aria-label={label}>
-    {(steps || []).map((s) => (
-      <li key={s.key} className={s.done ? 'is-done' : s.active ? (failed ? 'is-failed' : 'is-now') : ''}>
-        <Icon name={s.done ? 'circle-check' : s.active ? (failed ? 'circle-alert' : 'circle-dot') : 'circle'} size={14} /> {s.label}
+  <ol className="ho-steps r2h-domain-steps" aria-label={label}>
+    {stepStates(steps, failed).map((s) => (
+      <li
+        key={s.key}
+        className={STEP_CLASS[s.state]}
+        data-step={s.key}
+        data-state={s.state}
+        aria-current={s.state === 'active' ? 'step' : undefined}
+      >
+        <Icon name={STEP_ICON[s.state]} size={14} />
+        <span>
+          {s.label}
+          <small>{s.words}</small>
+        </span>
       </li>
     ))}
   </ol>
 );
 
-/** The records to write where the domain's DNS is managed, each value with its own Copy. */
-export const RecordsToSet = ({ records }) => (
+const RECORD_TONE = { found: 'ok', written: 'info', waiting: 'warn' };
+const RecordBadge = ({ record }) => {
+  const { state, words } = recordState(record);
+  return (
+    <Badge tone={RECORD_TONE[state]} status={state}>
+      {words}
+    </Badge>
+  );
+};
+
+/**
+ * The records to write where the domain's DNS is managed, each with its state (found, waiting, written by Orkosi)
+ * and, while it is still to be created, a Copy for its name and its value.
+ */
+export const RecordsToSet = ({ records, mode }) => (
   <Table
     label="DNS records to set"
-    rows={records || []}
+    rows={recordsToShow(records, mode)}
     keyOf={(r) => `${r.type}-${r.name}-${r.value}`}
     empty="No record to set right now."
     cols={[
@@ -49,7 +79,7 @@ export const RecordsToSet = ({ records }) => (
         render: (r) => (
           <span className="row">
             <span className="mono ho-value">{r.name}</span>
-            <Copy text={r.name} />
+            {r.status !== 'ok' && <Copy text={r.name} />}
           </span>
         ),
       },
@@ -59,10 +89,11 @@ export const RecordsToSet = ({ records }) => (
         render: (r) => (
           <span className="row">
             <span className="mono ho-value">{r.value}</span>
-            <Copy text={r.value} />
+            {r.status !== 'ok' && <Copy text={r.value} />}
           </span>
         ),
       },
+      { key: 'state', label: 'State', render: (r) => <RecordBadge record={r} /> },
       { key: 'purpose', label: 'What for', render: (r) => <span className="muted">{r.note || fmt.words(r.purpose)}</span> },
     ]}
   />
@@ -92,8 +123,9 @@ function ToDo({ domain: d }) {
           <>
             <p className="ho-sentence">
               {d.ownership_verified_at ? 'Records to create at your DNS provider' : 'Record to create at your current DNS provider'}
+              {recordsSummary(d.dns_records) && <span className="muted"> · {recordsSummary(d.dns_records)}</span>}
             </p>
-            <RecordsToSet records={d.dns_records} />
+            <RecordsToSet records={d.dns_records} mode={d.dns_mode} />
           </>
         )
       )}
@@ -175,7 +207,8 @@ export function ConnectedDomain({ app, domain: d, redirect, onChange }) {
           </>
         )}
       </div>
-      {!live && <Steps steps={d.steps} failed={d.status === 'failed'} label={`Progress of ${d.domain}`} />}
+      {!live && <Steps steps={d.steps} failed={d.status === 'failed'} label={`Steps to connect ${d.domain}`} />}
+      {!live && certificateWords(d.ssl_status) && <p className="ho-sentence muted">{certificateWords(d.ssl_status)}.</p>}
       {d.last_error && !live && <Note tone="bad">{d.last_error}</Note>}
       {d.next_step && <p className="ho-sentence">{d.next_step}</p>}
       <ToDo domain={d} />

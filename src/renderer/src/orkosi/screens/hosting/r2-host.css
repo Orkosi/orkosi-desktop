@@ -263,3 +263,118 @@
   align-items: center;
   gap: 8px;
 }
+
+/* the architecture diagram: plain SVG, every colour a token so it follows both looks */
+.r2h-diagram {
+  margin: 0 0 16px;
+  padding: 12px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background:
+    radial-gradient(color-mix(in srgb, var(--muted) 35%, transparent) 1px, transparent 1px) 0 0 / 20px 20px,
+    var(--bg);
+}
+.r2h-diagram svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  font-family: var(--font);
+}
+.r2h-node-box {
+  fill: var(--card);
+  stroke: var(--border);
+}
+.r2h-node.is-open {
+  cursor: pointer;
+}
+.r2h-node.is-open:hover .r2h-node-box,
+.r2h-node.is-open:focus-visible .r2h-node-box {
+  stroke: var(--primary);
+}
+.r2h-node:focus-visible {
+  outline: none;
+}
+.r2h-node .px-icon {
+  color: var(--muted);
+}
+.r2h-node-title {
+  fill: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+}
+.r2h-node-sub {
+  fill: var(--muted);
+  font-size: 11px;
+}
+.r2h-node-dot {
+  fill: var(--muted);
+}
+.r2h-node-dot.is-ok {
+  fill: var(--accent);
+}
+.r2h-node-dot.is-warn {
+  fill: var(--warn);
+}
+.r2h-node-dot.is-bad {
+  fill: var(--danger);
+}
+.r2h-node-dot.is-info {
+  fill: var(--primary);
+}
+.r2h-link {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 5;
+}
+.r2h-link.is-route {
+  stroke: var(--primary);
+}
+.r2h-link-label rect {
+  fill: var(--card);
+  stroke: var(--border);
+}
+.r2h-link-label text {
+  fill: var(--text);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+.r2h-diagram-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* the steps of connecting a domain: the name of what is being done, its state in words under it */
+.r2h-domain-steps li {
+  align-items: flex-start;
+}
+.r2h-domain-steps li > span {
+  display: flex;
+  flex-direction: column;
+}
+.r2h-domain-steps li > span > small {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.r2h-domain-steps .is-done > span > small {
+  color: var(--ok);
+}
+.r2h-domain-steps .is-failed > span > small {
+  color: var(--danger);
+}
+.r2h-domain-steps .px-icon {
+  margin-top: 2px;
+}
+
+/* the header of the builds list */
+.r2h-builds-head {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12.5px;
+}
