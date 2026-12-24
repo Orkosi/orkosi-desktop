@@ -7,7 +7,8 @@
 import { useState } from 'react';
 import { api, itemOf, listOf, seg } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Field, Load, Modal, Page, Panel, Picture, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { Badge, Field, Load, Modal, Page, Panel, Picture, Stats, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { teamTiles } from './r2-acct-settings.js';
 import { Pick, Setting, plural } from './_parts.jsx';
 
 const ROLES = {
@@ -34,6 +35,7 @@ export default function Team() {
     state.reload(true);
     invites.reload(true);
   };
+  const tiles = teamTiles(members, listOf(invites.data, 'invites'));
   return (
     <Page
       narrow
@@ -45,6 +47,14 @@ export default function Team() {
         )
       }
     >
+      {state.data && invites.data && (
+        <Stats
+          items={[
+            { label: 'Members', value: fmt.num(tiles.members), hint: plural(tiles.owners, 'owner') },
+            { label: 'Pending invitations', value: fmt.num(tiles.pending), hint: tiles.pending ? 'waiting for an answer' : 'none open' },
+          ]}
+        />
+      )}
       <Panel title="Members" hint={members.length ? `${plural(members.length, 'person', 'people')} in this workspace.` : undefined}>
         <Load state={state}>
           {() => members.map((m) => <Member key={m.user_id} member={m} members={members} me={me} mine={mine} org={id} onChanged={read} />)}

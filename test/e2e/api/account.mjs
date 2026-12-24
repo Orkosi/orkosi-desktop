@@ -463,8 +463,9 @@ const siteRoutes = {
   'GET /apps/provision/status': ({ query, state }) => ({
     app_id: Number(query.app_id),
     ...state.accountSetup,
-    current_step: { key: 'activate', number: 9, label: 'Activation', doing: 'Activating your product' },
-    eta: { remaining_seconds: 0, per_step: { database: 1, code_repo: 49, hosting: 231, activate: 105 } },
+    current_step: state.accountSetup.current_step ?? { key: 'activate', number: 9, label: 'Activation', doing: 'Activating your product' },
+    eta: state.accountSetup.eta ?? { remaining_seconds: 0, per_step: { database: 1, code_repo: 49, hosting: 231, activate: 105 } },
+    setup_phase: state.accountSetup.setup_phase ?? null,
     runs: [
       {
         id: '1',
@@ -475,7 +476,7 @@ const siteRoutes = {
         error_sentence: null,
       },
     ],
-    first_tasks: {
+    first_tasks: state.accountSetup.first_tasks ?? {
       items: [
         {
           key: 'logo',
@@ -496,7 +497,7 @@ const siteRoutes = {
       ],
     },
     self_heal: null,
-    paused: null,
+    paused: state.accountSetup.paused ?? null,
     app: { subdomain: 'harbor-cafe', github_url: 'https://github.com/harbor-cafe/site' },
   }),
   'POST /apps/:number/provision/retry': ({ state }) => {

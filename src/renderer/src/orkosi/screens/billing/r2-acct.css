@@ -142,3 +142,12 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* the GitHub repositories open to the person, as a share beside the words */
+.ra-repos {
+  display: inline-block;
+  width: 120px;
+}
+.ra-repos .ok-meter {
+  width: 100%;
+}

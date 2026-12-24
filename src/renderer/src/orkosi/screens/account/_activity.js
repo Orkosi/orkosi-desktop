@@ -5,6 +5,7 @@
  */
 import { STATUS_WORDS } from '../../../desktop.js';
 import { fmt } from '../../kit.jsx';
+import { chargedSuffix } from './r2-acct-account.js';
 
 export const KINDS = [
   { value: '', label: 'All activity' },
@@ -71,7 +72,7 @@ function billingLine(row, who, credits) {
   const category = words(d.category);
   switch (tailOf(row)) {
     case 'spend':
-      return `${amount} spent on ${category === 'task' && task ? task : category && category !== 'other' ? category : d.description || 'usage'}`;
+      return `${amount} spent on ${category === 'task' && task ? task : category && category !== 'other' ? category : d.description || 'usage'}${chargedSuffix(d, credits)}`;
     case 'refund':
       return `${amount} refunded${task ? ` for ${task}` : ''}`;
     case 'purchase':

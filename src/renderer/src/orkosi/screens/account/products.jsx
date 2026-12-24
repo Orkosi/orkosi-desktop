@@ -12,11 +12,14 @@
 import { useEffect, useState } from 'react';
 import { api, listOf, seg } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Empty, Field, Icon, Load, Modal, Page, Panel, Picture, fmt, useAct, useLoad } from '../../kit.jsx';
+import { Badge, Empty, Field, Icon, Load, Modal, Page, Panel, Picture, Stats, fmt, useAct, useLoad } from '../../kit.jsx';
 import { Lines, Note, countOf } from './_parts.jsx';
 import { NewProduct } from './_product-new.jsx';
 import { RemoveProduct } from './_product-remove.jsx';
 import { productState } from './_products.js';
+import { brandMonthlyUsd, priceLine, productTiles } from './r2-acct-account.js';
+import { NextProductWords } from './r2-acct-account.jsx';
+import { usd } from '../billing/_words.js';
 
 export default function Products() {
   const { params, products, product, role, go, setProduct, reloadProducts, toast } = useOrkosi();
@@ -69,7 +72,7 @@ export default function Products() {
       lead: <Picture src={own?.logo_path || own?.favicon_path} size={28} fit="contain" fallback={<Icon name="box" size={14} />} />,
       title: p.name || p.slug,
       onOpen: own ? () => open(p.slug) : undefined,
-      sub: [p.product_type && kindName(p.product_type), p.tier_name && `${p.tier_name} plan`, own?.tagline].filter(Boolean).join(' · '),
+      sub: [p.product_type && kindName(p.product_type), priceLine(p, usd), own?.tagline].filter(Boolean).join(' · '),
       right: (
         <>
           {product?.slug === p.slug && <Badge tone="info">In front</Badge>}
@@ -136,30 +139,49 @@ export default function Products() {
           </Empty>
         }
       >
-        {(body) => (
-          <>
-            {listOf(body).map((b) => (
-              <Panel
-                key={b.id}
-                title={b.name}
-                hint={[b.description, countOf((b.products || []).length, 'product')].filter(Boolean).join(' · ')}
-                actions={<Look brand={b} />}
-                flush
-              >
-                <Lines
-                  label={b.name}
-                  items={(b.products || []).map((p) => lineOf(p, find(p.slug)))}
-                  empty="No product under this brand yet."
-                />
-              </Panel>
-            ))}
-            {loose.length > 0 && (
-              <Panel title={inBrand.size ? 'Other products' : 'Products'} flush>
-                <Lines label="Other products" items={loose.map((p) => lineOf(p, p))} />
-              </Panel>
-            )}
-          </>
-        )}
+        {(body) => {
+          const tiles = productTiles(listOf(body), loose);
+          return (
+            <>
+              <Stats
+                items={[
+                  { label: 'Brands', value: fmt.num(tiles.brands) },
+                  { label: 'Products', value: fmt.num(tiles.products), hint: 'each on its own plan' },
+                  tiles.monthlyUsd === null
+                    ? { label: 'Monthly cost', value: '—', hint: 'No product carries a price yet' }
+                    : { label: 'Monthly cost', value: usd(Math.round(tiles.monthlyUsd * 100)), hint: 'per month, every product together' },
+                ]}
+              />
+              {listOf(body).map((b) => (
+                <Panel
+                  key={b.id}
+                  title={b.name}
+                  hint={[
+                    b.description,
+                    countOf((b.products || []).length, 'product'),
+                    brandMonthlyUsd(b) === null ? null : `${usd(Math.round(brandMonthlyUsd(b) * 100))} a month`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  actions={<Look brand={b} />}
+                  flush
+                >
+                  <Lines
+                    label={b.name}
+                    items={(b.products || []).map((p) => lineOf(p, find(p.slug)))}
+                    empty="No product under this brand yet."
+                  />
+                </Panel>
+              ))}
+              {loose.length > 0 && (
+                <Panel title={inBrand.size ? 'Other products' : 'Products'} flush>
+                  <Lines label="Other products" items={loose.map((p) => lineOf(p, p))} />
+                </Panel>
+              )}
+              {manages && <NextProductWords />}
+            </>
+          );
+        }}
       </Load>
       {renaming && (
         <Rename

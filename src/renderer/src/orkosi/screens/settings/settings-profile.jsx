@@ -8,7 +8,9 @@ import { useEffect, useRef, useState } from 'react';
 import { call } from '../../../desktop.js';
 import { api, itemOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Field, Icon, Load, Modal, Page, Panel, Picture, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { Badge, Field, Icon, Load, Meter, Modal, Page, Panel, Picture, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { reposMeter } from './r2-acct-settings.js';
+import '../billing/r2-acct.css';
 import { Note, Password, Setting, count } from './_parts.jsx';
 
 const NAME_MAX = 60;
@@ -219,6 +221,15 @@ function GitHub() {
                     : 'No repository to open yet'
                 }
               >
+                {reposMeter(data.repos).share !== null && (
+                  <span className="ra-repos" data-testid="github-repos" title={reposMeter(data.repos).words}>
+                    <Meter
+                      value={reposMeter(data.repos).open}
+                      of={reposMeter(data.repos).total}
+                      tone={reposMeter(data.repos).failed ? 'warn' : 'ok'}
+                    />
+                  </span>
+                )}
                 <button type="button" className="btn btn-sm" disabled={busy} onClick={disconnect}>
                   Disconnect
                 </button>
