@@ -147,7 +147,6 @@ export default function ToolsPage() {
   const state = useLoad(() => api.get('/connectors', { product_slug: product.slug }), [product.slug]);
   return (
     <Page
-      title="Your apps"
       hint={`The tools you already use. Connect one for ${product.name} and its tasks, chats and triggers can use it. Pick another product at the top of the left bar to see its own.`}
     >
       <Load state={state}>

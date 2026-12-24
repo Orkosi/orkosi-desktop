@@ -280,8 +280,19 @@ export function PictureCard({ form, put, tagText, onTags, limits, problems, onPi
           </button>
         </div>
       )}
-      <Field label="Or its address" error={problems.cover_image_url}>
-        <input className="input" type="url" placeholder="https://" value={form.cover_image_url} onChange={put('cover_image_url')} />
+      {/* (a picture pasted in is kept as its bytes: that is not an address a person reads) */}
+      <Field
+        label="Or its address"
+        hint={/^data:/i.test(form.cover_image_url || '') ? 'A pasted picture. Type an address to use one from the web instead.' : undefined}
+        error={problems.cover_image_url}
+      >
+        <input
+          className="input"
+          type="url"
+          placeholder="https://"
+          value={/^data:/i.test(form.cover_image_url || '') ? '' : form.cover_image_url}
+          onChange={put('cover_image_url')}
+        />
       </Field>
       <Counted label="Author" value={form.author_name} max={limits.author_name} error={problems.author_name}>
         <input className="input" value={form.author_name} onChange={put('author_name')} />

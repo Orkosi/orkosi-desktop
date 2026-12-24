@@ -161,8 +161,11 @@ test('Organic SEO core: the dashboard, the audit, the plan, the pages, the setti
     await modal.locator('button[type="submit"]').click();
     await says('Settings saved.');
     asked('PATCH /marketing/seo/sites/7');
-    // (a field not touched keeps its value: the page still carries the website's name, and the ceiling was saved)
-    await place.getByRole('heading', { name: 'Harbor Cafe' }).first().waitFor();
+    // (a field not touched keeps its value: the page still carries the website's address, and the ceiling was saved)
+    await place
+      .getByRole('button', { name: /harborcafe\.test/ })
+      .first()
+      .waitFor();
     await press(/^Settings/);
     assert.equal(await field('Pages an audit reads').inputValue(), '60');
     await shell.keyboard.press('Escape');

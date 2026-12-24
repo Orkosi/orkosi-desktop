@@ -93,7 +93,7 @@ function Assistants() {
 
 export default function ChannelsPage() {
   return (
-    <Page title="Orkosi channels" hint="Built into Orkosi: your assistant on Telegram and your AI assistant.">
+    <Page hint="Built into Orkosi: your assistant on Telegram and your AI assistant.">
       <Telegram />
       <WhatsApp />
       <Panel title="What you get">
