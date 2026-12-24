@@ -193,6 +193,9 @@ export async function watchContrast(app, file, { look = 'light', run = '' } = {}
     if (fresh.length) fs.appendFileSync(file, fresh.map((f) => `${JSON.stringify({ look, run, ...f })}\n`).join(''));
   });
   const watch = () => {
+    // (the app's own page only: a document drawn in a frame, an e-mail in its brand, is not a screen of the app,
+    // and a frame that runs no script has no document yet when this is put into it)
+    if (window.top !== window || !document.documentElement) return;
     if (window.__contrastWatched) return;
     window.__contrastWatched = true;
     let timer = 0;

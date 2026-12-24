@@ -527,5 +527,45 @@ export function networkLabel(id) {
   return words ? words[0].toUpperCase() + words.slice(1) : '';
 }
 
+const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const light = (c) => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
+const luminance = (hex) => {
+  const [r, g, b] = channels(hex).map(light);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+/** How far two colours stand apart, 1 to 21 (WCAG). @param {string} a hex @param {string} b hex */
+export const contrastOf = (a, b) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+
+/** The darkest ground a mark stands on in the dark look (a row of a card under the pointer), and what an icon needs. */
+export const DARK_GROUND = '#2d2d31';
+const ICON_NEEDS = 3;
+
+/**
+ * The fill of a one-colour mark in the dark look: its maker's colour when that reads on a dark card, else the same
+ * colour mixed with white only as far as it takes (steps of 4%). Null for a mark painted in the text colour and for
+ * one that reads as it is. A mark of several colours is a picture and keeps them.
+ * @param {Mark | null | undefined} mark
+ * @returns {string | null}
+ */
+export function darkFillOf(mark) {
+  if (!mark?.fill || mark.paths.some((p) => p.fill)) return null;
+  if (contrastOf(mark.fill, DARK_GROUND) >= ICON_NEEDS) return null;
+  const from = channels(mark.fill);
+  for (let step = 1; step <= 25; step += 1) {
+    const mixed = `#${from
+      .map((c) =>
+        Math.round(c + ((255 - c) * step * 4) / 100)
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')}`;
+    if (contrastOf(mixed, DARK_GROUND) >= ICON_NEEDS) return mixed;
+  }
+  return '#ffffff';
+}
+
 /** Every id that draws a mark, sorted: the keys of MARKS and every alias. */
 export const networkIds = () => [...new Set([...Object.keys(MARKS), ...Object.keys(ALIASES)])].sort();

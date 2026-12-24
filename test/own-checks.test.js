@@ -78,7 +78,7 @@ const states = (run) => run.items.map((i) => [i.key, i.state]);
 test('passing, failing and a missing script: each with its own result and plain words', async () => {
   const { runs, told, root } = product({
     ciMirror: ['.:lint', '.:test', '.:nope'],
-    scripts: { lint: node('console.log("all fine")'), test: node('console.error("expected 2 got 3"); process.exit(1)') },
+    scripts: { lint: node('console.log("all fine")'), test: node('console.error("expected 2 got 3"); process.exitCode = 1') },
   });
   assert.deepEqual(declaredChecks(root), [
     { dir: '.', script: 'lint' },
@@ -231,7 +231,9 @@ test('Stop ends what runs and leaves what waits unrun', async () => {
 test('only the last lines of the output are kept', async () => {
   const { runs } = product({
     ciMirror: ['.:talk'],
-    scripts: { talk: node('for (let i = 1; i <= 500; i += 1) console.log("line " + i); process.exit(1)') },
+    // (exitCode, not exit(): a program that exits at once after writing to a pipe can lose its last lines on Linux,
+    // which would be the stand-in program's own loss, not the runner's)
+    scripts: { talk: node('for (let i = 1; i <= 500; i += 1) console.log("line " + i); process.exitCode = 1') },
   });
   const run = await (runs.start('w1'), runs.finished('w1'));
   assert.equal(run.items[0].tail.length, TAIL_LINES);

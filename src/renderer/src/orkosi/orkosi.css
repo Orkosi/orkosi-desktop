@@ -356,6 +356,13 @@
 .ok-mark-tile .ok-mark-letter {
   background: none;
 }
+/* a mark whose maker's colour is too dark for the dark look is drawn in that colour lightened just as far as it
+   takes to be read there (network-marks.js darkFillOf) */
+@media (prefers-color-scheme: dark) {
+  .ok-mark.has-dark {
+    fill: var(--mark-dark);
+  }
+}
 
 /* ── badges, tabs ──────────────────────────────────────────────────────────────────────────────────────────────── */
 .ok-badge {
@@ -383,9 +390,10 @@
   background: color-mix(in srgb, var(--danger) 13%, transparent);
   color: var(--danger);
 }
+/* (the blue a step towards the text colour: the badge also sits on a row that is hovered or chosen) */
 .ok-badge.is-info {
   background: var(--active);
-  color: var(--link);
+  color: color-mix(in srgb, var(--link) 82%, var(--text));
 }
 .ok-tabs {
   display: flex;

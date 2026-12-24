@@ -100,7 +100,7 @@ export function readFile(file) {
  */
 export function PickFile({ label, small = false, accept, max = Infinity, multiple = false, disabled, onFile, onTooBig }) {
   return (
-    <label className={`btn ${small ? 'btn-sm' : ''} bk-file ${disabled ? 'is-off' : ''}`}>
+    <label className={`btn ${small ? 'btn-sm' : ''} bk-file ${disabled ? 'is-off' : ''}`} aria-disabled={disabled ? 'true' : undefined}>
       <Icon name="upload" /> {label}
       <input
         type="file"

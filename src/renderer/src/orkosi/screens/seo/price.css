@@ -8,9 +8,10 @@
   min-width: 0;
   text-align: left;
 }
+/* (lighter in weight, never faded: on a filled button a faded word falls under what can be read) */
 .se-priced-after {
   white-space: nowrap;
-  opacity: 0.85;
+  font-weight: 400;
 }
 .se-priced-unread {
   color: var(--warn);

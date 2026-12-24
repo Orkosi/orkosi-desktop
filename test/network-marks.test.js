@@ -117,3 +117,28 @@ test('every mark is a sound drawing: paths in a 24 x 24 box, a fill that reads i
   assert.equal(MARKS.lemmy, undefined, 'Lemmy: AGPL-3.0, left out');
   assert.equal(MARKS.tradedesk, undefined, 'The Trade Desk: no freely licensed mark');
 });
+
+test('in the dark look every one-colour mark can be read: its own colour, or that colour lightened only as far as needed', async () => {
+  const { MARKS, darkFillOf, contrastOf, DARK_GROUND } = await marks();
+  const lightened = [];
+  for (const [key, mark] of Object.entries(MARKS)) {
+    const dark = darkFillOf(mark);
+    if (!mark.fill || mark.paths.some((p) => p.fill)) {
+      assert.equal(dark, null, `${key}: painted in the text colour, or a picture of several colours`);
+      continue;
+    }
+    const shown = dark || mark.fill;
+    assert.ok(contrastOf(shown, DARK_GROUND) >= 3, `${key}: ${shown} on ${DARK_GROUND} = ${contrastOf(shown, DARK_GROUND).toFixed(2)}`);
+    if (dark) {
+      lightened.push(key);
+      assert.match(dark, /^#[0-9a-f]{6}$/);
+      assert.ok(contrastOf(mark.fill, DARK_GROUND) < 3, `${key}: only a colour that cannot be read is changed`);
+      assert.ok(contrastOf(dark, DARK_GROUND) < 4.2, `${key}: lightened no further than it takes`);
+    }
+  }
+  // LinkedIn's blue was the one a run in the dark look could not read (2.96 to 1 on a card)
+  assert.ok(lightened.includes('linkedin'));
+  assert.equal(darkFillOf(MARKS.x), null);
+  assert.equal(darkFillOf(MARKS.google), null);
+  assert.equal(darkFillOf(null), null);
+});
