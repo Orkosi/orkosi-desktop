@@ -114,7 +114,7 @@ export function Report({ site, title, hint, path, query = {}, prices, priceKey, 
           empty={
             <div className="se-buy" data-state="empty">
               <p className="muted">Not read yet. Nothing is charged until you press the button.</p>
-              <PricedButton prices={prices} price={price} label="Read it" primary disabled={busy} onPress={buy} />
+              <PricedButton prices={prices} price={price} label="Read it" disabled={busy} onPress={buy} />
             </div>
           }
         >

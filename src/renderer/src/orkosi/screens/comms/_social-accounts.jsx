@@ -140,7 +140,7 @@ function Network({ network, accounts, catalogue, onConnect, onChanged }) {
           <span className="cm-actions">
             <button
               type="button"
-              className={`btn btn-sm ${accounts.length ? '' : 'btn-primary'}`}
+              className="btn btn-sm"
               aria-label={`${accounts.length ? 'Add another account of' : 'Connect'} ${network.label}`}
               onClick={() => onConnect(network)}
             >
