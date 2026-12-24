@@ -5,7 +5,7 @@
 import { createPortal } from 'react-dom';
 import { useEffect, useState } from 'react';
 import { Icon } from './icons.jsx';
-import { call, desktop } from './desktop.js';
+import { call } from './desktop.js';
 import DraftButton from './DraftButton.jsx';
 import { api, itemOf } from './orkosi/api.js';
 
@@ -16,7 +16,7 @@ import { api, itemOf } from './orkosi/api.js';
  * given the task back to Orkosi's builder. Answers whether the task is free of a pause.
  * @param {number|string} taskId
  */
-async function liftPause(taskId) {
+export async function liftPause(taskId) {
   const path = `/customer/tasks/${Number(taskId)}`;
   let control;
   try {
@@ -83,41 +83,8 @@ function Actions({ busy, words, busyWords, icon, onCancel, disabled }) {
   );
 }
 
-export function HandBack({ workspace, status, onDone, onCancel, toast }) {
-  const [notes, setNotes] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [step, setStep] = useState('');
-  useEffect(() => desktop.on('workspace:step', (msg) => msg.taskId === workspace.taskId && setStep(msg.words)), [workspace.taskId]);
-
-  const send = async (event) => {
-    event.preventDefault();
-    setBusy(true);
-    try {
-      const out = await call('ws:hand-back', { id: workspace.id, notes });
-      if (!(await liftPause(workspace.taskId)))
-        toast('Handed back, but the task is still paused. Press Resume on its page, and Orkosi’s review starts.');
-      onDone(out);
-    } catch (err) {
-      toast(err.message);
-      setBusy(false);
-    }
-  };
-  return (
-    <Dialog label="Hand the task back" onClose={() => !busy && onCancel()} onSubmit={send}>
-      <h2>Hand this task back to Orkosi</h2>
-      <p className="muted">
-        {status.uncommitted > 0 ? `${status.uncommitted} unsaved ${status.uncommitted === 1 ? 'file is' : 'files are'} saved first. ` : ''}
-        The branch <span className="mono">{workspace.branch}</span> is sent to the product&apos;s repository, then Orkosi runs its checks,
-        reviews the work and ships it.
-      </p>
-      <label className="field">
-        <span>What you built (optional, shown with the task)</span>
-        <textarea className="input" rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={4000} autoFocus />
-      </label>
-      <Actions busy={busy} words="Hand back" busyWords={step || 'Sending'} icon="cloud-upload" onCancel={onCancel} />
-    </Dialog>
-  );
-}
+// the window that hands a task back runs the product's own checks first: it has a file of its own (HandBack.jsx)
+export { HandBack } from './HandBack.jsx';
 
 /** Saves what changed in the folder as one commit: all of it, or the files left ticked. */
 /** What the coding tool is asked when the person leaves the commit to it. */

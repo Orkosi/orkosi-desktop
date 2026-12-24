@@ -48,6 +48,7 @@ const { createPullRequests, openThreads, reviewMessage, checksMessage } = requir
 const { registerSourceControlIpc } = require('./source-control-ipc');
 const { createIssues, messageOf, pullMessageOf } = require('./issues');
 const { defaultRoot } = require('./workspaces');
+const { createCheckRuns, createFixRounds, notesWithChecks } = require('./own-checks');
 const { openOutside, openPreview, pointInPreview, pointingInPreview } = require('./window');
 const { messageOf: pointMessageOf } = require('./point');
 const { writeSetupRunner, issueCommandOf } = require('./setup');
@@ -120,6 +121,7 @@ function registerIpc(ctx) {
     appearance: ['light', 'dark'].includes(store.get('appearance')) ? store.get('appearance') : 'system',
     orchestrate: store.get('orchestrate') !== false, // a coding tool may start others from its terminal
     keepAwake: store.get('keepAwake') === true, // the computer is kept awake while a coding tool works
+    ownFixRounds: store.get('ownFixRounds') !== false, // a task's checks run when its tool is done, what fails goes to it (own-checks.js)
     updates: store.get('updates') !== false, // the app says when a newer version of itself is out (updates.js)
     menuBar: store.get('menuBar') !== false, // Orkosi in the menu bar or the notification area (tray.js)
     keychain: store.encrypts(), // whether keys and tokens are encrypted by the system here (said in Settings)
@@ -264,6 +266,7 @@ function registerIpc(ctx) {
     if (typeof patch?.workspaceRoot === 'string') next.workspaceRoot = patch.workspaceRoot;
     if (typeof patch?.orchestrate === 'boolean') next.orchestrate = patch.orchestrate;
     if (typeof patch?.keepAwake === 'boolean') next.keepAwake = patch.keepAwake;
+    if (typeof patch?.ownFixRounds === 'boolean') next.ownFixRounds = patch.ownFixRounds;
     if (typeof patch?.updates === 'boolean') next.updates = patch.updates;
     if (typeof patch?.menuBar === 'boolean') next.menuBar = patch.menuBar;
     if (typeof patch?.notices === 'boolean') next.notices = patch.notices;
@@ -431,7 +434,15 @@ function registerIpc(ctx) {
   handle('ws:list', () => workspaces.list());
   handle('ws:open', async ({ taskId, agent, productSlug }) => {
     const tool = agentById(agent);
-    return workspaces.open({ taskId, agent: tool ? tool.id : 'shell', toolName: tool?.name, productSlug, onStep: step(taskId) });
+    const opened = await workspaces.open({
+      taskId,
+      agent: tool ? tool.id : 'shell',
+      toolName: tool?.name,
+      productSlug,
+      onStep: step(taskId),
+    });
+    fixRounds.reset(opened.workspace.id); // (a take, or a take again: the fix rounds of own-checks.js count from nothing)
+    return opened;
   });
   // what Orkosi says about the task of a workspace now (after a hand back: its checks, review, shipping)
   // the report Orkosi wrote of a task of this computer: read as it is, shown in the app (TaskState.jsx)
@@ -531,9 +542,17 @@ function registerIpc(ctx) {
   handle('file:create', (input) => changes.create(input?.id, { folder: input?.folder, name: input?.name, kind: input?.kind }));
   handle('file:rename', (input) => changes.rename(input?.id, input?.path, input?.name));
   handle('file:remove', (input) => changes.remove(input?.id, input?.path, { forGood: input?.forGood === true }));
-  handle('ws:hand-back', ({ id, notes, message }) => {
+  handle('ws:hand-back', ({ id, notes, message, allowSecrets }) => {
     const ws = workspaces.byId(id);
-    return workspaces.handBack({ id, notes, message, onStep: step(ws?.taskId) });
+    // what was checked on this computer goes with the person's notes (own-checks.js), their words first and whole
+    const run = checkRuns.current(String(id));
+    return workspaces.handBack({
+      id,
+      notes: notesWithChecks(notes, run && !run.running ? run : null),
+      message,
+      allowSecrets: allowSecrets === true,
+      onStep: step(ws?.taskId),
+    });
   });
   handle('ws:give-back', (id) => workspaces.giveBack(id));
   // the project's own script for a folder that is removed (orca.yaml `scripts.archive`): shown to the person first
@@ -1055,6 +1074,44 @@ function registerIpc(ctx) {
       throw new Error('The coding tool is asking you something. Answer it first, then send the notes.');
     return notes.send(String(id), (text) => (direct.has(terminal) ? (direct.say(terminal, text), true) : terminals.say(terminal, text)));
   });
+  // ── the product's own checks, run here before the hand-back, and the fix rounds given to the tool (own-checks.js) ──
+  const toolOf = (terminal) => {
+    const t = [...terminals.list(), ...direct.list()].find((s) => s.id === terminal && s.kind === 'agent');
+    return t ? { ...t, name: agentById(t.agent)?.name || t.title || 'the coding tool' } : null;
+  };
+  const sayTo = (terminal, text) => (direct.has(terminal) ? (direct.say(terminal, text), true) : terminals.say(terminal, text));
+  const checkRuns = createCheckRuns({ workspaces, env: () => childEnv(), emit: (channel, payload) => main.send(channel, payload) });
+  const fixRounds = createFixRounds({
+    runs: checkRuns,
+    workspaces,
+    toolOf,
+    say: sayTo,
+    enabled: () => store.get('ownFixRounds') !== false,
+  });
+  ctx.fixRounds = fixRounds; // (index.js tells it every change of a terminal's state)
+  app.on('will-quit', checkRuns.stopAll);
+  handle('checks:state', (id) => ({
+    declared: checkRuns.declaredOf(String(id)),
+    run: checkRuns.current(String(id)),
+    rounds: fixRounds.stateOf(String(id)),
+  }));
+  handle('checks:start', (id) => checkRuns.start(String(id), { by: 'person' }));
+  handle('checks:stop', (id) => {
+    fixRounds.stop(String(id));
+    return checkRuns.stop(String(id));
+  });
+  // what failed, in one message to the coding tool at work in the folder
+  handle('checks:give', ({ id, terminal }) => {
+    const tool = toolOf(String(terminal));
+    if (!tool || tool.workspaceId !== id || !tool.running) throw new Error('Start a coding tool in this folder first.');
+    if (tool.activity === 'waiting' && tool.why === 'asks')
+      throw new Error('The coding tool is asking you something. Answer it first, then give it the failures.');
+    const text = checkRuns.message(String(id));
+    if (!text) throw new Error('No check has failed.');
+    if (!sayTo(tool.id, text)) throw new Error(`${tool.name} is no longer running.`);
+    return true;
+  });
+  handle('ws:exclude', ({ id, files }) => workspaces.excludeFiles(String(id), files));
   handle('ws:open-editor', async ({ id, editor }) => {
     const ws = workspaces.byId(id);
     if (!ws || !fs.existsSync(ws.dir)) throw new Error('This folder is not on this computer.');

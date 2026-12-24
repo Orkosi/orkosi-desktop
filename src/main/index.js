@@ -228,6 +228,7 @@ function start() {
         if (channel === 'terminal:activity') badge();
         if (channel === 'terminal:activity') unread.heard(payload);
         if (channel === 'terminal:activity' || channel === 'terminal:exit') ctx?.schedules?.heard(payload);
+        if (channel === 'terminal:activity') ctx?.fixRounds?.heard(payload); // a task's tool is done: its checks run (own-checks.js)
         if (channel === 'terminal:activity' || channel === 'terminal:exit') awake.look();
         if (channel === 'terminal:activity' || channel === 'terminal:exit') tray?.look();
       },
@@ -257,6 +258,7 @@ function start() {
         if (channel === 'terminal:activity') {
           badge();
           unread.heard(payload);
+          ctx?.fixRounds?.heard(payload);
           if (payload.activity === 'waiting') tellWaiting({ ...payload, title: direct.get(payload.id)?.title || 'Claude Code' });
         }
         if (channel === 'terminal:activity' || channel === 'terminal:exit') {

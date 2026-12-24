@@ -24,6 +24,7 @@ const { mergeRequestUrl } = require('./gitlab');
 const { projectOf, setupScriptOf, issueCommandOf, copyIncluded } = require('./setup');
 const { messageOf, pullMessageOf } = require('./issues');
 const { linearBriefOf, linearMessageOf, ISSUE_FILE } = require('./linear');
+const { secretFilesOf } = require('./own-secrets');
 
 const defaultRoot = (home = os.homedir()) => path.join(home, 'orkosi-workspaces');
 
@@ -213,17 +214,48 @@ function createWorkspaces({ api, git, store, envId }) {
     return path.join(dotGit, 'info', 'exclude');
   }
 
+  /**
+   * Keeps files out of every commit of a repository through its own exclude file (shared by its worktrees), never
+   * .gitignore: nothing of the person's repository changes. Lines it has already are not written twice.
+   * @param {string} repoDir @param {string[]} patterns
+   */
+  function excludeLines(repoDir, patterns) {
+    const exclude = excludeOf(repoDir);
+    const have = fs.existsSync(exclude) ? fs.readFileSync(exclude, 'utf8') : '';
+    const had = new Set(have.split('\n').map((line) => line.trim()));
+    const fresh = patterns.map((p) => String(p).trim()).filter((p) => p && !had.has(p));
+    if (!fresh.length) return;
+    fs.mkdirSync(path.dirname(exclude), { recursive: true });
+    fs.appendFileSync(exclude, `${have.endsWith('\n') || !have ? '' : '\n'}${fresh.join('\n')}\n`);
+  }
+
   /** A file the app writes for the coding tool into a folder of a repository, kept out of every commit. */
   function writeNote(repoDir, file, text) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, text);
-    // through the repository's own exclude file (shared by its worktrees), never .gitignore
-    const exclude = excludeOf(repoDir);
-    const have = fs.existsSync(exclude) ? fs.readFileSync(exclude, 'utf8') : '';
-    if (!/^\.orkosi\/$/m.test(have)) {
-      fs.mkdirSync(path.dirname(exclude), { recursive: true });
-      fs.appendFileSync(exclude, `${have.endsWith('\n') || !have ? '' : '\n'}.orkosi/\n`);
-    }
+    excludeLines(repoDir, ['.orkosi/']);
+  }
+
+  /**
+   * Leaves files of a workspace out of its commits (the person's choice when a hand-back found files that look like
+   * secrets): each by its exact path from the top of the folder, in the repository's local exclude file.
+   * @param {string} id @param {string[]} files
+   */
+  function excludeFiles(id, files) {
+    const ws = here(id);
+    const names = (Array.isArray(files) ? files : [])
+      .map((f) =>
+        String(f || '')
+          .replace(/\\/g, '/')
+          .replace(/^\/+/, ''),
+      )
+      .filter((f) => f && !f.split('/').includes('..'));
+    if (!names.length) throw new Error('Name the files to leave out.');
+    excludeLines(
+      ws.repoDir || ws.dir,
+      names.map((f) => `/${f}`),
+    );
+    return names;
   }
 
   /**
@@ -530,14 +562,25 @@ function createWorkspaces({ api, git, store, envId }) {
 
   /**
    * Commits what is left, pushes the branch and hands the task back to Orkosi's checks and review.
-   * @param {{ id: string, notes?: string, message?: string, onStep?: (words: string) => void }} a
+   * `allowSecrets`: the person said that the files that look like secrets belong in the work; without it the
+   * hand-back stops before the commit and names them (`SECRET_FILES`, own-secrets.js).
+   * @param {{ id: string, notes?: string, message?: string, allowSecrets?: boolean, onStep?: (words: string) => void }} a
    */
-  async function handBack({ id, notes, message, onStep = () => {} }) {
+  async function handBack({ id, notes, message, allowSecrets = false, onStep = () => {} }) {
     const ws = here(id);
     if (ws.kind === 'folder') throw new Error('Only a task of an Orkosi product is handed back.');
     const now = await status(id);
     if (now.missing) throw new Error('The folder of this task is gone from this computer.');
     if (now.uncommitted > 0) {
+      const secrets = allowSecrets ? [] : await secretFilesOf(ws.dir, git);
+      if (secrets.length) {
+        throw Object.assign(
+          new Error(
+            `${secrets.length === 1 ? 'A file that looks' : 'Files that look'} like a secret would go into the commit: ${secrets.map((s) => s.path).join(', ')}.`,
+          ),
+          { code: 'SECRET_FILES', details: { files: secrets } },
+        );
+      }
       onStep('Saving the changes');
       await git.run(['add', '-A'], { cwd: ws.dir });
       const subject = String(message || '').trim() || `task ${ws.taskId}: ${ws.title}`.slice(0, 200);
@@ -936,6 +979,7 @@ function createWorkspaces({ api, git, store, envId }) {
     addFolder,
     addRemote,
     addWorktree,
+    excludeFiles,
     commit,
     push,
     update,
