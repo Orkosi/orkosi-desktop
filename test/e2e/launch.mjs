@@ -26,11 +26,12 @@ export async function launch({ userData, stage = 'dev', env = {}, opens = 'termi
   const app = await electron.launch({
     ...(packaged ? { executablePath: packaged } : {}),
     // (a packaged app starts through its own launcher; a checkout starts Electron the way this system allows)
-    // (--lang: the app writes dates and numbers the way the computer does; a run reads them as one written in
-    // British English, whatever the computer it runs on is set to)
+    // (the app writes dates and numbers the way the computer does; a run reads them as one written in British
+    // English, whatever the computer it runs on is set to: --lang where the system honours it, LANGUAGE on Linux)
     args: packaged ? ['--lang=en-GB'] : [...sandboxArgs(), '--lang=en-GB', root],
     env: {
       ...process.env,
+      LANGUAGE: 'en_GB',
       ORKOSI_DESKTOP_USER_DATA: userData,
       ORKOSI_DESKTOP_ENV: stage,
       // a test never reads the records the coding tools keep of the person at this computer: unless it names
