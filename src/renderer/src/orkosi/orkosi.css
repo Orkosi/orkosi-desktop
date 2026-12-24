@@ -684,11 +684,14 @@ button.ok-row:hover,
 .dialog:has(> .ok-modal-body[data-size='wide']) {
   width: 760px;
 }
-.ok-modal-foot {
+.ok-modal-foot,
+.dialog .ok-modal-body + .row {
   flex-wrap: wrap;
 }
-/* the dialog's own buttons sit before the main one; Close / Cancel stays at the left of them */
-.ok-modal-foot > .btn-ghost:first-child {
+/* the dialog's own buttons sit before the main one; Close / Cancel stays at the left of them
+   (also when a screen gives the Modal its own footer row) */
+.ok-modal-foot > .btn-ghost:first-child,
+.dialog .ok-modal-body + .row > .btn-ghost:first-child {
   margin-right: auto;
 }
 /* the browser's own date, time and number boxes look like the app's fields in both looks: the app's colour scheme,

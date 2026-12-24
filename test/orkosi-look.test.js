@@ -68,17 +68,28 @@ test('a dialog has one footer row, a body that scrolls, and sizes for small and 
   assert.match(css, /\.ok-modal-body\.is-scroll/);
   assert.match(css, /data-size='narrow'\]\)\s*\{\s*width:\s*420px/);
   assert.match(css, /data-size='wide'\]\)\s*\{\s*width:\s*760px/);
+  // Close / Cancel stays at the left, also in a footer row a screen gives the Modal itself
+  assert.match(
+    css,
+    /\.ok-modal-foot > \.btn-ghost:first-child,\s*\.dialog \.ok-modal-body \+ \.row > \.btn-ghost:first-child\s*\{\s*margin-right:\s*auto/,
+  );
   const kit = read(path.join(root, 'kit.jsx'));
   assert.match(kit, /wide=\{shape === 'full'\}/, 'only "full" takes the window-wide dialog');
 });
 
 test('money and counters have one home: no screen writes its own currency format or a slash counter', () => {
+  // "{used}/{limit}" in JSX, or a template with a count on both sides of the slash (a path `${base}/${id}` is not one)
+  const figure = '(count|num\\(|used|limit|total|length|size|members?|shown|done)';
+  const counter = new RegExp(
+    `(?<!\\$)\\{[^}\\n]+\\}/\\{[^}\\n]+\\}|\\$\\{[^}\\n]*${figure}[^}\\n]*\\}/\\$\\{[^}\\n]*${figure}[^}\\n]*\\}`,
+    'i',
+  );
   for (const f of files(root, /\.(jsx|js)$/)) {
     if (f.endsWith('format.js')) continue;
     const s = read(f);
     assert.ok(!/style:\s*'currency'/.test(s), `${path.relative(root, f)} formats money on its own`);
     assert.ok(
-      !/\{[a-z.]+\}\/\{[a-z.]+\}/i.test(s.replace(/[^\n]*\/\/[^\n]*/g, '')) || /repo\.owner/.test(s),
+      !counter.test(s.replace(/[^\n]*\/\/[^\n]*/g, '')) || /repo\.owner/.test(s),
       `${path.relative(root, f)} writes a counter with a slash`,
     );
   }
