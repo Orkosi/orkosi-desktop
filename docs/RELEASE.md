@@ -53,6 +53,8 @@ where:
   entry, started on a virtual screen, and the whole of `docs/ci/ci.yml`'s Linux job (lint, format, the tests, the
   end-to-end runs) passed there with 0.13.3. That run is what found the sandbox stop, a lock file a clean computer
   refused, and four Linux faults of the app, all solved in 0.13.3.
+  With 0.13.4 the same job passed there again (627 tests, 100 end-to-end runs); its first run found four tests that
+  read a date the way a Mac writes it, so a run now starts the app in one language (`test/e2e/launch.mjs`).
 - Linux on Intel or AMD: by `test/install.test.js` acting as that system only.
 - `install.ps1` was not run at all: no Windows computer and no PowerShell were at hand. `docs/ci/ci.yml` runs it on
   GitHub's Windows runner once it is switched on.
