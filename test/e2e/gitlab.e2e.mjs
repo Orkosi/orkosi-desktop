@@ -174,7 +174,7 @@ test('GitLab: issues and merge requests to start from, a merge request opened, i
     assert.match(await shell.textContent('.ws-side'), /Merge request/);
     assert.match(await shell.textContent('.pull'), /Open.*Changes asked for/);
     // its pipeline failed: the jobs that did are named
-    assert.match(await shell.textContent('.pull-checks'), /1 of 1 checks failed/);
+    assert.match(await shell.textContent('.pull-checks'), /The pipeline failed/);
     assert.deepEqual(await shell.$$eval('.pull-failing li', (els) => els.map((el) => el.textContent)), ['unit tests', 'lint']);
     // what the review still asks for (the thread that was resolved is not listed)
     assert.match(await shell.textContent('.ws-side'), /Review asks for \(2\)/);
