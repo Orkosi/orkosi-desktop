@@ -170,6 +170,32 @@ test('Hosting read as dashboards: usage, deploys, the database', timeout, async 
     await place.getByRole('button', { name: 'Pause', exact: true }).click();
     await place.locator('.ok-badge[data-status="paused"]').waitFor();
 
+    // ── config vars: a secret is shown only when asked for, and hidden again ─────────────────────────────────────
+    await open('config-vars');
+    const secret = place.getByRole('row', { name: /NEWSLETTER_API_KEY/ });
+    await secret.getByLabel('A secret, not shown').waitFor();
+    assert.equal(await place.getByText('nl_live_7f3a9c0d2e').count(), 0, 'the list never carries the value');
+    assert.equal(await place.getByRole('button', { name: /^Reveal / }).count(), 1, 'only the custom secret can be revealed');
+    await secret.getByRole('button', { name: 'Reveal NEWSLETTER_API_KEY' }).click();
+    await secret.locator('[data-revealed="clear"]').waitFor();
+    assert.equal(await secret.locator('[data-revealed="clear"]').innerText(), 'nl_live_7f3a9c0d2e');
+    assert.ok(
+      run.asked().some((r) => /^GET .*\/env-vars\/NEWSLETTER_API_KEY\/reveal$/.test(r)),
+      'the value is asked of the server, on request',
+    );
+    await secret.getByRole('button', { name: 'Copy' }).waitFor();
+    await look('config-vars-revealed');
+    await secret.getByRole('button', { name: 'Hide NEWSLETTER_API_KEY' }).click();
+    await secret.getByLabel('A secret, not shown').waitFor();
+    assert.equal(await place.getByText('nl_live_7f3a9c0d2e').count(), 0, 'hidden again');
+    await place.getByRole('button', { name: 'Show 2', exact: true }).click();
+    const managed = place.getByRole('table', { name: 'Managed by Orkosi' });
+    await managed
+      .getByRole('row', { name: /DATABASE_URL/ })
+      .getByLabel('A secret, not shown')
+      .waitFor();
+    assert.equal(await managed.getByRole('button', { name: /^Reveal / }).count(), 0, 'a secret Orkosi manages is never revealed');
+
     // ── architecture: the diagram drawn from the edges, a connector per relation, a box that opens its part ─────
     await open('architecture');
     const diagram = place.locator('.r2h-diagram');
