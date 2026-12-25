@@ -114,6 +114,9 @@ test('files: a change is read, edited and saved, taken back, and any file is fou
     assert.equal(await shell.textContent('.file-pane .chip-ok'), 'New file');
     shell.once('dialog', (d) => d.accept());
     await shell.click('.file-pane button:has-text("Remove the file")');
+    await shell.waitForSelector('.file-pane[aria-label="pages/hours.js"]');
+    assert.equal(await shell.locator('[aria-label="Close notes.md"]').count(), 0);
+    await shell.click('[aria-label="Close pages/hours.js"]');
     await shell.waitForSelector('.file-pane', { state: 'detached' });
     assert.equal(fs.existsSync(path.join(repo, 'notes.md')), false);
     assert.equal(git(repo, 'status', '--porcelain'), '');
@@ -161,6 +164,9 @@ test('files: a change is read, edited and saved, taken back, and any file is fou
     await shell.click('.file-pane [aria-label="Close the file"]');
     assert.equal(await shell.isVisible('.file-pane'), true, 'still open: the person said no');
     shell.once('dialog', (d) => d.accept());
+    await shell.click('.file-pane [aria-label="Close the file"]');
+    await shell.waitForSelector('.file-pane[aria-label="pages/hours.js"]');
+    assert.equal(await shell.locator('[aria-label="Close pages/about.md"]').count(), 0);
     await shell.click('.file-pane [aria-label="Close the file"]');
     await shell.waitForSelector('.file-pane', { state: 'detached' });
     assert.equal(onDisk('pages/about.md'), '# About\nWe open at eight.', 'what was not saved is not on the disk');
@@ -222,8 +228,19 @@ test('review: all changes in one view, notes on two files kept over a restart an
   const shot = async (name) => shots && shell.screenshot({ path: path.join(shots, `${name}.png`) });
   const change = (name) => `.all-changes .change[aria-label="${name}"]`;
   const plusAt = async (scope, text) => {
-    await shell.hover(`${scope} .cm-line:has-text("${text}")`);
-    await shell.click(`${scope} .cm-note-gutter .cm-gutterElement:not([style*="hidden"]) .note-plus`);
+    // Folding the large diff above can move the gutter while CodeMirror measures the lines.
+    const line = shell.locator(`${scope} .cm-line:has-text("${text}")`);
+    const plus = shell.locator(`${scope} .cm-note-gutter .cm-gutterElement:not([style*="hidden"]) .note-plus`);
+    await shell.evaluate(() => document.fonts.ready.then(() => true));
+    await line.scrollIntoViewIfNeeded();
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await line.hover();
+      await plus.waitFor();
+      const [row, icon] = await Promise.all([line.boundingBox(), plus.boundingBox()]);
+      const middle = icon && icon.y + icon.height / 2;
+      if (row && icon && middle >= row.y && middle < row.y + row.height) return plus.click();
+    }
+    assert.fail('The note button did not align with the requested line');
   };
 
   try {
@@ -297,6 +314,9 @@ test('review: all changes in one view, notes on two files kept over a restart an
 
     // both reach the tool as one message, and leave the list
     await shell.click('.file-pane [aria-label="Close the file"]');
+    await shell.waitForSelector('.file-pane[aria-label="README.md"]');
+    await shell.click('.file-deck button:has-text("Back to work")');
+    await shell.waitForSelector('.file-deck', { state: 'hidden' });
     await shell.click('button:has-text("Start Claude Code")');
     await shell.waitForFunction(() => window.orkosiScreens().some((text) => text.includes('STAND-IN TOOL ready')));
     // (beside the open file as well: there is room for its name with a tool at work)

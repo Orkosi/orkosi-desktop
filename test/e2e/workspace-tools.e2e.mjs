@@ -211,3 +211,28 @@ test('Terminal follows a printed file location into the editor and can reopen th
   );
   await s.waitForSelector('.file-pane[aria-label="hours.md"]');
 });
+
+test('Automatic checkpoints are opt-in and capture the files before a chat message without staging them', async (t) => {
+  const { shell: s, start, write, git, file } = await folder(t);
+  const snapshots = () => git('for-each-ref', '--format=%(refname)', 'refs/worktree/orkosi/checkpoints').split('\n').filter(Boolean);
+  await start();
+  await write('first question');
+  await s.waitForSelector('.chat-msg.is-assistant:not(.is-live):has-text("You said: first question")');
+  assert.deepEqual(snapshots(), []);
+  await s.click('[aria-label="Git history and changes"]');
+  const dialog = s.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Checkpoints', exact: true }).click();
+  const automatic = dialog.getByRole('checkbox', { name: 'Save before each chat message in this folder' });
+  assert.equal(await automatic.isChecked(), false);
+  await automatic.click();
+  await s.waitForSelector('text=Checkpoint preference saved.');
+  await dialog.getByRole('checkbox', { checked: true }).waitFor();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).first().click();
+  fs.writeFileSync(file, 'just before sending\n');
+  await write('second question');
+  await s.waitForSelector('.chat-msg.is-assistant:not(.is-live):has-text("You said: second question")');
+  const refs = snapshots();
+  assert.equal(refs.length, 1);
+  assert.equal(git('show', refs[0] + ':hours.md'), 'just before sending');
+  assert.equal(git('diff', '--cached', '--name-only'), '');
+});
