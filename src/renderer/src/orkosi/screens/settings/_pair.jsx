@@ -19,33 +19,51 @@ export function PairComputer() {
   const [pair, setPair] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const lock = useRef(false);
+  const [stopping, setStopping] = useState(false);
+  const active = useRef(new Set());
   const turn = useRef(0);
   function close() {
     turn.current++;
-    lock.current = false;
+    active.current.clear();
+    setStopping(false);
     setPair(null);
     setBusy(false);
-    void call('pair:control', { op: 'close', owner: owner.current }).catch(() => {});
+    const epoch = turn.current;
+    void call('pair:control', { op: 'close', owner: owner.current })
+      .then((warning) => {
+        if (warning && turn.current === epoch) setError(warning);
+      })
+      .catch(() => {
+        if (turn.current === epoch) setError('Could not confirm disconnection. Check the project on this computer.');
+      });
   }
   async function ask(op, id) {
-    if (lock.current) return;
-    lock.current = true;
+    // A background poll can overlap a deliberate click. Main serializes the
+    // decision against that poll and handles Stop on an independent path.
+    const action = op === 'poll' || op === 'stop' ? op : 'decision';
+    if (active.current.has(action) || (action === 'poll' && active.current.size)) return;
+    active.current.add(action);
     const epoch = turn.current;
-    if (op !== 'poll') setBusy(true);
+    if (action === 'decision') setBusy(true);
+    if (action === 'stop') setStopping(true);
     setError('');
     try {
       const result = await call('pair:control', { op, id, owner: owner.current });
       if (turn.current === epoch) setPair(result);
     } catch (err) {
       if (turn.current === epoch) {
+        turn.current++;
+        active.current.clear();
+        setBusy(false);
+        setStopping(false);
         setPair(null);
         setError(err.message);
       }
     } finally {
       if (turn.current === epoch) {
-        setBusy(false);
-        lock.current = false;
+        active.current.delete(action);
+        if (action === 'decision') setBusy(false);
+        if (action === 'stop') setStopping(false);
       }
     }
   }
@@ -69,7 +87,7 @@ export function PairComputer() {
       hint="Use Orkosi on the web or your phone to check this computer’s Git folder and request tests. Leaving this page ends sharing."
     >
       <div className="ok-stack">
-        {error && <p role="alert">{error}</p>}
+        {(error || pair?.warning) && <p role="alert">{error || pair.warning}</p>}
         {!pair ? (
           <Load state={folders}>
             {(rows) =>
@@ -150,8 +168,8 @@ export function PairComputer() {
                 )}
                 {pair.running && (
                   <div>
-                    <button type="button" className="btn" onClick={() => ask('stop')}>
-                      Stop tests
+                    <button type="button" className="btn" disabled={stopping} onClick={() => ask('stop')}>
+                      {stopping ? 'Stopping tests…' : 'Stop tests'}
                     </button>
                   </div>
                 )}

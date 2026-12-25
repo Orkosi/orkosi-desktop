@@ -5,9 +5,8 @@
 // decision is required for every test run, even after connection approval.
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
 const { stripVTControlCharacters } = require('node:util');
-const { childEnv, which } = require('./shell-env');
+const { startTest, stopTest, stopWarning } = require('./paired-run');
 
 const reads = new Map([
   ['status', ['status', '--short', '--branch', '--untracked-files=normal']],
@@ -26,55 +25,6 @@ function excerpt(text) {
     .replace(/(?:password|authorization|api[_-]?key|secret|token)\s*[:=].*/gi, '[hidden]')
     .replace(/(?:gh[pousr]_|github_pat_|sk-|AKIA)[A-Za-z0-9_-]{12,}/g, '[hidden]')
     .slice(-7900);
-}
-
-function stopTest(pair) {
-  const child = pair.child;
-  pair.child = null;
-  if (!child?.pid) return;
-  if (process.platform === 'win32') {
-    spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on('error', () => child.kill());
-  } else {
-    try {
-      process.kill(-child.pid, 'SIGKILL');
-    } catch {
-      /* The process already exited. */
-    }
-  }
-  pair.output += '\nTests stopped.';
-}
-
-async function startTest(pair, valid) {
-  if (pair.child) return 'Tests are already running.';
-  const source = await childEnv();
-  const npm = which('npm', source.PATH);
-  if (!npm || !fs.existsSync(path.join(pair.dir, 'package.json'))) return 'This folder needs a package.json and npm to run tests.';
-  const env = { CI: 'true', NO_COLOR: '1', npm_config_update_notifier: 'false' };
-  for (const key of ['PATH', 'HOME', 'USERPROFILE', 'SystemRoot', 'TEMP', 'TMP', 'TMPDIR', 'APPDATA', 'LOCALAPPDATA', 'PATHEXT', 'LANG']) {
-    if (source[key]) env[key] = source[key];
-  }
-  if (!valid()) return 'Connection closed.';
-  const opts = { cwd: pair.dir, env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true };
-  const child =
-    process.platform === 'win32'
-      ? spawn(process.env.COMSPEC || 'cmd.exe', ['/d', '/s', '/c', '"' + npm + '" test --ignore-scripts'], opts)
-      : spawn(npm, ['test', '--ignore-scripts'], { ...opts, detached: true });
-  pair.child = child;
-  pair.output = 'Running npm test…\n';
-  const collect = (chunk) => {
-    if (pair.child === child) pair.output = (pair.output + chunk).slice(-16000);
-  };
-  child.stdout.on('data', collect);
-  child.stderr.on('data', collect);
-  const end = (message) => {
-    if (pair.child === child) {
-      pair.child = null;
-      pair.output += '\n' + message;
-    }
-  };
-  child.once('error', () => end('Could not start npm.'));
-  child.once('close', (code) => end(code === 0 ? 'Tests passed.' : 'Tests ended without passing.'));
-  return 'Tests started. Choose Test output to read their latest lines.';
 }
 
 function createPairHost({ workspaces, session, git, now = Date.now, launch = startTest }) {
@@ -96,7 +46,16 @@ function createPairHost({ workspaces, session, git, now = Date.now, launch = sta
   };
   const send = (pair, op, extra = {}) => request({ op, token: pair.token, ...extra });
   function valid(pair) {
-    if (!pair || current !== pair || !pair.user || who() !== pair.user || now() > pair.until || now() - pair.seen > 15000) return false;
+    if (
+      !pair ||
+      current !== pair ||
+      !pair.user ||
+      who() !== pair.user ||
+      !Number.isFinite(pair.until) ||
+      now() >= pair.until ||
+      now() - pair.seen >= 15000
+    )
+      return false;
     const ws = workspaces.list().find((row) => row.id === pair.id);
     try {
       return (
@@ -114,13 +73,14 @@ function createPairHost({ workspaces, session, git, now = Date.now, launch = sta
   const revoke = (pair) => {
     if (pair.token && pair.user === who()) void send(pair, 'disconnect').catch(() => {});
   };
-  function close() {
+  async function close() {
     const pair = current;
     if (!pair) return;
     current = null;
     clearTimeout(pair.guard);
-    stopTest(pair);
+    const stopped = stopTest(pair);
     revoke(pair);
+    return (await stopped) ? null : stopWarning;
   }
   function guard(pair) {
     clearTimeout(pair.guard);
@@ -128,7 +88,7 @@ function createPairHost({ workspaces, session, git, now = Date.now, launch = sta
       () => {
         if (current === pair) close();
       },
-      Math.max(1, Math.min(15000, pair.until - now())),
+      Math.max(1, Math.min(pair.seen + 15000, pair.until) - now()),
     );
     pair.guard.unref();
   }
@@ -177,50 +137,44 @@ function createPairHost({ workspaces, session, git, now = Date.now, launch = sta
     if (action === 'test') return allowed ? launch(pair, () => valid(pair)) : 'Test run declined on the computer.';
     if (action === 'stop') {
       if (!pair.child) return 'No test run is active.';
-      stopTest(pair);
-      return 'Tests stopped.';
+      return (await stopTest(pair)) ? 'Tests stopped.' : stopWarning;
     }
     if (action === 'terminal') return pair.output || 'No test output in this session.';
     throw new Error('Unknown action.');
   }
   async function tick(pair, op, decisionId) {
-    if (pair.busy) return;
-    pair.busy = true;
-    try {
-      if (op === 'approve' && pair.state === 'pending') {
-        await send(pair, 'approve');
-        pair.approved = true;
-      }
-      if (!valid(pair)) return;
-      const snapshot = await send(pair, 'poll');
-      if (!valid(pair)) return;
-      pair.state = snapshot.state;
-      pair.device = snapshot.device;
-      pair.until = Date.parse(snapshot.expiresAt);
-      pair.approval = null;
-      if (pair.state === 'connected' && !pair.approved) throw new Error('Connection was not approved here.');
-      if (pair.state !== 'connected' || !snapshot.request) return;
-      const { id, action } = snapshot.request;
-      if (action === 'test' && (pair.prompt !== id || !(op === 'accept' || op === 'decline') || decisionId !== id)) {
-        pair.approval = id;
-        pair.prompt = id;
-        return;
-      }
-      pair.prompt = null;
-      const claim = await send(pair, 'claim', { id });
-      if (!valid(pair) || claim.action !== action) return;
-      let text;
-      try {
-        text = await execute(pair, action, op === 'accept');
-      } catch {
-        text = 'This action could not be completed. Check the folder on your computer.';
-      }
-      if (!valid(pair)) return;
-      await send(pair, 'finish', { id, text: excerpt(text) });
-      pair.last = action;
-    } finally {
-      pair.busy = false;
+    if (op === 'approve' && pair.state === 'pending') {
+      await send(pair, 'approve');
+      pair.approved = true;
     }
+    if (!valid(pair)) return;
+    const snapshot = await send(pair, 'poll');
+    if (!valid(pair)) return;
+    pair.state = snapshot.state;
+    pair.device = snapshot.device;
+    pair.until = Date.parse(snapshot.expiresAt);
+    guard(pair);
+    pair.approval = null;
+    if (pair.state === 'connected' && !pair.approved) throw new Error('Connection was not approved here.');
+    if (pair.state !== 'connected' || !snapshot.request) return;
+    const { id, action } = snapshot.request;
+    if (action === 'test' && (pair.prompt !== id || !(op === 'accept' || op === 'decline') || decisionId !== id)) {
+      pair.approval = id;
+      pair.prompt = id;
+      return;
+    }
+    pair.prompt = null;
+    const claim = await send(pair, 'claim', { id });
+    if (!valid(pair) || claim.action !== action) return;
+    let text;
+    try {
+      text = await execute(pair, action, op === 'accept');
+    } catch {
+      text = 'This action could not be completed. Check the folder on your computer.';
+    }
+    if (!valid(pair)) return;
+    await send(pair, 'finish', { id, text: excerpt(text) });
+    pair.last = action;
   }
   const view = (p) => ({
     state: p.state,
@@ -229,6 +183,7 @@ function createPairHost({ workspaces, session, git, now = Date.now, launch = sta
     code: p.state === 'waiting' ? p.code : undefined,
     approval: p.approval,
     last: p.last,
+    warning: p.warning,
     running: !!p.child,
     expiresAt: new Date(p.until).toISOString(),
   });
@@ -236,22 +191,35 @@ function createPairHost({ workspaces, session, git, now = Date.now, launch = sta
     if (op === 'folders') return folders();
     if (!owner || typeof owner !== 'string') throw new Error('Open Security to pair a computer.');
     if (op === 'close') {
-      if (current?.owner === owner) close();
-      return null;
+      return current?.owner === owner ? close() : null;
     }
     if (op === 'start' && current) throw new Error('Close the existing connection first.');
+    const starting = op === 'start' ? begin(id, owner) : null;
+    // A reply from a closed session must not close a new session on the same page.
+    const pair = current;
     try {
-      if (op === 'start') return view(await begin(id, owner));
-      const pair = current;
+      if (starting) return view(await starting);
       if (!pair || pair.owner !== owner || !valid(pair)) throw new Error('Connection ended. Start a new pairing.');
       pair.seen = now();
       guard(pair);
-      if (op === 'stop') stopTest(pair);
-      else await tick(pair, op, id);
+      // Stop controls a local process. It must not wait behind network activity.
+      // Other clicks received during a poll are applied once the fresh state is
+      // known. tick rechecks the exact request id before acting on a decision.
+      if (op === 'stop') await stopTest(pair);
+      else {
+        while (pair.busy) await pair.busy;
+        if (!valid(pair)) throw new Error('Connection ended.');
+        pair.busy = tick(pair, op, id);
+        try {
+          await pair.busy;
+        } finally {
+          pair.busy = null;
+        }
+      }
       if (!valid(pair)) throw new Error('Connection ended.');
       return view(pair);
     } catch (error) {
-      if (current?.owner === owner) close();
+      if (current === pair && pair?.owner === owner && (await close())) throw new Error(stopWarning, { cause: error });
       throw error;
     }
   }

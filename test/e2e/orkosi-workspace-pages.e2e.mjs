@@ -61,6 +61,37 @@ test('Shared code editor opens the chosen product, creates a branch and protects
   assert.equal(await s.getByText('Commit change').count(), 0);
 });
 
+test('Editor asks before changes, remembers this device’s branch and can reset to direct preview edits', async (t) => {
+  const { open, shell: s, press, state, shot } = await start(t);
+  const close = () => s.locator('.dialog').getByRole('button', { name: 'Close', exact: true }).click();
+  const switched = () => s.waitForFunction(() => document.querySelector('select[aria-label="Working branch"]')?.value === 'spring');
+  const preview = () => s.selectOption('select[aria-label="Working branch"]', 'dev');
+  await open('g-editor', 'editor');
+  await press('index.html');
+  await s.getByText('Where should changes go?').waitFor();
+  await s.waitForSelector('.dialog .cm-content[contenteditable="false"]');
+  await s.fill('[aria-label="Working branch name"]', 'spring');
+  await shot('branch-choice');
+  await press('Create working branch');
+  await switched();
+  await s.waitForSelector('.dialog .cm-content[contenteditable="true"]');
+  assert.deepEqual(state.branchSettings, { branch_mode: 'branch', working_branch: 'spring' });
+  await close();
+  await preview();
+  await press('index.html');
+  await switched();
+  await s.waitForSelector('.dialog .cm-content[contenteditable="true"]');
+  await close();
+  await press('Ask on first edit');
+  await s.getByText('Ask on first edit', { exact: true }).waitFor({ state: 'hidden' });
+  assert.equal(state.branchSettings.branch_mode, 'ask');
+  await preview();
+  await press('index.html');
+  await press('Edit directly on dev');
+  await s.waitForSelector('.dialog .cm-content[contenteditable="true"]');
+  assert.equal(state.branchSettings.branch_mode, 'direct');
+});
+
 test('Board changes reach the shared canvas and tools run against the registry', async (t) => {
   const { open, shell: s, press, opened, state, standIn, shot } = await start(t);
   await open('g-creative', 'brand-canvas');

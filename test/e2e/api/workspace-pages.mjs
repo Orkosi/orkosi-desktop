@@ -35,6 +35,7 @@ export const seed = () => ({
     redirect_origins: [],
   },
   sharedBoards: [],
+  branchSettings: { branch_mode: 'ask', working_branch: null },
   sharedBranches: ['dev', 'main'],
   sharedFile: { path: 'index.html', content: '<h1>Welcome</h1>', sha: 'a'.repeat(40) },
 });
@@ -117,6 +118,11 @@ export const routes = {
   ['GET ' + editor + '/tree']: ({ query, state }) => ({
     data: { branch: query.branch, entries: [{ path: state.sharedFile.path, type: 'file', editable: true }] },
   }),
+  ['GET ' + editor + '/settings']: ({ state }) => ({ data: { settings: state.branchSettings } }),
+  ['PATCH ' + editor + '/settings']: ({ state, body }) => {
+    state.branchSettings = { ...state.branchSettings, ...body };
+    return { data: { settings: state.branchSettings } };
+  },
   ['GET ' + editor + '/branches']: ({ state }) => ({
     data: { dev: 'dev', prod: 'main', branches: state.sharedBranches.map((name) => ({ name })) },
   }),

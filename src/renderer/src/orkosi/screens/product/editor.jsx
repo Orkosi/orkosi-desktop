@@ -5,6 +5,8 @@ import { useOrkosi } from '../../context.js';
 import { Badge, Empty, Field, Icon, Load, Modal, Out, Page, Panel, useAct, useLoad } from '../../kit.jsx';
 import { webPathOf } from '../../nav.js';
 import { CodePane } from './_parts.jsx';
+import { BranchChoice } from './_branch-choice.jsx';
+import { editChoice, locallyChosen, rememberChoice, validWorkingName } from './editor-choice.js';
 
 export default function Editor() {
   const { product, go } = useOrkosi();
@@ -24,11 +26,51 @@ export default function Editor() {
 }
 
 function Repository({ base, go }) {
-  const { origin, page, product, params } = useOrkosi();
+  const { origin, page, product, params, me, role } = useOrkosi();
+  const memory = 'orkosi.editor.branch.' + JSON.stringify([origin, me?.active_tenant_id || me?.tenant_id, me?.id, product.appId]);
+  const canEdit = ['owner', 'admin', 'member'].includes(role);
+  const [path, open] = useState(null);
+  const [direct, setDirect] = useState(false);
   const [chosen, setBranch] = useState(params.branch || '');
   const [name, setName] = useState('');
   const { run, busy } = useAct();
-  const branches = useLoad(() => api.get(base + '/branches').then(itemOf), [base]);
+  const branches = useLoad(async () => {
+    const [list, preference] = await Promise.all([api.get(base + '/branches').then(itemOf), api.get(base + '/settings').then(itemOf)]);
+    if (!list.dev || !list.prod || !preference.settings) throw new Error('Refresh to check the branch settings.');
+    return { ...list, settings: preference.settings };
+  }, [base]);
+  async function savePreference(body) {
+    const { settings } = itemOf(await api.patch(base + '/settings', body));
+    if (!settings) throw new Error('The saved preference could not be confirmed.');
+    branches.setData((current) => ({ ...current, settings }));
+  }
+  async function choose(target, remember) {
+    const { dev, prod, branches: rows } = branches.data;
+    if (!canEdit || busy || (target === null ? dev === prod : !validWorkingName(target, dev, prod))) return;
+    await run(async () => {
+      if (target === null) {
+        if (remember) await savePreference({ branch_mode: 'direct' });
+        setDirect(true);
+        return;
+      }
+      if (!rows.some((b) => b.name === target)) {
+        try {
+          const created = itemOf(await api.post(base + '/branches', { name: target, from: dev }));
+          if (created?.branch?.name !== target) throw new Error('Could not confirm the new working branch.');
+        } catch (error) {
+          if (error.code !== 'BRANCH_EXISTS') throw error;
+          const list = itemOf(await api.get(base + '/branches'));
+          if (!list.branches.some((b) => b.name === target)) throw error;
+        }
+        branches.setData((current) => ({ ...current, branches: [...current.branches, { name: target }] }));
+      }
+      if (remember) {
+        await savePreference({ branch_mode: 'branch', working_branch: target });
+        rememberChoice(memory, target);
+      }
+      setBranch(target);
+    });
+  }
   async function create(from) {
     const created = await run(() => api.post(base + '/branches', { from, name: name.trim() }).then(itemOf), 'Branch created.');
     if (created) {
@@ -39,8 +81,15 @@ function Repository({ base, go }) {
   }
   return (
     <Load state={branches}>
-      {({ branches: rows, dev, prod }) => {
+      {({ branches: rows, dev, prod, settings }) => {
         const branch = chosen || dev;
+        const names = rows.map((b) => b.name);
+        const plan = editChoice(dev, prod, settings, locallyChosen(memory), names);
+        const prompt = canEdit && branch === dev && !plan.direct && !direct;
+        const openFile = (next) => {
+          if (next && prompt && plan.reuse) setBranch(plan.reuse);
+          open(next);
+        };
         return (
           <>
             <Panel
@@ -62,6 +111,21 @@ function Repository({ base, go }) {
                   ))}
                 </select>
                 {branch === prod && <Badge>Read only</Badge>}
+                {canEdit && (settings.branch_mode !== 'ask' || direct) && (
+                  <button
+                    className="btn btn-sm"
+                    disabled={busy}
+                    onClick={() =>
+                      run(async () => {
+                        await savePreference({ branch_mode: 'ask' });
+                        rememberChoice(memory, '');
+                        setDirect(false);
+                      }, 'You will be asked on the first edit.')
+                    }
+                  >
+                    Ask on first edit
+                  </button>
+                )}
                 <button className="btn btn-sm" onClick={() => go('code', { tab: 'commits', branch })}>
                   History
                 </button>
@@ -69,20 +133,31 @@ function Repository({ base, go }) {
                   Preview
                 </button>
               </div>
-              <div className="row">
-                <input
-                  aria-label="New branch name"
-                  className="input"
-                  placeholder="New branch name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-                <button className="btn" disabled={busy || !name.trim()} onClick={() => create(branch)}>
-                  Create branch
-                </button>
-              </div>
+              {canEdit && (
+                <div className="row">
+                  <input
+                    aria-label="New branch name"
+                    className="input"
+                    placeholder="New branch name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                  <button className="btn" disabled={busy || !name.trim()} onClick={() => create(branch)}>
+                    Create branch
+                  </button>
+                </div>
+              )}
             </Panel>
-            <Tree key={branch} base={base} branch={branch} readOnly={branch === prod} />
+            <Tree
+              key={branch}
+              base={base}
+              branch={branch}
+              readOnly={!canEdit || branch === prod || prompt}
+              path={path}
+              open={openFile}
+              preparing={busy}
+              choice={prompt && <BranchChoice dev={dev} prod={prod} offer={plan.offered} names={names} busy={busy} choose={choose} />}
+            />
           </>
         );
       }}
@@ -90,10 +165,13 @@ function Repository({ base, go }) {
   );
 }
 
-function Tree({ base, branch, readOnly }) {
+function Tree({ base, branch, readOnly, path, open, choice, preparing }) {
   const [filter, set] = useState('');
-  const [path, open] = useState(null);
-  const tree = useLoad(() => api.get(base + '/tree', { branch }).then(itemOf), [base, branch]);
+  const tree = useLoad(async () => {
+    const list = itemOf(await api.get(base + '/tree', { branch }));
+    if (list.branch !== branch) throw new Error('The branch changed. Open it again.');
+    return list;
+  }, [base, branch]);
   return (
     <Panel
       title="Files"
@@ -124,7 +202,7 @@ function Tree({ base, branch, readOnly }) {
                 {files.length === 0 && <p>No matching files.</p>}
                 <div>
                   {files.slice(0, 200).map((f) => (
-                    <button key={f.path} className="pd-tree-row" onClick={() => open(f.path)}>
+                    <button key={f.path} className="pd-tree-row" disabled={preparing} onClick={() => open(f.path)}>
                       <Icon name="file" />
                       <span>{f.path}</span>
                     </button>
@@ -135,13 +213,28 @@ function Tree({ base, branch, readOnly }) {
           }}
         </Load>
       </div>
-      {path && <File base={base} path={path} branch={branch} readOnly={readOnly} close={() => open(null)} refresh={() => tree.reload()} />}
+      {path && (
+        <File
+          choice={choice}
+          preparing={preparing}
+          base={base}
+          path={path}
+          branch={branch}
+          readOnly={readOnly}
+          close={() => open(null)}
+          refresh={() => tree.reload()}
+        />
+      )}
     </Panel>
   );
 }
 
-function File({ base, path, branch, readOnly, close, refresh }) {
-  const state = useLoad(() => api.get(base + '/file', { path, branch }).then(itemOf), [base, branch, path]);
+function File({ base, path, branch, readOnly, close, refresh, choice, preparing }) {
+  const state = useLoad(async () => {
+    const file = itemOf(await api.get(base + '/file', { path, branch }));
+    if (file.path !== path) throw new Error('The file changed. Open it again.');
+    return file;
+  }, [base, branch, path]);
   const handle = useRef(null);
   const [dirty, setDirty] = useState(false);
   const saved = useRef(null);
@@ -161,7 +254,8 @@ function File({ base, path, branch, readOnly, close, refresh }) {
       const out = itemOf(
         await api.put(base + '/file', { path, branch, sha: state.data.sha, content, message: message.trim() || 'Update ' + path }),
       );
-      if (!out?.file?.sha) throw new Error('The saved revision is unknown. Check the file on the web before trying again.');
+      if (!out?.file?.sha || out.file.path !== path || out.commit?.branch !== branch)
+        throw new Error('The saved revision is unknown. Check the file on the web before trying again.');
       toast('Committed to ' + branch + '.', 'ok');
       refresh();
       // Preserve typing that happened while the server was saving.
@@ -182,7 +276,7 @@ function File({ base, path, branch, readOnly, close, refresh }) {
       title={path}
       hint={branch}
       size="full"
-      busy={saving}
+      busy={saving || preparing}
       onClose={leave}
       actions={
         !readOnly && (
@@ -198,6 +292,7 @@ function File({ base, path, branch, readOnly, close, refresh }) {
             <p>This file is binary or too large to edit.</p>
           ) : (
             <>
+              {choice}
               <CodePane
                 handle={handle}
                 path={path}

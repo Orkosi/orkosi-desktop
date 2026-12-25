@@ -11,9 +11,40 @@ test('Security shares only the chosen local folder and requires approval before 
   const repo = path.join(dir, 'orchard');
   fs.mkdirSync(repo);
   execFileSync('git', ['init', '-q', '-b', 'fruit'], { cwd: repo });
+  const pidFile = path.join(repo, 'test.pid');
+  fs.writeFileSync(path.join(repo, 'package.json'), JSON.stringify({ name: 'orchard', scripts: { test: 'node pulse.js' } }));
+  fs.writeFileSync(
+    path.join(repo, 'pulse.js'),
+    "const fs=require('node:fs');fs.writeFileSync('pending.pid',String(process.pid));fs.renameSync('pending.pid','test.pid');setTimeout(()=>{},25000);",
+  );
   const peer = { state: 'waiting', device: 'Mobile', expiresAt: new Date(Date.now() + 90000).toISOString() };
   const seen = [];
-  standIn.api.state.pairedPeer = (body) => {
+  // Delay one background status reply while a user clicks exactly once. Permit
+  // local Stop to complete before the network recovers.
+  let nextPoll;
+  async function duringPoll(label, check) {
+    const gate = Promise.withResolvers();
+    const held = Promise.withResolvers();
+    nextPoll = () => {
+      held.resolve();
+      return gate.promise;
+    };
+    const timer = setTimeout(() => held.reject(new Error('Missing poll')), 10000);
+    try {
+      await held.promise;
+      await shell.getByRole('button', { name: label, exact: true }).click({ timeout: 2000 });
+      await check?.();
+    } finally {
+      clearTimeout(timer);
+      gate.resolve();
+    }
+  }
+  standIn.api.state.pairedPeer = async (body) => {
+    if (body.op === 'poll' && nextPoll) {
+      const hold = nextPoll;
+      nextPoll = null;
+      await hold();
+    }
     seen.push(body.op);
     if (body.op === 'start') return { data: { token: 'host-token', code: 'ABCD1234EFGH', expiresAt: peer.expiresAt } };
     assert.equal(body.token, 'host-token');
@@ -41,16 +72,41 @@ test('Security shares only the chosen local folder and requires approval before 
     await run.shot('pair-approval');
     assert.doesNotMatch(await shell.innerText('.ok-place'), /ABCD 1234 EFGH|host-token/);
     peer.request = { id: 'one', action: 'status' };
-    await shell.click('text=Approve connection');
+    await duringPoll('Approve connection');
     await shell.waitForSelector('text=Last request');
     assert.match(peer.text, /fruit/);
     peer.request = { id: 'two', action: 'test' };
     await shell.waitForSelector('text=Run tests and share output');
     assert.equal(seen.filter((op) => op === 'claim').length, 1);
     await run.shot('pair-test');
-    await shell.click('text=Decline');
+    await duringPoll('Decline');
     await shell.waitForSelector('text=Test request');
     assert.match(peer.text, /declined/);
+    assert(!fs.existsSync(pidFile), 'a declined test must never run');
+    peer.request = { id: 'three', action: 'test' };
+    await shell.waitForSelector('text=Run tests and share output');
+    await duringPoll('Run tests and share output');
+    const stop = shell.getByRole('button', { name: 'Stop tests', exact: true });
+    await stop.waitFor({ timeout: 10000 });
+    for (let i = 0; i < 100 && !fs.existsSync(pidFile); i++) await new Promise((r) => setTimeout(r, 50));
+    assert(fs.existsSync(pidFile), 'project test began');
+    const pid = Number(fs.readFileSync(pidFile, 'utf8'));
+    assert(pid > 0);
+    process.kill(pid, 0);
+    await duringPoll('Stop tests', async () => {
+      await shell.waitForFunction(
+        () =>
+          !document.querySelector('.pair-path') ||
+          (!document.querySelector('.ok-place').innerText.includes('Stopping tests') &&
+            !document.querySelector('.ok-place').innerText.includes('Stop tests')),
+        null,
+        { timeout: 4500 },
+      );
+      assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
+      assert.equal(await shell.locator('.pair-path').count(), 1);
+    });
+    assert.equal(seen.filter((op) => op === 'approve').length, 1);
+    assert.equal(seen.filter((op) => op === 'claim').length, 3);
     await shell.locator('.ok-place button:text-is("Disconnect")').click();
     await shell.waitForSelector('text=Create pairing code');
     for (let i = 0; i < 30 && !seen.includes('disconnect'); i++) await new Promise((r) => setTimeout(r, 50));

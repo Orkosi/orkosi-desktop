@@ -140,6 +140,9 @@ function registerIpc(ctx) {
   const pairing = require('./paired-computer').createPairHost({ workspaces, session: ctx.session, git });
   handle('pair:control', pairing.control);
   app.on('before-quit', pairing.close);
+  main.win?.webContents?.on?.('did-start-loading', pairing.close);
+  main.win?.webContents?.on?.('render-process-gone', pairing.close);
+  main.win?.on?.('closed', pairing.close);
   handle('app:state', state);
   handle('app:set-tab', (tab) => {
     if (['orkosi', 'build', 'settings'].includes(tab)) ctx.setTab(tab);

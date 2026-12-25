@@ -171,6 +171,11 @@ folder is connected to those tools by itself once the computer is connected.
   day it reads this repository's public release page to say when a newer version is out (one anonymous request; a
   switch in Settings turns it off). It then offers the download and installs nothing by itself.
 
+## New in 0.15.1
+
+- Stop sharing or respond to a test request even while the computer is waiting for a network reply. An approved test run also stops if Orkosi Desktop exits unexpectedly.
+- The product editor remembers your branch preference. If that branch disappears, you can choose another before opening the editor.
+
 ## New in 0.15.0
 
 - Open the bell to check and clear unread notifications. Open the chat icon to search shared assistant conversations, continue a thread or start a personal, workspace or product chat.

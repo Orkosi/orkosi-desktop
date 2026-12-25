@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createPairHost, excerpt } = require('../src/main/paired-computer');
 
-async function fixture(t) {
+async function fixture(t, launch) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pair-'));
   fs.mkdirSync(path.join(dir, '.git'));
   const ws = { kind: 'folder', dir, repoDir: dir, id: 'local' };
@@ -42,11 +42,13 @@ async function fixture(t) {
         return 'one change';
       },
     },
-    launch: async (pair, valid) => {
-      assert(valid());
-      runs.push(pair.id);
-      return 'started';
-    },
+    launch:
+      launch ||
+      (async (pair, valid) => {
+        assert(valid());
+        runs.push(pair.id);
+        return 'started';
+      }),
   });
   t.after(() => {
     host.close();
@@ -138,4 +140,122 @@ test('excerpts bound and clean output before transfer', () => {
   assert(text.length <= 7900);
   assert.match(text, /red/);
   assert.doesNotMatch(text, /hidden-value|me:pass|sensitive|31m/);
+});
+
+const { startTest, stopTest } = require('../src/main/paired-run');
+const { spawn } = require('node:child_process');
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+function makeProject(dir) {
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'paired', scripts: { test: 'node watch.js' } }));
+  fs.writeFileSync(
+    path.join(dir, 'watch.js'),
+    "const fs=require('node:fs');fs.writeFileSync('pending.pid',String(process.pid));fs.renameSync('pending.pid','running');setTimeout(()=>{},25000);",
+  );
+}
+async function runningTest(dir) {
+  const pidfile = path.join(dir, 'running');
+  for (let n = 0; n < 200 && !fs.existsSync(pidfile); n++) await wait(50);
+  const pid = Number(fs.readFileSync(pidfile, 'utf8'));
+  assert(pid > 0);
+  process.kill(pid, 0);
+  return pid;
+}
+
+test('stop reports failure when shutdown cannot be confirmed and allows another attempt', async () => {
+  const pair = {
+    child: {
+      worker: {
+        connected: true,
+        send() {
+          pair.child.stopped(false);
+        },
+      },
+    },
+  };
+  assert.equal(await stopTest(pair), false);
+  assert.match(pair.warning, /Could not confirm/);
+  assert(pair.child);
+  pair.child.worker.send = () => pair.child.stopped(true);
+  assert.equal(await stopTest(pair), true);
+});
+
+test('a closing desktop IPC pipe ends the whole approved test after the parent dies', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paired-owner-'));
+  makeProject(dir);
+  const runner = JSON.stringify(require.resolve('../src/main/paired-run'));
+  const parent = spawn(process.execPath, ['-e', `require(${runner}).startTest({dir:process.cwd()},()=>true);`], {
+    cwd: dir,
+    stdio: 'ignore',
+    env: { ...process.env, ORKOSI_DESKTOP_TOOL_PATH: process.env.PATH },
+  });
+  t.after(() => {
+    if (!parent.killed) parent.kill();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const pid = await runningTest(dir);
+  parent.kill('SIGKILL');
+  for (let n = 0; n < 100; n++) {
+    try {
+      process.kill(pid, 0);
+    } catch (error) {
+      assert.equal(error.code, 'ESRCH');
+      return;
+    }
+    await wait(50);
+  }
+  assert.fail('the approved test outlived its parent');
+});
+
+for (const why of ['disconnect', 'expiry', 'remote stop'])
+  test(why + ' stops the approved project before acknowledging completion', async (t) => {
+    const ctx = await fixture(t, startTest);
+    const { dir, snapshot, go, calls } = ctx;
+    makeProject(dir);
+    await go('approve');
+    snapshot.request = { action: 'test', id: 'run' };
+    await go('poll');
+    assert.equal((await go('accept', 'run')).running, true);
+    const pid = await runningTest(dir);
+    if (why === 'disconnect') {
+      assert.equal(await go('close'), null);
+      assert.equal(calls.at(-1).op, 'disconnect');
+    } else if (why === 'expiry') {
+      ctx.advance(130000);
+      await assert.rejects(go('poll'), /Connection ended/);
+    } else {
+      snapshot.request = { action: 'stop', id: 'stop' };
+      assert.equal((await go('poll')).running, false);
+      assert.equal(calls.at(-1).text, 'Tests stopped.');
+    }
+    assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
+  });
+
+test('group shutdown waits for proof of exit if macOS reports a transient permission error', async () => {
+  const { groupExited } = require('../src/daemon/paired-group');
+  const gone = (code) => Object.assign(new Error(code), { code });
+  const signals = [];
+  let waits = 0;
+  const wait = async () => {
+    waits++;
+  };
+  const kill = (pid, signal) => {
+    assert.equal(pid, -77);
+    signals.push(signal);
+    if (waits === 0) return true;
+    throw gone(waits === 1 ? 'EPERM' : 'ESRCH');
+  };
+  assert.equal(await groupExited(77, kill, wait), true);
+  assert.deepEqual(signals, [0, 'SIGKILL', 0, 0]);
+  assert.equal(waits, 2);
+  assert.equal(
+    await groupExited(
+      77,
+      () => {
+        throw gone('EPERM');
+      },
+      wait,
+    ),
+    false,
+  );
+  assert.equal(await groupExited(77, () => true, wait), false);
 });
