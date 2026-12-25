@@ -6,6 +6,7 @@
  * GET /api/apps and GET …/hosting are answered by the files that own them (brand.mjs, product.mjs).
  */
 import { file, refuse } from './index.mjs';
+import { limitHit } from './free-plan.mjs';
 
 const DAY = 86400000;
 const iso = (ms) => new Date(ms).toISOString();
@@ -857,6 +858,7 @@ export const routes = {
   // ── the connect link Connections makes (the answer carries no `data` around it) ────────────────────────────────
   // (Connections makes the same links and follows them in its own list, `pdLinks` of product.mjs)
   'POST /white-label/links': ({ body, state }) => {
+    limitHit(state, 'social_accounts'); // (a free workspace with its accounts connected)
     const link = wlLink(`link-${state.wlLinks.length + 1}`, {
       network: body.network,
       account: body.account || null,

@@ -18,6 +18,8 @@ import { createContext, useContext } from 'react';
  *   params: Record<string, any>,   // what the page was opened with (`go('tasks', { task: 12 })`)
  *   toast: (words: string, kind?: 'error'|'ok') => void,
  *   buildHere: (taskId: number) => void,  // "Build this task on this computer"
+ *   wall?: (err: any) => boolean,         // a refusal at a limit of the plan opens the wall (Wall.jsx); true when it did
+ *   openWall?: (limit: any) => boolean,   // the wall of a limit the limits answer says is reached
  * }} Orkosi
  */
 export const OrkosiContext = createContext(/** @type {Orkosi|null} */ (null));

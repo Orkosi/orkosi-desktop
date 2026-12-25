@@ -1,6 +1,7 @@
 /**
- * Billing › Plan: the plan in force and what it gives, the plans on sale, each product's own subscription, the
- * spending budget and what the plan's allowances have used. Prices, limits and allowances are the server's.
+ * Billing › Plan: the plan in force and what it gives, every limit of the plan with its use (PlanLimits.jsx, from
+ * GET /billing/plan-limits), the plans on sale, each product's own subscription, the spending budget and what the
+ * plan's allowances have used. Prices, limits and allowances are the server's.
  * Paying is the payment provider's page: it opens in the person's browser and the screen looks again after it.
  * Routes: GET /billing/subscription, /billing/plan-summary, /billing/payment-method, /billing/dashboard/balance,
  * /billing/products, /credits/balance, /pricing, /billing/tiers, /billing/change-plan/preview; POST /billing/change-plan, /billing/resume-subscription, /billing/portal,
@@ -35,6 +36,8 @@ import { Note, Pick, usePayPage } from './_parts.jsx';
 import { Products } from './_products.jsx';
 import { cap, cardWords, plural, usd } from './_words.js';
 import { Overview } from './r2-acct-plan.jsx';
+import { PlanLimits } from '../../PlanLimits.jsx';
+import { bumpPlanLimits } from '../../use-plan-limits.js';
 
 const TABS = [
   { id: 'plans', label: 'Plans' },
@@ -71,6 +74,7 @@ export default function Plan() {
   const { run, busy } = useAct();
   const again = async () => {
     await state.reload(true);
+    bumpPlanLimits(); // (the plan's limits and their use follow the plan: read again with it)
     setTurn((n) => n + 1);
   };
   const pay = usePayPage(again);
@@ -169,6 +173,7 @@ function Now({ data, ending, live, pay }) {
         live={live}
         ending={ending}
       />
+      <PlanLimits />
       <Panel
         title="Subscription"
         actions={

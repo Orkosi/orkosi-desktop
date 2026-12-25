@@ -3,6 +3,7 @@
  * the journey and its roadmap, the goal, the next steps, the widgets and the launch checklist.
  */
 import { file, refuse } from './index.mjs';
+import { limitHit } from './free-plan.mjs';
 
 const NOW = Date.now();
 const ago = (hours) => new Date(NOW - hours * 3600e3).toISOString();
@@ -292,6 +293,7 @@ const taskRoutes = {
     data: { credits: 320, low: 140, high: 900, confidence: 'range', balance_credits: 48200, sufficient: true, title: body.title },
   }),
   'POST /customer/agents/tasks': ({ body, state }) => {
+    limitHit(state, 'credits'); // (a free workspace out of credits: the refusal names the limit)
     const like = state.homeTasks.find((t) => t.title === body.title && !['done', 'cancelled'].includes(t.status));
     if (like) throw refuse(409, 'DUPLICATE_TASK', `Task #${like.id} already asks for this. Open it, or say what is different.`);
     return [201, { data: make(state, body) }];

@@ -20,12 +20,16 @@ import path from 'node:path';
 import { launch, close } from './launch.mjs';
 import { startStandIn, PERSON } from './stand-in.mjs';
 
-/** @param {{ name: string, role?: 'owner'|'admin'|'member'|'viewer' }} opts */
-export async function signedIn({ name, role = 'owner' }) {
+/**
+ * @param {{ name: string, role?: 'owner'|'admin'|'member'|'viewer', before?: (standIn: Awaited<ReturnType<typeof startStandIn>>) => void }} opts
+ * `before`: what the stand-in's state is before the app starts (a workspace on the free plan: `s.api.state.fp.on = true`).
+ */
+export async function signedIn({ name, role = 'owner', before }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `orkosi-desktop-${name}-`));
   const shots = process.env.SHOTS || null;
   if (shots) fs.mkdirSync(shots, { recursive: true });
   const standIn = await startStandIn({ dir, role });
+  before?.(standIn);
   const { app, shell } = await launch({
     userData: path.join(dir, 'profile'),
     account: true,

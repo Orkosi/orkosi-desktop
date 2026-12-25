@@ -6,6 +6,7 @@
  *   GET  /api/customer/tasks/needs-you             what waits for the person, across the workspace
  *   GET  /api/tasks?product=<slug>                 the latest tasks, with the counts by state (`meta.counts`)
  *   GET  /api/credits/balance
+ *   GET  /api/billing/plan-limits                  every limit of a free plan with its use (PlanLimits.jsx)
  *   GET  /api/customer-apps/:appId/pending-changes, POST /api/apps/:appId/pending-changes/:number/apply | /dismiss
  *   (the goal: _goal.jsx; the next steps and tasks: _next.jsx; the widgets the person picks, the website's Home ›
  *   Widgets page, as the last section: _widgets-section.jsx)
@@ -24,6 +25,7 @@ import { Notices, SiteDoors, StatusWord, useInsights } from './r2-home-notices.j
 import { SetupStrip } from './r2-home-strip.jsx';
 import { Tiles } from './r2-home-widgets.jsx';
 import { WidgetsSection } from './_widgets-section.jsx';
+import { PlanLimits } from '../../PlanLimits.jsx';
 
 /** What stopped the pipeline, by the kind the server names. */
 const STUCK = {
@@ -105,6 +107,9 @@ export default function Overview() {
         ]}
       />
       {app.base && <SetupStrip base={app.base} />}
+      {/* a free workspace sees every limit of its plan on the first screen (GET /billing/plan-limits); a paid one nothing here */}
+      <PlanLimits onlyFree />
+
       {failure?.kind && (
         <div className="hm-note is-bad" role="status">
           <strong>

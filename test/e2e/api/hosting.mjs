@@ -4,6 +4,7 @@
  * are the real server's (backend/routes/customer-apps/*, domain-*, customer-infra); the names are invented.
  */
 import { file, refuse } from './index.mjs';
+import { limitHit } from './free-plan.mjs';
 import * as data from './hosting-data.mjs';
 
 const A = '/customer-apps/:app';
@@ -440,6 +441,7 @@ export const routes = {
     meta: { ...data.DOMAIN_META, total: state.hosting.domains.length, redirect_to_primary: state.hosting.redirect },
   }),
   [`POST ${D}`]: ({ body, state }) => {
+    limitHit(state, 'own_domain'); // (an own domain is not on the free plan)
     if (state.hosting.domains.some((d) => d.domain === body.domain)) throw refuse(409, 'DOMAIN_TAKEN', 'Domain already registered');
     const row = data.domain(String(40 + state.hosting.domains.length), body.domain, { dns_mode: body.dns_mode });
     state.hosting.domains.push(row);

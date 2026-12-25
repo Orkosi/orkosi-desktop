@@ -5,6 +5,7 @@
  * invented. (The website's own assistant page is not a page of the app: its chats, manner and memory are not here.)
  */
 import { refuse } from './index.mjs';
+import { limitHit } from './free-plan.mjs';
 
 const ago = (hours) => new Date(Date.now() - hours * 3600000).toISOString();
 const day = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
@@ -307,6 +308,7 @@ const say = (state, thread, prompt, agents) => {
 const agentRoutes = {
   [`GET ${P}/agents`]: ({ state }) => ({ data: state.accountAgents }),
   [`POST ${P}/agents`]: ({ body, state }) => {
+    limitHit(state, 'ai_employees'); // (a free workspace with its one agent at work)
     if (state.accountAgents.some((a) => a.name.toLowerCase() === body.name.toLowerCase()))
       throw refuse(409, 'AGENT_NAME_TAKEN', `An agent called ${body.name} already works here. Pick another name.`);
     const made = agent(last + 1, body.name, body.role, { ...body, id: next(), credits_spent_cents: '0', turns_total: 0 });

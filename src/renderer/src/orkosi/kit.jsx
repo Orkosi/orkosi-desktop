@@ -18,6 +18,7 @@ import { call } from '../desktop.js';
 import { useOrkosi } from './context.js';
 import { api } from './api.js';
 import { fmt } from './format.js';
+import { hrefOf, wallOf } from './plan-limits.js';
 import { skeletonPlan } from './skeleton-shape.js';
 import { statusLabel, statusTone } from './status-tones.js';
 import { tabOf } from './tabs.js';
@@ -67,10 +68,11 @@ export function useLoad(read, deps, { every = 0, skip = false } = {}) {
 
 /**
  * Something the person does: `run(() => api.post(…), 'Saved.')` answers the result, or undefined after saying the
- * refusal in the server's own words. `busy` is true while it runs (a button is disabled with it).
+ * refusal in the server's own words. A refusal at a limit of the plan opens the wall instead (Wall.jsx, through
+ * the context's `wall`). `busy` is true while it runs (a button is disabled with it).
  */
 export function useAct() {
-  const { toast } = useOrkosi();
+  const { toast, wall } = useOrkosi();
   const [busy, setBusy] = useState(false);
   const run = useCallback(
     async (act, done) => {
@@ -80,13 +82,13 @@ export function useAct() {
         if (done) toast(done, 'ok');
         return out === undefined ? true : out;
       } catch (err) {
-        toast(err.message);
+        if (!wall?.(err)) toast(err.message);
         return undefined;
       } finally {
         setBusy(false);
       }
     },
-    [toast],
+    [toast, wall],
   );
   return { run, busy };
 }
@@ -191,10 +193,16 @@ export function Empty({ icon = 'inbox', title, children, action }) {
   );
 }
 
-/** A read that was refused, in the server's own words, and the way to ask again. */
+/**
+ * A read that was refused, in the server's own words, and the way to ask again. A read refused at a limit of the
+ * plan (the refusal names the limit) shows the limit's title and the server's button, which opens the plans on the
+ * website in the browser.
+ */
 export function Failed({ error, onRetry }) {
-  const { go } = useOrkosi();
-  const plan = error?.status === 402 || /upgrade|plan/i.test(String(error?.code || ''));
+  const { go, origin } = useOrkosi();
+  const wall = wallOf(error);
+  const plan = !wall && (error?.status === 402 || /upgrade|plan/i.test(String(error?.code || '')));
+  const href = wall ? hrefOf(wall.action, origin) : null;
   // A product whose site is not made yet has nothing to show here: that is where it stands, not a read that failed.
   if (error?.code === 'NOT_PROVISIONED')
     return (
@@ -212,19 +220,21 @@ export function Failed({ error, onRetry }) {
     );
   return (
     <div className="ok-empty ok-failed" role="alert">
-      <Icon name={error?.status === 403 ? 'lock-keyhole' : 'circle-alert'} size={22} />
+      <Icon name={wall || error?.status === 403 ? 'lock-keyhole' : 'circle-alert'} size={22} />
       <h3>
-        {error?.status === 403
-          ? 'Not for your role'
-          : error?.status === 404
-            ? 'Not here'
-            : plan
-              ? 'Not in your plan'
-              : 'This could not be read'}
+        {wall
+          ? wall.title
+          : error?.status === 403
+            ? 'Not for your role'
+            : error?.status === 404
+              ? 'Not here'
+              : plan
+                ? 'Not in your plan'
+                : 'This could not be read'}
       </h3>
       <p className="muted">{error?.message || 'Orkosi did not answer.'}</p>
       <div className="row">
-        {onRetry && error?.status !== 403 && (
+        {onRetry && error?.status !== 403 && !wall && (
           <button type="button" className="btn btn-sm" onClick={() => onRetry()}>
             <Icon name="rotate-cw" /> Try again
           </button>
@@ -232,6 +242,11 @@ export function Failed({ error, onRetry }) {
         {plan && (
           <button type="button" className="btn btn-sm btn-primary" onClick={() => go('plan')}>
             See the plans
+          </button>
+        )}
+        {href && (
+          <button type="button" className="btn btn-sm btn-primary" onClick={() => call('open:external', href).catch(() => {})}>
+            {wall.action.label} <Icon name="external-link" size={12} />
           </button>
         )}
       </div>

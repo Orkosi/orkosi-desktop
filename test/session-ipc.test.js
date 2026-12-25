@@ -25,6 +25,7 @@ function world({ role = 'admin', keys = [] } = {}) {
       signedIn = false;
       user = null;
     },
+    public: async (path, query) => ({ path, query, meta: { free_plan: { open: true } } }),
     request: async (input) => {
       asked.push(`${input.method || 'GET'} ${input.path}`);
       if (input.path === '/ai-connect/cli/approve') {
@@ -117,4 +118,13 @@ test('working without an account is a choice the app keeps, and signing in ends 
   const w = world();
   assert.deepEqual(await w.handlers['session:without-account'](true), { signedIn: false, user: null, withoutAccount: true });
   assert.equal((await w.handlers['session:sign-in']({ email: 'ana@example.test', password: 'right' })).withoutAccount, false);
+});
+
+test('the price list a new account is told of is read without a session, by the window', async () => {
+  const w = world();
+  assert.deepEqual(await w.handlers['session:public']({ path: '/pricing', query: { limit: 5 } }), {
+    path: '/pricing',
+    query: { limit: 5 },
+    meta: { free_plan: { open: true } },
+  });
 });

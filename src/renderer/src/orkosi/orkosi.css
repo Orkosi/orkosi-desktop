@@ -30,6 +30,80 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* the two meters of a free workspace, in the frame of every screen (Wall.jsx FrameMeters) */
+.ok-meters {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 8px;
+  flex: none;
+}
+.ok-meters .chip {
+  cursor: pointer;
+  background: transparent;
+  font-family: inherit;
+  gap: 4px;
+}
+.ok-meters .chip:hover {
+  background: var(--hover);
+}
+.ok-meters .chip:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.ok-meter-label {
+  color: var(--muted);
+  font-weight: 400;
+}
+/* the wall a limit of the plan opens (Wall.jsx) */
+.ok-wall {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ok-wall p {
+  margin: 0;
+}
+.ok-wall-words {
+  font-size: 14px;
+  line-height: 1.5;
+}
+/* every limit of the plan with its use (PlanLimits.jsx) */
+.ok-limits {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px 28px;
+}
+.ok-limit {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.ok-limit-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+.ok-limit-label {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.ok-limit-words {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  text-align: right;
+  white-space: nowrap;
+}
+.ok-limit-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+}
 .ok-page {
   flex: 1;
   min-height: 0;
@@ -1294,6 +1368,28 @@ img.ok-picture {
   flex-direction: column;
   gap: 16px;
   min-width: 0;
+}
+/* what a new account is told of the free plan, in the price list's own words (SignIn.jsx) */
+.signin-free {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--card));
+  text-align: left;
+}
+.signin-free > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.signin-free strong {
+  font-size: 13.5px;
+  font-weight: 600;
 }
 .signin-line {
   margin: 0;

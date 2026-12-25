@@ -24,7 +24,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const refuse = (status, code, message) => Object.assign(new Error(message), { status, code });
+/** A refusal; `details` is what the real server puts beside its words (a limit of the plan: `[{ limit, figure, used, resets_at, action }]`). */
+export const refuse = (status, code, message, details = null) => Object.assign(new Error(message), { status, code, details });
 
 /** The answer of a route that sends a file: its kind, its name (or null) and its content (text or bytes). */
 export const file = (type, name, data) => ({ __file: { type, name, data } });
@@ -93,7 +94,12 @@ export async function loadApi() {
           return Array.isArray(out) ? { status: out[0], body: out[1] } : { status: 200, body: out };
         } catch (err) {
           if (!err.status) throw err;
-          return { status: err.status, body: { error: { code: err.code, message: err.message } } };
+          // (a door that refuses in its own flat body, `{ error: '<sentence>', code, … }`, answers it as it is)
+          if (err.body) return { status: err.status, body: err.body };
+          return {
+            status: err.status,
+            body: { error: { code: err.code, message: err.message, ...(err.details ? { details: err.details } : {}) } },
+          };
         }
       }
       return null;

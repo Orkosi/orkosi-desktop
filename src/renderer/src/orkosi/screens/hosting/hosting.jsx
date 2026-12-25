@@ -12,17 +12,22 @@ import { useOrkosi } from '../../context.js';
 import { Badge, Columns, Facts, Out, Page, Panel, fmt, useAct, useConfirm } from '../../kit.jsx';
 import { Btn, EnvTabs, HostingGate, Note, SiteBadge, WithApp, useCanManage, useEnv, useHosting } from './_parts.jsx';
 import { CONFIRM, envWord, versionName } from './_words.js';
+import { limitOf } from '../../plan-limits.js';
+import { usePlanLimits } from '../../use-plan-limits.js';
 import { Size } from './_hosting-size.jsx';
 import { Access } from './_hosting-access.jsx';
 import { CachedCopies } from './_hosting-cache.jsx';
 import { Usage } from './_hosting-usage.jsx';
 
 function Environment({ app, env, onChange }) {
-  const { go } = useOrkosi();
+  const { go, openWall } = useOrkosi();
   const can = useCanManage();
   const { run, busy } = useAct();
   const [confirm, asking] = useConfirm();
   const paused = env.status === 'paused';
+  // (the live site paused at the month's requests of the plan: the wall of that limit, from the limits answer)
+  const requests = limitOf(usePlanLimits().answer, 'hosting_requests');
+  const atCap = paused && env.env !== 'dev' && Boolean(requests?.reached && requests.refusal?.message);
   const act = async (verb, question, done) => {
     if (!(await confirm(question))) return;
     if (await run(() => api.post(`${app.hub}/hosting/environments/${env.env}/${verb}`), done)) onChange();
@@ -36,7 +41,19 @@ function Environment({ app, env, onChange }) {
     >
       {asking}
       <div className="ok-stack">
-        {paused && <Note tone="warn">{env.paused_reason || 'This environment is paused: its address does not answer.'}</Note>}
+        {paused && (
+          <Note tone="warn">
+            {env.paused_reason || (atCap ? requests.refusal.message : 'This environment is paused: its address does not answer.')}
+            {atCap && (
+              <>
+                {' '}
+                <button type="button" className="btn btn-sm" onClick={() => openWall?.(requests)} data-testid="hosting-cap-wall">
+                  What to do
+                </button>
+              </>
+            )}
+          </Note>
+        )}
         {env.hostname_error && <Note tone="bad">{env.hostname_error}</Note>}
         <Facts
           items={[

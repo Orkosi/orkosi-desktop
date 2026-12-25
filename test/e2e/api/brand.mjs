@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { APP } from './core.mjs';
 import { file, refuse } from './index.mjs';
+import { limitHit } from './free-plan.mjs';
 
 const CATALOGUE = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, 'brand-catalogue.json'), 'utf8'));
 const uuid = (n) => `0a1b2c3d-0000-4000-9000-${String(n).padStart(12, '0')}`;
@@ -286,6 +287,7 @@ const WORDS = { first_frame: 'picture', clip: 'video clip', voice_track: 'voice 
 const start =
   (kind) =>
   ({ body, state }) => {
+    if (kind === 'video') limitHit(state, 'video'); // (video is not on the free plan)
     // (the plan's word, as the server says it when the credits do not cover the most a request can cost)
     if (/no credits left/i.test(body.prompt || ''))
       return [402, { error: 'You need 13 credits for this and have 4.', code: 'INSUFFICIENT_CREDITS' }];

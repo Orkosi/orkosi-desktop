@@ -17,6 +17,7 @@ import SignIn from './orkosi/SignIn.jsx';
 import Place from './orkosi/Place.jsx';
 import { api, listOf } from './orkosi/api.js';
 import { HOME, barFor, pageOf, placeOf } from './orkosi/nav.js';
+import { resetPlanLimits } from './orkosi/use-plan-limits.js';
 import { canBack, canForward, moved, seen, settled, startPlaces } from './places.js';
 import { createNoticeBox } from './toasts.js';
 import { cutClass, useCutEdges } from './cut-edges.js';
@@ -340,6 +341,8 @@ export default function App() {
     );
   }, [toast]);
   useEffect(() => {
+    // (another person, workspace or stage: what was known of the plan's limits is theirs, not this one's)
+    resetPlanLimits();
     if (!signedIn || !stageKey) {
       setProducts([]);
       return;

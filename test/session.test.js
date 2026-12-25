@@ -86,6 +86,30 @@ test('a refusal carries the server’s own words, in either shape, and plain wor
     needed: 12,
   });
   assert.equal(refusalOf(400, { error: 'Invalid credentials' }).details, null);
+  // a door's flat body at a limit of the plan: the sentence, its figures beside it (`limit` is a figure there, not
+  // the key) and the list that names the limit, all passed on, so the window finds `details.details[0].limit`
+  const door = refusalOf(402, {
+    error: 'Your plan has one product, and it is started.',
+    code: 'PLAN_PRODUCT_LIMIT',
+    plan: 'free',
+    limit: 1,
+    count: 1,
+    upgrade_to: 'starter',
+    upgrade_name: 'Starter',
+    details: [
+      {
+        limit: 'products',
+        figure: 1,
+        used: 1,
+        resets_at: null,
+        action: { kind: 'upgrade', label: 'See the Starter plan', url: '/app/billing?tab=plans' },
+      },
+    ],
+  });
+  assert.deepEqual([door.message, door.code, door.status], ['Your plan has one product, and it is started.', 'PLAN_PRODUCT_LIMIT', 402]);
+  assert.equal(door.details.limit, 1);
+  assert.equal(door.details.details[0].limit, 'products');
+  assert.equal(door.details.details[0].action.label, 'See the Starter plan');
   assert.equal(refusalOf(403, null).message, 'Your role in this workspace does not allow that.');
   assert.equal(refusalOf(502, null).message, 'Orkosi could not answer. Try again in a moment.');
 });
@@ -412,4 +436,23 @@ test('a run that only reads asks nothing else of Orkosi', async () => {
   await assert.rejects(session.request({ method: 'POST', path: '/tasks', body: {} }), /only reads/);
   await assert.rejects(session.request({ method: 'DELETE', path: '/tasks/1' }), /only reads/);
   assert.deepEqual(calls, ['GET']);
+});
+
+test('a public route is read before a sign-in without a token, and refused in the server’s words', async () => {
+  const { session, calls } = world((call) => {
+    if (call.path.startsWith('/api/pricing'))
+      return { body: { data: [{ slug: 'free', billing_model: 'free' }], meta: { free_plan: { open: true } } } };
+    return { status: 404, body: { error: { code: 'NOT_FOUND', message: 'Orkosi has nothing at that place.' } } };
+  });
+  const list = await session.public('/pricing', { limit: 10 });
+  assert.equal(list.meta.free_plan.open, true);
+  assert.deepEqual([calls[0].method, calls[0].path, calls[0].auth], ['GET', '/api/pricing?limit=10', null]);
+  await assert.rejects(session.public('/billing/plan-limits'), {
+    status: 404,
+    code: 'NOT_FOUND',
+    message: 'Orkosi has nothing at that place.',
+  });
+  // a path is a path of the API and nothing else, as for any request
+  await assert.rejects(session.public('https://elsewhere.test/x'), { code: 'BAD_PATH' });
+  assert.equal(calls.length, 2);
 });
