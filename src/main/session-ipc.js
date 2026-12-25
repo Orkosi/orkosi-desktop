@@ -18,7 +18,7 @@ const { createDeviceAuth } = require('./device-auth');
  *   provider: ReturnType<typeof import('./browser-sign-in').createBrowserSignIn>,
  *   store: { get(key: string): any, set(patch: object): any, secret(name: string): string|null, setSecret(name: string, value: string|null): void },
  *   env: () => { id: string, origin: string },
- *   keyName: () => string,
+ *   keyName: () => string|null,
  *   onKey: () => void,
  *   saveAs?: (name: string, data: Uint8Array) => Promise<string|null>,
  *   fetch?: typeof globalThis.fetch,
@@ -42,31 +42,39 @@ function registerSessionIpc({
    * This computer's key, made with the session: the device code is asked for and approved in one go. A workspace
    * role that may not make a key (a viewer) is told so in the Build place; the sign-in itself stands.
    */
-  let connecting = null;
+  const connecting = new Map();
+  let generation = 0;
   function connect() {
-    if (store.secret(keyName())) return Promise.resolve(true);
+    const name = keyName();
+    if (!name) return Promise.reject(new Error('Refresh your workspace before connecting this computer.'));
+    if (store.secret(name)) return Promise.resolve(true);
     if (!session.signedIn()) return Promise.reject(new Error('Sign in to Orkosi first.'));
-    if (!connecting) {
-      const name = keyName();
-      const origin = env().origin;
-      let asked = 0;
-      // (the answer is there at once: the first look is not a five-second wait)
-      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, asked++ === 0 ? 150 : Math.min(ms, 2000)));
-      const device = createDeviceAuth({ origin, fetch: doFetch, wait });
-      connecting = (async () => {
-        const request = await device.initiate();
-        await session.request({ method: 'POST', path: '/ai-connect/cli/approve', body: { code: request.userCode } });
-        const apiKey = await device.waitForKey({ ...request, expiresAt: new Date(Date.now() + 30000).toISOString() });
-        // (the stage may have been changed while this ran: the key belongs to the stage it was made on)
-        store.setSecret(name, apiKey);
-        store.set({ [`made:${name}`]: true }); // made by this app: it is this app's to end (a pasted key is not)
-        onKey();
-        return true;
-      })().finally(() => {
-        connecting = null;
-      });
-    }
-    return connecting;
+    if (connecting.has(name)) return connecting.get(name);
+    const turn = generation;
+    const origin = env().origin;
+    const check = () => {
+      if (turn !== generation || name !== keyName() || origin !== env().origin || !session.signedIn())
+        throw new Error('The active workspace changed. Connect this computer again.');
+    };
+    let asked = 0;
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, asked++ === 0 ? 150 : Math.min(ms, 2000)));
+    const device = createDeviceAuth({ origin, fetch: doFetch, wait });
+    const job = (async () => {
+      const request = await device.initiate();
+      check();
+      await session.request({ method: 'POST', path: '/ai-connect/cli/approve', body: { code: request.userCode } });
+      check();
+      const apiKey = await device.waitForKey({ ...request, expiresAt: new Date(Date.now() + 30000).toISOString() });
+      check();
+      store.setSecret(name, apiKey);
+      store.set({ [`made:${name}`]: true });
+      onKey();
+      return true;
+    })().finally(() => {
+      if (connecting.get(name) === job) connecting.delete(name);
+    });
+    connecting.set(name, job);
+    return job;
   }
 
   /**
@@ -75,7 +83,10 @@ function registerSessionIpc({
    * @returns {Promise<{ ended: boolean }>} whether Orkosi was told
    */
   async function disconnect() {
+    generation++;
+    connecting.clear();
     const name = keyName();
+    if (!name) return { ended: false };
     const key = store.secret(name);
     const made = store.get(`made:${name}`) === true;
     store.setSecret(name, null);
@@ -132,15 +143,24 @@ function registerSessionIpc({
     return who();
   });
   handle('session:act-for', async (tenantId) => {
-    stopSharing();
+    const before = session.user();
+    if (String(before?.active_tenant_id ?? before?.tenant_id) === String(tenantId)) return who();
+    // Revoke the old managed key while we still act for its workspace. A
+    // pasted key is only removed locally, as when disconnecting explicitly.
+    await Promise.all([stopSharing(), disconnect()]);
     await session.actFor(tenantId);
-    return who();
+    const refused = noKey
+      ? null
+      : await connect().then(
+          () => null,
+          (err) => err.message,
+        );
+    return { ...who(), connectRefused: refused };
   });
   // signing out gives up everything the sign-in gave this computer: the session and the key made with it
   handle('session:sign-out', async () => {
-    stopSharing();
     provider.cancel();
-    await disconnect();
+    await Promise.all([stopSharing(), disconnect()]);
     await session.signOut();
     return who();
   });

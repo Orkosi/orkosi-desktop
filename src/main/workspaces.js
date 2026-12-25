@@ -20,6 +20,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { BRIEF_FILE, MANIFEST_FILE, briefFiles, toldOf, declaredChecks, isBriefPath, briefOf } = require('./brief');
+const { repositoryId, repositoryFolder, checkOrigin } = require('./task-repository');
 const { pullRequestUrl } = require('./config');
 const { mergeRequestUrl } = require('./gitlab');
 const { projectOf, setupScriptOf, issueCommandOf, copyIncluded } = require('./setup');
@@ -47,11 +48,11 @@ const safeName = (value) =>
  *   envId: () => string,
  * }} deps
  */
-function createWorkspaces({ api, git, store, envId }) {
+function createWorkspaces({ api, git, store, envId, scope = () => null }) {
   const root = () => store.get('workspaceRoot') || defaultRoot();
   const all = () => /** @type {any[]} */ (store.get('workspaces') || []);
   /** The tasks of the Orkosi in use, and the folders of this computer (which belong to no stage). */
-  const mine = () => all().filter((w) => w.kind === 'folder' || w.env === envId());
+  const mine = () => all().filter((w) => w.kind === 'folder' || (w.env === envId() && (!w.scope || w.scope === scope())));
   /**
    * What a workspace's changes are measured against: the branch a task starts from, where a branch folder started,
    * and for a folder of the person's own the branch it follows on its remote (so "commits" are the ones not sent yet).
@@ -69,6 +70,9 @@ function createWorkspaces({ api, git, store, envId }) {
     store.set({ workspaces: [...all().filter((w) => w.id !== ws.id), ws] });
     return ws;
   };
+  const requireOwner = (ws) => {
+    if (ws.scope && ws.scope !== scope()) throw new Error('Switch to the workspace that owns this task first.');
+  };
   const must = (id) => {
     const ws = byId(id);
     if (!ws) throw new Error('This workspace is no longer on this computer.');
@@ -84,11 +88,13 @@ function createWorkspaces({ api, git, store, envId }) {
   /** The clone of a product, made once and brought up to date on every open. */
   async function ensureClone(repoDir, cloneUrl) {
     if (fs.existsSync(path.join(repoDir, '.git'))) {
+      await checkOrigin(git, repoDir, cloneUrl);
       await git.run(['fetch', 'origin', '--prune'], { cwd: repoDir, timeout: 300000 });
       return;
     }
     fs.mkdirSync(path.dirname(repoDir), { recursive: true });
-    await git.run(['clone', cloneUrl, repoDir], { timeout: 900000 });
+    await git.run(['clone', '--', cloneUrl, repoDir], { timeout: 900000 });
+    await checkOrigin(git, repoDir, cloneUrl);
   }
 
   /**
@@ -207,7 +213,9 @@ function createWorkspaces({ api, git, store, envId }) {
    */
   async function open({ taskId, agent, toolName, productSlug, onStep = () => {} }) {
     onStep('Taking the task');
+    const owner = scope();
     const taken = await api.take(taskId, toolName);
+    if (owner !== scope()) throw new Error('The active workspace changed. Open this task again.');
     const repo = taken.repository || {};
     const b = taken.branches || {};
     if (!repo.clone_url || !b.push_to || !b.start_from) {
@@ -215,18 +223,25 @@ function createWorkspaces({ api, git, store, envId }) {
     }
     const name = safeName(repo.full_name || productSlug);
     const id = `${envId()}:${taken.task_id ?? taskId}`;
+    const previous = byId(id);
+    // Keep an existing checkout in place on upgrade. A task may only resume
+    // against the same remote it originally came from.
+    if (previous && repositoryId(previous.cloneUrl) !== repositoryId(repo.clone_url))
+      throw new Error('This task now points to a different repository. Keep your work and check the product repository before continuing.');
+    const base = path.join(root(), envId(), repositoryFolder(name, repo.clone_url));
     const ws = {
-      ...(byId(id) || {}),
+      ...(previous || {}),
       id,
       kind: 'task',
       env: envId(),
+      scope: owner,
       taskId: Number(taken.task_id ?? taskId),
       title: taken.task?.title || `Task ${taskId}`,
       product: productSlug || name,
       repository: repo.full_name || name,
       cloneUrl: repo.clone_url,
-      repoDir: path.join(root(), envId(), name, 'repo'),
-      dir: path.join(root(), envId(), name, `task-${Number(taken.task_id ?? taskId)}`),
+      repoDir: previous?.repoDir || path.join(base, 'repo'),
+      dir: previous?.dir || path.join(base, `task-${Number(taken.task_id ?? taskId)}`),
       branch: b.push_to,
       startFrom: b.start_from,
       agent,
@@ -246,6 +261,7 @@ function createWorkspaces({ api, git, store, envId }) {
       const from = pushed ? `origin/${ws.branch}` : `origin/${ws.startFrom}`;
       await git.run(['worktree', 'add', '-B', ws.branch, ws.dir, from], { cwd: ws.repoDir, timeout: 300000 });
     }
+    await checkOrigin(git, ws.dir, ws.cloneUrl);
     // taken again after Orkosi sent it back: the tool goes on from what Orkosi kept of the first hand-back
     if (taken.again) await holdOrkosisCopy(ws, { quiet: true });
     ws.told = await writeBrief(ws, taken); // (what the tool was told, for the workspace's line: Told.jsx)
@@ -511,9 +527,11 @@ function createWorkspaces({ api, git, store, envId }) {
    */
   async function handBack({ id, notes, message, allowSecrets = false, onStep = () => {} }) {
     const ws = here(id);
+    requireOwner(ws);
     if (ws.kind === 'folder') throw new Error('Only a task of an Orkosi product is handed back.');
     const now = await status(id);
     if (now.missing) throw new Error('The folder of this task is gone from this computer.');
+    await checkOrigin(git, ws.dir, ws.cloneUrl);
     if (now.uncommitted > 0) {
       const secrets = allowSecrets ? [] : await secretFilesOf(ws.dir, git);
       if (secrets.length) {
@@ -551,8 +569,11 @@ function createWorkspaces({ api, git, store, envId }) {
       );
       if (held) lease = [`--force-with-lease=${ws.branch}:${pushed}`];
     }
+    await checkOrigin(git, ws.dir, ws.cloneUrl);
+    requireOwner(ws);
     await git.run(['push', ...lease, '-u', 'origin', `HEAD:refs/heads/${ws.branch}`], { cwd: ws.dir, timeout: 300000 });
     onStep('Handing the task back');
+    requireOwner(ws);
     const answer = await api.handBack(
       ws.taskId,
       String(notes || '')
@@ -566,6 +587,7 @@ function createWorkspaces({ api, git, store, envId }) {
   /** Lets Orkosi build the task instead. The folder stays until the person removes it. */
   async function giveBack(id) {
     const ws = must(id);
+    requireOwner(ws);
     const answer = await api.giveBack(ws.taskId);
     save({ ...ws, state: 'given_back' });
     return answer;

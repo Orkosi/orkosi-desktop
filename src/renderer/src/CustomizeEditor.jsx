@@ -8,6 +8,7 @@ import { Icon } from './icons.jsx';
 import { call } from './desktop.js';
 import { Dialog } from './Dialogs.jsx';
 import { createEditor } from './editor.js';
+import { setUnsaved } from './unsaved.js';
 
 /** The last part of a path, as a title. */
 const nameOf = (file) =>
@@ -46,10 +47,12 @@ export default function CustomizeEditor({ folderId, file, readOnly = false, onCl
     if (!editor.current || busy || readOnly) return;
     setBusy(true);
     try {
-      await call('customize:file-write', { id: folderId, file, text: editor.current.text() });
-      editor.current.markSaved();
-      setDirty(false);
-      toast('Saved.', 'ok');
+      const source = editor.current;
+      const text = source.text();
+      await call('customize:file-write', { id: folderId, file, text });
+      if (editor.current !== source) return;
+      source.markSaved(text);
+      if (source.text() === text) toast('Saved.', 'ok');
     } catch (err) {
       toast(err.message);
     } finally {
@@ -77,6 +80,12 @@ export default function CustomizeEditor({ folderId, file, readOnly = false, onCl
       editor.current = null;
     };
   }, [info, file, readOnly]);
+
+  useEffect(() => {
+    const key = 'customize:' + folderId;
+    setUnsaved(key, file, dirty, () => editor.current?.text());
+    return () => setUnsaved(key, file, false);
+  }, [folderId, file, dirty]);
 
   const close = () => {
     if (dirtyRef.current && !window.confirm('Leave without saving? What you changed here is lost.')) return;

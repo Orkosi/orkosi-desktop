@@ -236,3 +236,27 @@ test('the answer: a choice of the task, words, or both; a yes or a no; and what 
   assert.deepEqual(await real.decide(7, { decision: 'answer', answer: 'x' }), { task_id: 7, status: 'todo', resumed: true });
   assert.deepEqual(calls, [['POST', 'https://orkosi.test/api/v1/public/tasks/7/decide', { decision: 'answer', answer: 'x' }]]);
 });
+
+test('a late task list from the previous workspace cannot recreate its notifications after disconnect', async () => {
+  let connected = true;
+  const gate = Promise.withResolvers();
+  const changes = [];
+  const needs = createNeeds({
+    api: {
+      listTasks: async ({ status }) => {
+        await gate.promise;
+        return status === 'waiting_for_user' ? [row({ waiting_for_user_question: 'A question from the previous workspace' })] : [];
+      },
+    },
+    connected: () => connected,
+    onChange: (event) => changes.push(event),
+  });
+  const old = needs.look();
+  connected = false;
+  await needs.look();
+  gate.resolve();
+  await old;
+  assert.deepEqual(needs.list(), []);
+  assert.deepEqual(changes, []);
+  await assert.rejects(needs.decide(7, { decision: 'answer', answer: 'yes' }), /no longer waits/);
+});

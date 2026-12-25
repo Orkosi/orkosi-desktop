@@ -115,15 +115,62 @@ else
   menu="${ORKOSI_INSTALL_MENU:-${XDG_DATA_HOME:-$HOME/.local/share}/applications}"
 fi
 
-# Our own folder on Linux is recognised by the program in it, so --dir never empties somebody else's folder.
-ours() { [ ! -e "$1" ] || [ -x "$1/orkosi" ] || [ -z "$(ls -A "$1" 2>/dev/null)" ]; }
+# An executable called orkosi (especially our own symlink in ~/.local/bin)
+# does not make the entire directory ours. Record every installed path, and
+# refuse replacement or uninstall if the directory has since gained files.
+inventory() (
+  cd "$1" || exit 1
+  paths=$(find . -print) || exit 1
+  printf '%s\n' "$paths" | LC_ALL=C sort
+)
+ours() (
+  [ ! -L "$1" ] && [ -d "$1" ] && [ -r "$1" ] && [ -x "$1" ] || exit 1
+  cd "$1" || exit 1
+  [ -f orkosi ] && [ -x orkosi ] && [ ! -L orkosi ] &&
+    [ -f resources/app.asar ] && [ ! -L resources ] && [ ! -L resources/app.asar ] || exit 1
+  if [ -e .orkosi-install ] || [ -L .orkosi-install ]; then
+    [ -f .orkosi-install ] && [ ! -L .orkosi-install ] || exit 1
+    found=$(inventory .) || exit 1
+    printf '%s\n' "$found" | cmp -s .orkosi-install -
+    exit $?
+  fi
+  # Before 0.15.2 there was no inventory. On upgrade compare every path
+  # against the freshly verified download, allowing the optional menu icon.
+  # Never uninstall an unmarked directory on the strength of its name.
+  [ -n "${2:-}" ] && [ -f resources.pak ] && [ -f icudtl.dat ] && [ -d locales ] || exit 1
+  [ ! -e orkosi.png ] || [ -f orkosi.png ] || exit 1
+  old=$(inventory .) || exit 1
+  expected=$(sed '/^\.\/\.orkosi-install$/d; /^\.\/orkosi\.png$/d' "$2/.orkosi-install") || exit 1
+  [ "$(printf '%s\n' "$old" | sed '/^\.\/orkosi\.png$/d')" = "$expected" ]
+)
+legacy_layout() (
+  [ -d "$1" ] && [ ! -L "$1" ] || exit 1
+  cd "$1" || exit 1
+  [ ! -e .orkosi-install ] && [ ! -L .orkosi-install ] && [ -x orkosi ] && [ ! -L orkosi ] &&
+    [ -f resources/app.asar ] && [ -f resources.pak ] && [ -f icudtl.dat ] && [ -d locales ]
+)
+empty_dir() {
+  [ -d "$1" ] && [ ! -L "$1" ] && entries=$(ls -Aq "$1") && [ -z "$entries" ]
+}
+if [ "$system" = linux ]; then
+  case "$app" in /*) ;; *) app="$PWD/$app" ;; esac
+  while [ "${app%/}" != "$app" ]; do app=${app%/}; done
+  [ -n "$app" ] && [ ! -L "$app" ] || stop 'Choose a dedicated installation folder, not a link or the root folder'
+  for shared in "$bin" "$menu" "$HOME"; do
+    if [ "$app" = "$shared" ] || [ "$app" -ef "$shared" ]; then stop 'Choose a dedicated installation folder'; fi
+  done
+  dir="$app"
+fi
 running() {
   if [ "$system" = mac ]; then pgrep -f "$app/Contents/MacOS/" >/dev/null 2>&1; else pgrep -f "^$app/orkosi" >/dev/null 2>&1; fi
 }
 
 if [ -n "$uninstall" ]; then
   [ -e "$app" ] || stop "there is no Orkosi in $dir"
-  [ "$system" = mac ] || ours "$app" || stop "$app does not hold Orkosi, so it is left alone"
+  if [ "$system" = linux ]; then
+    if legacy_layout "$app"; then stop 'This older installation has no file list. Upgrade first or remove its files manually'; fi
+    ours "$app" || stop "$app does not hold an unmodified installation, so it is left alone"
+  fi
   running && stop 'Orkosi is open. Quit it first, then run this again'
   if [ -n "$dry" ]; then
     say "Would remove $app"
@@ -131,8 +178,8 @@ if [ -n "$uninstall" ]; then
   fi
   rm -rf "$app"
   if [ "$system" = linux ]; then
-    [ ! -L "$bin/orkosi" ] || rm -f "$bin/orkosi"
-    rm -f "$menu/orkosi.desktop"
+    if [ -L "$bin/orkosi" ] && [ "$(readlink "$bin/orkosi")" = "$app/orkosi" ]; then rm -f "$bin/orkosi"; fi
+    if [ -f "$menu/orkosi.desktop" ] && grep -Fxq "Exec=\"$app/orkosi\" %U" "$menu/orkosi.desktop"; then rm -f "$menu/orkosi.desktop"; fi
   fi
   say "Orkosi was removed from $dir. Your folders and your settings are where they were."
   exit 0
@@ -162,7 +209,15 @@ if [ -n "$dry" ]; then
   exit 0
 fi
 
-ours "$app" || [ "$system" = mac ] || stop "$app holds something else. Choose an empty folder with --dir"
+if [ "$system" = linux ]; then
+  [ ! -e "$app" ] || empty_dir "$app" || ours "$app" || legacy_layout "$app" || stop "$app holds something else. Choose an empty folder with --dir"
+  if [ -e "$bin/orkosi" ] || [ -L "$bin/orkosi" ]; then
+    [ -L "$bin/orkosi" ] && [ "$(readlink "$bin/orkosi")" = "$app/orkosi" ] || stop "$bin/orkosi belongs to another installation"
+  fi
+  if [ -e "$menu/orkosi.desktop" ] || [ -L "$menu/orkosi.desktop" ]; then
+    [ ! -L "$menu/orkosi.desktop" ] && [ -f "$menu/orkosi.desktop" ] && grep -Fxq "Exec=\"$app/orkosi\" %U" "$menu/orkosi.desktop" || stop "$menu/orkosi.desktop belongs to another installation"
+  fi
+fi
 running && stop 'Orkosi is open. Quit it first, then run this again'
 
 # What unpacks and checks the download (a dry run downloads nothing, so it asks for none of these).
@@ -217,13 +272,19 @@ else
   if tar --version 2>/dev/null | grep -q 'GNU tar'; then quiet='--warning=no-unknown-keyword'; fi
   tar $quiet -xzf "$work/$file" -C "$work/unpacked" --strip-components=1 || stop 'could not unpack the download'
   [ -x "$work/unpacked/orkosi" ] || stop 'the archive does not hold the program "orkosi"'
+  # the picture of the menu entry is a file of the release; without it the entry has the system's plain one
+  icon=''
+  if get Orkosi-icon.png "$work/unpacked/orkosi.png" 2>/dev/null; then icon="$app/orkosi.png"; fi
+  touch "$work/unpacked/.orkosi-install"
+  inventory "$work/unpacked" >"$work/unpacked/.orkosi-install"
+  ours "$work/unpacked" || stop 'The download is missing the app files'
+  if [ "$app" -ef "$bin" ] || [ "$app" -ef "$menu" ]; then stop 'Choose a dedicated installation folder'; fi
+  # The download can take minutes. Verify the destination again before replacing it.
+  empty_dir "$app" || ours "$app" "$work/unpacked" || stop "$app differs from the installation and has been left alone. Choose an empty folder"
   rm -rf "$app"
   mv "$work/unpacked" "$app"
   mkdir -p "$bin" "$menu"
   ln -sf "$app/orkosi" "$bin/orkosi"
-  # the picture of the menu entry is a file of the release; without it the entry has the system's plain one
-  icon=''
-  if get Orkosi-icon.png "$app/orkosi.png" 2>/dev/null; then icon="$app/orkosi.png"; fi
   {
     say '[Desktop Entry]'
     say 'Type=Application'

@@ -358,6 +358,7 @@ function registerIpc(ctx) {
     },
   });
   ctx.sessionIpc = sessionIpc;
+  ctx.stopSharing = pairing.close;
   handle('connect:start', async () => {
     await sessionIpc.connect();
     return state();
@@ -365,12 +366,14 @@ function registerIpc(ctx) {
   handle('connect:paste', async (value) => {
     const pasted = String(value || '').trim();
     if (!/^ak_[0-9a-f]{20,}$/i.test(pasted)) throw new Error('That is not an Orkosi key: it starts with ak_.');
-    store.setSecret(keyName(), pasted);
-    store.set({ [`made:${keyName()}`]: false });
+    const name = keyName();
+    if (!name) throw new Error('Refresh your workspace before connecting this computer.');
+    store.setSecret(name, pasted);
+    store.set({ [`made:${name}`]: false });
     try {
       await api.listProducts();
     } catch (err) {
-      store.setSecret(keyName(), null);
+      if (store.secret(name) === pasted) store.setSecret(name, null);
       throw err;
     }
     ctx.needs.look();

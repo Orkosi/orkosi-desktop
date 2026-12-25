@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { createSession, pathOf, queryOf, filesOf, nameOf, refusalOf } = require('../src/main/session');
 
 /** A server of a few routes: every call is kept, each route answers what the test says. */
-function world(routes) {
+function world(routes, onWorkspaceChange) {
   const calls = [];
   let kept = null;
   const writes = [];
@@ -42,6 +42,7 @@ function world(routes) {
     },
     fetch,
     onChange: (on) => changes.push(on),
+    onWorkspaceChange,
   });
   return { session, calls, writes, changes, kept: () => kept, seed: (t) => (kept = t) };
 }
@@ -455,4 +456,119 @@ test('a public route is read before a sign-in without a token, and refused in th
   // a path is a path of the API and nothing else, as for any request
   await assert.rejects(session.public('https://elsewhere.test/x'), { code: 'BAD_PATH' });
   assert.equal(calls.length, 2);
+});
+
+test('an earlier workspace response cannot replace the active identity or refresh its tokens', async () => {
+  const delayed = Promise.withResolvers(),
+    refreshing = Promise.withResolvers();
+  const w = world(({ path, auth }) => {
+    if (path === '/api/auth/refresh') return { raw: refreshing.promise };
+    if (path === '/api/auth/active-tenant') return { body: { data: { token: 'new' } } };
+    if (auth === 'Bearer new') return { body: { id: 5, active_tenant_id: 'new' } };
+    return { raw: delayed.promise };
+  });
+  w.seed({ token: 'old', refresh_token: 'old-refresh' });
+  const lookup = w.session.me(),
+    refresh = w.session.refresh();
+  await w.session.actFor('new');
+  delayed.resolve(JSON.stringify({ id: 5, active_tenant_id: 'old' }));
+  refreshing.resolve(JSON.stringify({ token: 'stale' }));
+  await assert.rejects(lookup, /workspace changed/);
+  assert.equal(await refresh, null);
+  assert.equal(w.session.user().active_tenant_id, 'new');
+  assert.equal(w.kept().token, 'new');
+});
+
+const signedFor = (tenantId, userId = 7) =>
+  'fixture.' + Buffer.from(JSON.stringify({ userId, tenantId })).toString('base64url') + '.fixture';
+const profile = (active_tenant_id) => ({ body: { data: { id: 7, active_tenant_id } } });
+
+test('a remote workspace switch during refresh changes identity but never replays requests under the new tenant', async () => {
+  const events = [];
+  const w = world(
+    ({ path, auth }) => {
+      if (path === '/api/auth/me') return profile(auth === 'Bearer ' + signedFor('A') ? 'A' : 'B');
+      if (path === '/api/auth/refresh') return { body: { token: signedFor('B'), refresh_token: 'rotated' } };
+      return auth === 'Bearer ' + signedFor('A') ? { status: 401 } : { body: { success: true } };
+    },
+    (ready) => events.push([ready, w.session.user()?.active_tenant_id]),
+  );
+  w.seed({ token: signedFor('A'), refresh_token: 'previous' });
+  await w.session.me();
+  const post = () => w.session.request({ method: 'POST', path: '/account/paired-computer', body: { op: 'start', folder: 'example' } });
+  await assert.rejects(post(), { code: 'WORKSPACE_CHANGED' });
+  assert.equal(w.calls.filter((c) => c.path.endsWith('/paired-computer')).length, 1);
+  assert.deepEqual(events, [
+    [false, undefined],
+    [true, 'B'],
+  ]);
+  assert.deepEqual(w.kept(), { token: signedFor('B'), refresh_token: 'rotated' });
+  assert.equal(w.session.user().active_tenant_id, 'B');
+  await post();
+  assert.equal(w.calls.at(-1).auth, 'Bearer ' + signedFor('B'));
+});
+
+test('a restored session reconciles the active workspace before exposing its device key scope', async () => {
+  const w = world(({ path }) => (path === '/api/auth/me' ? profile('B') : { body: { token: signedFor('B'), refresh_token: 'new' } }));
+  w.seed({ token: signedFor('A'), refresh_token: 'old' });
+  assert.equal((await w.session.me()).active_tenant_id, 'B');
+  assert.equal(w.calls.at(-1).auth, 'Bearer ' + signedFor('B'));
+  assert.equal(w.kept().token, signedFor('B'));
+});
+
+test('a failed workspace verification retains only the original scope and the rotated refresh credential', async () => {
+  const w = world(({ path, auth }) => {
+    if (path === '/api/auth/refresh') return { body: { token: signedFor('B'), refresh_token: 'new' } };
+    return auth === 'Bearer ' + signedFor('A') ? profile('B') : { status: 503 };
+  });
+  w.seed({ token: signedFor('A'), refresh_token: 'old' });
+  await assert.rejects(w.session.me(), { code: 'WORKSPACE_CHANGED' });
+  assert.equal(w.session.user(), null);
+  assert.deepEqual(w.kept(), { token: signedFor('A'), refresh_token: 'new' });
+});
+
+test('an unexpected user returned by refresh can never receive an earlier request', async () => {
+  const w = world(({ path }) => (path === '/api/auth/refresh' ? { body: { token: signedFor('A', 8) } } : { status: 401 }));
+  w.seed({ token: signedFor('A'), refresh_token: 'old' });
+  await assert.rejects(w.session.request({ method: 'PATCH', path: '/settings', body: {} }), { code: 'SIGNED_OUT' });
+  assert.equal(w.kept(), null);
+  assert.equal(w.calls.length, 2);
+});
+
+test('a same-workspace rotation retries a rejected read without resetting the desktop', async () => {
+  const events = [];
+  const w = world(
+    ({ path, auth }) => {
+      if (path === '/api/auth/refresh') return { body: { token: signedFor('A'), refresh_token: 'rotated' } };
+      if (path === '/api/auth/me') return profile('A');
+      return auth === 'Bearer ' + signedFor('a') ? { status: 401 } : { body: { success: true } };
+    },
+    (ready) => events.push(ready),
+  );
+  w.seed({ token: signedFor('a'), refresh_token: 'old' });
+  await w.session.me();
+  assert.deepEqual(await w.session.request({ path: '/products' }), { success: true });
+  assert.equal(w.session.user().active_tenant_id, 'A');
+  assert.deepEqual(events, []);
+});
+
+test('a signed out desktop cannot be revived by delayed verification of a new workspace', async () => {
+  const started = Promise.withResolvers(),
+    delayed = Promise.withResolvers();
+  const w = world(({ path }) => {
+    if (path === '/api/auth/refresh') return { body: { token: signedFor('B'), refresh_token: 'rotated' } };
+    if (path === '/api/auth/me') {
+      started.resolve();
+      return { raw: delayed.promise };
+    }
+    return { body: {} };
+  });
+  w.seed({ token: signedFor('A'), refresh_token: 'old' });
+  const result = w.session.refresh();
+  await started.promise;
+  await w.session.signOut();
+  delayed.resolve(JSON.stringify(profile('B').body));
+  assert.equal(await result, null);
+  assert.equal(w.session.signedIn(), false);
+  assert.equal(w.session.user(), null);
 });

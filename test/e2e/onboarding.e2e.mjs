@@ -211,3 +211,30 @@ test('a person who may not connect a computer reads why, and can still work in a
     await run.done();
   }
 });
+
+test('switching to a member workspace drops the previous Build connection and returning obtains a new one', async () => {
+  const run = await signedIn({ name: 'build-workspace' });
+  const { shell, standIn } = run;
+  const switchTo = async (name) => {
+    await shell.locator('.nav-account').click();
+    await shell.getByRole('menuitemradio', { name }).click();
+    await shell.waitForSelector('.nav-account:has-text("' + name + '")');
+  };
+  try {
+    await shell.waitForSelector('.rail .task-line');
+    assert.equal(standIn.keys.length, 1);
+    await switchTo('Quay Street');
+    await shell.waitForSelector('.rail .task-line', { state: 'detached' });
+    assert.equal(standIn.keys[0].is_active, false);
+    const disconnected = await shell.evaluate(() => window.desktop.invoke('orkosi:products'));
+    assert.equal(disconnected.ok, false);
+    assert.equal(disconnected.error.code, 'NOT_CONNECTED');
+    await switchTo('Harbor');
+    await shell.waitForSelector('.rail .task-line');
+    assert.equal(standIn.keys.length, 2);
+    assert.equal(standIn.keys[1].is_active, true);
+    run.clean();
+  } finally {
+    await run.done();
+  }
+});

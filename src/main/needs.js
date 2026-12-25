@@ -96,6 +96,7 @@ function createNeeds({ api, connected, onChange, everyMs = 60000 }) {
   /** Asks Orkosi once which tasks wait. @returns {Promise<any[]>} */
   function look() {
     if (!connected()) {
+      turn++; // an in-flight response from the previous workspace is stale
       if (needs.length) {
         needs = [];
         onChange({ needs, fresh: [] });

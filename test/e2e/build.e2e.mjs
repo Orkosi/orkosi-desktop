@@ -7,6 +7,7 @@
  *   node --test test/e2e/build.e2e.mjs          SHOTS=<dir> keeps a screenshot of every step
  */
 import test from 'node:test';
+import { repositoryFolder } from '../../src/main/task-repository.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -160,7 +161,7 @@ test('a task is taken, built in its own folder and handed back', { timeout: 1800
     await shell.click('[data-screen="tasks"] :text("Add opening hours to the home page")');
     await shell.click('button:has-text("Build it on this computer")');
     await shell.waitForSelector('.ws', { timeout: 60000 });
-    const folder = path.join(dir, 'workspaces', 'custom', 'harbor-cafe', 'task-501');
+    const folder = path.join(dir, 'workspaces', 'custom', repositoryFolder('harbor-cafe', standIn.bare), 'task-501');
     assert.equal(execFileSync('git', ['branch', '--show-current'], { cwd: folder, encoding: 'utf8' }).trim(), 'own/task-501');
     const brief = fs.readFileSync(path.join(folder, '.orkosi', 'TASK.md'), 'utf8');
     assert.match(brief, /# Task 501: Add opening hours to the home page/);

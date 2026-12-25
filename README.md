@@ -171,6 +171,15 @@ folder is connected to those tools by itself once the computer is connected.
   day it reads this repository's public release page to say when a newer version is out (one anonymous request; a
   switch in Settings turns it off). It then offers the download and installs nothing by itself.
 
+## New in 0.15.2
+
+- Build connects separately for each account and workspace. After upgrading, reconnect once if asked. A custom server may ask you to sign in again.
+- A task checks the repository before it fetches or pushes. Projects with the same name under different owners use separate clones.
+- Typing during a save leaves the newer edits marked as unsaved. If your session ends or a different device switches your workspace, copy unsaved file edits from the recovery dialog before closing the app.
+- A session refresh that changes workspaces stops the pending request. Check the workspace before trying again.
+- Disconnect stops sharing immediately and warns if the server still needs time to clear the pairing.
+- Linux installs track the files they install. Use a dedicated empty folder. Older install scripts can remove unrelated files if pointed at a shared directory containing an executable or link named `orkosi`. Upgrade an older installation before using `--uninstall`. If its contents differ, keep that directory and extract the new archive somewhere else.
+
 ## New in 0.15.1
 
 - Stop sharing or respond to a test request even while the computer is waiting for a network reply. An approved test run also stops if Orkosi Desktop exits unexpectedly.

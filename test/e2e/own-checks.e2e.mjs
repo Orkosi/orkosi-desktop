@@ -9,6 +9,7 @@
  *   node --test test/e2e/own-checks.e2e.mjs          SHOTS=<dir> keeps a screenshot of every step
  */
 import test from 'node:test';
+import { repositoryFolder } from '../../src/main/task-repository.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -115,7 +116,7 @@ test(
       await shell.click('[data-screen="tasks"] :text("Add opening hours to the home page")');
       await shell.click('button:has-text("Build it on this computer")');
       await shell.waitForSelector('.ws', { timeout: 60000 });
-      const folder = path.join(dir, 'workspaces', 'custom', 'harbor-cafe', 'task-501');
+      const folder = path.join(dir, 'workspaces', 'custom', repositoryFolder('harbor-cafe', standIn.bare), 'task-501');
       await shell.waitForFunction(() => window.orkosiScreens().some((text) => text.includes('WORK COMMITTED')), null, { timeout: 30000 });
       assert.match(fs.readFileSync(path.join(folder, '.orkosi', 'TASK.md'), 'utf8'), /`npm run lint` at the root of the repository/);
       // the switch is off: the finished turn of the tool starts no checks by itself
@@ -209,7 +210,10 @@ test(
       assert.ok(!pushedFiles.includes('.env'), 'the .env never reached the repository');
       assert.ok(fs.existsSync(path.join(folder, '.env')), 'and is still on this computer');
       assert.match(
-        fs.readFileSync(path.join(dir, 'workspaces', 'custom', 'harbor-cafe', 'repo', '.git', 'info', 'exclude'), 'utf8'),
+        fs.readFileSync(
+          path.join(dir, 'workspaces', 'custom', repositoryFolder('harbor-cafe', standIn.bare), 'repo', '.git', 'info', 'exclude'),
+          'utf8',
+        ),
         /^\/\.env$/m,
       );
       const handed = standIn.tasks.find((t) => t.id === '501');

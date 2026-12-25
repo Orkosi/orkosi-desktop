@@ -53,6 +53,7 @@ const { app, Menu, Notification, Tray, nativeImage, safeStorage, shell, dialog, 
 const { APP_SCHEME, environment, apiBase } = require('./config');
 const { createStore } = require('./store');
 const { createApi } = require('./api');
+const { deviceKeyName, stageOf } = require('./device-scope');
 const { createSession } = require('./session');
 const { createGit } = require('./git');
 const { createWorkspaces } = require('./workspaces');
@@ -163,11 +164,14 @@ function start() {
     if (process.env.ORKOSI_DESKTOP_WORKSPACES) store.set({ workspaceRoot: path.resolve(process.env.ORKOSI_DESKTOP_WORKSPACES) });
 
     const env = () => environment(store.get('environment'), store.get('customOrigin'));
-    const keyName = () => `apiKey:${env().id}`;
-    const key = () => store.secret(keyName());
+    const keyName = () => deviceKeyName(env(), session);
+    const key = () => {
+      const name = keyName();
+      return name ? store.secret(name) : null;
+    };
     const api = createApi({ base: () => apiBase(env()), key, userAgent: `orkosi-desktop/${app.getVersion()}` });
     // the person's own Orkosi session (session.js), one per stage, kept where the keys are kept
-    const sessionName = () => `session:${env().id}`;
+    const sessionName = () => `session:${stageOf(env())}`;
     const session = createSession({
       // (a test run that only looks at the screens of a real stage: the session may read and nothing else)
       readOnly: Boolean(process.env.ORKOSI_DESKTOP_USER_DATA && process.env.ORKOSI_DESKTOP_READ_ONLY),
@@ -181,8 +185,17 @@ function start() {
       },
       write: (tokens) => store.setSecret(sessionName(), tokens ? JSON.stringify(tokens) : null),
       // a session Orkosi ended (signed out everywhere, a password changed): the window shows the sign-in again
+      onWorkspaceChange: (ready) => {
+        if (!ready) void ctx?.stopSharing?.();
+        void ctx?.needs?.look();
+        if (ready && ctx?.sessionIpc) main?.send('session:changed', { ...ctx.sessionIpc.who(), workspaceChanged: true });
+      },
       onChange: (signedIn) => {
-        if (!signedIn) main?.send('session:changed', { signedIn: false, user: null, withoutAccount: store.get('withoutAccount') === true });
+        if (!signedIn) {
+          void ctx?.stopSharing?.();
+          void ctx?.needs?.look();
+          main?.send('session:changed', { signedIn: false, user: null, withoutAccount: store.get('withoutAccount') === true });
+        }
       },
       userAgent: `orkosi-desktop/${app.getVersion()}`,
     });
@@ -194,7 +207,7 @@ function start() {
     });
     alwaysIn(() => accounts.env());
     const git = createGit({ env: () => childEnv() });
-    const workspaces = createWorkspaces({ api, git, store, envId: () => env().id });
+    const workspaces = createWorkspaces({ api, git, store, envId: () => env().id, scope: keyName });
     const files = createFiles({ workspaces, git });
     const badge = () => app.setBadgeCount(terminals.waiting() + direct.waiting());
     // a system notice is shown unless the person turned them off in Settings, or muted the folder it is about (the mark

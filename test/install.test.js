@@ -27,6 +27,8 @@ async function standInRelease(t, { version = '9.9.9', arch = 'x64' } = {}) {
   const inner = path.join(dir, 'build', `Orkosi-${version}-linux-${arch}`);
   fs.mkdirSync(path.join(inner, 'resources'), { recursive: true });
   fs.mkdirSync(release);
+  for (const name of ['locales', 'resources/pty-host']) fs.mkdirSync(path.join(inner, name));
+  for (const name of ['resources.pak', 'icudtl.dat', 'resources/pty-host/pty-host.js']) fs.writeFileSync(path.join(inner, name), 'sample');
   fs.writeFileSync(path.join(inner, 'orkosi'), '#!/bin/sh\necho "stand-in orkosi"\n', { mode: 0o755 });
   fs.writeFileSync(path.join(inner, 'resources', 'app.asar'), 'not a real archive');
   execFileSync('tar', [
@@ -183,4 +185,53 @@ test('install.sh names the file of the computer it runs on, and says no where th
   assert.match(dry('MINGW64_NT', 'x86_64').stderr, /install\.ps1/);
   assert.match(dry('Linux', 'riscv64').stderr, /no build for a riscv64 processor/);
   assert.match(install(release, home, ['--version', 'newest']).stderr, /is not a version/);
+});
+
+test('Linux rejects a command directory, links and mixed installations without removing other files', { skip: !posix }, async (t) => {
+  const { dir, release } = await standInRelease(t);
+  const home = path.join(dir, 'home');
+  const app = path.join(home, '.local', 'share', 'orkosi-desktop');
+  const bin = path.join(home, '.local', 'bin');
+  assert.equal(install(release, home).status, 0);
+  const link = path.join(home, 'other');
+  fs.symlinkSync(app, link);
+  for (const name of [bin, app, path.join(app, 'resources')]) fs.writeFileSync(path.join(name, 'notes'), 'mine');
+  for (const destination of [bin, app, link + '/']) {
+    for (const flags of [[], ['--uninstall']]) {
+      const result = install(release, home, ['--dir', destination, ...flags]);
+      assert.equal(result.status, 1, result.stderr);
+      for (const name of [bin, app, path.join(app, 'resources')]) assert.equal(fs.readFileSync(path.join(name, 'notes'), 'utf8'), 'mine');
+    }
+  }
+  fs.unlinkSync(path.join(app, 'notes'));
+  assert.equal(install(release, home).status, 1, 'an extra file inside resources also blocks replacement');
+  fs.unlinkSync(path.join(app, 'resources', 'notes'));
+  fs.unlinkSync(path.join(bin, 'orkosi'));
+  fs.symlinkSync(path.join(bin, 'notes'), path.join(bin, 'orkosi'));
+  assert.equal(install(release, home).status, 1);
+  assert.equal(install(release, home, ['--uninstall']).status, 0);
+  assert.equal(fs.readFileSync(path.join(bin, 'orkosi'), 'utf8'), 'mine');
+});
+
+test('Linux keeps command and menu folders separate and protects extra files inside legacy builds', { skip: !posix }, async (t) => {
+  const { dir, release } = await standInRelease(t);
+  const home = path.join(dir, 'home');
+  const app = path.join(home, '.local', 'share', 'orkosi-desktop');
+  for (const name of ['bin', 'share/applications']) {
+    const shared = path.join(home, '.local', name);
+    assert.equal(install(release, home, ['--dir', shared]).status, 1);
+    assert.ok(!fs.existsSync(shared));
+  }
+  assert.equal(install(release, home).status, 0);
+  fs.unlinkSync(path.join(app, '.orkosi-install'));
+  assert.match(install(release, home, ['--uninstall']).stderr, /Upgrade first/);
+  const note = path.join(app, 'resources', 'pty-host', '.notes');
+  fs.writeFileSync(note, 'mine');
+  for (const flags of [[], ['--uninstall']]) {
+    assert.equal(install(release, home, flags).status, 1);
+    assert.equal(fs.readFileSync(note, 'utf8'), 'mine');
+  }
+  fs.unlinkSync(note);
+  assert.equal(install(release, home).status, 0);
+  assert.ok(fs.existsSync(path.join(app, '.orkosi-install')));
 });

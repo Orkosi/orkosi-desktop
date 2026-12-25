@@ -6,6 +6,8 @@
  * page of Orkosi as a screen of the app, or the settings. Nothing of a website is shown anywhere.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { hasUnsavedFiles, unsavedDrafts } from './unsaved.js';
+import { Dialog } from './Dialogs.jsx';
 import { Icon, Mark } from './icons.jsx';
 import { call, desktop } from './desktop.js';
 import { buildTaskHere, onShowPage } from './bus.js';
@@ -277,6 +279,7 @@ function Section({ section, current, shown, folded, onFold, onGo }) {
 export default function App() {
   const [state, setState] = useState(null);
   const [who, setWho] = useState(null); // { signedIn, user, withoutAccount }
+  const [drafts, setDrafts] = useState([]);
   const [toasts, setToasts] = useState([]);
   // the size of the text in the terminals follows the person's choice in Settings
   const terminalSize = state?.terminalSize;
@@ -301,8 +304,13 @@ export default function App() {
     if (!stageKey) return undefined;
     call('session:state')
       .then(setWho)
+      .then(refresh)
       .catch(() => setWho({ signedIn: false, user: null, withoutAccount: false }));
     return desktop.on('session:changed', (next) => {
+      if (next.workspaceChanged || !next.signedIn) {
+        const edits = unsavedDrafts();
+        if (edits.length) setDrafts((existing) => [...existing, ...edits]);
+      }
       setWho(next);
       refresh();
     });
@@ -347,6 +355,7 @@ export default function App() {
       setProducts([]);
       return;
     }
+    setProducts([]);
     setSlug(kept(`orkosi:product:${stageKey}:${workspaceId || ''}`, null));
     reloadProducts().catch((err) => toast(err.message));
   }, [signedIn, stageKey, workspaceId, reloadProducts, toast]);
@@ -461,6 +470,34 @@ export default function App() {
   );
 
   if (!state || !who) return <div className="boot" />;
+  const draft = drafts[0];
+  const dismiss = () => {
+    if (window.confirm('Discard this unsaved copy? It cannot be recovered.')) setDrafts((old) => old.slice(1));
+  };
+  const recover = draft && (
+    <Dialog label="Recover unsaved edits" size="mid" onClose={dismiss}>
+      <h2>Recover unsaved edits</h2>
+      <p>Your session changed. Copy your edits to {draft.path} before closing this window. This copy is kept only until the app closes.</p>
+      <textarea className="input mono" rows={10} aria-label="Unsaved edits" readOnly value={draft.text} />
+      <div className="row end">
+        <button type="button" className="btn btn-ghost" onClick={dismiss}>
+          Discard copy
+        </button>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() =>
+            navigator.clipboard.writeText(draft.text).then(
+              () => toast('Copied.', 'ok'),
+              () => toast('Select the text and copy it manually.'),
+            )
+          }
+        >
+          Copy edits
+        </button>
+      </div>
+    </Dialog>
+  );
   const toastsBox = (
     <div className="toasts" role="status" aria-live="polite">
       {toasts.map((t) => (
@@ -499,6 +536,7 @@ export default function App() {
           }
         />
         {toastsBox}
+        {recover}
       </>
     );
   }
@@ -509,11 +547,13 @@ export default function App() {
   const section = (s) => (
     <Section key={s.id} section={s} current={page.id} shown={onOrkosi} folded={Boolean(folded[s.id])} onFold={() => fold(s.id)} onGo={go} />
   );
-  const signOut = () =>
-    call('session:sign-out')
+  const signOut = () => {
+    if (hasUnsavedFiles()) return toast('Save your open files before signing out.');
+    return call('session:sign-out')
       .then(setWho)
       .then(refresh)
       .catch((err) => toast(err.message));
+  };
 
   return (
     <div className={`app has-status is-${state.platform} ${railHidden ? 'no-rail' : ''}`}>
@@ -582,9 +622,11 @@ export default function App() {
                     type="button"
                     className="nav-row"
                     onClick={() =>
-                      call('session:without-account', false)
-                        .then(setWho)
-                        .catch((err) => toast(err.message))
+                      hasUnsavedFiles()
+                        ? toast('Save your open files before signing in.')
+                        : call('session:without-account', false)
+                            .then(setWho)
+                            .catch((err) => toast(err.message))
                     }
                   >
                     <Icon name="log-in" />
@@ -603,11 +645,16 @@ export default function App() {
                 me={me}
                 onPage={go}
                 onSignOut={signOut}
-                onWorkspace={(id) =>
-                  call('session:act-for', id)
-                    .then(setWho)
+                onWorkspace={(id) => {
+                  if (hasUnsavedFiles()) return toast('Save your open files before switching workspaces.');
+                  return call('session:act-for', id)
+                    .then((next) => {
+                      setWho(next);
+                      if (next.connectRefused) toast(next.connectRefused);
+                    })
                     .catch((err) => toast(err.message))
-                }
+                    .finally(refresh);
+                }}
               />
             )}
             <button
@@ -637,11 +684,12 @@ export default function App() {
           goFolder={goFolder}
           me={me}
           front={product?.slug || null}
-          key={`build-${state.environment.id}-${state.environment.origin}`}
+          key={`build-${stageKey}-${me?.id}-${workspaceId}`}
         />
         {state.tab === 'settings' && <Settings state={state} onState={setState} toast={toast} folder={folder} />}
       </main>
       {toastsBox}
+      {recover}
       <StatusBar
         state={state}
         folder={state.tab === 'build' || (!signedIn && state.tab === 'orkosi') ? folder : null}

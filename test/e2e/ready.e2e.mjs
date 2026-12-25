@@ -8,6 +8,7 @@
  *   node --test test/e2e/ready.e2e.mjs          SHOTS=<dir> keeps a screenshot of every step
  */
 import test from 'node:test';
+import { repositoryFolder } from '../../src/main/task-repository.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -103,7 +104,11 @@ test(
       assert.equal(await shell.locator(`${ask} button:has-text("Go on")`).count(), 0, 'what blocks has no "Go on"');
       assert.equal(await shell.locator(`${ask} button:has-text("Look again")`).count(), 1);
       assert.deepEqual(takes(), [], 'nothing was taken');
-      assert.equal(fs.existsSync(path.join(dir, 'workspaces', 'custom', 'harbor-cafe')), false, 'no folder was made');
+      assert.equal(
+        fs.existsSync(path.join(dir, 'workspaces', 'custom', repositoryFolder('harbor-cafe', standIn.bare))),
+        false,
+        'no folder was made',
+      );
       await shot('02-take-refused-tool-too-old');
 
       // the tool is updated (a newer stand-in): "Look again" finds it fine, and says what does not block before going on

@@ -155,3 +155,69 @@ test('the files for the tool are never committed, never pushed, and the reposito
   );
   assert.ok(!read('.orkosi/TASK.md').includes('Read these before you start'));
 });
+
+test('two products with the same repository name use independent checkouts, including on retake', async (t) => {
+  const dir = tmp();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const store = createStore({ dir: path.join(dir, 'profile') });
+  store.set({ workspaceRoot: path.join(dir, 'tasks') });
+  const urls = {};
+  for (const name of ['north', 'south']) {
+    const seed = path.join(dir, name);
+    fs.mkdirSync(seed);
+    sh(seed, 'init', '-q', '-b', 'dev');
+    fs.writeFileSync(path.join(seed, 'owner'), name);
+    sh(seed, 'add', 'owner');
+    sh(seed, ...AS, 'commit', '-q', '-m', 'seed');
+    urls[name] = path.join(seed, 'Shop.git');
+    sh(seed, 'clone', '-q', '--bare', seed, urls[name]);
+  }
+  let replaced = false;
+  const api = {
+    take: async (id) => {
+      const owner = id === 1 && !replaced ? 'north' : 'south';
+      return {
+        task_id: id,
+        task: { title: owner },
+        repository: { full_name: owner + '/Shop', clone_url: urls[owner] },
+        branches: { start_from: 'dev', push_to: 'own/task-' + id },
+      };
+    },
+  };
+  let scope = 'first';
+  const workspaces = createWorkspaces({
+    api,
+    git: createGit({ env: async () => process.env }),
+    store,
+    envId: () => 'dev',
+    scope: () => scope,
+  });
+  const open = async (taskId) => (await workspaces.open({ taskId, agent: 'stand-in' })).workspace;
+  const north = await open(1),
+    south = await open(2);
+  assert.notEqual(north.repoDir, south.repoDir);
+  for (const [ws, owner] of [
+    [north, 'north'],
+    [south, 'south'],
+  ]) {
+    assert.equal(fs.readFileSync(path.join(ws.dir, 'owner'), 'utf8'), owner);
+    assert.equal(sh(ws.dir, 'remote', 'get-url', 'origin'), urls[owner]);
+    assert.equal((await open(ws.taskId)).dir, ws.dir);
+  }
+  scope = 'another';
+  assert.deepEqual(workspaces.list(), []);
+  await assert.rejects(workspaces.handBack({ id: north.id }), /workspace that owns/);
+  await assert.rejects(workspaces.giveBack(north.id), /workspace that owns/);
+  scope = 'first';
+  assert.equal(workspaces.list().length, 2);
+  replaced = true;
+  await assert.rejects(open(1), /different repository/);
+  sh(south.repoDir, 'remote', 'set-url', 'origin', urls.north);
+  await assert.rejects(open(2), /does not match/);
+  sh(north.repoDir, 'remote', 'set-url', '--add', '--push', 'origin', urls.north);
+  sh(north.repoDir, 'remote', 'set-url', '--add', '--push', 'origin', urls.south);
+  fs.writeFileSync(path.join(north.dir, 'owner'), 'my edits');
+  await assert.rejects(workspaces.handBack({ id: north.id }), /does not match/);
+  assert.equal(sh(north.dir, 'status', '--porcelain'), 'M owner');
+  for (const bare of Object.values(urls)) assert.equal(sh(bare, 'branch', '--list', 'own/*'), '');
+});

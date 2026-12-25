@@ -158,10 +158,10 @@ export function createEditor({
       view.scrollDOM.scrollTop = top;
       return onChange(false);
     },
-    /** What was saved is what the editor holds: nothing is unsaved any more. */
-    markSaved() {
-      saved = view.state.sliceDoc();
-      onChange(false);
+    /** A slow save acknowledges only the text sent. Keep later edits dirty. */
+    markSaved(written) {
+      saved = written;
+      onChange(view.state.sliceDoc() !== saved);
     },
     setBase: (was) => view.dispatch({ effects: change.reconfigure(changeOf(was)) }),
     /** Shows a line of the file (the first is 1) with the cursor at its start. */

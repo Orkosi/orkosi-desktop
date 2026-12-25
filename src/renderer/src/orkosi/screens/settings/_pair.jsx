@@ -27,7 +27,7 @@ export function PairComputer() {
     active.current.clear();
     setStopping(false);
     setPair(null);
-    setBusy(false);
+    setBusy(true);
     const epoch = turn.current;
     void call('pair:control', { op: 'close', owner: owner.current })
       .then((warning) => {
@@ -35,6 +35,9 @@ export function PairComputer() {
       })
       .catch(() => {
         if (turn.current === epoch) setError('Could not confirm disconnection. Check the project on this computer.');
+      })
+      .finally(() => {
+        if (turn.current === epoch) setBusy(false);
       });
   }
   async function ask(op, id) {

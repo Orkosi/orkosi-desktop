@@ -163,6 +163,28 @@ function sessionOf(body) {
   return b && typeof b === 'object' ? b : {};
 }
 
+// A token's unverified claims only fence retries. The API authenticates every request, including the
+// profile read that must confirm a workspace selected from another device before the desktop adopts it.
+const normalized = (value) => String(value ?? '').toLowerCase();
+function scopeOf(token) {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    const claims = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
+    if (!claims?.userId) return null;
+    return { id: normalized(claims.userId), workspace: normalized(claims.tenantId ?? claims.tenant_id) };
+  } catch {
+    return null;
+  }
+}
+function profileOf(body) {
+  const found = body && typeof body === 'object' ? body.user || body.data?.user || body.data || body : null;
+  return found && typeof found === 'object' ? found : null;
+}
+const userId = (profile) => normalized(profile?.id ?? profile?.userId);
+const workspaceOf = (profile) => normalized(profile?.active_tenant_id ?? profile?.tenant_id ?? profile?.tenantId);
+const changed = () => new SessionError('The active workspace changed. Try again.', 0, 'WORKSPACE_CHANGED');
+
 /**
  * @param {{
  *   origin: () => string,
@@ -170,6 +192,7 @@ function sessionOf(body) {
  *   write: (tokens: { token: string, refresh_token: string|null }|null) => void,
  *   fetch?: typeof globalThis.fetch,
  *   onChange?: (signedIn: boolean) => void,
+ *   onWorkspaceChange?: (ready: boolean) => void,
  *   userAgent?: string,
  * }} deps
  */
@@ -179,6 +202,7 @@ function createSession({
   write,
   fetch: doFetch = globalThis.fetch,
   onChange = () => {},
+  onWorkspaceChange = () => {},
   userAgent = 'orkosi-desktop',
   readOnly = false,
 }) {
@@ -186,6 +210,7 @@ function createSession({
   let loaded = false;
   let refreshing = null;
   let user = null;
+  let identity = 0; // changes of account, workspace or origin invalidate older responses
 
   const load = () => {
     if (loaded) return;
@@ -198,7 +223,10 @@ function createSession({
     tokens = next;
     loaded = true;
     write(next);
-    if (!next) user = null;
+    if (!next) {
+      user = null;
+      identity++;
+    }
     if (was !== Boolean(next)) onChange(Boolean(next));
   };
 
@@ -282,22 +310,53 @@ function createSession({
     }
   }
 
+  // The account's workspace selection is shared across devices. A refresh can therefore return a
+  // token for another workspace. Never resubmit the previous workspace's operation there.
+  async function renew(next) {
+    const before = tokens;
+    const old = scopeOf(before?.token);
+    const fresh = scopeOf(next.token);
+    if ((old && !fresh) || (fresh && (old?.id || userId(user)) && fresh.id !== (old?.id || userId(user)))) {
+      keep(null);
+      throw changed();
+    }
+    const previous = old?.workspace ?? workspaceOf(user);
+    if (fresh && (old || user) && fresh.workspace !== previous) {
+      // Retain a rotated refresh credential during a transient outage. Until the new profile is
+      // confirmed, the old access token and old profile stay together.
+      const pending = { ...before, refresh_token: next.refresh_token };
+      keep(pending);
+      const response = await send('GET', '/auth/me', { token: next.token });
+      if (tokens !== pending) throw changed();
+      const profile = profileOf(response.body);
+      if (!response.ok || fresh.id !== userId(profile) || fresh.workspace !== workspaceOf(profile)) throw changed();
+      identity++;
+      user = null;
+      onWorkspaceChange(false);
+      keep(next);
+      user = profile;
+      onWorkspaceChange(true);
+    } else keep(next);
+    return next.token;
+  }
+
   /** The access token swapped for a new one; null when that cannot be done (then the person signs in again). */
   function refresh() {
     load();
     if (!tokens?.refresh_token) return Promise.resolve(null);
     if (!refreshing) {
+      const before = tokens;
       const had = tokens.refresh_token;
       refreshing = send('POST', '/auth/refresh', { body: { refresh_token: had }, auth: false })
         .then((res) => {
+          if (before !== tokens) return null;
           const data = sessionOf(res.body);
           if (!res.ok || typeof data.token !== 'string' || !data.token) {
             // refused: the session is over. A request that could not be made at all leaves it as it is
             if (res.status === 401 || res.status === 403) keep(null);
             return null;
           }
-          keep({ token: data.token, refresh_token: typeof data.refresh_token === 'string' ? data.refresh_token : had });
-          return data.token;
+          return renew({ token: data.token, refresh_token: typeof data.refresh_token === 'string' ? data.refresh_token : had });
         })
         .catch(() => null)
         .finally(() => {
@@ -320,7 +379,10 @@ function createSession({
       // the session this answer carries replaces the one in use; the window is told the rest of the answer
       const data = sessionOf(res.body);
       if (typeof data.token === 'string' && data.token) {
-        keep({ token: data.token, refresh_token: typeof data.refresh_token === 'string' ? data.refresh_token : tokens?.refresh_token });
+        await renew({
+          token: data.token,
+          refresh_token: typeof data.refresh_token === 'string' ? data.refresh_token : tokens?.refresh_token,
+        });
         const without = (o) =>
           Object.fromEntries(Object.entries(o).filter(([name]) => !['token', 'refresh_token', 'access_token'].includes(name)));
         const rest = without(res.body);
@@ -434,14 +496,21 @@ function createSession({
     if (!tokens) throw new SessionError('You are signed out. Sign in again.', 401, 'SIGNED_OUT');
     const ask = () =>
       send(method, path, { query: input?.query, body: input?.body, files, raw, bytes, slow: input?.slow === true, more: input?.headers });
+    const turn = identity;
+    const check = () => {
+      if (turn !== identity) throw changed();
+    };
     let res = await ask();
+    check();
     if (res.status === 401 && !CREDENTIAL_CHECK.test(path)) {
       const fresh = await refresh();
       if (!fresh) {
         if (!tokens) throw new SessionError('You are signed out. Sign in again.', 401, 'SIGNED_OUT');
         throw refusalOf(401, res.body);
       }
+      check();
       res = await ask();
+      check();
     }
     if (!res.ok) throw refusalOf(res.status, res.body);
     return res;
@@ -453,6 +522,7 @@ function createSession({
     const data = sessionOf(res.body);
     if (typeof data.token === 'string' && data.token) {
       keep({ token: data.token, refresh_token: typeof data.refresh_token === 'string' ? data.refresh_token : null });
+      identity++;
       user = data.user && typeof data.user === 'object' ? data.user : null;
       return { signedIn: true, user };
     }
@@ -542,8 +612,16 @@ function createSession({
     /** Who is signed in, and the workspaces they may act for. */
     async me() {
       const body = await request({ path: '/auth/me' });
-      const found = body && typeof body === 'object' ? body.user || body.data?.user || body.data || body : null;
-      user = found && typeof found === 'object' ? found : null;
+      const found = profileOf(body);
+      const scope = scopeOf(tokens?.token);
+      if (scope && scope.id !== userId(found)) throw changed();
+      if (scope && scope.workspace !== workspaceOf(found)) {
+        // /me reads the global workspace selection. An older bearer can still name the previous one.
+        const token = await refresh();
+        if (!token || token !== tokens?.token || workspaceOf(found) !== scopeOf(token)?.workspace || !user) throw changed();
+        return user;
+      }
+      user = found;
       return user;
     },
     user: () => user,
@@ -551,7 +629,14 @@ function createSession({
     async actFor(tenantId) {
       const body = await request({ method: 'POST', path: '/auth/active-tenant', body: { tenant_id: String(tenantId) } });
       const data = sessionOf(body);
-      if (typeof data.token === 'string' && data.token) keep({ token: data.token, refresh_token: tokens?.refresh_token || null });
+      if (!data.token || typeof data.token !== 'string')
+        throw new SessionError('The workspace switch could not be confirmed.', 0, 'NO_TOKEN');
+      const next = scopeOf(data.token);
+      const current = scopeOf(tokens?.token);
+      if ((current && current.id !== next?.id) || (next && next.workspace !== normalized(tenantId))) throw changed();
+      identity++;
+      user = null;
+      keep({ token: data.token, refresh_token: tokens?.refresh_token || null });
       return this.me();
     },
     request,
@@ -566,6 +651,7 @@ function createSession({
     },
     /** The session is dropped without a word to the server (the stage of the app was changed). */
     forget() {
+      identity++;
       loaded = false;
       tokens = null;
       user = null;

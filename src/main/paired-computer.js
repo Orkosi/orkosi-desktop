@@ -70,17 +70,39 @@ function createPairHost({ workspaces, session, git, now = Date.now, launch = sta
       return false;
     }
   }
-  const revoke = (pair) => {
-    if (pair.token && pair.user === who()) void send(pair, 'disconnect').catch(() => {});
-  };
+  // The host stops locally at once. The service can still hold its slot until
+  // heartbeat expiry. Only disconnect is safe to retry, bound to this old token.
+  async function revoke(pair) {
+    if (!pair.token) return true;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (pair.user !== who()) return false;
+      let timer;
+      try {
+        const response = await Promise.race([
+          send(pair, 'disconnect'),
+          new Promise((resolve) => {
+            timer = setTimeout(() => resolve(null), 1500);
+          }),
+        ]);
+        if (response?.ok === true) return true;
+      } catch (error) {
+        if (error.status === 404) return true;
+        if (error.status && error.status < 500) return false;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    return false;
+  }
   async function close() {
     const pair = current;
     if (!pair) return;
     current = null;
     clearTimeout(pair.guard);
-    const stopped = stopTest(pair);
-    revoke(pair);
-    return (await stopped) ? null : stopWarning;
+    const [stopped, ended] = await Promise.all([stopTest(pair), revoke(pair)]);
+    if (!stopped) return stopWarning;
+    if (!ended) return 'Sharing stopped here. Could not confirm disconnection with Orkosi. Wait a minute before pairing again.';
+    return null;
   }
   function guard(pair) {
     clearTimeout(pair.guard);
@@ -219,7 +241,10 @@ function createPairHost({ workspaces, session, git, now = Date.now, launch = sta
       if (!valid(pair)) throw new Error('Connection ended.');
       return view(pair);
     } catch (error) {
-      if (current === pair && pair?.owner === owner && (await close())) throw new Error(stopWarning, { cause: error });
+      if (current === pair && pair?.owner === owner) {
+        const warning = await close();
+        if (warning) throw new Error(warning, { cause: error });
+      }
       throw error;
     }
   }

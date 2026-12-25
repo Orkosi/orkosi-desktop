@@ -89,6 +89,7 @@ export async function startStandIn({ dir, role = 'owner', product = {} }) {
   const bare = makeRepository(dir, product);
   const calls = [];
   const devices = new Map();
+  let requested = 0;
   const tasks = [
     {
       id: '501',
@@ -237,7 +238,7 @@ export async function startStandIn({ dir, role = 'owner', product = {} }) {
     // ── the device sign-in ──────────────────────────────────────────────────────────────────────────────────────
     if (route === 'POST /api/auth/cli/initiate') {
       const deviceCode = `dev_${Math.random().toString(36).slice(2)}`;
-      const userCode = 'TEST-CODE';
+      const userCode = 'TEST-' + String(++requested).padStart(4, '0');
       devices.set(deviceCode, { userCode, deviceName: body.deviceName, approved: false });
       return json(200, {
         deviceCode,
@@ -248,10 +249,11 @@ export async function startStandIn({ dir, role = 'owner', product = {} }) {
       });
     }
     if (route === 'GET /api/auth/cli/poll') {
-      const d = devices.get(String(req.headers.authorization || '').replace(/^Bearer\s+/i, ''));
+      const code = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+      const d = devices.get(code);
       if (!d) return refuse(410, 'EXPIRED', 'This sign-in request expired or does not exist.');
       if (!d.approved) return json(200, { status: 'pending' });
-      devices.clear();
+      devices.delete(code);
       return json(200, { status: 'authorized', apiKey: KEY });
     }
 
@@ -324,11 +326,13 @@ export async function startStandIn({ dir, role = 'owner', product = {} }) {
       }
       if (route === 'POST /api/auth/active-tenant') {
         if (!ME.companies.some((c) => c.id === body.tenant_id)) return refuse(403, 'FORBIDDEN', 'You are not a member of that workspace.');
+        api.state.me = { ...api.state.me, active_tenant_id: body.tenant_id };
         return json(200, { data: { token: open().token, tenant_id: body.tenant_id } });
       }
       // this computer's key: asked for by the app, approved with the session, listed and ended like any key
       if (route === 'POST /api/ai-connect/cli/approve') {
-        if (!['owner', 'admin'].includes(role))
+        const acting = me();
+        if (!['owner', 'admin'].includes(acting.companies.find((c) => c.id === acting.active_tenant_id)?.role))
           return refuse(403, 'ROLE_REQUIRED', 'Only a workspace admin or owner can authorize a tool.');
         const device = [...devices.values()].find((d) => d.userCode === body.code);
         if (!device) return refuse(404, 'NOT_FOUND', 'No sign-in request has that code.');

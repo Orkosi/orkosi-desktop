@@ -128,3 +128,60 @@ test('the price list a new account is told of is read without a session, by the 
     meta: { free_plan: { open: true } },
   });
 });
+
+test('Build authority is isolated by account, workspace and server, even on a custom stage', () => {
+  const { deviceKeyName, stageOf } = require('../src/main/device-scope');
+  const a = { id: 'custom', origin: 'https://one.invalid' },
+    b = { id: 'custom', origin: 'https://two.invalid' };
+  const as = (env, id, active_tenant_id) => deviceKeyName(env, { signedIn: () => true, user: () => ({ id, active_tenant_id }) });
+  assert.notEqual(stageOf(a), stageOf(b));
+  assert.equal(as(a, 1, null), null);
+  assert.equal(as(a, null, 2), null);
+  assert.equal(new Set([as(a, 1, 1), as(a, 1, 2), as(a, 2, 1), as(b, 1, 1), deviceKeyName(a, { signedIn: () => false })]).size, 5);
+});
+
+test('a late device approval cannot reconnect Build after sign-out', async () => {
+  const gate = Promise.withResolvers(),
+    pending = Promise.withResolvers();
+  const handlers = {},
+    secrets = new Map();
+  let signed = true;
+  const session = {
+    signedIn: () => signed,
+    user: () => (signed ? { id: 1, active_tenant_id: 1 } : null),
+    request: async () => ({}),
+    signOut: async () => {
+      signed = false;
+    },
+  };
+  registerSessionIpc({
+    session,
+    handle: (n, f) => (handlers[n] = f),
+    provider: { cancel() {} },
+    env: () => ({ origin: 'https://fixture.invalid' }),
+    store: {
+      secret: (name) => secrets.get(name),
+      setSecret: (name, v) => (v ? secrets.set(name, v) : secrets.delete(name)),
+      get: () => false,
+      set() {},
+    },
+    keyName: () => 'fixture',
+    onKey() {},
+    fetch: async (url) => {
+      if (url.endsWith('/initiate'))
+        return {
+          ok: true,
+          json: async () => ({ deviceCode: 'test', userCode: 'AAAA-BBBB', browserUrl: 'https://fixture.invalid', interval: 1 }),
+        };
+      pending.resolve();
+      await gate.promise;
+      return { ok: true, status: 200, json: async () => ({ apiKey: 'fixture' }) };
+    },
+  });
+  const connecting = handlers['session:connect']();
+  await pending.promise;
+  await handlers['session:sign-out']();
+  gate.resolve();
+  await assert.rejects(connecting, /workspace changed/);
+  assert.equal(secrets.size, 0);
+});

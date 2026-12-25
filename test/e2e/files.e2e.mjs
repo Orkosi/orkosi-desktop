@@ -179,9 +179,33 @@ test('files: a picture, a page and a table are shown; a file is made, renamed an
     assert.equal(await shell.isVisible('.file-pane .cm-line:has-text("Opening hours of the shop")'), true);
     assert.equal(await shell.locator('.file-pane .chip-warn').count(), 1);
     answer = true;
+    // Delay the acknowledgment of the first write while typing continues. The
+    // real handler still writes the bytes, and later saves run normally.
+    await app.evaluate(({ ipcMain }) => {
+      const handlers = ipcMain._invokeHandlers;
+      const write = handlers.get('file:write');
+      const gate = Promise.withResolvers();
+      globalThis.releaseWrite = gate.resolve;
+      handlers.set('file:write', async (...args) => {
+        handlers.set('file:write', write);
+        const result = await write(...args);
+        await gate.promise;
+        return result;
+      });
+    });
+    await shell.click('.file-pane button:has-text("Save")');
+    await shell.click('.file-pane .cm-line:has-text("Opening hours of the shop")');
+    await shell.keyboard.press('End');
+    await shell.keyboard.type(' this week');
+    await app.evaluate(() => globalThis.releaseWrite());
+    await shell.waitForSelector('.file-pane button:enabled:text-is("Save")');
+    assert.match(fs.readFileSync(path.join(repo, 'hours.md'), 'utf8'), /^# Opening hours of the shop\n/);
+    await shell.click('.tab-name[title="prices.csv"]');
+    await shell.click('.tab-name[title="hours.md"]');
+    await shell.waitForSelector('.file-pane .cm-line:has-text("Opening hours of the shop this week")');
     await shell.click('.file-pane button:has-text("Save")');
     await shell.waitForSelector('.file-pane .chip-warn', { state: 'detached' });
-    assert.match(fs.readFileSync(path.join(repo, 'hours.md'), 'utf8'), /^# Opening hours of the shop\n/);
+    assert.match(fs.readFileSync(path.join(repo, 'hours.md'), 'utf8'), /^# Opening hours of the shop this week\n/);
 
     // a CSV file is a table; its text is one press away
     await shell.click(`${row('prices.csv')} .file`);
@@ -268,6 +292,30 @@ test('files: a picture, a page and a table are shown; a file is made, renamed an
     await shell.press('.tree-naming input', 'Enter');
     await shell.waitForSelector(row('img/shop-front.png'));
     assert.equal(fs.existsSync(path.join(repo, 'img', 'shop-front.png')), true);
+    // A session refresh can change the active account before an editor is
+    // closed by hand. The last text remains available locally for recovery.
+    await shell.click('.tab-name[title="hours.md"]');
+    await shell.click('.file-pane .cm-line:has-text("Opening hours of the shop this week")');
+    await shell.keyboard.press('End');
+    await shell.keyboard.type(' (draft)');
+    await shell.waitForSelector('.file-pane .chip-warn');
+    await shell.locator('.rail').getByRole('button', { name: 'Sign in to Orkosi', exact: true }).click();
+    await shell.waitForSelector('.toast:has-text("Save your open files before signing in.")');
+    await app.evaluate(({ BrowserWindow }) => {
+      const window = BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().includes('renderer/index.html'));
+      window.webContents.send('session:changed', { signedIn: false, withoutAccount: false, user: null, workspaceChanged: true });
+    });
+    const recovery = shell.getByRole('dialog', { name: 'Recover unsaved edits' });
+    await recovery.waitFor();
+    assert.match(await recovery.locator('textarea').inputValue(), /^# Opening hours of the shop this week \(draft\)\n/);
+    assert.doesNotMatch(fs.readFileSync(path.join(repo, 'hours.md'), 'utf8'), /\(draft\)/);
+    await shot('06-recover');
+    answer = false;
+    await recovery.getByText('Discard copy').click();
+    assert.ok(await recovery.isVisible());
+    answer = true;
+    await recovery.getByText('Discard copy').click();
+    await recovery.waitFor({ state: 'detached' });
     assert.deepEqual(errors, []);
   } catch (err) {
     await shot('failed');

@@ -73,7 +73,7 @@ export default function FilePane({
 
   // the list of files does not rename or delete a file whose edits are not saved
   useEffect(() => {
-    setUnsaved(workspaceId, file.path, dirty);
+    setUnsaved(workspaceId, file.path, dirty, () => editor.current?.text());
     onDirty?.(file.path, dirty);
     return () => setUnsaved(workspaceId, file.path, false);
   }, [workspaceId, file.path, dirty, onDirty]);
@@ -134,10 +134,12 @@ export default function FilePane({
     if (!editor.current || !unsaved.current || busy) return;
     setBusy(true);
     try {
-      const next = editor.current.text();
+      const source = editor.current;
+      const next = source.text();
       const saved = await call('file:write', { id: workspaceId, path: file.path, text: next });
-      editor.current.markSaved();
-      editor.current.focus(); // typing goes on where it was, also after a press on the button
+      if (editor.current !== source) return;
+      source.markSaved(next);
+      if (visible) source.focus(); // typing goes on where it was, also after a press on the button
       // (on another computer a change is not taken back from here: the answer says so)
       setInfo((was) => (was ? { ...was, text: next, uncommitted: saved?.uncommitted !== false } : was));
       onSaved();

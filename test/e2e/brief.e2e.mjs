@@ -8,6 +8,7 @@
  *   node --test test/e2e/brief.e2e.mjs          SHOTS=<dir> keeps a screenshot of every step
  */
 import test from 'node:test';
+import { repositoryFolder } from '../../src/main/task-repository.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -68,7 +69,7 @@ test(
       await shell.click('[data-screen="tasks"] :text("Add opening hours to the home page")');
       await shell.click('button:has-text("Build it on this computer")');
       await shell.waitForSelector('.ws', { timeout: 60000 });
-      const folder = path.join(dir, 'workspaces', 'custom', 'harbor-cafe', 'task-501');
+      const folder = path.join(dir, 'workspaces', 'custom', repositoryFolder('harbor-cafe', standIn.bare), 'task-501');
       const read = (file) => fs.readFileSync(path.join(folder, file), 'utf8');
       const task = read('.orkosi/TASK.md');
       assert.match(task, /# Task 501: Add opening hours to the home page/);
@@ -161,7 +162,7 @@ test(
       await shell.waitForSelector('[aria-label="New task"]', { state: 'detached' });
       await shell.waitForSelector('.rail .ws-row.is-active:has-text("A gallery of the terrace")', { timeout: 60000 });
       const mine = standIn.tasks.find((t) => t.title === 'A gallery of the terrace');
-      const plain = path.join(dir, 'workspaces', 'custom', 'harbor-cafe', `task-${mine.id}`);
+      const plain = path.join(dir, 'workspaces', 'custom', repositoryFolder('harbor-cafe', standIn.bare), `task-${mine.id}`);
       await shell.waitForSelector(told);
       assert.equal(await shell.innerText(told), 'Told to Claude Code: the task.');
       assert.deepEqual(fs.readdirSync(path.join(plain, '.orkosi')).sort(), ['TASK.md', 'brief.json']);

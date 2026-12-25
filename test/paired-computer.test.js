@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createPairHost, excerpt } = require('../src/main/paired-computer');
 
-async function fixture(t, launch) {
+async function fixture(t, launch, revoke) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pair-'));
   fs.mkdirSync(path.join(dir, '.git'));
   const ws = { kind: 'folder', dir, repoDir: dir, id: 'local' };
@@ -27,6 +27,7 @@ async function fixture(t, launch) {
         calls.push(body);
         if (body.op === 'start') return { data: { token: 'host secret', code: 'invite', expiresAt: snapshot.expiresAt } };
         assert.equal(body.token, 'host secret');
+        if (body.op === 'disconnect' && revoke) return revoke(body);
         if (body.op === 'approve') snapshot.state = 'connected';
         if (body.op === 'poll') return { data: snapshot };
         if (body.op === 'claim') return { data: { action: snapshot.request.action } };
@@ -258,4 +259,51 @@ test('group shutdown waits for proof of exit if macOS reports a transient permis
     false,
   );
   assert.equal(await groupExited(77, () => true, wait), false);
+});
+
+test('disconnect retries the old token and recognizes a lost acknowledgment', async (t) => {
+  let tries = 0;
+  const { go, calls } = await fixture(t, null, () => {
+    if (++tries === 1) throw new Error('dropped response');
+    throw Object.assign(new Error('already disconnected'), { status: 404 });
+  });
+  assert.equal(await go('close'), null);
+  assert.equal(tries, 2);
+  assert.deepEqual(calls.at(-1), calls.at(-2));
+});
+
+test('a failed disconnect reports the service delay and leaves the local host closed', async (t) => {
+  const { go, calls } = await fixture(t, null, () => {
+    throw Object.assign(new Error('offline'), { status: 503 });
+  });
+  assert.match(await go('close'), /Sharing stopped here.*Wait a minute/);
+  assert.equal(calls.filter((c) => c.op === 'disconnect').length, 2);
+  await assert.rejects(go('poll'), /ended/);
+});
+
+test('a hanging disconnect never delays stopping the project or waits forever', async (t) => {
+  const ended = Promise.withResolvers();
+  const { go, snapshot } = await fixture(
+    t,
+    async (pair) => {
+      pair.child = {
+        worker: {
+          connected: true,
+          send() {
+            pair.child.stopped(true);
+            ended.resolve();
+          },
+        },
+      };
+      return 'started';
+    },
+    () => new Promise(() => {}),
+  );
+  await go('approve');
+  snapshot.request = { action: 'test', id: 'ok' };
+  await go('poll');
+  await go('accept', 'ok');
+  const closing = go('close');
+  assert.equal(await Promise.race([ended.promise.then(() => true), wait(1000).then(() => false)]), true);
+  assert.match(await closing, /Could not confirm disconnection/);
 });

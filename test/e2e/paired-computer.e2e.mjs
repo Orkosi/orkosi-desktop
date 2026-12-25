@@ -48,6 +48,7 @@ test('Security shares only the chosen local folder and requires approval before 
     seen.push(body.op);
     if (body.op === 'start') return { data: { token: 'host-token', code: 'ABCD1234EFGH', expiresAt: peer.expiresAt } };
     assert.equal(body.token, 'host-token');
+    if (body.op === 'disconnect' && seen.filter((op) => op === 'disconnect').length === 1) return [503, { error: { message: 'Offline' } }];
     if (body.op === 'approve') peer.state = 'connected';
     if (body.op === 'poll') return { data: peer };
     if (body.op === 'claim') return { data: { action: peer.request.action } };
@@ -110,7 +111,9 @@ test('Security shares only the chosen local folder and requires approval before 
     await shell.locator('.ok-place button:text-is("Disconnect")').click();
     await shell.waitForSelector('text=Create pairing code');
     for (let i = 0; i < 30 && !seen.includes('disconnect'); i++) await new Promise((r) => setTimeout(r, 50));
+    await shell.waitForSelector('button:enabled:text-is("Create pairing code")');
     assert.equal(seen.at(-1), 'disconnect');
+    assert.equal(seen.filter((op) => op === 'disconnect').length, 2);
     run.clean();
   } finally {
     await run.done();
