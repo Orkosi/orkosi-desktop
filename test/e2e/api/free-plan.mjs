@@ -1,8 +1,9 @@
 /**
  * api/free-plan.mjs — the free plan as the server answers it: the limits answer (GET /billing/plan-limits) and
- * the refusal every route gives at a limit of the plan, in the platform's error shape with the limit named in
- * `details[0]`. The figures and sentences here stand for the rows of the real price list; the app reads them and
- * holds none of its own.
+ * the refusal every route gives at a limit of the plan with the limit named in `details[0]`: most in the platform's
+ * envelope, the doors of a product and of a domain in their own flat body (`flat` on the row), as the service
+ * answers. The figures and sentences here stand for the rows of the real price list; the app reads them and holds
+ * none of its own.
  *
  * `state.fp` is a run's switch:
  *   on       the workspace is on the free plan (else on Starter: the same route answers the limits lifted)
@@ -71,8 +72,9 @@ const ROWS = [
     label: 'Products',
     unit: 'products',
     figure: 1,
-    code: 'PLAN_PRODUCTS_LIMIT',
-    status: 403,
+    code: 'PLAN_PRODUCT_LIMIT',
+    status: 402,
+    flat: true,
     message: 'Your plan has one product, and it is started. The Starter plan lets you start more.',
   },
   {
@@ -111,6 +113,7 @@ const ROWS = [
     figure: 0,
     code: 'PLAN_CUSTOM_DOMAINS_LIMIT',
     status: 403,
+    flat: true,
     message: 'Your own domain is not on your plan: your site lives on its orkosi.app address. The Starter plan connects one.',
   },
   {
@@ -195,9 +198,23 @@ export function limitHit(state, key) {
   // (an older server refuses in its old shape: the words and the code, nothing beside them)
   if (fp(state).absent) throw refuse(row.status, row.code, row.message);
   const limit = freeLimit(state, row);
-  throw refuse(row.status, row.code, row.message, [
-    { limit: key, figure: limit.figure, used: limit.used, resets_at: limit.resets_at, action: actionOf(state, row) },
-  ]);
+  const details = [{ limit: key, figure: limit.figure, used: limit.used, resets_at: limit.resets_at, action: actionOf(state, row) }];
+  // the doors of a product and of a domain refuse in their own flat body, as the service does: the sentence in
+  // `error`, the figures beside it (`limit` is a NUMBER there, not the key), and the list in `details`
+  if (row.flat) {
+    const body = {
+      error: row.message,
+      code: row.code,
+      plan: 'free',
+      limit: limit.figure,
+      ...(key === 'products' ? { count: limit.used } : { used: limit.used, upgrade_url: ACTION.url }),
+      upgrade_to: LIFT.slug,
+      upgrade_name: LIFT.name,
+      details,
+    };
+    throw Object.assign(new Error(row.message), { status: row.status, code: row.code, body });
+  }
+  throw refuse(row.status, row.code, row.message, details);
 }
 
 export const routes = {

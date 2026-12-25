@@ -94,6 +94,8 @@ export async function loadApi() {
           return Array.isArray(out) ? { status: out[0], body: out[1] } : { status: 200, body: out };
         } catch (err) {
           if (!err.status) throw err;
+          // (a door that refuses in its own flat body, `{ error: '<sentence>', code, … }`, answers it as it is)
+          if (err.body) return { status: err.status, body: err.body };
           return {
             status: err.status,
             body: { error: { code: err.code, message: err.message, ...(err.details ? { details: err.details } : {}) } },

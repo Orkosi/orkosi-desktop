@@ -174,6 +174,23 @@ export function limitRows(answer) {
 }
 
 /**
+ * The detail of a refusal that names the limit. Two shapes reach the app: the envelope's `details` is the list
+ * itself; a flat body (an older door with its sentence in `error` and its figures beside it, `limit: 1`, `count`,
+ * `upgrade_to`, and the list in its own `details`) reaches the app as one object with that list inside it.
+ * @param {unknown} details
+ * @returns {Record<string, any>|null}
+ */
+function detailOf(details) {
+  if (Array.isArray(details)) {
+    const first = details[0];
+    return first && typeof first === 'object' && !Array.isArray(first) ? first : null;
+  }
+  if (!details || typeof details !== 'object') return null;
+  if (Array.isArray(/** @type {any} */ (details).details)) return detailOf(/** @type {any} */ (details).details);
+  return /** @type {Record<string, any>} */ (details);
+}
+
+/**
  * The wall a refusal opens, or null when the refusal is not about a limit of the plan. `error.details[0].limit` is
  * the one signal: the server says which limit stopped the action, the app never works it out from a code or a
  * status. A refusal without it (an older server, a paid plan's credits, any other refusal) stays what it was: a
@@ -183,13 +200,8 @@ export function limitRows(answer) {
  */
 export function wallOf(error, answer = null) {
   if (!error || typeof error !== 'object') return null;
-  const first = Array.isArray(error.details) ? error.details[0] : null;
-  const d =
-    first && typeof first === 'object'
-      ? first
-      : error.details && !Array.isArray(error.details) && typeof error.details === 'object'
-        ? error.details
-        : null;
+  const d = detailOf(error.details);
+  // (the key is a word; a figure in that place, the flat body's own `limit: 1`, is a figure and never a key)
   const key = str(d?.limit) || null;
   if (!key) return null;
   const known = limitOf(answer, key);

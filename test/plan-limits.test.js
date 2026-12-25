@@ -54,7 +54,7 @@ const FREE = {
         remaining: 0,
         reached: true,
         value_label: '1 of 1',
-        refusal: { code: 'PLAN_PRODUCTS_LIMIT', message: 'Your plan has one product, and it is started.', action: ACTION },
+        refusal: { code: 'PLAN_PRODUCT_LIMIT', message: 'Your plan has one product, and it is started.', action: ACTION },
       }),
       limit('social_accounts', 'Social accounts', {
         figure: 2,
@@ -255,7 +255,7 @@ test('a refusal without details[0].limit opens no wall, whatever its code or sta
   const { limitsAnswer, wallOf } = await load();
   const answer = limitsAnswer(FREE);
   // the codes of the contract, alone: a toast or the form's note, as before, even with a limits answer in hand
-  assert.equal(wallOf({ status: 403, code: 'PLAN_PRODUCTS_LIMIT', message: 'One product.' }, answer), null);
+  assert.equal(wallOf({ status: 403, code: 'PLAN_PRODUCT_LIMIT', message: 'One product.' }, answer), null);
   assert.equal(wallOf({ status: 403, code: 'HOSTING_REQUESTS_LIMIT', message: 'Paused.' }, answer), null);
   assert.equal(wallOf({ status: 429, code: 'CHAT_DAILY_LIMIT', message: 'Tomorrow.' }, answer), null);
   // an older server, or a paid plan's credits: its refusals are what they were
@@ -271,6 +271,53 @@ test('a refusal without details[0].limit opens no wall, whatever its code or sta
   assert.equal(wallOf({ status: 403, code: 'FORBIDDEN', message: 'Not your role.', details: [{ field: 'x' }] }, answer), null);
   assert.equal(wallOf(null, answer), null);
   assert.equal(wallOf({ message: '', details: [{ limit: 'video', action: null }] }, null), null, 'a wall needs a sentence');
+});
+
+test('a door’s flat body opens the wall too: the key is details[0].limit, never the body’s own figure `limit`', async () => {
+  const { limitsAnswer, wallOf } = await load();
+  const answer = limitsAnswer(FREE);
+  // what the main process hands the window for a flat body: the sentence, the code, and everything beside them as
+  // one object, the route's own list inside it (session.js refusalOf)
+  const product = {
+    status: 402,
+    code: 'PLAN_PRODUCT_LIMIT',
+    message: 'Your plan has one product, and it is started. The Starter plan lets you start more.',
+    details: {
+      plan: 'free',
+      limit: 1,
+      count: 1,
+      upgrade_to: 'starter',
+      upgrade_name: 'Starter',
+      details: [{ limit: 'products', figure: 1, used: 1, resets_at: null, action: ACTION }],
+    },
+  };
+  const wall = wallOf(product, answer);
+  assert.deepEqual(
+    [wall.limit, wall.title, wall.action.label, wall.action.url, wall.resetsAt, wall.code],
+    ['products', 'Products', 'See the Starter plan', '/app/billing?tab=plans', null, 'PLAN_PRODUCT_LIMIT'],
+  );
+  assert.equal(wall.message, product.message);
+  const domain = {
+    status: 403,
+    code: 'PLAN_CUSTOM_DOMAINS_LIMIT',
+    message: 'Your own domain is not on your plan.',
+    details: {
+      limit: 0,
+      used: 0,
+      plan: 'free',
+      upgrade_to: 'starter',
+      upgrade_name: 'Starter',
+      upgrade_url: '/app/billing?tab=plans',
+      details: [{ limit: 'own_domain', figure: 0, used: 0, resets_at: null, action: null }],
+    },
+  };
+  assert.deepEqual([wallOf(domain, answer).limit, wallOf(domain, answer).action], ['own_domain', null], 'action null: no button');
+  assert.equal(wallOf(domain, null).limit, 'own_domain', 'with no limits answer in hand too');
+  // the same flat bodies before the list was added to them: a figure where a key would stand is no key, no wall
+  assert.equal(wallOf({ ...product, details: { plan: 'free', limit: 1, count: 1, upgrade_to: 'starter' } }, answer), null);
+  assert.equal(wallOf({ ...domain, details: { limit: 0, used: 0, plan: 'free', upgrade_url: '/app/billing?tab=plans' } }, answer), null);
+  assert.equal(wallOf({ ...domain, details: { limit: 0, used: 0, details: [] } }, answer), null);
+  assert.equal(wallOf({ ...domain, details: { limit: 0, details: [{ limit: 7 }] } }, answer), null);
 });
 
 test('look again: lifted when the limit is no longer reached, or the plan is no longer free', async () => {
