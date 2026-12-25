@@ -33,7 +33,16 @@ test('the person’s own shortcut takes the place of the standard one, none can 
   assert.equal(keys.of('new-agent'), 'CmdOrCtrl+T');
   assert.equal(keys.of('usage'), null);
   assert.equal(keys.of('no-such'), null);
-  assert.deepEqual(keys.list()[0], { id: 'new-agent', label: 'New coding tool session', keys: 'CmdOrCtrl+T', standard: 'CmdOrCtrl+T' });
+  assert.deepEqual(keys.list()[0], {
+    id: 'new-agent',
+    label: 'New coding tool session',
+    keys: 'CmdOrCtrl+T',
+    standard: 'CmdOrCtrl+T',
+    group: 'Coding tool',
+    menu: 'build',
+    conflict: null,
+    shared: [],
+  });
   assert.equal(keys.list().find((a) => a.id === 'sessions').label, 'Earlier conversations');
 
   keys.change('usage', 'cmd+shift+u');
@@ -64,4 +73,83 @@ test('the person’s own shortcut takes the place of the standard one, none can 
   kept = { split: 'nonsense', board: 12 };
   assert.equal(keys.of('split'), 'CmdOrCtrl+D');
   assert.equal(keys.of('board'), 'CmdOrCtrl+Shift+B');
+});
+
+test('every action of the menus is in the list, grouped, found by a few words, and reset in one go', () => {
+  const { filterActions, BUILD_ACTIONS, VIEW_ACTIONS, APP_ACTIONS, LANE_ACTIONS } = require('../src/main/keys');
+  assert.equal(ACTIONS.length, BUILD_ACTIONS.length + LANE_ACTIONS.length + VIEW_ACTIONS.length + APP_ACTIONS.length);
+  assert.ok(ACTIONS.length >= 36, `${ACTIONS.length} actions`);
+  for (const a of ACTIONS) assert.ok(a.group && a.menu && a.label, a.id);
+  assert.deepEqual(
+    ACTIONS.filter((a) => a.menu === 'view').map((a) => a.id),
+    [
+      'view-orkosi',
+      'view-build',
+      'toggle-rail',
+      'reload',
+      'back',
+      'forward',
+      'zoom-reset',
+      'zoom-in',
+      'zoom-out',
+      'fullscreen',
+      'devtools',
+    ],
+  );
+  assert.equal(ACTIONS.find((a) => a.id === 'settings').menu, 'app');
+  assert.equal(ACTIONS.find((a) => a.id === 'palette').keys, 'CmdOrCtrl+K');
+  assert.equal(ACTIONS.find((a) => a.id === 'toggle-rail').keys, 'CmdOrCtrl+B');
+  let kept = {};
+  const keys = createKeys({ get: () => kept, set: (next) => (kept = next) });
+  const list = keys.list();
+  assert.deepEqual(
+    filterActions(list, 'termin').map((a) => a.id),
+    ['new-terminal', 'close-terminal', 'split', 'split-more', 'next-terminal', 'previous-terminal', 'toggle-chat', 'find'],
+  );
+  assert.deepEqual(
+    filterActions(list, 'shift+t').map((a) => a.id),
+    ['new-terminal', 'previous-terminal'],
+  );
+  assert.deepEqual(
+    filterActions(list, 'Window zoom').map((a) => a.id),
+    ['zoom-in', 'zoom-out'],
+  );
+  assert.deepEqual(filterActions(list, 'nothing like this'), []);
+  assert.equal(filterActions(list, '').length, list.length);
+  assert.equal(filterActions(list, '   ').length, list.length);
+  // reset all: everything standard again
+  keys.change('usage', 'CmdOrCtrl+Shift+U');
+  keys.change('board', '');
+  assert.equal(Object.keys(kept).length, 2);
+  const after = keys.resetAll();
+  assert.deepEqual(kept, {});
+  assert.equal(
+    after.every((a) => a.keys === a.standard),
+    true,
+  );
+});
+
+test('two actions in each other’s way are said: a standard shortcut taken by the person’s own, and one shared by a hand-edited file', () => {
+  let kept = { usage: 'CmdOrCtrl+T' }; // the person gave "usage" the standard shortcut of "new-agent"
+  const keys = createKeys({ get: () => kept, set: (next) => (kept = next) });
+  const list = keys.list();
+  const newAgent = list.find((a) => a.id === 'new-agent');
+  assert.deepEqual([newAgent.keys, newAgent.conflict, newAgent.shared], [null, 'How much the coding tools were used', []]);
+  assert.deepEqual([list.find((a) => a.id === 'usage').keys, list.find((a) => a.id === 'usage').conflict], ['CmdOrCtrl+T', null]);
+  assert.equal(list.filter((a) => a.conflict).length, 1);
+  // an action left without a shortcut on purpose says no conflict
+  kept = { usage: 'CmdOrCtrl+T', 'new-agent': '' };
+  assert.equal(keys.list().find((a) => a.id === 'new-agent').conflict, null);
+  // the same keys written into two actions by hand: both say so
+  kept = { usage: 'CmdOrCtrl+Shift+U', cleanup: 'cmd+shift+u' };
+  const shared = keys.list();
+  assert.deepEqual(shared.find((a) => a.id === 'usage').shared, ['Clean up finished folders']);
+  assert.deepEqual(shared.find((a) => a.id === 'cleanup').shared, ['How much the coding tools were used']);
+  assert.equal(shared.filter((a) => a.shared.length).length, 2);
+  // nothing of the kind: no lines
+  kept = {};
+  assert.equal(
+    keys.list().every((a) => !a.conflict && !a.shared.length),
+    true,
+  );
 });

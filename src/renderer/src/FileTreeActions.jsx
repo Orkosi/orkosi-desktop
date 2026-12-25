@@ -1,3 +1,4 @@
+import { fileMoved } from './browser-bus.js';
 /**
  * FileTreeActions.jsx — the files of a workspace as a tree (Side.jsx, "Files"), and what is done to them there: a
  * new file or folder, another name, to the trash. A name is typed in the row itself, and a refusal is said under it.
@@ -83,6 +84,7 @@ export default function FileTree({ workspaceId, files, found, open, onOpen, onCh
       if (unsaved) throw new Error(`Save your edits of ${unsaved} first.`);
       const now = await call('file:rename', { id: workspaceId, path: at, name });
       setOpened((was) => new Set([...was].map((path) => movedPath(path, at, now.path))));
+      fileMoved(workspaceId, at, now.path);
       if (open && movedPath(open, at, now.path) !== open) onOpen(movedPath(open, at, now.path), 'file');
       if (now.hidden) toast?.(`Renamed. This project ignores “${name.trim()}”, so it is not in this list.`, 'ok');
     } else {
@@ -112,6 +114,7 @@ export default function FileTree({ workspaceId, files, found, open, onOpen, onCh
         return toast?.(again.message);
       }
     }
+    fileMoved(workspaceId, row.path);
     onChanged();
     return undefined;
   };

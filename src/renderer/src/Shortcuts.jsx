@@ -1,10 +1,16 @@
 /**
- * Shortcuts.jsx — the keyboard shortcuts of the Build menu, in Settings: each action with its shortcut, which the
- * person changes by pressing the keys they want. While a shortcut is being pressed the menu's own shortcuts are
- * silent (the main process is told), so the keys reach this page instead of doing what they did until now.
+ * Shortcuts.jsx — every keyboard shortcut of the app, in Settings: each action of the menus and of "go to anything"
+ * with its shortcut, which the person changes by pressing the keys they want. Found by a few letters, listed by
+ * what they are about, with the standard one back for one action or for all, and a line when two actions stand in
+ * each other's way. While a shortcut is being pressed the menu's own shortcuts are silent (the main process is
+ * told), so the keys reach this page instead of doing what they did until now. The keys are written the way this
+ * system writes them (system-words.js).
  */
-import { useCallback, useEffect, useState } from 'react';
-import { call } from './desktop.js';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Icon } from './icons.jsx';
+import { call, desktop } from './desktop.js';
+import { keyWords } from './system-words.js';
+import './shortcuts.css';
 
 const isMac = /Mac/i.test(navigator.platform || navigator.userAgent);
 const SIGN = {
@@ -42,12 +48,33 @@ export function shortcutOf(event, mac = isMac) {
   return [...held, key].join('+');
 }
 
+/** The actions whose words hold every word typed (their name, their group, their keys). Pure. */
+export function filterShortcuts(list, query, platform = desktop.platform) {
+  const words = String(query || '')
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!words.length) return list;
+  const exact = list.filter((a) => a.keys && keyWords(a.keys, platform).toLowerCase() === words.join(' '));
+  if (exact.length) return exact;
+  return list.filter((a) => {
+    const text =
+      `${a.label} ${a.group || ''} ${a.keys || ''} ${keyWords(a.keys, platform)} ${(a.keys || '').replace(/\+/g, ' ')}`.toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
+}
+
+/** The actions in the order of their groups, each group once. Pure. */
+export const groupsOf = (list) =>
+  [...new Set(list.map((a) => a.group || 'Other'))].map((group) => [group, list.filter((a) => (a.group || 'Other') === group)]);
+
 /** A shortcut as a person reads it on this computer. */
-const shown = (keys) => (keys ? keys.replace('CmdOrCtrl', isMac ? 'Cmd' : 'Ctrl').replace(/\+/g, ' + ') : 'Not set');
+const shown = (keys, platform = desktop.platform) => keyWords(keys, platform) || 'Not set';
 
 export default function Shortcuts({ toast }) {
   const [list, setList] = useState(null);
   const [choosing, setChoosing] = useState(null);
+  const [query, setQuery] = useState('');
   useEffect(() => {
     call('keys:list')
       .then(setList)
@@ -57,16 +84,23 @@ export default function Shortcuts({ toast }) {
     setChoosing(null);
     call('keys:choosing', false).catch(() => {});
   }, []);
+  const took = useCallback((now) => {
+    setList(now);
+    window.dispatchEvent(new CustomEvent('orkosi:keys', { detail: now })); // a terminal knows its find keys itself
+  }, []);
   const change = useCallback(
     (id, keys) =>
       call('keys:set', { id, keys })
-        .then((now) => {
-          setList(now);
-          window.dispatchEvent(new CustomEvent('orkosi:keys', { detail: now })); // a terminal knows its find keys itself
-        })
+        .then(took)
         .catch((err) => toast(err.message)),
-    [toast],
+    [toast, took],
   );
+  const resetAll = () => {
+    if (!window.confirm('Every shortcut back to its standard one?')) return;
+    call('keys:reset-all')
+      .then((now) => (took(now), toast('Every shortcut is the standard one again.', 'ok')))
+      .catch((err) => toast(err.message));
+  };
   // the keys pressed while one action waits for its shortcut
   useEffect(() => {
     if (!choosing) return undefined;
@@ -89,38 +123,78 @@ export default function Shortcuts({ toast }) {
   // leaving the page while one waits gives the menu its shortcuts back
   useEffect(() => () => void call('keys:choosing', false).catch(() => {}), []);
 
+  const found = useMemo(() => (list ? filterShortcuts(list, query) : []), [list, query]);
+  const changed = useMemo(() => (list ? list.filter((a) => a.keys !== a.standard).length : 0), [list]);
   if (!list) return null;
   return (
-    <div className="card">
-      <h2>Keyboard shortcuts</h2>
+    <div className="card shortcuts-card">
+      <div className="row between shortcuts-head">
+        <h2>Keyboard shortcuts</h2>
+        {changed > 0 && (
+          <button type="button" className="btn btn-sm btn-ghost" onClick={resetAll}>
+            <Icon name="undo-2" /> Reset all
+          </button>
+        )}
+      </div>
       <p className="muted">
-        The shortcuts of the Build menu. Press one to change it, then the keys you want; Backspace leaves the action without a shortcut,
-        Escape leaves it as it is.
+        Every action of the menus and of &ldquo;go to anything&rdquo;. Press one to change it, then the keys you want; Backspace leaves the
+        action without a shortcut, Escape leaves it as it is.
       </p>
-      <ul className="list shortcuts" aria-label="Keyboard shortcuts">
-        {list.map((a) => (
-          <li key={a.id} className="shortcut">
-            <span className="shortcut-what">{a.label}</span>
-            {a.keys !== a.standard && (
-              <button type="button" className="link" aria-label={`The standard shortcut for ${a.label}`} onClick={() => change(a.id, null)}>
-                Standard{a.standard ? ` (${shown(a.standard)})` : ' (none)'}
-              </button>
-            )}
-            <button
-              type="button"
-              className={`btn btn-sm shortcut-keys ${choosing === a.id ? 'is-on' : ''} ${a.keys ? '' : 'is-unset'}`}
-              aria-label={`Shortcut for ${a.label}`}
-              onClick={() => {
-                if (choosing === a.id) return stop();
-                setChoosing(a.id);
-                return call('keys:choosing', true).catch(() => {});
-              }}
-            >
-              {choosing === a.id ? 'Press the keys…' : shown(a.keys)}
-            </button>
-          </li>
-        ))}
-      </ul>
+      <input
+        className="input shortcuts-search"
+        type="search"
+        placeholder="Find an action or a key"
+        aria-label="Find a shortcut"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      {found.length === 0 && <p className="muted">No action by those words.</p>}
+      {groupsOf(found).map(([group, actions]) => (
+        <section key={group} className="shortcuts-group" aria-label={group}>
+          <h3 className="shortcuts-group-name">{group}</h3>
+          <ul className="list shortcuts" aria-label={`Keyboard shortcuts: ${group}`}>
+            {actions.map((a) => (
+              <li key={a.id} className="shortcut">
+                <span className="shortcut-what">
+                  <span>{a.label}</span>
+                  {a.conflict && (
+                    <span className="shortcut-note" role="note">
+                      Its standard one, {shown(a.standard)}, is now the shortcut of {a.conflict}.
+                    </span>
+                  )}
+                  {a.shared.length > 0 && (
+                    <span className="shortcut-note shortcut-warn" role="note">
+                      Conflicts with {a.shared.join(', ')}: both have {shown(a.keys)}.
+                    </span>
+                  )}
+                </span>
+                {a.keys !== a.standard && (
+                  <button
+                    type="button"
+                    className="link"
+                    aria-label={`The standard shortcut for ${a.label}`}
+                    onClick={() => change(a.id, null)}
+                  >
+                    Reset this one{a.standard ? ` (${shown(a.standard)})` : ' (none)'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={`btn btn-sm shortcut-keys ${choosing === a.id ? 'is-on' : ''} ${a.keys ? '' : 'is-unset'}`}
+                  aria-label={`Shortcut for ${a.label}`}
+                  onClick={() => {
+                    if (choosing === a.id) return stop();
+                    setChoosing(a.id);
+                    return call('keys:choosing', true).catch(() => {});
+                  }}
+                >
+                  {choosing === a.id ? 'Press the keys…' : shown(a.keys)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

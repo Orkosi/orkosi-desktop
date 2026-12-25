@@ -9,12 +9,41 @@ const isMac = process.platform === 'darwin';
 
 /** @param {any} ctx the wiring of index.js */
 function buildMenu(ctx) {
-  const web = () => ctx.window.web();
+  const contents = () => ctx.window.win?.webContents;
   /** An action of the Build tab, done by the interface (it knows which task and terminal are in front). */
   const act = (action) => {
     ctx.setTab('build');
     ctx.window.send('menu:action', action);
   };
+  /** What the main process itself does for an action (keys.js `main`); the window hears the rest. */
+  const does = {
+    settings: () => ctx.setTab('settings'),
+    'view-orkosi': () => ctx.setTab('orkosi'),
+    'view-build': () => ctx.setTab('build'),
+    reload: () => contents()?.reload(),
+    devtools: () => contents()?.toggleDevTools(),
+    customize: () => {
+      // the person's coding tool's setup lives in Settings (Customize.jsx): shown, then told to open
+      ctx.setTab('settings');
+      ctx.window.send('menu:action', 'customize');
+    },
+  };
+  /** One item of a menu, with the person's own shortcut (keys.js); none at all while one is being chosen. */
+  const item = (a) => {
+    const keys = ctx.keysPaused ? null : ctx.keys?.of(a.id);
+    const accelerator = keys ? { accelerator: keys } : {};
+    // (a standard item of the system keeps its own shortcut unless the person chose another; while one is being
+    // chosen it is a plain item, so the keys reach the page)
+    if (a.role && !ctx.keysPaused) return { role: a.role, ...accelerator };
+    if (a.role) return { label: a.label, enabled: false };
+    return {
+      label: a.label,
+      ...accelerator,
+      click: () => (does[a.id] ? does[a.id]() : a.main ? ctx[a.id]?.() : a.stay ? ctx.window.send('menu:action', a.id) : act(a.id)),
+    };
+  };
+  const items = (menu) => ACTIONS.filter((a) => a.menu === menu).flatMap((a) => [...(a.sep ? [{ type: 'separator' }] : []), item(a)]);
+  const settings = item(ACTIONS.find((a) => a.id === 'settings'));
   /** @type {import('electron').MenuItemConstructorOptions[]} */
   const template = [
     ...(isMac
@@ -24,7 +53,7 @@ function buildMenu(ctx) {
             submenu: [
               { role: 'about' },
               { type: 'separator' },
-              { label: 'Settings…', accelerator: 'Cmd+,', click: () => ctx.setTab('settings') },
+              settings,
               { type: 'separator' },
               { role: 'services' },
               { type: 'separator' },
@@ -40,45 +69,13 @@ function buildMenu(ctx) {
     {
       label: 'File',
       submenu: [
-        ...(isMac ? [] : [{ label: 'Settings', accelerator: 'Ctrl+,', click: () => ctx.setTab('settings') }, { type: 'separator' }]),
+        ...(isMac ? [] : [{ ...settings, label: 'Settings' }, { type: 'separator' }]),
         isMac ? { role: 'close' } : { role: 'quit' },
       ],
     },
     { role: 'editMenu' },
-    {
-      label: 'Build',
-      // its shortcuts are the person's own where they chose one (keys.js); none at all while one is being chosen
-      submenu: ACTIONS.flatMap((a) => [
-        ...(a.sep ? [{ type: 'separator' }] : []),
-        {
-          label: a.label,
-          ...(ctx.keysPaused || !ctx.keys?.of(a.id) ? {} : { accelerator: ctx.keys.of(a.id) }),
-          click: () => (a.main ? ctx[a.id]?.() : a.stay ? ctx.window.send('menu:action', a.id) : act(a.id)),
-        },
-      ]),
-    },
-    {
-      label: 'View',
-      submenu: [
-        { label: 'Orkosi', accelerator: 'CmdOrCtrl+1', click: () => ctx.setTab('orkosi') },
-        { label: 'Build on this computer', accelerator: 'CmdOrCtrl+2', click: () => ctx.setTab('build') },
-        { type: 'separator' },
-        { label: 'Reload Orkosi', accelerator: 'CmdOrCtrl+R', click: () => web()?.reload() },
-        { label: 'Back', accelerator: 'CmdOrCtrl+[', click: () => web()?.navigationHistory.goBack() },
-        { label: 'Forward', accelerator: 'CmdOrCtrl+]', click: () => web()?.navigationHistory.goForward() },
-        { type: 'separator' },
-        { role: 'resetZoom' },
-        { role: 'zoomIn' },
-        { role: 'zoomOut' },
-        { type: 'separator' },
-        { role: 'togglefullscreen' },
-        {
-          label: 'Developer tools',
-          accelerator: isMac ? 'Alt+Cmd+I' : 'Ctrl+Shift+I',
-          click: () => ctx.window.win.webContents.toggleDevTools(),
-        },
-      ],
-    },
+    { label: 'Build', submenu: items('build') },
+    { label: 'View', submenu: items('view') },
     { role: 'windowMenu' },
     {
       role: 'help',

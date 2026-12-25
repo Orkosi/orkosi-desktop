@@ -171,6 +171,22 @@ folder is connected to those tools by itself once the computer is connected.
   day it reads this repository's public release page to say when a newer version is out (one anonymous request; a
   switch in Settings turns it off). It then offers the download and installs nothing by itself.
 
+## New in 0.14.0
+
+- **Chat.** Queue a follow-up while the tool works, find text, and copy a message, code block or conversation.
+  Type `/` to see commands and skills. Tasks appear above the message box. Context usage and cost appear when
+  the tool reports them. Pin or rename a chat, or fork a Claude Code conversation to try another approach.
+- **Git.** Open the branch menu in a local repository to create or switch branches, read commit diffs, stage
+  or discard individual changes, and put work aside. Bringing it back keeps the stash.
+- **Checkpoints.** Save a point on the current branch and compare files before restoring. A restore saves a
+  checkpoint first. Automatic checkpoints before messages are off by default. Checkpoints include tracked
+  files and new files up to 10 MB. Ignored untracked files and nested repositories stay out.
+- **Preview.** Open a page alongside the code and add a screenshot, an element or page errors to a chat
+  draft. Review the draft before sending it. Follow terminal links to URLs or file locations and keep
+  several files open in tabs.
+- **Settings.** Inspect the tool's rules, commands, hooks and MCP servers in Customize. Remap menu shortcuts
+  and check for updates manually or once a day.
+
 ## What it does
 
 |                                                                 |                                                                |
@@ -179,7 +195,7 @@ folder is connected to those tools by itself once the computer is connected.
 | The model and how hard it thinks, from your own tool's list     | How much the tool asks before it acts, chosen per conversation |
 
 - **Orkosi, natively.** Every page of Orkosi is a screen of the app (16 groups, 83 pages), drawn from Orkosi's own
-  API. No web page is shown inside the app.
+  API. The browser pane in Build is separate from Orkosi’s own screens.
 - **A task built here.** "Build here" on a task clones the product, makes the task's own folder and branch and
   starts your coding tool on the brief. "Hand back" gives the branch to Orkosi's checks and review. The first time
   on a product, the app asks for what Orkosi needs (your GitHub account, connected on GitHub's own page, then your
@@ -207,9 +223,8 @@ folder is connected to those tools by itself once the computer is connected.
 The Orkosi app for macOS, Windows and Linux. It has two places:
 
 - **Orkosi** — every page of Orkosi as a screen of the app itself: you sign in on the app, the left bar is the
-  one of the website (16 groups, 83 pages), and each page is drawn by the app from Orkosi's own API. No web page
-  is shown inside the app; only a payment page, another service's consent page or one of the few pages that make
-  sense only on the website (the design canvas, for one) opens, in your own browser. Where the website spreads one
+  one of the website (16 groups, 83 pages), and each page is drawn by the app from Orkosi's own API. Payment pages, consent
+  screens and pages that need the website (such as the design canvas) open in your own browser. Where the website spreads one
   topic over several rows, the app shows it on one page: the eight widgets are cards of the Widgets page, Home's
   widgets are a section of the Overview, the transactional kit is a tab of Transactional, the e-mail provider a tab
   of Sending, and Organic SEO has seven tabs for its thirteen parts. The search still finds each under its name.
@@ -286,6 +301,15 @@ What the Build place does today:
   it offers; the app keeps no list of its own
 - the earlier conversations of a folder (Claude Code's and Codex's own records): read again as messages, and
   continued by the tool's own "resume" in a new terminal; one a terminal has open is shown there instead
+- a chat of the left list can be pinned (its menu, or Cmd/Ctrl+Alt+P): the pinned ones stay at the top in a
+  "Pinned" group, in the order the person gives them, and keep their place over a restart. A chat or an earlier
+  conversation can be given a name of the person's own (its menu, a double click or F2; Enter keeps it, Escape
+  gives up, an empty name brings the automatic one back). The name is the app's own, never written into the
+  tool's files, and the search finds a chat by it
+- a conversation can be continued in a new chat from where it is (Claude Code's own fork of a session): the new
+  chat carries the conversation so far and the first one stays as it was. It gets a branch and folder of its own,
+  so two tools never edit one folder at once, or shares the folder when the person says so; "Earlier
+  conversations" says which conversation a fork came from
 - a tab is named by what the tool's own title says its conversation is about; Ctrl+Tab goes to the next terminal
 - a note about a place in a file goes from the editor to the tool at work in the folder, with the file and lines
 - for a repository of GitHub, its open issues in the New branch window (read with the person's own `gh`): one

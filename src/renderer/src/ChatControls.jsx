@@ -1,7 +1,7 @@
 /**
  * ChatControls.jsx — what is chosen in the message box of a conversation with the person's own coding tool: how much
- * the tool asks before it acts (a menu, with full access behind a second yes), the model with how hard it thinks (the
- * models and levels the tool itself names) and a ring that says how much of the conversation the tool still holds.
+ * the tool asks before it acts (a menu, with full access behind a second yes) and the model with how hard it thinks (the
+ * models and levels the tool itself names). The ring that says how full the conversation is lives in ChatMeter.jsx.
  * Nothing here is decided by the app: every choice is the person's, and each is told to their own tool.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -194,44 +194,6 @@ export function ModelMenu({ models, model, efforts, effort, toolName, onModel, o
           )}
         </div>
       )}
-    </span>
-  );
-}
-
-/** 45200 → "45k". */
-export const short = (n) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
-
-/**
- * How much of what the tool can hold of a conversation is in use, as the tool said it with its last answer.
- * @param {{ usage: { tokens: number, window: number|null, model?: string }|null }} props
- */
-export function ContextRing({ usage }) {
-  if (!usage?.window || !(usage.tokens >= 0)) return null;
-  const share = Math.max(0, Math.min(1, usage.tokens / usage.window));
-  const percent = Math.round(share * 100);
-  const r = 6;
-  const round = 2 * Math.PI * r;
-  const words = `${percent}% of what the tool can hold is in use (${short(usage.tokens)} of ${short(usage.window)} tokens)`;
-  return (
-    <span
-      className={`chat-ring ${percent >= 90 ? 'is-full' : percent >= 70 ? 'is-high' : ''}`}
-      role="img"
-      aria-label={words}
-      title={usage.model ? `${words} · ${usage.model}` : words}
-    >
-      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
-        <circle className="chat-ring-all" cx="9" cy="9" r={r} fill="none" strokeWidth="2.4" />
-        <circle
-          className="chat-ring-used"
-          cx="9"
-          cy="9"
-          r={r}
-          fill="none"
-          strokeWidth="2.4"
-          strokeDasharray={`${(share * round).toFixed(2)} ${round.toFixed(2)}`}
-          transform="rotate(-90 9 9)"
-        />
-      </svg>
     </span>
   );
 }

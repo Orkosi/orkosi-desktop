@@ -154,7 +154,7 @@ export default function StatusBar({ state, folder, onState, onWork, toast }) {
   const [machine, setMachine] = useState(null);
   const [ports, setPorts] = useState([]);
   const [update, setUpdate] = useState(null);
-  const [hidden, setHidden] = useState(() => localStorage.getItem('orkosi:update-hidden') || '');
+  const [hidden, setHidden] = useState(''); // the version whose notice was put away (kept by the app: updates.js)
   const [open, setOpen] = useState(null); // 'computers' | 'ports' | null
   const bar = useRef(null);
 
@@ -196,10 +196,12 @@ export default function StatusBar({ state, folder, onState, onWork, toast }) {
     return () => ((live = false), clearInterval(timer));
   }, [folder]);
   useEffect(() => {
-    call('updates:now')
-      .then(setUpdate)
-      .catch(() => {});
-    return desktop.on('update:ready', (now) => setUpdate(now || null));
+    const read = () =>
+      call('updates:state')
+        .then((now) => (setUpdate(now?.found || null), setHidden(now?.dismissed || '')))
+        .catch(() => {});
+    read();
+    return desktop.on('update:ready', read);
   }, []);
   useEffect(() => {
     if (!open) return undefined;
@@ -216,8 +218,8 @@ export default function StatusBar({ state, folder, onState, onWork, toast }) {
   const awake = state.keepAwake === true;
   const toggle = (what) => setOpen((o) => (o === what ? null : what));
   const hide = () => {
-    localStorage.setItem('orkosi:update-hidden', update.version);
     setHidden(update.version);
+    call('updates:dismiss', update.version).catch(() => {});
   };
   return (
     <footer className="status-bar no-drag" ref={bar} aria-label="Status">
@@ -278,7 +280,7 @@ export default function StatusBar({ state, folder, onState, onWork, toast }) {
           className="status-item is-on"
           aria-label="A newer version"
           title={`Orkosi ${update.version} is out`}
-          onClick={() => (localStorage.removeItem('orkosi:update-hidden'), setHidden(''))}
+          onClick={() => setHidden('')}
         >
           <Icon name="download" size={13} />
           <span>1</span>

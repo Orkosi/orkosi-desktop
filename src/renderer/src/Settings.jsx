@@ -8,10 +8,17 @@ import { ToolIcon } from './ToolIcon.jsx';
 import { call } from './desktop.js';
 import Shortcuts from './Shortcuts.jsx';
 import Accounts from './Accounts.jsx';
+import Updates from './Updates.jsx';
+import Customize from './Customize.jsx';
+import { onCustomizeAsk, takeCustomizeAsk } from './customize-open.js';
 import { systemName } from './system-words.js';
 import { Setting, Switch } from './SettingRow.jsx';
 
-export default function Settings({ state, onState, toast }) {
+/** @param {{ state: any, onState: (s: any) => void, toast: (words: string, kind?: string) => void, folder?: string|null }} props */
+export default function Settings({ state, onState, toast, folder = null }) {
+  // the person's coding tool's setup (Customize.jsx) takes the place of the cards while it is open
+  const [customize, setCustomize] = useState(() => takeCustomizeAsk());
+  useEffect(() => onCustomizeAsk(() => setCustomize(true)), []);
   // where the system keeps such an item, by its own name
   const where = state.platform === 'darwin' ? 'menu bar' : 'notification area';
   // where a key or a token is kept, in words that are true of this computer
@@ -138,6 +145,17 @@ export default function Settings({ state, onState, toast }) {
       .catch((err) => toast(err.message));
   const stage = state.environment.id;
 
+  if (customize)
+    return (
+      <section className="pane">
+        <header className="bar drag">
+          <div className="bar-title">Settings</div>
+        </header>
+        <div className="settings">
+          <Customize folder={folder} toast={toast} onBack={() => setCustomize(false)} />
+        </div>
+      </section>
+    );
   return (
     <section className="pane">
       <header className="bar drag">
@@ -292,16 +310,6 @@ export default function Settings({ state, onState, toast }) {
               label="Run the product's checks when the tool is done, and give it what fails"
               checked={state.ownFixRounds !== false}
               onChange={(on) => call('settings:set', { ownFixRounds: on }).then(onState)}
-            />
-          </Setting>
-          <Setting
-            name="Say when a newer version of this app is out"
-            help="One read of its public release page a day; nothing about you is sent."
-          >
-            <Switch
-              label="Say when a newer version of this app is out"
-              checked={state.updates !== false}
-              onChange={(on) => call('settings:set', { updates: on }).then(onState)}
             />
           </Setting>
           <Setting name={`Orkosi in the ${where}`} help="With the coding tools that wait for you.">
@@ -720,7 +728,22 @@ export default function Settings({ state, onState, toast }) {
           )}
         </div>
 
+        <div className="card">
+          <h2>Your coding tool’s setup</h2>
+          <div className="row between">
+            <p className="muted">
+              The instruction files, commands, skills, hooks, servers and permissions that shape how your coding tool works, in the folder
+              in front and for your account, each with the file that holds it. Your own setup; what Orkosi hands the tool for a task is
+              marked.
+            </p>
+            <button type="button" className="btn btn-sm" onClick={() => setCustomize(true)}>
+              <Icon name="pencil" /> Open
+            </button>
+          </div>
+        </div>
+
         <Accounts toast={toast} />
+        <Updates state={state} onState={onState} toast={toast} />
         <Shortcuts toast={toast} />
 
         <p className="muted center">

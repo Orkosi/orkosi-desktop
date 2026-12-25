@@ -99,13 +99,19 @@ function howOf(server) {
   return null;
 }
 
+/** How many values a server is given that may hold a key (its environment, its headers): counted, never read. */
+const setOf = (server) => {
+  const count = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.keys(o).length : 0);
+  return count(server?.env) + count(server?.headers);
+};
+
 /** The servers a settings object names (`mcpServers`: name → how it is started or where it is). */
 function serversOf(servers) {
   if (!servers || typeof servers !== 'object' || Array.isArray(servers)) return [];
   const out = [];
   for (const [name, server] of Object.entries(servers)) {
     const how = howOf(server);
-    if (how && NAME.test(name) && out.length < MOST) out.push({ name, how });
+    if (how && NAME.test(name) && out.length < MOST) out.push({ name, how, set: setOf(server) });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -125,16 +131,28 @@ function json(file) {
 function codexServersOf(text) {
   const found = Object.create(null); // (a section named like a part of every object is only a name here)
   let name = null;
+  let env = false;
   for (const raw of String(text || '').split('\n')) {
     const line = raw.trim();
     const section = /^\[([^\]]+)\]$/.exec(line);
     if (section) {
-      const mine = /^mcp_servers\.(?:"([^"]+)"|([\w-]+))$/.exec(section[1].trim());
+      const mine = /^mcp_servers\.(?:"([^"]+)"|([\w-]+))(\.env)?$/.exec(section[1].trim());
       name = mine ? mine[1] || mine[2] : null;
       if (name) found[name] = found[name] || {};
+      // `[mcp_servers.<name>.env]`: each line under it is a value that may hold a key, counted and never read
+      env = Boolean(mine && mine[3]);
       continue;
     }
-    const pair = name ? /^(command|url)\s*=\s*(?:"((?:[^"\\]|\\.)*)"|'([^']*)')/.exec(line) : null;
+    if (name && env && /^[\w-]+\s*=/.test(line)) found[name].env = { ...(found[name].env || {}), [line.split('=')[0].trim()]: true };
+    const inline = name && !env ? /^env\s*=\s*\{([^}]*)\}/.exec(line) : null;
+    if (inline)
+      found[name].env = Object.fromEntries(
+        inline[1]
+          .split(',')
+          .filter((p) => p.includes('='))
+          .map((p, n) => [`${n}`, true]),
+      );
+    const pair = name && !env ? /^(command|url)\s*=\s*(?:"((?:[^"\\]|\\.)*)"|'([^']*)')/.exec(line) : null;
     if (pair) found[name][pair[1]] = pair[2] ?? pair[3];
   }
   return serversOf(found);

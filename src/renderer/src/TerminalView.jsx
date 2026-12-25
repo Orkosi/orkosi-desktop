@@ -5,7 +5,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
-import { WebLinksAddon } from '@xterm/addon-web-links';
+import { createLinkProvider, hoverWords } from './terminal-links.js';
+import { openFileAt } from './browser-bus.js';
 import { Unicode11Addon } from '@xterm/addon-unicode11';
 import { WebglAddon } from '@xterm/addon-webgl';
 import { SearchAddon } from '@xterm/addon-search';
@@ -83,7 +84,19 @@ export default function TerminalView({ id, active, focused = active, place = 0, 
     });
     const f = new FitAddon();
     t.loadAddon(f);
-    t.loadAddon(new WebLinksAddon((_event, url) => call('open:link', url, id).catch(() => {})));
+    t.registerLinkProvider(
+      createLinkProvider(t, {
+        check: (paths) => call('links:check', { terminal: id, paths }),
+        open: (link) =>
+          link.kind === 'url'
+            ? call('open:link', link.url, id).catch(() => {})
+            : openFileAt(link.workspaceId, link.rel, link.line, link.column),
+        hover: (link) => {
+          if (host.current) host.current.title = hoverWords(link);
+        },
+        leave: () => host.current?.removeAttribute('title'),
+      }),
+    );
     // the widths of today's characters (the symbols and emoji a coding tool draws its screen with)
     t.loadAddon(new Unicode11Addon());
     t.unicode.activeVersion = '11';

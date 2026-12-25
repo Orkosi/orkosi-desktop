@@ -46,12 +46,16 @@ const { createOrchestrator } = require('./orchestrate');
 const { createAttachments } = require('./attachments');
 const { createPullRequests, openThreads, reviewMessage, checksMessage } = require('./pull-request');
 const { registerSourceControlIpc } = require('./source-control-ipc');
+const { registerCustomizeIpc } = require('./customize-ipc');
+const { registerChatLoopIpc } = require('./chat-loop-ipc');
+const { registerChatsIpc } = require('./chats-ipc');
 const { createIssues, messageOf, pullMessageOf } = require('./issues');
 const { defaultRoot, declaredChecks } = require('./workspaces');
 const { nextTerminalTitle } = require('./terminal-names');
 const { readiness } = require('./ready');
 const { createCheckRuns, createFixRounds, notesWithChecks } = require('./own-checks');
-const { openOutside, openPreview, pointInPreview, pointingInPreview } = require('./window');
+const { openOutside, openPreview, openPreviewWindow, pointInPreview, pointingInPreview, setPane, setFileInFront } = require('./window');
+const { registerBrowserIpc } = require('./browser-ipc');
 const { messageOf: pointMessageOf } = require('./point');
 const { writeSetupRunner, issueCommandOf } = require('./setup');
 const { findCodexSession } = require('./transcript-codex');
@@ -183,7 +187,7 @@ function registerIpc(ctx) {
     return remote.machine(String(host));
   });
   handle('updates:now', () => ctx.updates?.now() || null);
-  handle('updates:check', () => ctx.updates?.check() || null);
+  handle('updates:check', () => ctx.updates?.check(true) || null); // "Look now" in Settings: switch or no switch
   handle('updates:open', (what) => {
     const now = ctx.updates?.now();
     const url = now && (what === 'notes' ? now.page : now.download || now.page);
@@ -197,7 +201,7 @@ function registerIpc(ctx) {
   handle('ports:open', ({ id, port }) => {
     const at = portsOf(id);
     if (!at || !ports.has(at.ws.dir, port)) throw new Error('That port is not in the list any more: look again.');
-    return openPreview(`http://localhost:${Number(port)}`, { workspaceId: at.ws.id }, () => ctx.point());
+    return openPreviewWindow(`http://localhost:${Number(port)}`, { workspaceId: at.ws.id }, () => ctx.point());
   });
   handle('ports:stop', async ({ id, port }) => {
     const at = portsOf(id);
@@ -249,7 +253,7 @@ function registerIpc(ctx) {
     const ws = workspaces.byId(String(id));
     const term = ws?.remote ? broughtHere(ws).find((t) => t.id === String(terminal)) : null;
     if (!term) throw new Error('That port is not brought here any more.');
-    return openPreview(`http://localhost:${term.forward.local}`, { workspaceId: ws.id }, () => ctx.point());
+    return openPreviewWindow(`http://localhost:${term.forward.local}`, { workspaceId: ws.id }, () => ctx.point());
   });
   // the keyboard shortcuts of the Build menu (keys.js): listed, changed, and silent while one is being pressed
   handle('keys:list', () => ctx.keys.list());
@@ -262,6 +266,8 @@ function registerIpc(ctx) {
     ctx.keysPaused = Boolean(on);
     ctx.rebuildMenu();
   });
+  // the person's own setup of their coding tool, the shortcuts reset, what Settings says of a newer version (customize-ipc.js)
+  registerCustomizeIpc({ handle, ctx });
   // ── settings ──────────────────────────────────────────────────────────────────────────────────────────────────
   handle('settings:set', (patch) => {
     const next = {};
@@ -621,6 +627,7 @@ function registerIpc(ctx) {
     for (const chat of direct.list(id)) direct.close(chat.id);
     keepDirect();
     await workspaces.remove(id, { force: Boolean(force) });
+    browserPane.closeAll(id);
     schedules.forget(id); // what was to run there on a schedule goes with it
     return workspaces.list();
   });
@@ -1215,7 +1222,9 @@ function registerIpc(ctx) {
     if (launch.typed) terminals.sayAtRest(made.id, launch.typed, { restMs: 2500, mostMs: 40000 });
     return made;
   };
-  const startTerminal = async ({ workspaceId, kind, agent, first, resume, session, cols, rows }, said = null) => {
+  // `fork`: the conversation `session` goes on as a new one of the tool's own (chats-ipc.js); `fromWorkspaceId`:
+  // the folder whose list showed it, when the new one is started in another
+  const startTerminal = async ({ workspaceId, kind, agent, first, resume, session, fork, fromWorkspaceId, cols, rows }, said = null) => {
     await ctx.ptyReady; // the terminals' own process, when there is one, is where this terminal starts
     const ws = workspaces.byId(workspaceId);
     if (!ws || !fs.existsSync(ws.dir)) throw new Error('The folder of this task is not on this computer.');
@@ -1236,7 +1245,7 @@ function registerIpc(ctx) {
     const found = (await detectAgents({ searchPath: await resolvePath() })).find((a) => a.id === tool.id);
     if (!found?.installed) throw new Error(`${tool.name} is not installed on this computer.`);
     // an earlier conversation to continue: only one this folder's list showed
-    const chosen = session ? pastFile(workspaceId, tool.id, session) && String(session) : null;
+    const chosen = session ? pastFile(fromWorkspaceId || workspaceId, tool.id, session) && String(session) : null;
     if (session && !chosen) throw new Error('That conversation is no longer on this computer.');
     const connected = Boolean(key());
     // the tool reports its own state to this app (agent-hooks.js); without the listener the screen is read instead
@@ -1251,6 +1260,7 @@ function registerIpc(ctx) {
       ...(ws.kind === 'folder' && ws.firstMessage ? { message: first !== false ? ws.firstMessage : null } : {}),
       ...(said ? { first: true, message: said } : {}),
       resume: Boolean(resume || chosen),
+      fork: Boolean(fork && chosen),
       sessionId: chosen || (sameAccount ? ws.sessions?.[tool.id] : null) || null,
       chosen,
       settings: hooks && tool.id === 'claude' ? hooks.claudeSettings : null,
@@ -1305,6 +1315,7 @@ function registerIpc(ctx) {
       model: c.wanted || null,
       effort: c.effort || null,
       session: c.session,
+      fork: c.fork,
     }));
     const ids = new Set(open.map((c) => c.id));
     const waiting = keptDirect().filter(
@@ -1379,6 +1390,7 @@ function registerIpc(ctx) {
         models: knownModels(tool.id),
         mcpConfig: key() ? mcpConfigFile() : null,
         sessionId: c.session,
+        fork: c.fork === true,
         items,
       });
       main.send('terminal:started', { workspaceId: ws.id });
@@ -1398,7 +1410,8 @@ function registerIpc(ctx) {
     const now = models.find((m) => m.value === (model || 'default')) || (model ? null : models[0]);
     return typeof value === 'string' && now?.efforts?.includes(value) ? value : null;
   };
-  const startDirect = async ({ workspaceId, agent, session, first, mode, model }, said = null) => {
+  // `fork`, `fromWorkspaceId`, `topic`: a conversation continued as a new one, named after the first (chats-ipc.js)
+  const startDirect = async ({ workspaceId, agent, session, first, mode, model, fork, fromWorkspaceId, topic }, said = null) => {
     const ws = workspaces.byId(workspaceId);
     if (!ws || !fs.existsSync(ws.dir)) throw new Error('The folder of this task is not on this computer.');
     if (ws.remote) throw new Error('A folder on another computer has its tools in a terminal there.');
@@ -1407,7 +1420,7 @@ function registerIpc(ctx) {
     const found = (await detectAgents({ searchPath: await resolvePath() })).find((a) => a.id === tool.id);
     if (!found?.installed) throw new Error(`${tool.name} is not installed on this computer.`);
     // an earlier conversation to continue: only one this folder's list showed
-    const chosen = session ? pastFile(workspaceId, tool.id, session) : null;
+    const chosen = session ? pastFile(fromWorkspaceId || workspaceId, tool.id, session) : null;
     if (session && !chosen) throw new Error('That conversation is no longer on this computer.');
     const connected = Boolean(key());
     const account = accounts.current(tool.id);
@@ -1430,6 +1443,8 @@ function registerIpc(ctx) {
       mcpConfig: connected ? mcpConfigFile() : null,
       sessionId: chosen ? String(session) : null,
       resume: Boolean(chosen),
+      fork: Boolean(fork && chosen),
+      topic: typeof topic === 'string' && topic ? topic : null,
       items: chosen ? await itemsOfFile(chosen) : [],
     });
     // a task starts on its brief; a branch that was started from an issue starts on that issue
@@ -1440,6 +1455,25 @@ function registerIpc(ctx) {
     return direct.get(made.id);
   };
   handle('chat:start', (input) => startDirect(input || {}));
+  // pinned and named chats, and a conversation continued as a new one (chats-ipc.js)
+  registerChatsIpc({
+    handle,
+    store,
+    workspaces,
+    main,
+    startDirect,
+    startTerminal,
+    pastFile: async (id, agent, session) => {
+      const ws = workspaces.byId(id);
+      if (!ws || ws.remote) return null;
+      const file =
+        listSessions({ cwd: ws.dir, env: await childEnv(), known: [] }).find((item) => item.agent === agent && item.id === session)?.file ||
+        pastFile(id, agent, session);
+      if (file) past.set(id + ':' + agent + ':' + session, file);
+      return file;
+    },
+    ctx,
+  });
   handle('chat:mode', async ({ id, mode }) => {
     const now = await direct.setMode(String(id), mode);
     keepDirect();
@@ -1536,6 +1570,7 @@ function registerIpc(ctx) {
     hasScript: (id) => Boolean(workspaces.archiveOf(id)),
     forget: (id) => {
       terminals.closeWorkspace(id);
+      browserPane.closeAll(id);
       schedules.forget(id);
     },
   });
@@ -1710,7 +1745,9 @@ function registerIpc(ctx) {
     transcripts.close(key);
     transcripts.forget(key);
   });
-  handle('chat:send', ({ id, text }) => {
+  ctx.beforeMessage = require('./git-review-ipc').registerGitReview({ handle, git, workspaces, files, store, direct, terminals });
+  handle('chat:send', async ({ id, text }) => {
+    await ctx.beforeMessage(id);
     if (!direct.has(id)) return terminals.say(id, text);
     direct.say(id, text);
     const at = direct.get(id);
@@ -1726,6 +1763,8 @@ function registerIpc(ctx) {
     return attachments.save(id, type, data);
   });
   handle('chat:stop', (id) => (direct.has(id) ? direct.interrupt(id) : terminals.interrupt(id)));
+  // the queue of messages written while the tool works, what "/" offers, a conversation saved (chat-loop-ipc.js)
+  registerChatLoopIpc({ ctx, handle, direct, terminals, workspaces, store, app, dialog, main });
 
   // ── pointing at a part of the page in the preview, for the tool that made it (point.js) ───────────────────────
   let pointed = null; // what was chosen last: { facts, picture }
@@ -1759,6 +1798,24 @@ function registerIpc(ctx) {
   };
   handle('preview:point', () => {
     ctx.point().catch(() => {});
+  });
+  // ── the browser pane, and what a terminal offers to open (browser-ipc.js) ─────────────────────────────────────
+  const browserPane = registerBrowserIpc({
+    handle,
+    on,
+    main,
+    app,
+    env,
+    workspaces,
+    terminals,
+    direct,
+    files,
+    attachments,
+    openOutside,
+    openPreviewWindow,
+    setPane,
+    setFileInFront,
+    point: () => ctx.point(),
   });
   handle('preview:tell', ({ terminal, note }) => {
     if (!pointed) throw new Error('Nothing of the page is chosen any more. Point at it again.');

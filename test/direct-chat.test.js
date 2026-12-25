@@ -150,7 +150,7 @@ test('a message goes in as one line; what the tool says comes out as the chat’
       ['tool', 'Bash'],
     ],
   );
-  assert.deepEqual(chat.usage, { model: 'claude-x', tokens: 1000, window: null });
+  assert.deepEqual(chat.usage, { model: 'claude-x', tokens: 1000, window: null, cost: null });
 
   // the tool asks leave: said to the window without the whole input, answered with a line
   child.says({
@@ -611,8 +611,8 @@ test('what the tool holds of the conversation is the tool’s own count, asked a
   assert.deepEqual(child.written.at(-1).request, { subtype: 'get_context_usage' });
   yes(child, { totalTokens: 27000, rawMaxTokens: 1000000, maxTokens: 200000, model: 'big-1' });
   await tick();
-  assert.deepEqual(chats.open(id).usage, { model: 'big-1', tokens: 27000, window: 1000000 });
-  assert.deepEqual(of('chat:items').at(-1), { id, items: [], usage: { model: 'big-1', tokens: 27000, window: 1000000 } });
+  assert.deepEqual(chats.open(id).usage, { model: 'big-1', tokens: 27000, window: 1000000, cost: null });
+  assert.deepEqual(of('chat:items').at(-1), { id, items: [], usage: { model: 'big-1', tokens: 27000, window: 1000000, cost: null } });
   chats.say(id, 'hello');
   child.says({ type: 'result', subtype: 'success', is_error: false, result: 'done' });
   assert.deepEqual(child.written.at(-1).request, { subtype: 'get_context_usage' });

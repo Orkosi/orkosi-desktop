@@ -392,6 +392,8 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
     /** How many coding tools work now (not the ones that wait for the person, nor a plain terminal). */
     working: () => [...sessions.values()].filter((s) => s.running && s.kind === 'agent' && s.activity === 'working').length,
     list: (workspaceId) => [...sessions.values()].filter((s) => !workspaceId || s.workspaceId === workspaceId).map(describe),
+    /** The folder a terminal was started in (a path printed in it is read from there), or null for one not known. */
+    cwdOf: (id) => sessions.get(id)?.cwd || null,
     adopt,
     /**
      * What a window draws a terminal from: its screen (from its own process when it lives there, else the last

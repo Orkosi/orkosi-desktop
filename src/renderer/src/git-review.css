@@ -1,0 +1,71 @@
+.git-body {
+  max-height: 62vh;
+  overflow: auto;
+  min-width: 0;
+  padding: 0 6px;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.git-body > * {
+  flex: none;
+}
+.git-row {
+  display: flex;
+  align-items: center;
+  padding: 5px 0;
+  gap: 10px;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.git-choice {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 3px;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  padding: 7px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.git-choice:hover,
+.git-choice.is-on {
+  background: var(--hover);
+}
+.git-choice strong {
+  overflow-wrap: anywhere;
+  font-weight: 550;
+}
+.git-row .btn {
+  flex: none;
+}
+.git-detail {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.git-diff,
+.git-patch {
+  max-height: 36vh;
+  overflow: auto;
+  background: var(--term-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.git-patch {
+  font-size: 12px;
+  padding: 12px;
+  line-height: 1.55;
+  user-select: text;
+}
+
+.git-added {
+  color: var(--ok);
+}
+.git-removed {
+  color: var(--danger);
+}

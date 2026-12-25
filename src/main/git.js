@@ -46,11 +46,12 @@ function explain(stderr, args) {
 function createGit({ env, bin = 'git' }) {
   /**
    * @param {string[]} args
-   * @param {{ cwd?: string, timeout?: number, allowFail?: boolean }} [opts]
+   * @param {{ cwd?: string, timeout?: number, allowFail?: boolean, env?: Record<string, string> }} [opts]
+   *   `env`: a few variables of this one run (a temporary index for a snapshot, an identity of the app's own)
    * @returns {Promise<string>} stdout
    */
-  async function run(args, { cwd, timeout = 120000, allowFail = false } = {}) {
-    const childEnv = { ...(await env()), GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'auto', LC_ALL: 'C' };
+  async function run(args, { cwd, timeout = 120000, allowFail = false, env: extra = {} } = {}) {
+    const childEnv = { ...(await env()), GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'auto', LC_ALL: 'C', ...extra };
     return new Promise((resolve, reject) => {
       execFile(bin, args, { cwd, timeout, env: childEnv, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }, (err, stdout, stderr) => {
         if (!err) return resolve(String(stdout));

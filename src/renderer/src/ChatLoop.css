@@ -1,0 +1,280 @@
+/* ChatLoop.css — the loop of a chat beyond one message: the queue over the box, the find bar's marks, the copy
+   buttons, the "/" list, the tool's to-do list and the cost. Colours are the tokens of styles.css / look.css. */
+
+/* ── copy ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.chat-msg {
+  position: relative;
+}
+.chat-copy {
+  width: 24px;
+  height: 24px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.chat-copy.is-done {
+  color: var(--accent);
+}
+.chat-msg:hover .chat-msg-copy,
+.chat-msg:focus-within .chat-msg-copy,
+.chat-copy:focus-visible,
+.chat-copy.is-done {
+  opacity: 1;
+}
+.chat-msg.is-user .chat-msg-copy {
+  order: -1;
+  align-self: flex-end;
+  margin-right: 4px;
+}
+.chat-msg.is-assistant .chat-msg-copy {
+  position: absolute;
+  right: 0;
+  bottom: -2px;
+}
+.chat-code-wrap {
+  position: relative;
+}
+.chat-code-wrap:hover .chat-code-copy,
+.chat-code-wrap:focus-within .chat-code-copy {
+  opacity: 1;
+}
+.chat-code-copy {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+.chat-code-copy:hover:not(:disabled) {
+  background: var(--card);
+}
+.chat-more-menu {
+  width: 300px;
+}
+.chat-more-menu button {
+  color: var(--text);
+}
+.chat-under .chat-more {
+  width: 24px;
+  height: 24px;
+  margin-right: -6px;
+}
+
+/* ── find ────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.chat:has(> .chat-find) {
+  position: relative;
+}
+.chat-find {
+  top: 8px;
+}
+::highlight(chat-find) {
+  background-color: color-mix(in srgb, var(--primary) 22%, transparent);
+}
+::highlight(chat-find-at) {
+  background-color: color-mix(in srgb, var(--primary) 45%, transparent);
+  color: var(--text);
+}
+
+/* ── the queue ───────────────────────────────────────────────────────────────────────────────────────────────── */
+.chat-queue {
+  flex: none;
+  width: calc(100% - 40px);
+  max-width: 760px;
+  margin: 0 auto 8px;
+  padding: 8px 10px 6px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+}
+.chat-queue-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.chat-queue-title {
+  flex: 1;
+  min-width: 0;
+}
+.chat-queue-count {
+  flex: none;
+  white-space: nowrap;
+}
+.chat-queue-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.chat-queue-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.chat-queue-n {
+  flex: none;
+  width: 18px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: right;
+}
+.chat-queue-words {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-queue-edit {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  font: inherit;
+  font-size: 13px;
+}
+.chat-queue-actions {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.chat-queue-actions .icon-btn {
+  width: 26px;
+  height: 26px;
+}
+.chat-queue-send {
+  height: 26px;
+  margin: 0 2px;
+}
+.chat-queue-x {
+  color: var(--danger);
+}
+.chat-queue-x:hover:not(:disabled) {
+  color: var(--danger);
+}
+.chat-queue-quote {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--border);
+  color: var(--muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
+/* ── "/" ─────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.chat-slash button {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+.chat-slash-name {
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+.chat-slash-hint {
+  color: var(--muted);
+}
+.chat-slash-about {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.chat-slash-words {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-slash-from {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ── the tool's to-do list ───────────────────────────────────────────────────────────────────────────────────── */
+.chat-todos {
+  flex: none;
+  width: calc(100% - 40px);
+  max-width: 760px;
+  margin: 0 auto 8px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+}
+.chat-todos-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.chat-todos-head:hover {
+  color: var(--text);
+}
+.chat-todos-title {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-todos-count {
+  flex: none;
+  color: var(--text);
+}
+.chat-todos-list {
+  margin: 0;
+  padding: 0 12px 8px;
+  list-style: none;
+  max-height: 28vh;
+  overflow-y: auto;
+}
+.chat-todo {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.chat-todo .px-icon {
+  flex: none;
+  margin-top: 2px;
+}
+.chat-todo.is-done {
+  color: var(--muted);
+}
+.chat-todo.is-done .px-icon {
+  color: var(--ok);
+}
+.chat-todo.is-doing {
+  font-weight: 600;
+}
+.chat-todo.is-doing .px-icon {
+  color: var(--primary);
+}
+.chat-todo.is-todo .px-icon {
+  color: var(--muted);
+}
+
+/* ── the cost ────────────────────────────────────────────────────────────────────────────────────────────────── */
+.chat-under .chat-cost {
+  white-space: nowrap;
+}

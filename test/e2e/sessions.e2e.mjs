@@ -309,7 +309,10 @@ test('an earlier conversation of a folder is found, read again and continued by 
     );
     const held = process.platform === 'darwin' ? 'Meta' : 'Control';
     await shell.keyboard.press(`${held}+Shift+KeyU`);
-    await shell.waitForSelector(`[aria-label="Shortcut for ${usage}"]:has-text("Shift + U")`);
+    // (written the way this system writes a shortcut: system-words.js)
+    await shell.waitForSelector(
+      `[aria-label="Shortcut for ${usage}"]:has-text("${process.platform === 'darwin' ? '⇧⌘U' : 'Ctrl+Shift+U'}")`,
+    );
     assert.deepEqual(
       (await build()).find(([label]) => label.startsWith(usage)),
       [`${usage}…`, 'CmdOrCtrl+Shift+U'],

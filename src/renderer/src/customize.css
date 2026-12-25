@@ -1,0 +1,110 @@
+/* customize.css — the person's coding tool's setup in Settings (Customize.jsx) and its editor (CustomizeEditor.jsx) */
+.customize-head {
+  gap: 10px;
+}
+.customize-head h2 {
+  flex: 1;
+}
+.customize-pick {
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.customize-pick label {
+  gap: 6px;
+}
+.customize-list {
+  margin-top: 2px;
+}
+.customize-row .tool-name strong {
+  overflow-wrap: anywhere;
+}
+.customize-command {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.customize-new {
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.customize-new .input {
+  flex: 1;
+  min-width: 0;
+  max-width: 280px;
+}
+.customize-perms {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+}
+.customize-rules-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.customize-rules {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.customize-editor-head {
+  gap: 10px;
+}
+.customize-editor-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.customize-editor-path {
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+.customize-editor {
+  height: 420px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+/* the Updates card (Updates.jsx) */
+.updates-words {
+  margin: 0;
+}
+.updates-found {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.updates-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.updates-notes {
+  white-space: pre-wrap;
+  font-size: 12.5px;
+  line-height: 1.5;
+  max-height: 180px;
+  overflow-y: auto;
+  user-select: text;
+}
+.updates-line {
+  gap: 8px;
+}
+.updates-install {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}

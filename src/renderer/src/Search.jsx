@@ -1,6 +1,7 @@
 /**
  * Search.jsx — what was said in the earlier conversations of every folder of the app, found by its words
- * (main/session-search.js). A find opens its folder with that conversation, to read again or to continue.
+ * (main/session-search.js), and the chats and conversations the person named, found by that name
+ * (main/chat-marks.js). A find opens its folder with that conversation, to read again or to continue.
  */
 import { useEffect, useState } from 'react';
 import { Icon } from './icons.jsx';
@@ -52,8 +53,21 @@ export default function Search({ workspaces, allAgents, onClose, onOpen }) {
     // a moment after the last letter, so a word is not looked for letter by letter
     const timer = setTimeout(() => {
       setBusy(true);
-      call('sessions:search', asked)
-        .then((now) => live && setFound(now))
+      // the chats and conversations named with these words stand first; then what was said
+      Promise.all([call('chats:find', asked).catch(() => []), call('sessions:search', asked)])
+        .then(([named, now]) => {
+          if (!live) return;
+          const byName = named.map((n) => ({
+            workspaceId: n.workspaceId,
+            agent: n.agent,
+            id: n.id,
+            at: n.at || null,
+            title: n.name,
+            who: 'name',
+            words: n.name,
+          }));
+          setFound({ ...now, hits: [...byName, ...now.hits] });
+        })
         .catch(() => live && setFound({ hits: [], partial: false, looked: 0 }))
         .finally(() => live && setBusy(false));
     }, 300);
@@ -97,10 +111,13 @@ export default function Search({ workspaces, allAgents, onClose, onOpen }) {
             <button key={`${hit.agent}:${hit.id}:${n}`} type="button" role="listitem" className="find" onClick={() => onOpen(hit)}>
               <span className="find-title">{hit.title}</span>
               <span className="find-words">
-                <strong>{hit.who === 'you' ? 'You' : tool(hit.agent)}:</strong> <Marked text={hit.words} words={words} />
+                <strong>{hit.who === 'name' ? 'Named' : hit.who === 'you' ? 'You' : tool(hit.agent)}:</strong>{' '}
+                <Marked text={hit.words} words={words} />
               </span>
               <span className="session-meta">
-                {folder(hit.workspaceId)} · {tool(hit.agent)} · {ago(hit.at)}
+                {hit.who === 'name' && !hit.id
+                  ? `${folder(hit.workspaceId)} · a folder of this computer`
+                  : `${folder(hit.workspaceId)} · ${tool(hit.agent)}${hit.at ? ` · ${ago(hit.at)}` : ''}`}
               </span>
             </button>
           ))

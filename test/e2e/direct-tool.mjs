@@ -9,7 +9,11 @@
  *   "… which …"   asks a question with choices, then says what was chosen
  *   "… plan …"    proposes a plan and waits for the person's word
  *   "… slow …"    writes for a long time, until it is stopped
+ *   "… wait …"    writes for a few seconds, then answers (a turn long enough to queue messages behind)
+ *   "… todo …"    keeps a to-do list with its own to-do tool over three steps, then answers
  *   anything else is answered "You said: …", written a few words at a time
+ * Each turn ends with the figures the real tool reports (usage, modelUsage with the context window, the cost so
+ * far); its first line names the commands "/" offers, its first answer has their words.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -30,11 +34,17 @@ const args = process.argv.slice(2);
 const after = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : null);
 const notes = path.join(__dirname, '..');
 const keep = (file, value) => fs.appendFileSync(path.join(notes, file), JSON.stringify(value) + '\n');
-const session = after('--resume') || after('--session-id') || 'none';
+// --resume <id> --fork-session: like the real tool, the conversation goes on under a new id of the tool's own
+// choosing, the first left as it was (its record is copied; the real one does the same)
+const forked = args.includes('--resume') && args.includes('--fork-session');
+const source = after('--resume') || after('--session-id') || 'none';
+const session = forked ? require('node:crypto').randomUUID() : source;
 keep('direct-starts.jsonl', {
   args,
   cwd: process.cwd(),
   resumed: args.includes('--resume'),
+  forked,
+  forkedFrom: forked ? source : null,
   session,
   // what must never reach a tool the app starts: a key of the app's own surroundings
   // the marks of another session of the tool must not arrive; the person's own sign-in settings do, as in a terminal
@@ -58,6 +68,17 @@ let n = 0;
 const home = process.env.ORKOSI_DESKTOP_CLAUDE_HOME || null;
 const record = home ? path.join(home, 'projects', process.cwd().replace(/[^a-zA-Z0-9]/g, '-'), session + '.jsonl') : null;
 if (record) fs.mkdirSync(path.dirname(record), { recursive: true });
+if (record && forked) {
+  // the conversation so far: the source's record, found in any project folder (the real tool looks in every one)
+  const projects = path.join(home, 'projects');
+  const found = fs.existsSync(projects)
+    ? fs
+        .readdirSync(projects)
+        .map((dir) => path.join(projects, dir, source + '.jsonl'))
+        .find((file) => fs.existsSync(file))
+    : null;
+  fs.writeFileSync(record, found ? fs.readFileSync(found) : '');
+}
 const say = (line) => {
   if (record && (line.type === 'assistant' || line.type === 'user'))
     fs.appendFileSync(record, JSON.stringify({ ...line, timestamp: new Date().toISOString() }) + '\n');
@@ -75,7 +96,18 @@ const assistant = (content) =>
   });
 const delta = (text) =>
   say({ type: 'stream_event', session_id: session, parent_tool_use_id: null, event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } } });
-const result = (more = {}) => say({ type: 'result', subtype: 'success', is_error: false, result: 'done', total_cost_usd: 0.0123, session_id: session, ...more });
+const result = (more = {}) =>
+  say({
+    type: 'result',
+    subtype: 'success',
+    is_error: false,
+    result: 'done',
+    total_cost_usd: Math.round(turns * 123) / 10000,
+    usage: { input_tokens: 1200 * turns, cache_read_input_tokens: 400 * turns, cache_creation_input_tokens: 0, output_tokens: 300 * turns },
+    modelUsage: { 'stand-in-1': { inputTokens: 1200 * turns, outputTokens: 300 * turns, costUSD: Math.round(turns * 123) / 10000, contextWindow: 200000 } },
+    session_id: session,
+    ...more,
+  });
 const waiting = new Map();
 let asked = 0;
 const leave = (tool_name, input, more = {}) =>
@@ -94,7 +126,15 @@ async function turn(text) {
   turns += 1;
   if (!told) {
     told = true;
-    say({ type: 'system', subtype: 'init', session_id: session, model: 'stand-in-1', permissionMode: after('--permission-mode'), apiKeySource: 'none' });
+    say({
+      type: 'system',
+      subtype: 'init',
+      session_id: session,
+      model: 'stand-in-1',
+      permissionMode: after('--permission-mode'),
+      apiKeySource: 'none',
+      slash_commands: ['compact', 'clear', 'cost'],
+    });
   }
   say({ type: 'user', uuid: id(), session_id: session, parent_tool_use_id: null, isReplay: true, message: { role: 'user', content: [{ type: 'text', text }] } });
   say({ type: 'stream_event', session_id: session, parent_tool_use_id: null, event: { type: 'message_start' } });
@@ -135,6 +175,34 @@ async function turn(text) {
   if (/plan/.test(text)) {
     const answer = await leave('ExitPlanMode', { plan: '## The plan\n\n- Add the opening hours to the home page\n- Run the tests' });
     assistant([{ type: 'text', text: answer.behavior === 'allow' ? 'The plan was agreed: I start.' : 'I keep planning: ' + (answer.message || '') }]);
+    return result();
+  }
+  if (/wait/.test(text)) {
+    for (let i = 1; i <= 50; i += 1) {
+      delta('moment ' + i + ' ');
+      await sleep(100);
+    }
+    assistant([{ type: 'text', text: 'Done waiting: ' + text }]);
+    return result();
+  }
+  if (/todo/.test(text)) {
+    const steps = [
+      ['in_progress', 'pending', 'pending'],
+      ['completed', 'in_progress', 'pending'],
+      ['completed', 'completed', 'in_progress'],
+    ];
+    const names = ['Read the home page', 'Add the opening hours', 'Run the tests'];
+    for (let i = 0; i < steps.length; i += 1) {
+      const tool = 'toolu_todo_' + (n + 1);
+      const todos = names.map((content, k) => ({ content, status: steps[i][k], activeForm: content }));
+      assistant([
+        ...(i === 0 ? [{ type: 'text', text: 'I will plan the work.' }] : []),
+        { type: 'tool_use', id: tool, name: 'TodoWrite', input: { todos } },
+      ]);
+      say({ type: 'user', uuid: id(), session_id: session, parent_tool_use_id: null, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: tool, content: 'Todos have been modified successfully.' }] } });
+      await sleep(700);
+    }
+    assistant([{ type: 'text', text: 'Two of three are done.' }]);
     return result();
   }
   if (/slow/.test(text)) {
@@ -205,7 +273,18 @@ process.stdin.on('data', (chunk) => {
         response: {
           subtype: 'success',
           request_id: m.request_id,
-          response: what === 'initialize' ? { models, current_permission_mode: mode } : {},
+          response:
+            what === 'initialize'
+              ? {
+                  models,
+                  current_permission_mode: mode,
+                  commands: [
+                    { name: 'compact', description: 'Clear conversation history but keep a summary in context', argumentHint: '<optional instructions>' },
+                    { name: 'clear', description: 'Clear conversation history and free up context' },
+                    { name: 'cost', description: 'Show the total cost and duration of the current session' },
+                  ],
+                }
+              : {},
         },
       });
     } else if (m.type === 'control_response') {

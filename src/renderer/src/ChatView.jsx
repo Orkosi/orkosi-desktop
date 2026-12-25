@@ -6,272 +6,34 @@
  *  - a chat over a terminal: the tool runs in that terminal, the messages are read from the file the tool itself
  *    writes (main/transcript.js), and what is written here is typed into the terminal. Anything that chat cannot
  *    show (a sign-in, a question with choices) is one press away, in the terminal.
+ * The rows are ChatRows.jsx; around the box: the queue of messages written while the tool works (ChatQueue.jsx),
+ * the find bar (ChatFind.jsx), "/" (SlashPicker.jsx), the tool's to-do list (ChatTodos.jsx), the meter and the
+ * cost (ChatMeter.jsx), copying (ChatCopy.jsx).
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { onInsertInChat } from './browser-bus.js';
 import { Icon } from './icons.jsx';
 import { ToolIcon } from './ToolIcon.jsx';
 import { call, desktop } from './desktop.js';
-import { ContextRing, ModeMenu, ModelMenu, short } from './ChatControls.jsx';
+import { ModeMenu, ModelMenu } from './ChatControls.jsx';
+
+import { ForkControl } from './ChatFork.jsx'; // the conversation continued in a new chat (its own file)
 import { cutClass, useCutEdges } from './cut-edges.js';
+import { ChatRows, ChatRowsContext, Rich } from './ChatRows.jsx';
+import DirectAsk from './ChatAsk.jsx';
+import ChatQueue, { useChatQueue } from './ChatQueue.jsx';
+import ChatFind, { useChatFinder } from './ChatFind.jsx';
+import { isFindKeys } from './TerminalFind.jsx';
+import SlashPicker, { useSlash } from './SlashPicker.jsx';
+import ChatTodos from './ChatTodos.jsx';
+import { todoListOf } from './chat-todos.js';
+import { ChatCost, ContextRing } from './ChatMeter.jsx';
+import { short } from './chat-meter.js';
+import { ChatMore } from './ChatCopy.jsx';
+
+export { Rich, ChatRows, stepsLine, foldedOf } from './ChatRows.jsx';
 
 const same = (a, b) => String(a).replace(/\s+/g, ' ').trim() === String(b).replace(/\s+/g, ' ').trim();
-
-/** Bold, code and links inside a line of a message. */
-function inline(text, key) {
-  const out = [];
-  const pattern = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(\[[^\]\n]+\]\((https?:\/\/[^\s)]+)\))|(https?:\/\/[^\s<>)\]]+)/g;
-  let last = 0;
-  let n = 0;
-  for (let m = pattern.exec(text); m; m = pattern.exec(text)) {
-    if (m.index > last) out.push(text.slice(last, m.index));
-    const k = `${key}-${(n += 1)}`;
-    if (m[1]) out.push(<code key={k}>{m[1].slice(1, -1)}</code>);
-    else if (m[2]) out.push(<strong key={k}>{m[2].slice(2, -2)}</strong>);
-    else {
-      const url = m[4] || m[5];
-      const words = m[3] ? m[3].slice(1, m[3].indexOf('](')) : url;
-      out.push(
-        <a
-          key={k}
-          href={url}
-          onClick={(event) => {
-            event.preventDefault();
-            call('open:link', url).catch(() => {});
-          }}
-        >
-          {words}
-        </a>,
-      );
-    }
-    last = m.index + m[0].length;
-  }
-  if (last < text.length) out.push(text.slice(last));
-  return out;
-}
-
-/** A message's text the way the tool wrote it: paragraphs, headings, lists, code. Drawn as elements, never as markup. */
-export function Rich({ text }) {
-  const blocks = useMemo(() => {
-    const out = [];
-    const parts = String(text || '').split(/^[ \t]*```/m);
-    parts.forEach((part, i) => {
-      if (i % 2 === 1) {
-        // a block of code: its first line names the language
-        const at = part.indexOf('\n');
-        out.push({ kind: 'code', text: (at === -1 ? '' : part.slice(at + 1)).replace(/\n$/, '') });
-        return;
-      }
-      let list = null;
-      let para = [];
-      const endPara = () => {
-        if (para.length) out.push({ kind: 'p', text: para.join('\n') });
-        para = [];
-      };
-      for (const line of part.split('\n')) {
-        const item = /^\s*(?:[-*•]|(\d+)[.)])\s+(.*)$/.exec(line);
-        const head = /^(#{1,6})\s+(.*)$/.exec(line);
-        if (item) {
-          endPara();
-          const kind = item[1] ? 'ol' : 'ul';
-          if (list?.kind !== kind) out.push((list = { kind, start: Number(item[1]) || 1, items: [] }));
-          list.items.push(item[2]);
-          continue;
-        }
-        // an indented line under a point goes on with that point
-        if (list && !head && /^\s+\S/.test(line)) {
-          list.items[list.items.length - 1] += ` ${line.trim()}`;
-          continue;
-        }
-        list = null;
-        if (head) {
-          endPara();
-          out.push({ kind: 'h', level: head[1].length, text: head[2] });
-        } else if (/^\s*\|.*\|\s*$/.test(line)) {
-          // a table keeps its columns: drawn in the code font, as written
-          endPara();
-          const lastBlock = out[out.length - 1];
-          if (lastBlock?.kind === 'table') lastBlock.text += `\n${line}`;
-          else out.push({ kind: 'table', text: line });
-        } else if (!line.trim()) endPara();
-        else para.push(line);
-      }
-      endPara();
-    });
-    return out;
-  }, [text]);
-  return (
-    <div className="chat-rich">
-      {blocks.map((b, i) => {
-        if (b.kind === 'code' || b.kind === 'table')
-          return (
-            <pre key={i} className="chat-code">
-              {b.text}
-            </pre>
-          );
-        if (b.kind === 'h')
-          return (
-            <p key={i} className={`chat-h chat-h${b.level}`}>
-              {inline(b.text, i)}
-            </p>
-          );
-        if (b.kind === 'ul' || b.kind === 'ol') {
-          const items = b.items.map((item, n) => <li key={n}>{inline(item, `${i}-${n}`)}</li>);
-          return b.kind === 'ul' ? (
-            <ul key={i}>{items}</ul>
-          ) : (
-            <ol key={i} start={b.start}>
-              {items}
-            </ol>
-          );
-        }
-        return <p key={i}>{inline(b.text, i)}</p>;
-      })}
-    </div>
-  );
-}
-
-/** One thing the tool did: a line that says what, opened for what it was given and what came back. */
-function Step({ item }) {
-  const [open, setOpen] = useState(false);
-  const thinking = item.kind === 'thinking';
-  const d = item.detail;
-  const has = thinking || d || item.result;
-  return (
-    <div className={`chat-tool ${item.result?.error ? 'is-error' : ''}`}>
-      <button type="button" className="chat-tool-line" aria-expanded={open} disabled={!has} onClick={() => setOpen((o) => !o)}>
-        <Icon name={open ? 'chevron-down' : 'chevron-right'} size={12} />
-        <span className="chat-tool-name">{thinking ? 'Thought' : item.name}</span>
-        <span className="chat-tool-what">{thinking ? item.text.split('\n')[0] : item.summary}</span>
-        {!thinking && !item.result && <span className="pulse" title="Running" />}
-        {item.result?.error && <span className="chat-tool-failed">failed</span>}
-      </button>
-      {open && (
-        <div className="chat-tool-body">
-          {thinking && <pre className="chat-code">{item.text}</pre>}
-          {d?.before !== undefined && <pre className="chat-code is-removed">{d.before}</pre>}
-          {d?.after !== undefined && <pre className="chat-code is-added">{d.after}</pre>}
-          {d?.text !== undefined && <pre className="chat-code">{d.text}</pre>}
-          {item.result && item.result.text && <pre className="chat-code chat-result">{item.result.text}</pre>}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** What a tool call answered is shown with the call. */
-function rowsOf(items) {
-  const out = [];
-  const calls = new Map();
-  for (const item of items) {
-    if (item.kind === 'result') {
-      const made = calls.get(item.toolId);
-      if (made) made.result = item;
-      continue;
-    }
-    const row = { ...item };
-    if (item.kind === 'tool') calls.set(item.id, row);
-    out.push(row);
-  }
-  return out;
-}
-
-const isStep = (item) => item.kind === 'tool' || item.kind === 'thinking';
-const LOOKED = new Set(['Read', 'Grep', 'Glob', 'LS', 'NotebookRead', 'WebFetch', 'WebSearch']);
-const WROTE = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
-const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-
-/** "Explored 3 files, ran 2 commands, changed 1 file": what a run of steps came to, in a line. */
-export function stepsLine(steps) {
-  const tools = steps.filter((s) => s.kind === 'tool');
-  const looked = tools.filter((s) => LOOKED.has(s.name)).length;
-  const ran = tools.filter((s) => s.name === 'Bash').length;
-  const wrote = tools.filter((s) => WROTE.has(s.name)).length;
-  const other = tools.length - looked - ran - wrote;
-  const parts = [];
-  if (looked) parts.push(`explored ${count(looked, 'file', 'files')}`);
-  if (ran) parts.push(`ran ${count(ran, 'command', 'commands')}`);
-  if (wrote) parts.push(`changed ${count(wrote, 'file', 'files')}`);
-  if (other) parts.push(`used ${count(other, 'other tool', 'other tools')}`);
-  if (!parts.length) return 'Thought';
-  const line = parts.join(', ');
-  return line[0].toUpperCase() + line.slice(1);
-}
-
-/** The steps between two messages, folded into one line once the tool has moved on (opened for each of them). */
-function Steps({ steps }) {
-  const [open, setOpen] = useState(false);
-  const failed = steps.some((s) => s.result?.error);
-  return (
-    <div className="chat-steps">
-      <button type="button" className="chat-steps-line" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        <span>{stepsLine(steps)}</span>
-        {failed && <span className="chat-tool-failed">one failed</span>}
-        <Icon name={open ? 'chevron-down' : 'chevron-right'} size={12} />
-      </button>
-      {open && steps.map((item) => <Step key={item.id} item={item} />)}
-    </div>
-  );
-}
-
-/** Runs of four steps or more that something follows are one line; the steps at the end stay open (it is at work). */
-export function foldedOf(rows, least = 4) {
-  const out = [];
-  let run = [];
-  const end = (followed) => {
-    if (followed && run.length >= least) out.push({ kind: 'steps', id: `steps-${run[0].id}`, steps: run });
-    else out.push(...run);
-    run = [];
-  };
-  for (const row of rows) {
-    if (isStep(row)) run.push(row);
-    else {
-      end(true);
-      out.push(row);
-    }
-  }
-  end(false);
-  return out;
-}
-
-/** A message of the person. A long one is folded to its first lines, with the rest one press away. */
-function Said({ text }) {
-  const long = text.length > 700 || text.split('\n').length > 9;
-  const [whole, setWhole] = useState(false);
-  return (
-    <div className="chat-msg is-user">
-      <div className={`chat-bubble ${long && !whole ? 'is-folded' : ''}`}>
-        <div className="chat-bubble-words">{text}</div>
-        {long && (
-          <button type="button" className="chat-more" aria-expanded={whole} onClick={() => setWhole((w) => !w)}>
-            {whole ? 'Show less' : 'Show more'} <Icon name={whole ? 'chevron-up' : 'chevron-down'} size={12} />
-          </button>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** The messages and steps of a conversation, in order. @param {{ items: any[] }} props */
-export function ChatRows({ items }) {
-  const rows = useMemo(() => foldedOf(rowsOf(items)), [items]);
-  return rows.map((item) => {
-    if (item.kind === 'steps') return <Steps key={item.id} steps={item.steps} />;
-    if (item.kind === 'user') return <Said key={item.id} text={item.text} />;
-    if (item.kind === 'assistant')
-      return (
-        <div key={item.id} className={`chat-msg is-assistant ${item.error ? 'is-error' : ''}`}>
-          <Rich text={item.text} />
-        </div>
-      );
-    if (item.kind === 'note')
-      return (
-        <div key={item.id} className="chat-note">
-          {item.text}
-        </div>
-      );
-    return <Step key={item.id} item={item} />;
-  });
-}
 
 /** A path as it is written into a message: quoted when it holds anything a shell would read. */
 const quoted = (p) => (/^[\w@%+=:,./-]+$/.test(p) ? p : `'${p.replace(/'/g, `'\\''`)}'`);
@@ -293,135 +55,15 @@ export function mentioned(files, query, max = 8) {
     .map((f) => f.file);
 }
 
-/**
- * What a chat of the app asks leave for: a tool to use (allow once or refuse), a question with choices, or a plan to
- * agree to. Answered here; nothing of it is in a terminal.
- * @param {{ ask: any, toolName: string, onAnswer: (allow: boolean, more?: any) => void }} props
- */
-function DirectAsk({ ask, toolName, onAnswer }) {
-  const [chosen, setChosen] = useState({});
-  const [other, setOther] = useState({});
-  const [words, setWords] = useState('');
-  if (ask.questions) {
-    const valueOf = (q) => {
-      const typed = (other[q.question] || '').trim();
-      const picked = chosen[q.question] || [];
-      return [...picked, ...(typed ? [typed] : [])].join(', ');
-    };
-    const ready = ask.questions.every((q) => valueOf(q));
-    const pick = (q, label) =>
-      setChosen((c) => {
-        const had = c[q.question] || [];
-        const next = q.multi ? (had.includes(label) ? had.filter((l) => l !== label) : [...had, label]) : [label];
-        return { ...c, [q.question]: next };
-      });
-    return (
-      <div className="chat-ask-box" role="group" aria-label={`${toolName} asks`}>
-        {ask.questions.map((q) => (
-          <div key={q.question} className="chat-question">
-            <p className="chat-question-words">{q.question}</p>
-            <div className="chat-choices">
-              {q.options.map((o) => (
-                <button
-                  key={o.label}
-                  type="button"
-                  className={`chat-choice ${(chosen[q.question] || []).includes(o.label) ? 'is-on' : ''}`}
-                  aria-pressed={(chosen[q.question] || []).includes(o.label)}
-                  title={o.description || undefined}
-                  onClick={() => pick(q, o.label)}
-                >
-                  <span>{o.label}</span>
-                  {o.description && <span className="chat-choice-more">{o.description}</span>}
-                </button>
-              ))}
-            </div>
-            <input
-              className="input"
-              aria-label={`Another answer to: ${q.question}`}
-              placeholder="Or write another answer"
-              value={other[q.question] || ''}
-              onChange={(event) => setOther((o) => ({ ...o, [q.question]: event.target.value }))}
-            />
-          </div>
-        ))}
-        <div className="row">
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            disabled={!ready}
-            onClick={() => onAnswer(true, { answers: Object.fromEntries(ask.questions.map((q) => [q.question, valueOf(q)])) })}
-          >
-            Answer
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => onAnswer(false, { words: 'The person did not answer the question.' })}
-          >
-            Skip the question
-          </button>
-        </div>
-      </div>
-    );
-  }
-  if (ask.plan) {
-    return (
-      <div className="chat-ask-box" role="group" aria-label={`${toolName} proposes a plan`}>
-        <p className="chat-question-words">{toolName} proposes this plan and waits for your word before it changes anything:</p>
-        <div className="chat-plan">
-          <Rich text={ask.plan} />
-        </div>
-        <input
-          className="input"
-          aria-label="What to change in the plan"
-          placeholder="What to change in the plan (when you want it to keep planning)"
-          value={words}
-          onChange={(event) => setWords(event.target.value)}
-        />
-        <div className="row">
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => onAnswer(true)}>
-            Go ahead
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm"
-            onClick={() => onAnswer(false, { words: words.trim() || 'The person wants the plan changed before anything is done.' })}
-          >
-            Keep planning
-          </button>
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="notice notice-warn chat-ask">
-      <Icon name="circle-alert" />
-      <span>
-        {toolName} asks to use <strong>{ask.tool}</strong>
-        {ask.summary ? (
-          <>
-            : <code>{ask.summary}</code>
-          </>
-        ) : null}
-      </span>
-      <button type="button" className="btn btn-primary btn-sm" onClick={() => onAnswer(true)}>
-        Allow once
-      </button>
-      <button type="button" className="btn btn-sm" onClick={() => onAnswer(false)}>
-        Refuse
-      </button>
-    </div>
-  );
-}
+/** The one canvas the width of a message is measured on. */
+const wordsPen = { canvas: null };
+const NO_STEPS = new Set();
 
 /**
  * @param {{ id: string, workspaceId: string, active: boolean, focused?: boolean, place?: number, term: any,
  *   toolName: string, where?: { branch: string|null, place: string }, onTerminal: () => void,
  *   onMode?: (mode: string) => void, onModel?: (now: object) => void, onFocus?: () => void, toast: (words: string, tone?: string) => void }} props
  */
-/** The one canvas the width of a message is measured on. */
-const wordsPen = { canvas: null };
-
 export default function ChatView({
   id,
   workspaceId,
@@ -450,8 +92,37 @@ export default function ChatView({
   const files = useRef(null);
   const scroller = useRef(null);
   const [watchCut, cut] = useCutEdges();
+  const attachScroller = useCallback(
+    (el) => {
+      scroller.current = el;
+      watchCut(el);
+    },
+    [watchCut],
+  );
+  const pauseScroll = useCallback(() => {
+    stick.current = false;
+  }, []);
   const input = useRef(null);
   const stick = useRef(true);
+  // the find bar: opened by its keys or the menu (each press selects the words again); the steps it needs open
+  const [finding, setFinding] = useState(0);
+  const [openSteps, setOpenSteps] = useState(NO_STEPS);
+  const openFind = useCallback(() => setFinding((n) => n + 1), []);
+  useChatFinder(id, openFind);
+  // the messages written while the tool works, sent one by one as its turns end
+  const { queue, ask: askQueue } = useChatQueue(id, toast);
+  // "/" at the start of the message: what the tool offers
+  useEffect(
+    () =>
+      onInsertInChat((msg) => {
+        if (msg.id === id) {
+          setDraft((was) => (was ? was + '\n' + msg.text : msg.text));
+          requestAnimationFrame(() => input.current?.focus());
+        }
+      }),
+    [id],
+  );
+  const slash = useSlash({ id, draft, setDraft, input });
 
   useEffect(() => {
     let alive = true;
@@ -542,18 +213,33 @@ export default function ChatView({
   const working = (direct || running) && term?.activity === 'working';
   const asks = (direct || running) && term?.activity === 'waiting' && term?.why === 'asks';
 
-  const send = async () => {
+  /** Enter: the message goes to the tool; while the tool works it joins the queue instead. `now`: sent at once (asked first). */
+  const send = async (now = false) => {
     const text = draft.trim();
     if (!text || !open) return;
     setDraft('');
+    slash.close();
+    if (working) {
+      const got = await askQueue('add', { text });
+      if (!got) setDraft((was) => was || text);
+      if (now && got?.list?.length) setSendNow(got.list[got.list.length - 1]);
+      return;
+    }
     stick.current = true;
     setPending((list) => [...list, { text, at: new Date().toISOString() }]);
     try {
       await call('chat:send', { id, text });
     } catch (err) {
+      setDraft((was) => was || text);
       setPending((list) => list.filter((p) => p.text !== text));
       toast(err.message);
     }
+  };
+  const [sendNow, setSendNow] = useState(null); // a message just queued with Cmd/Ctrl+Enter: ChatQueue asks before it interrupts
+  /** Stop: the tool is stopped and the queue waits for the person's word (a stop is not "go on with the next"). */
+  const stop = () => {
+    if (queue.list.length) askQueue('hold');
+    call('chat:stop', id).catch(() => {});
   };
   // the answer names the question it is for: the tool may have asked another one since this one was drawn
   const answer = (allow, more = {}) =>
@@ -623,18 +309,43 @@ export default function ChatView({
   // the models the tool itself offers; the one in use is the person's choice here, else the tool's own first one
   const models = direct && Array.isArray(term?.models) ? term.models : [];
   const chosenModel = models.some((m) => m.value === term?.wanted) ? term.wanted : models[0]?.value || '';
+  const todos = todoListOf(chat.items);
+  const placeholder = !open
+    ? 'This session has ended'
+    : working
+      ? `Write the next message: it is sent when ${toolName} has finished`
+      : chat.items.length
+        ? 'Send a follow-up'
+        : `Ask ${toolName} for a change, or about this folder`;
   return (
     <div
       className={`term-pane chat place-${place} ${direct ? 'is-direct' : ''} ${cutClass(cut)}`}
       hidden={!active}
       onMouseDownCapture={onFocus}
+      onKeyDownCapture={(event) => {
+        // the keys of the find bar, anywhere in the conversation (the menu's "Find" opens it too)
+        if (!isFindKeys(event)) return;
+        event.preventDefault();
+        openFind();
+      }}
     >
+      {finding > 0 && (
+        <ChatFind
+          asked={finding}
+          items={chat.items}
+          root={scroller}
+          onOpen={setOpenSteps}
+          onMoved={pauseScroll}
+          onClose={() => {
+            setFinding(0);
+            setOpenSteps(NO_STEPS);
+            input.current?.focus();
+          }}
+        />
+      )}
       <div
         className="chat-scroll"
-        ref={(el) => {
-          scroller.current = el;
-          watchCut(el); // (the tabs over the conversation get a line under them while it is scrolled)
-        }}
+        ref={attachScroller}
         onScroll={(event) => {
           const el = event.currentTarget;
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
@@ -674,7 +385,9 @@ export default function ChatView({
                 </p>
               </div>
             )}
-            <ChatRows items={chat.items} />
+            <ChatRowsContext.Provider value={{ open: openSteps, toast }}>
+              <ChatRows items={chat.items} />
+            </ChatRowsContext.Provider>
             {pending.map((p) => (
               <div
                 key={p.at}
@@ -765,7 +478,10 @@ export default function ChatView({
           ))}
         </div>
       )}
+      <SlashPicker slash={slash} />
       {above && <div className="chat-above">{above}</div>}
+      <ChatTodos list={todos} toolName={toolName} />
+      <ChatQueue queue={queue} working={working} toolName={toolName} ask={askQueue} sendNow={sendNow} onAsked={() => setSendNow(null)} />
       <form
         className={`chat-form ${tall ? 'is-tall' : ''}`}
         onSubmit={(event) => {
@@ -797,17 +513,19 @@ export default function ChatView({
           ref={input}
           className="chat-input"
           rows={1}
-          placeholder={
-            !open ? 'This session has ended' : chat.items.length ? 'Send a follow-up' : `Ask ${toolName} for a change, or about this folder`
-          }
+          placeholder={placeholder}
           aria-label={`Message ${toolName}`}
           value={draft}
           disabled={!open}
           onChange={(event) => {
             setDraft(event.target.value);
             lookUp(event.target.value, event.target.selectionStart);
+            slash.look(event.target.value, event.target.selectionStart);
           }}
-          onBlur={() => setMention(null)}
+          onBlur={() => {
+            setMention(null);
+            slash.close();
+          }}
           onPaste={paste}
           onDragOver={(event) => event.preventDefault()}
           onDrop={(event) => {
@@ -819,6 +537,7 @@ export default function ChatView({
           }}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return;
+            if (slash.keyDown(event)) return;
             if (mention) {
               // the list of files has the arrows, Enter and Tab until it is closed
               const move = { ArrowDown: 1, ArrowUp: -1 }[event.key];
@@ -841,7 +560,8 @@ export default function ChatView({
             }
             if (event.key !== 'Enter' || event.shiftKey) return;
             event.preventDefault();
-            send();
+            // Cmd/Ctrl+Enter while the tool works: sent now, once the person has said yes to stopping it
+            send(working && (event.metaKey || event.ctrlKey));
           }}
         />
         <div className="chat-form-row">
@@ -863,21 +583,26 @@ export default function ChatView({
             />
           )}
           <ContextRing usage={chat.usage} />
-          {working ? (
+          {working && (
             <button
               type="button"
               className="chat-round is-stop"
               aria-label="Stop"
               title={direct ? 'Stop what it is doing' : 'Stop what it is doing (Escape in its terminal)'}
-              onClick={() => call('chat:stop', id).catch(() => {})}
+              onClick={stop}
             >
               <Icon name="circle-stop" />
             </button>
-          ) : (
-            <button type="submit" className="chat-round" aria-label="Send" title="Send (Enter)" disabled={!open || !draft.trim()}>
-              <Icon name="arrow-up" />
-            </button>
           )}
+          <button
+            type="submit"
+            className="chat-round"
+            aria-label={working ? 'Add to the queue' : 'Send'}
+            title={working ? `Add to the queue (Enter): sent when ${toolName} has finished` : 'Send (Enter)'}
+            disabled={!open || !draft.trim()}
+          >
+            <Icon name={working ? 'list-plus' : 'arrow-up'} />
+          </button>
         </div>
       </form>
       {/* under the box, as the coding apps have it: where the work is, and what the tool holds of the conversation */}
@@ -896,13 +621,24 @@ export default function ChatView({
           </span>
         )}
         <span className="grow" />
+        <ForkControl
+          term={term}
+          workspaceId={workspaceId}
+          active={active}
+          name={chat.title || term?.topic || toolName}
+          toolName={toolName}
+          hasItems={chat.items.length > 0}
+          toast={toast}
+        />
         {/* (the ring in the box says how full the conversation is; a tool that names no limit is told in words) */}
-        {chat.usage && !chat.usage.window && (
+        {chat.usage && !chat.usage.window && chat.usage.tokens > 0 && (
           <span className="chat-meta" title="What the tool said it had in front of it for its last answer">
             {chat.usage.model ? `${chat.usage.model} · ` : ''}
             {short(chat.usage.tokens)} tokens in the conversation
           </span>
         )}
+        <ChatCost usage={chat.usage} toolName={toolName} />
+        <ChatMore title={chat.title || term?.topic || null} toolName={toolName} items={chat.items} toast={toast} />
       </div>
     </div>
   );

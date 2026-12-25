@@ -1,0 +1,109 @@
+/* the pinned and named chats of the left list (ChatMarks.jsx), and a conversation continued as a new chat (ChatFork.jsx) */
+
+/* the "Pinned" group at the top of the list */
+.pinned-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* a row of the list with its menu: the menu button shows when the row is hovered or holds the focus */
+.chat-row {
+  position: relative;
+}
+/* the row whose menu is open stands above the rows below it, so the menu is not painted under them */
+.chat-row:has(.row-more[aria-expanded='true']) {
+  z-index: 30;
+}
+.chat-row > .ws-row {
+  padding-right: 28px;
+}
+.row-menu-wrap {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.row-more {
+  width: 24px;
+  height: 22px;
+  opacity: 0;
+}
+.chat-row:hover .row-more,
+.chat-row:focus-within .row-more,
+.row-more[aria-expanded='true'] {
+  opacity: 1;
+}
+.row-menu {
+  top: 24px;
+  min-width: 180px;
+}
+
+/* the small mark of a pinned row */
+.ws-pin {
+  flex: none;
+  display: inline-flex;
+  color: var(--muted);
+}
+
+/* the name of a row while it is changed, over the row's own words */
+.chat-row .row-name-edit {
+  position: absolute;
+  left: 34px;
+  right: 32px;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 26px;
+  padding: 0 6px;
+  font-size: 13px;
+}
+.sessions-list .row-name-edit {
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 13px;
+}
+.session-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+}
+
+/* a conversation continued as a new chat */
+.chat-fork {
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  max-width: none;
+}
+.chat-fork:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+.fork-choice {
+  align-items: flex-start;
+}
+.fork-choice input {
+  margin-top: 3px;
+}
+.fork-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.fork-branch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 11px 4px 36px;
+}
+.fork-branch label {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.fork-branch .input {
+  flex: 1;
+  width: auto;
+}

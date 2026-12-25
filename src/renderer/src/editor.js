@@ -165,8 +165,9 @@ export function createEditor({
     },
     setBase: (was) => view.dispatch({ effects: change.reconfigure(changeOf(was)) }),
     /** Shows a line of the file (the first is 1) with the cursor at its start. */
-    goTo(line) {
-      const at = view.state.doc.line(Math.min(Math.max(1, line | 0), view.state.doc.lines)).from;
+    goTo(line, column = 1) {
+      const row = view.state.doc.line(Math.min(Math.max(1, line | 0), view.state.doc.lines));
+      const at = Math.min(row.to, row.from + Math.max(0, (column | 0) - 1));
       view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: 'center' }) });
     },
     /** The lines the cursor or the selection is on (the first line of the file is 1). */

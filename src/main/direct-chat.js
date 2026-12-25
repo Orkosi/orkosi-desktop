@@ -24,144 +24,22 @@ const { itemsOf } = require('./transcript');
 const MOST_LINE = 32 * 1024 * 1024; // a line longer than this is not a message of the tool
 const KEEP_ITEMS = 800;
 const STDERR_TAIL = 8 * 1024;
-const MODES = Object.freeze({ ask: 'manual', edits: 'acceptEdits', auto: 'auto', plan: 'plan', full: 'bypassPermissions' });
-/** The flag without which the tool refuses to stop asking altogether: given only to a conversation the person set to it. */
-const ALLOW_FULL = '--allow-dangerously-skip-permissions';
-/** A level of effort as the tool names it: a plain lower-case word, so nothing else is ever passed on as an argument. */
-const effortOf = (value) => (typeof value === 'string' && /^[a-z]{2,12}$/.test(value) ? value : null);
-
-/** What a chat may be started with: how much the tool asks before it acts. */
-const modeOf = (value) => (Object.hasOwn(MODES, value) ? value : 'ask');
-
-/**
- * The marks of another session of the tool are not handed on (the app may itself have been started from one). The
- * person's own sign-in settings stay as they are, exactly as in a terminal of this app: a person who signs the tool
- * in with a key in their environment is signed in here too. The app reads none of them.
- */
-const NOT_PASSED = [
-  'CLAUDECODE',
-  'CLAUDE_PID',
-  'CLAUDE_EFFORT',
-  'CLAUDE_AGENT_SDK_VERSION',
-  'CLAUDE_CODE_SESSION_ID',
-  'CLAUDE_CODE_CHILD_SESSION',
-  'CLAUDE_CODE_CHILD_NOTES_DIR',
-  'CLAUDE_CODE_MESSAGING_SOCKET',
-  'CLAUDE_CODE_MESSAGING_TOKEN',
-  'CLAUDE_CODE_SESSION_ATTENDED',
-  'CLAUDE_CODE_EXECPATH',
-  'CLAUDE_CODE_ENTRYPOINT',
-];
-function envOf(env) {
-  const out = { ...env };
-  for (const name of NOT_PASSED) delete out[name];
-  out.CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS = '1'; // the tool says when it is at rest
-  return out;
-}
-
-/**
- * The arguments of a conversation.
- * @param {{ sessionId: string, resume?: boolean, mode?: string, model?: string|null, effort?: string|null,
- *   mcpConfig?: string|null }} o
- */
-function argsOf({ sessionId, resume = false, mode = 'ask', model = null, effort = null, mcpConfig = null }) {
-  const args = [
-    '-p',
-    '--output-format',
-    'stream-json',
-    '--verbose',
-    '--input-format',
-    'stream-json',
-    '--include-partial-messages',
-    '--replay-user-messages',
-    '--permission-prompt-tool=stdio',
-    '--permission-mode',
-    MODES[modeOf(mode)],
-  ];
-  // the tool only stops asking altogether in a conversation that was started with its own flag for it
-  if (modeOf(mode) === 'full') args.push(ALLOW_FULL);
-  if (model && /^[\w.[\]:-]{1,80}$/.test(model)) args.push('--model', model);
-  if (effortOf(effort)) args.push('--effort', effort);
-  if (mcpConfig) args.push('--mcp-config', mcpConfig);
-  args.push(resume ? '--resume' : '--session-id', sessionId);
-  return args;
-}
-
-/** One message of the person, as the tool reads it. */
-const userLine = (text) => ({
-  type: 'user',
-  session_id: '',
-  message: { role: 'user', content: [{ type: 'text', text: String(text) }] },
-  parent_tool_use_id: null,
-});
-
-const short = (value, most = 300) => {
-  const s = typeof value === 'string' ? value : value === undefined || value === null ? '' : JSON.stringify(value);
-  return s.length > most ? `${s.slice(0, most)}…` : s;
-};
-
-/**
- * What the tool asks leave for, as the chat says it.
- * @returns {{ requestId: string, tool: string, summary: string, input: any, toolUseId: string|null,
- *   questions: null | { question: string, header: string, options: { label: string, description: string }[], multi: boolean }[],
- *   plan: string|null }}
- */
-function askOf(message) {
-  const r = message?.request || {};
-  const input = r.input && typeof r.input === 'object' ? r.input : {};
-  const tool = short(r.display_name || r.tool_name || 'a tool', 60);
-  let questions = null;
-  if (r.tool_name === 'AskUserQuestion' && Array.isArray(input.questions)) {
-    questions = input.questions
-      .filter((q) => q && typeof q.question === 'string')
-      .slice(0, 6)
-      .map((q) => ({
-        question: short(q.question, 600),
-        header: short(q.header, 40),
-        multi: q.multiSelect === true,
-        options: (Array.isArray(q.options) ? q.options : [])
-          .filter((o) => o && typeof o.label === 'string')
-          .slice(0, 8)
-          .map((o) => ({ label: short(o.label, 120), description: short(o.description, 300) })),
-      }));
-    if (!questions.length) questions = null;
-  }
-  const summary =
-    typeof input.command === 'string'
-      ? input.command
-      : typeof input.file_path === 'string'
-        ? input.file_path
-        : typeof input.url === 'string'
-          ? input.url
-          : typeof r.description === 'string'
-            ? r.description
-            : '';
-  return {
-    requestId: String(message.request_id || ''),
-    tool,
-    summary: short(summary, 400),
-    input,
-    toolUseId: typeof r.tool_use_id === 'string' ? r.tool_use_id : null,
-    questions,
-    plan: r.tool_name === 'ExitPlanMode' && typeof input.plan === 'string' ? short(input.plan, 6000) : null,
-  };
-}
-
-/** The first words of what the person asked, as the name of the conversation. */
-const topicOf = (text) => {
-  const line = String(text || '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return line.length > 60 ? `${line.slice(0, 57)}…` : line;
-};
-
-/** Whether what ended a turn says the tool is not signed in (and not, say, that the service is busy). */
-function notSignedIn(text, status) {
-  if (status === 401) return true;
-  return /not logged in|please run \/login|invalid api key|no_credential|token_revoked|oauth token has expired|authentication_error/i.test(
-    String(text || ''),
-  );
-}
+const {
+  MODES,
+  effortOf,
+  modeOf,
+  envOf,
+  argsOf,
+  userLine,
+  short,
+  askOf,
+  topicOf,
+  notSignedIn,
+  modelsOf,
+  commandsOf,
+  windowOf,
+  answersOf,
+} = require('./direct-chat-lines');
 
 /**
  * @param {{
@@ -197,6 +75,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
     effort: s.wantEffort || null,
     efforts: effortsOf(s),
     session: s.sessionId,
+    fork: s.fork,
     exitCode: s.exitCode ?? null,
   });
   /** The model a conversation answers with, as the tool listed it: the chosen one, else the tool's own choice. */
@@ -233,12 +112,22 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
     tellActivity(s);
   };
 
+  /**
+   * What the tool itself said of the conversation's size and cost, kept together: each figure stays from its last
+   * report until the tool names it again. Nothing is estimated here: a figure the tool never gave is null.
+   */
+  const setUsage = (s, patch) => {
+    const had = s.usage || { model: null, tokens: null, window: null, cost: null };
+    // (a figure given as null is taken back; one left out stays as it was)
+    const pick = (key, fallback = null) => (patch[key] !== undefined ? patch[key] : (had[key] ?? fallback));
+    s.usage = { model: pick('model', s.model ?? null), tokens: pick('tokens'), window: pick('window'), cost: pick('cost') };
+  };
   const push = (s, items) => {
     const shown = [];
     for (const item of items) {
       if (item.kind === 'usage') {
         // (how much the model can hold is the tool's own figure: kept from its last report when a line names none)
-        s.usage = { model: item.model || s.model || null, tokens: item.tokens, window: item.window || s.usage?.window || null };
+        setUsage(s, { model: item.model || undefined, tokens: item.tokens, window: item.window || undefined });
         continue;
       }
       if (item.kind === 'title') continue;
@@ -296,6 +185,19 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       if (m.subtype === 'init') {
         if (typeof m.model === 'string') s.model = m.model;
         s.signIn = typeof m.apiKeySource === 'string' ? m.apiKeySource : null;
+        // the commands the tool itself offers in this conversation, by name (its first answer has the words)
+        if (Array.isArray(m.slash_commands)) s.commands = commandsOf(m.slash_commands, s.commands);
+        // started as a fork: the tool chose the new conversation's id; from here on that is the one continued
+        if (
+          s.fork &&
+          typeof m.session_id === 'string' &&
+          /^[A-Za-z0-9][A-Za-z0-9_-]{7,79}$/.test(m.session_id) &&
+          m.session_id !== s.sessionId
+        ) {
+          s.sessionId = m.session_id;
+          s.fork = false;
+          emit('chat:session', { id: s.id, workspaceId: s.workspaceId, agent: s.agent, session: s.sessionId });
+        }
       } else if (m.subtype === 'session_state_changed') {
         // the tool's own word on whether it is at rest, when no end of turn was told
         if (m.state === 'idle' && s.activity === 'working') setActivity(s, 'waiting', 'done');
@@ -330,7 +232,16 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
     if (m.type === 'result') {
       clearLive(s);
       s.asks.clear();
-      if (typeof m.total_cost_usd === 'number') s.cost = m.total_cost_usd;
+      // the tool's own figures for the whole run: what it cost so far, and how much its model can hold
+      const told = {};
+      if (typeof m.total_cost_usd === 'number' && Number.isFinite(m.total_cost_usd) && m.total_cost_usd >= 0) told.cost = m.total_cost_usd;
+      const window = windowOf(m.modelUsage, s.model);
+      if (window) told.window = window;
+      if (Object.keys(told).length) {
+        s.cost = told.cost ?? s.cost;
+        setUsage(s, told);
+        emit('chat:items', { id: s.id, items: [], usage: s.usage });
+      }
       if (m.is_error || (m.subtype && m.subtype !== 'success')) {
         const text = typeof m.result === 'string' ? m.result : '';
         if (m.subtype === 'error_during_execution' && s.stopping) note(s, 'Stopped by you.');
@@ -443,7 +354,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
         const tokens = Number(r?.totalTokens);
         const window = Number(r?.rawMaxTokens) || Number(r?.maxTokens);
         if (!Number.isFinite(tokens) || tokens < 0 || !(window > 0)) return;
-        s.usage = { model: s.usage?.model || s.model || (typeof r.model === 'string' ? r.model : null), tokens, window };
+        setUsage(s, { model: s.usage?.model || s.model || (typeof r.model === 'string' ? r.model : undefined), tokens, window });
         emit('chat:items', { id: s.id, items: [], usage: s.usage });
       })
       .catch(() => {});
@@ -452,7 +363,15 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
   function launch(s, resume) {
     const child = spawn(
       s.file,
-      argsOf({ sessionId: s.sessionId, resume, mode: s.mode, model: s.wantModel, effort: s.wantEffort, mcpConfig: s.mcpConfig }),
+      argsOf({
+        sessionId: s.sessionId,
+        resume,
+        fork: s.fork,
+        mode: s.mode,
+        model: s.wantModel,
+        effort: s.wantEffort,
+        mcpConfig: s.mcpConfig,
+      }),
       {
         cwd: s.cwd,
         env: envOf(s.env),
@@ -466,6 +385,12 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
     s.exitCode = null;
     s.started = true;
     s.stderr = '';
+    // the cost the tool reports is the cost of one run of its program: a new run starts its figure again
+    if (s.usage?.cost !== null && s.usage?.cost !== undefined) {
+      s.cost = null;
+      setUsage(s, { cost: null });
+      emit('chat:items', { id: s.id, items: [], usage: s.usage });
+    }
     let rest = '';
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk) => {
@@ -533,6 +458,8 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       if (s.wantModel && s.models.length && !s.models.some((m) => m.value === s.wantModel)) s.wantModel = null;
       // the same for a level of effort the model in use does not take
       if (s.wantEffort && s.models.length && !effortsOf(s).includes(s.wantEffort)) s.wantEffort = null;
+      // the tool's commands with their words (the init line only has the names)
+      if (Array.isArray(value?.commands)) s.commands = commandsOf(value.commands, s.commands);
       // a tool whose own settings refuse full access starts in another mode and says so: the window shows what holds
       const held = typeof value?.current_permission_mode === 'string' ? value.current_permission_mode : null;
       if (s.mode === 'full' && held && held !== MODES.full) {
@@ -599,6 +526,8 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       mcpConfig: o.mcpConfig || null,
       sessionId: o.sessionId || newId(),
       resumable: Boolean(o.sessionId && o.resume),
+      // a fork of that conversation: the tool copies it into a new one and says the new one's id (onLine)
+      fork: Boolean(o.sessionId && o.resume && o.fork),
       started: false,
       running: false,
       child: null,
@@ -610,6 +539,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       cutStart: false,
       usage: null,
       cost: null,
+      commands: [], // what the tool said "/" offers: { name, description, hint }
       live: { text: '', thinking: '' },
       liveTimer: null,
       asked: new Map(),
@@ -632,7 +562,8 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
      * A conversation in a folder. With `sessionId` and `resume` it continues one the tool already has.
      * @param {{ workspaceId: string, cwd: string, file: string, env: object, agent: string, title: string,
      *   mode?: string, model?: string|null, mcpConfig?: string|null, sessionId?: string|null, resume?: boolean,
-     *   items?: any[], topic?: string|null, id?: string }} o
+     *   fork?: boolean, items?: any[], topic?: string|null, id?: string }} o `fork`: the conversation is continued
+     *   as a new one of the tool's own (argsOf), the first left as it was
      */
     start(o) {
       const s = make(o);
@@ -648,6 +579,10 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       return publicOf(s);
     },
     has: (id) => sessions.has(id),
+    /** The commands the tool of a conversation said it offers (none until it has spoken). */
+    commandsOf: (id) => (sessions.has(id) ? sessions.get(id).commands.slice() : []),
+    /** The folder a conversation runs in, and its tool. */
+    whereOf: (id) => (sessions.has(id) ? { cwd: sessions.get(id).cwd, agent: sessions.get(id).agent } : null),
     list: (workspaceId) => [...sessions.values()].filter((s) => !workspaceId || s.workspaceId === workspaceId).map(publicOf),
     get: (id) => (sessions.has(id) ? publicOf(sessions.get(id)) : null),
     /** How many wait for the person (finished, or asking), and how many are at work: the icon's count, keep-awake. */
@@ -788,47 +723,18 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
   };
 }
 
-/**
- * The models a tool says it offers, as the window lists them: the value the tool takes, its name and one line about
- * it. Anything that is not a plain name is left out, so nothing the tool wrote is ever passed on as an argument.
- * @param {unknown} list
- * @returns {Array<{ value: string, name: string, about: string, efforts: string[] }>}
- */
-function modelsOf(list) {
-  const text = (v) => (typeof v === 'string' ? v.trim() : '');
-  if (!Array.isArray(list)) return [];
-  const seen = new Set();
-  const out = [];
-  for (const m of list) {
-    const value = typeof m?.value === 'string' ? m.value : '';
-    if (!/^[\w.[\]:-]{1,80}$/.test(value) || seen.has(value)) continue;
-    seen.add(value);
-    out.push({
-      value,
-      name: short(text(m.displayName) || text(m.name) || value, 60),
-      about: short(text(m.description) || text(m.about), 120),
-      efforts: effortsOfModel(m),
-    });
-    if (out.length >= 30) break;
-  }
-  return out;
-}
-
-/** The levels of effort a model takes, as the tool's own answer names them (none when it takes none). */
-function effortsOfModel(m) {
-  if (m?.supportsEffort === false) return [];
-  const list = Array.isArray(m?.supportedEffortLevels) ? m.supportedEffortLevels : Array.isArray(m?.efforts) ? m.efforts : [];
-  return [...new Set(list.map(effortOf).filter(Boolean))].slice(0, 8);
-}
-
-/** The choices of the person as the tool reads them: the question's own words → the chosen words. */
-function answersOf(ask, chosen) {
-  const out = {};
-  for (const q of ask.questions || []) {
-    const value = chosen[q.question];
-    if (typeof value === 'string' && value.trim()) out[q.question] = value.trim().slice(0, 2000);
-  }
-  return out;
-}
-
-module.exports = { createDirectChats, argsOf, envOf, askOf, userLine, modeOf, modelsOf, effortOf, topicOf, notSignedIn, MODES };
+module.exports = {
+  createDirectChats,
+  argsOf,
+  envOf,
+  askOf,
+  userLine,
+  modeOf,
+  modelsOf,
+  effortOf,
+  topicOf,
+  notSignedIn,
+  commandsOf,
+  windowOf,
+  MODES,
+};

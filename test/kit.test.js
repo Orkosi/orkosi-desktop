@@ -35,9 +35,10 @@ test('a skill says what it is in the first lines of its file; a server is named 
     'bad\nname': { command: 'x' },
     empty: {},
   });
+  // (a server's environment and headers are counted as values set, so the page can say one is there; never read)
   assert.deepEqual(listed, [
-    { name: 'alpha', how: 'at mcp.example.com' },
-    { name: 'zeta', how: 'the program node' },
+    { name: 'alpha', how: 'at mcp.example.com', set: 1 },
+    { name: 'zeta', how: 'the program node', set: 1 },
   ]);
   assert.equal(JSON.stringify(listed).includes('SECRET'), false);
   assert.deepEqual(serversOf(null), []);
@@ -59,10 +60,13 @@ test('a skill says what it is in the first lines of its file; a server is named 
       ].join('\n'),
     ),
     [
-      { name: 'docs', how: 'the program npx' },
-      { name: 'my server', how: 'at codex.example.com' },
+      { name: 'docs', how: 'the program npx', set: 1 },
+      { name: 'my server', how: 'at codex.example.com', set: 0 },
     ],
   );
+  assert.deepEqual(codexServersOf('[mcp_servers.x]\ncommand = "x"\nenv = { A = "SECRET", B = "2" }\n'), [
+    { name: 'x', how: 'the program x', set: 2 },
+  ]);
 });
 
 test('what the tools have in a folder: the project’s and the person’s, for Claude Code and for Codex', () => {
@@ -101,10 +105,10 @@ test('what the tools have in a folder: the project’s and the person’s, for C
     { tool: 'Codex', from: 'yours', name: 'tests', about: '' },
   ]);
   assert.deepEqual(kit.servers, [
-    { tool: 'Claude Code', from: 'project', name: 'orkosi', how: 'at dev.orkosi.com' },
-    { tool: 'Claude Code', from: 'yours, for this folder', name: 'only-here', how: 'the program local-server' },
-    { tool: 'Claude Code', from: 'yours', name: 'everywhere', how: 'the program uvx' },
-    { tool: 'Codex', from: 'yours', name: 'search', how: 'the program search-mcp' },
+    { tool: 'Claude Code', from: 'project', name: 'orkosi', how: 'at dev.orkosi.com', set: 1 },
+    { tool: 'Claude Code', from: 'yours, for this folder', name: 'only-here', how: 'the program local-server', set: 1 },
+    { tool: 'Claude Code', from: 'yours', name: 'everywhere', how: 'the program uvx', set: 0 },
+    { tool: 'Codex', from: 'yours', name: 'search', how: 'the program search-mcp', set: 0 },
   ]);
   assert.equal(JSON.stringify(kit).includes('SECRET'), false);
 

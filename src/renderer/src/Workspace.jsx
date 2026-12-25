@@ -1,3 +1,4 @@
+import GitReview from './GitReview.jsx';
 /**
  * Workspace.jsx — one folder of work on this computer: its terminals (the coding tool, plain shells) and what changed
  * in it. A task of an Orkosi product also has the way back to Orkosi (hand back, or let Orkosi build it); any other
@@ -10,8 +11,10 @@ import { call, desktop } from './desktop.js';
 import TerminalView, { findIn } from './TerminalView.jsx';
 import { showPage } from './bus.js';
 import ChatView from './ChatView.jsx';
+import { findInChat } from './ChatFind.jsx';
 import { CommitDialog, HandBack, NoteDialog, PointDialog, PullDialog, RemoveDialog, WorktreeDialog } from './Dialogs.jsx';
-import FilePane from './FilePane.jsx';
+import FileTabs, { useFileTabs } from './FileTabs.jsx';
+import { useBrowserPane } from './BrowserTabs.jsx';
 import AllChanges from './AllChanges.jsx';
 import { useReviewNotes } from './ReviewNotes.jsx';
 import Sessions from './Sessions.jsx';
@@ -23,7 +26,6 @@ import RemoteSide from './RemoteSide.jsx';
 import { SentBack, TaskChip, TaskReport, useTaskState } from './TaskState.jsx';
 import Told from './Told.jsx';
 import { ChecksLine } from './OwnChecks.jsx';
-import { unsavedIn } from './unsaved.js';
 
 const MOST_PANES = 4; // terminals drawn at one time
 
@@ -77,23 +79,14 @@ export default function Workspace({
   // choice is the one the next session opens with
   const [views, setViews] = useState({});
   const [status, setStatus] = useState(null);
-  const [file, setFile] = useState(null); // the file opened over the terminals: { path, view }, or { all: true }
-  // another file is never opened over edits that are not saved without the person's word
-  // the list beside the work (changes, files, ports) can be put away, as in the coding apps; kept for the next time
+  const files = useFileTabs(workspace.id, active);
+  const { file, openFile } = files;
   const [sideHidden, setSideHidden] = useState(() => localStorage.getItem('orkosi.sideHidden') === '1');
   const toggleSide = () =>
     setSideHidden((was) => {
       localStorage.setItem('orkosi.sideHidden', was ? '0' : '1');
       return !was;
     });
-  const openFile = useCallback(
-    (next) => {
-      const kept = unsavedIn(workspace.id);
-      if (kept && next?.path !== kept && !window.confirm(`Leave ${kept} without saving your edits?`)) return;
-      setFile(next);
-    },
-    [workspace.id],
-  );
   const [dialog, setDialog] = useState(null); // 'hand-back' | 'commit' | 'worktree' | 'sessions' | 'pull' | { remove: script }
   const [pushing, setPushing] = useState(false);
   const [pullRequest, setPullRequest] = useState(null);
@@ -151,12 +144,13 @@ export default function Workspace({
     );
     const offChat = desktop.on('terminal:chat', (msg) => patch(msg.id, { chat: true }));
     const offTopic = desktop.on('terminal:topic', (msg) => patch(msg.id, { topic: msg.topic }));
+    const offSession = desktop.on('chat:session', (msg) => patch(msg.id, { session: msg.session }));
     const offModels = desktop.on('terminal:models', (msg) =>
       patch(msg.id, { models: msg.models, wanted: msg.wanted, effort: msg.effort || null, efforts: msg.efforts || [] }),
     );
     const offMode = desktop.on('terminal:mode', (msg) => patch(msg.id, { mode: msg.mode }));
     const offSite = desktop.on('terminal:site', (msg) => patch(msg.id, { site: msg.site }));
-    return () => (offExit(), offActivity(), offChat(), offTopic(), offModels(), offMode(), offSite());
+    return () => (offExit(), offActivity(), offChat(), offTopic(), offModels(), offSession(), offMode(), offSite());
   }, []);
   // a terminal the app started itself (a schedule's tool) joins the tabs of its folder
   useEffect(
@@ -410,13 +404,15 @@ export default function Workspace({
   // the Build menu and its shortcuts act on the workspace in front
   const act = useRef(null);
   act.current = (action) => {
+    if (['browser', 'address'].includes(action)) openFile(null);
     if (action === 'new-agent' && agents.length > 0) start('agent', isTask && !terms.some((t) => t.kind === 'agent'));
     else if (action === 'resume-agent' && tool?.canResume) start('agent', false, true);
     else if (action === 'new-agent' || action === 'new-terminal') start('shell');
     else if (action === 'close-terminal' && inFront) close(inFront);
     else if (action === 'split' && terms.length > 0) toggleSplit();
     else if (action === 'split-more' && terms.length > 0 && panes.length < MOST_PANES) addPane();
-    else if (action === 'find') !file && !dialog && viewOf(frontTerm) === 'terminal' && findIn(inFront);
+    else if (action === 'find') !file && !dialog && (viewOf(frontTerm) === 'terminal' ? findIn(inFront) : findInChat(inFront));
+    else if (action === 'git-review' && workspace.repoDir && !remote) setDialog({ git: 'changes' });
     else if (action === 'sessions') setDialog('sessions');
     else if (action === 'schedules') setDialog('schedules');
     else if (action === 'commands') setDialog('commands');
@@ -551,15 +547,42 @@ export default function Workspace({
     </div>
   );
   // (many tabs: the strip scrolls, and the one in front is always within it)
+  const browser = useBrowserPane({
+    workspaceId: workspace.id,
+    active: active && !remote,
+    inFront,
+    session: askTool && { ...askTool, chat: viewOf(toolTerm) === 'chat' },
+    covered: Boolean(file || dialog || menu),
+    toast,
+    onShowSession: show,
+  });
+  const browserFront = browser.drawn && !browser.beside;
   const tabStrip = useRef(null);
   useEffect(() => {
     tabStrip.current?.querySelector('[role="tab"][aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [inFront, terms.length]);
+  }, [inFront, terms.length, browser.page?.id, browserFront]);
   const tabs = (
-    <div className="tabs no-drag" role="tablist" ref={tabStrip} style={{ '--tabs': terms.length }}>
+    <div
+      className="tabs no-drag"
+      role="tablist"
+      onClickCapture={(e) => {
+        if (e.target.closest('.browser-tab-main')) openFile(null);
+      }}
+      ref={tabStrip}
+      style={{ '--tabs': terms.length + browser.pages.length }}
+    >
       {terms.map((t) => (
-        <div key={t.id} className={`tab ${panes.includes(t.id) ? 'is-active' : ''}`}>
-          <button type="button" role="tab" aria-selected={t.id === inFront} className="tab-main" onClick={() => show(t.id)}>
+        <div key={t.id} className={`tab ${!browserFront && panes.includes(t.id) ? 'is-active' : ''}`}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!browserFront && t.id === inFront}
+            className="tab-main"
+            onClick={() => {
+              openFile(null);
+              show(t.id);
+            }}
+          >
             {t.kind === 'agent' || t.direct ? <ToolIcon tool={t.agent} name="" size={14} plain={!t.running} /> : <Icon name="terminal" />}
             <span className="tab-words" title={t.topic ? `${t.title}: ${t.topic}` : undefined}>
               {t.topic || t.title}
@@ -579,6 +602,7 @@ export default function Workspace({
           </button>
         </div>
       ))}
+      {browser.tabs}
       <div className="tabs-actions">
         {canChat(frontTerm) && !frontTerm.direct && (
           <div className="seg" role="group" aria-label="How this session is shown">
@@ -603,6 +627,11 @@ export default function Workspace({
   );
   const toolbar = (
     <div className="ws-tools no-drag">
+      {!remote && (
+        <span className="browser-tool" onClickCapture={() => openFile(null)}>
+          {browser.button}
+        </span>
+      )}
       {agents.length > 0 && (
         <>
           <select
@@ -633,7 +662,9 @@ export default function Workspace({
           className="icon-btn"
           aria-label="Preview"
           title={`Open ${served.site} in the preview`}
-          onClick={() => call('open:link', served.site, served.id).catch((err) => toast(err.message))}
+          onClick={() =>
+            call('browser:open', { workspaceId: workspace.id, url: served.site, inWindow: true }).catch((err) => toast(err.message))
+          }
         >
           <Icon name="external-link" />
           <span className="tool-words">Preview</span>
@@ -749,6 +780,17 @@ export default function Workspace({
             )}
           </div>
         </div>
+        {!remote && workspace.repoDir && (
+          <button
+            type="button"
+            className="icon-btn no-drag"
+            aria-label="Git history and changes"
+            title={'Git history and changes · ' + (status?.branch || 'Branches')}
+            onClick={() => setDialog({ git: isTask || workspace.worktree ? 'changes' : 'branches' })}
+          >
+            <Icon name="git-branch" />
+          </button>
+        )}
         {tabs}
         <div className="bar-group no-drag">
           {!toolsInList && toolbar}
@@ -844,7 +886,7 @@ export default function Workspace({
       <Told workspace={workspace} tool={tool} onOpen={(path) => openFile({ path, view: 'file', asked: Date.now() })} />
       <ChecksLine workspace={workspace} />
       <div className={`ws-body ${sideHidden ? 'no-side' : ''}`}>
-        <div className="ws-terms">
+        <div className={'ws-terms ' + browser.className}>
           <div className={`term-stack ${split ? `is-split panes-${panes.length} ${stacked ? 'is-stacked' : ''}` : ''}`}>
             {terms.length === 0 ? (
               <div className="empty">
@@ -888,7 +930,7 @@ export default function Workspace({
             ) : (
               terms.map((t) => {
                 const place = panes.indexOf(t.id); // where it is drawn: 0 is the first place, -1 nowhere
-                const drawn = active && place >= 0;
+                const drawn = active && place >= 0 && !browserFront;
                 const chat = viewOf(t) === 'chat';
                 const onFocus = () => setPane(Math.max(0, place));
                 // the terminal stays (it is where the tool runs); the chat is drawn in its place. A chat of the app has
@@ -899,7 +941,7 @@ export default function Workspace({
                       key={t.id}
                       id={t.id}
                       active={drawn && !chat}
-                      focused={active && t.id === inFront && !chat}
+                      focused={drawn && !file && t.id === inFront && !chat}
                       place={split ? place : 0}
                       onFocus={onFocus}
                     />
@@ -910,7 +952,7 @@ export default function Workspace({
                       id={t.id}
                       workspaceId={workspace.id}
                       active={drawn}
-                      focused={active && t.id === inFront}
+                      focused={drawn && !file && t.id === inFront}
                       place={split ? place : 0}
                       term={t}
                       toolName={allAgents.find((a) => a.id === t.agent)?.name || t.title}
@@ -942,6 +984,7 @@ export default function Workspace({
               })
             )}
           </div>
+          {browser.pane}
           {file?.all && (
             <AllChanges
               workspaceId={workspace.id}
@@ -950,21 +993,18 @@ export default function Workspace({
               tool={askTool}
               toast={toast}
               onOpen={(path) => openFile({ path, view: 'changes', asked: Date.now() })}
-              onClose={() => setFile(null)}
+              onClose={() => openFile(null)}
             />
           )}
-          {file && !file.all && (
-            <FilePane
-              workspaceId={workspace.id}
-              file={file}
-              tick={workspace.remote ? null : status}
-              tool={askTool}
-              review={review}
-              toast={toast}
-              onClose={() => setFile(null)}
-              onSaved={loadStatus}
-            />
-          )}
+          <FileTabs
+            state={files}
+            workspaceId={workspace.id}
+            tick={workspace.remote ? null : status}
+            tool={askTool}
+            review={review}
+            toast={toast}
+            onSaved={loadStatus}
+          />
         </div>
 
         {remote ? (
@@ -1003,6 +1043,17 @@ export default function Workspace({
         )}
       </div>
 
+      {dialog?.git && (
+        <GitReview
+          workspace={workspace}
+          initial={dialog.git}
+          onClose={() => setDialog(null)}
+          onChanged={() => {
+            loadStatus();
+            loadPull();
+          }}
+        />
+      )}
       {dialog === 'hand-back' && status && (
         <HandBack
           workspace={workspace}

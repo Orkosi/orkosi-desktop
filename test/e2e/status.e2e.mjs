@@ -172,7 +172,7 @@ test('the status line: the work, the computer kept awake, how busy it is, the po
 
     // turned off in the settings: the release page is not asked any more, and nothing is said
     await shell.click('button[aria-label="App settings"]');
-    await shell.click('[aria-label="Say when a newer version of this app is out"]'); // (kept first, then shown: a plain press)
+    await shell.click('[aria-label="Look for a new version once a day"]'); // (kept first, then shown: a plain press)
     await shell.waitForSelector(`${bar} [aria-label="A newer version"]`, { state: 'detached' });
     assert.equal(settings().updates, false);
     assert.equal(page.asked.length, 1);

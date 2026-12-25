@@ -1,0 +1,65 @@
+.browser-pane,
+.file-deck {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  background: var(--term-bg);
+  min-width: 0;
+}
+.file-deck {
+  z-index: 3;
+}
+.page-host,
+.file-slot {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.has-browser-beside .browser-pane {
+  left: 50%;
+  border-left: 1px solid var(--border);
+}
+.has-browser-beside .term-stack {
+  width: 50%;
+}
+.workspace-strip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  border-bottom: 1px solid var(--border);
+  padding: 6px 8px;
+  overflow-x: auto;
+  background: var(--card);
+  font-size: 12px;
+}
+.workspace-strip > * {
+  flex: none;
+  white-space: nowrap;
+}
+.workspace-strip .input {
+  flex: 1;
+  min-width: 100px;
+}
+.workspace-strip .is-on {
+  color: var(--text);
+  background: var(--hover);
+  border-color: var(--muted);
+}
+.workspace-strip .tab-name {
+  max-width: 230px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.file-deck[hidden],
+.file-slot[hidden] {
+  display: none;
+}
+.file-slot > section {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--term-bg);
+}

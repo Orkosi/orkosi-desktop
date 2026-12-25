@@ -234,6 +234,7 @@ function start() {
         if (channel === 'terminal:activity') unread.heard(payload);
         if (channel === 'terminal:activity' || channel === 'terminal:exit') ctx?.schedules?.heard(payload);
         if (channel === 'terminal:activity') ctx?.fixRounds?.heard(payload); // a task's tool is done: its checks run (own-checks.js)
+        if (channel === 'terminal:activity') ctx?.chatQueue?.heard(payload); // the next queued message goes (chat-queue.js)
         if (channel === 'terminal:activity' || channel === 'terminal:exit') awake.look();
         if (channel === 'terminal:activity' || channel === 'terminal:exit') tray?.look();
       },
@@ -264,6 +265,7 @@ function start() {
           badge();
           unread.heard(payload);
           ctx?.fixRounds?.heard(payload);
+          ctx?.chatQueue?.heard(payload);
           if (payload.activity === 'waiting') tellWaiting({ ...payload, title: direct.get(payload.id)?.title || 'Claude Code' });
         }
         if (channel === 'terminal:activity' || channel === 'terminal:exit') {
@@ -274,6 +276,8 @@ function start() {
         if (channel === 'terminal:models') ctx?.keepModels?.(payload);
         // a conversation the tool no longer had got a new id as its program ended: the kept list follows
         if (channel === 'terminal:exit' && direct.has(payload.id)) ctx?.keepDirect?.();
+        // a conversation started as a fork got its own id from the tool: kept under it, and recorded as a fork
+        if (channel === 'chat:session') (ctx?.keepDirect?.(), ctx?.chatMarks?.heard(payload));
       },
     });
 
@@ -352,6 +356,7 @@ function start() {
       onEvent: (terminalId, payload) => {
         const named = terminals.report(terminalId, statusOf(payload));
         if (named?.sessionId && named.agent) workspaces.rememberSession(named.workspaceId, named.agent, named.sessionId, named.account);
+        if (named?.sessionId && named.agent) ctx?.chatMarks?.heard(named); // (a terminal started as a fork: chats-ipc.js)
         // the file the tool writes this conversation to: the chat of that terminal is read from it
         const file = transcriptFile(payload?.transcript_path, payload?.session_id);
         if (file && terminals.setTranscript(terminalId, file)) transcripts.follow(terminalId, file, 'claude');
@@ -460,6 +465,8 @@ function start() {
         wanted: () => store.get('updates') !== false,
         emit: (now) => main?.send('update:ready', now),
         feed,
+        // the last look and the notice put away, kept between runs (said in Settings: Updates.jsx)
+        remember: { get: () => store.get('updatesKept'), set: (kept) => store.set({ updatesKept: kept }) },
       });
       ctx.updates.start();
     }

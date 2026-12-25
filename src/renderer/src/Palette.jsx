@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './icons.jsx';
 import { call } from './desktop.js';
+import { openCustomize } from './customize-open.js';
 
 const MAX_SHOWN = 12;
 
@@ -80,6 +81,13 @@ export default function Palette({
     all.push({ kind: 'Do', icon: 'folder-open', words: 'Open a folder of this computer', run: () => onAction('add-folder') });
     all.push({ kind: 'Do', icon: 'plug', words: 'Open a folder on another computer (ssh)', run: () => onAction('remote') });
     all.push({ kind: 'Go to', icon: 'cog', words: 'App settings', run: () => onAction('tab:settings') });
+    all.push({
+      kind: 'Go to',
+      icon: 'pencil',
+      words: 'Your coding tool’s setup',
+      meta: 'Rules, commands, hooks, servers',
+      run: openCustomize,
+    });
     // the pages of Orkosi, found by their name once a letter asks for them
     for (const page of pages)
       all.push({ kind: 'Page', icon: page.icon || 'house', words: page.label, meta: page.hint, run: () => onAction(`page:${page.id}`) });

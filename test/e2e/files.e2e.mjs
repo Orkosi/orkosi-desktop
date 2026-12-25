@@ -169,11 +169,13 @@ test('files: a picture, a page and a table are shown; a file is made, renamed an
     assert.equal(fs.existsSync(path.join(repo, 'hours.md')), true);
     await shell.click('.file-pane .seg >> text=Whole file');
     await shell.waitForSelector('.file-pane .cm-line:has-text("Opening hours of the shop")');
-    // nor to another file opened over them: asked first, and a no leaves the edits where they are
+    // switching tabs keeps edits, closing a dirty tab still asks first
     answer = false;
     await shell.click(`${row('prices.csv')} .file`);
-    await shell.waitForFunction(() => true);
-    assert.equal(said.pop(), 'Leave hours.md without saving your edits?');
+    await shell.waitForSelector('.csv tbody tr');
+    await shell.click('.file-deck [aria-label="Close hours.md"]');
+    assert.equal(said.pop(), 'Close hours.md without saving your edits?');
+    await shell.click('.tab-name[title="hours.md"]');
     assert.equal(await shell.isVisible('.file-pane .cm-line:has-text("Opening hours of the shop")'), true);
     assert.equal(await shell.locator('.file-pane .chip-warn').count(), 1);
     answer = true;

@@ -16,7 +16,18 @@ import { useNotesInEditor } from './ReviewNotes.jsx';
  *   onClose: () => void, onSaved: () => void, review?: any }} props `tick` changes whenever the workspace was read again;
  *   `review`: the notes of the folder (ReviewNotes.jsx), shown under their lines and written there
  */
-export default function FilePane({ workspaceId, file, tick, tool = null, review = null, toast, onClose, onSaved }) {
+export default function FilePane({
+  workspaceId,
+  file,
+  tick,
+  tool = null,
+  review = null,
+  toast,
+  onClose,
+  onSaved,
+  visible = true,
+  onDirty,
+}) {
   const [info, setInfo] = useState(null);
   const [view, setView] = useState(firstView(file)); // 'changes', 'file' or 'preview'
   const [dirty, setDirty] = useState(false);
@@ -44,7 +55,10 @@ export default function FilePane({ workspaceId, file, tick, tool = null, review 
       gone = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new file is the only reason to start over
-  }, [read, file.view]);
+  }, [read]);
+  useEffect(() => {
+    if (visible) setView(firstView({ path: file.path, line: file.line, view: file.view }));
+  }, [file.view, file.path, file.line, file.asked, visible]);
 
   const text = info?.text;
   const shown = info && !info.binary && !info.tooLarge && (typeof text === 'string' || typeof info.base === 'string');
@@ -59,9 +73,10 @@ export default function FilePane({ workspaceId, file, tick, tool = null, review 
 
   // the list of files does not rename or delete a file whose edits are not saved
   useEffect(() => {
-    setUnsaved(workspaceId, dirty ? file.path : null);
-    return () => setUnsaved(workspaceId, null);
-  }, [workspaceId, file.path, dirty]);
+    setUnsaved(workspaceId, file.path, dirty);
+    onDirty?.(file.path, dirty);
+    return () => setUnsaved(workspaceId, file.path, false);
+  }, [workspaceId, file.path, dirty, onDirty]);
 
   // the editor lives as long as the same file is shown
   useEffect(() => {
@@ -78,7 +93,7 @@ export default function FilePane({ workspaceId, file, tick, tool = null, review 
     });
     editor.current = made;
     notes.show(made);
-    if (file.line) made.goTo(file.line);
+    if (file.line) made.goTo(file.line, file.column);
     made.focus();
     return () => {
       notes.show(null);
@@ -92,8 +107,8 @@ export default function FilePane({ workspaceId, file, tick, tool = null, review 
   useEffect(() => {
     if (!file.line) return;
     setView((was) => (was === 'preview' ? 'file' : was));
-    editor.current?.goTo(file.line);
-  }, [file.line, file.asked]);
+    editor.current?.goTo(file.line, file.column);
+  }, [file.line, file.column, file.asked]);
 
   // what the change is drawn against follows the view and what the disk says
   useEffect(() => {
@@ -177,12 +192,11 @@ export default function FilePane({ workspaceId, file, tick, tool = null, review 
   };
 
   const close = () => {
-    if (dirty && !window.confirm(`Close ${file.path} without saving your edits?`)) return;
     onClose();
   };
 
   return (
-    <section className="file-pane" aria-label={file.path}>
+    <section className={visible ? 'file-pane' : 'inactive-file'} aria-label={file.path}>
       <header className="file-bar">
         <Icon name="file-diff" />
         <span className="file-name mono" title={file.path}>

@@ -70,8 +70,12 @@ export async function launch({ userData, stage = 'dev', env = {}, opens = 'termi
 /** Closes the app, and ends its process when it does not close by itself (a failed run must still say why). */
 export async function close(app) {
   const done = app.close().catch(() => {});
-  const late = new Promise((resolve) => setTimeout(resolve, 10000, 'late'));
+  let timer;
+  const late = new Promise((resolve) => {
+    timer = setTimeout(resolve, 10000, 'late');
+  });
   if ((await Promise.race([done, late])) === 'late') app.process().kill('SIGKILL');
+  clearTimeout(timer);
 }
 
 const alive = (pid) => {

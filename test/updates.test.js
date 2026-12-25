@@ -32,6 +32,7 @@ test('a release is told with the file for this computer, and only with addresses
     page: `${REPO}/releases/tag/v0.14.0`,
     download: `${REPO}/releases/download/v0.14.0/Orkosi-0.14.0-mac-arm64.dmg`,
     file: 'Orkosi-0.14.0-mac-arm64.dmg',
+    notes: '',
   });
   assert.equal(releaseOf(release('v0.14.0'), { ...HERE, platform: 'win32', arch: 'x64' }).file, 'Orkosi-0.14.0-win-x64.zip');
   // no file for this computer: the page of the release is what is opened
@@ -49,6 +50,7 @@ test('a release is told with the file for this computer, and only with addresses
     page: `${REPO}/releases/tag/v0.14.0`,
     download: null,
     file: 'Orkosi-0.14.0-mac-arm64.dmg',
+    notes: '',
   });
 });
 
@@ -89,4 +91,85 @@ test('the release page is asked once a day, said once, and not at all when the p
   assert.equal(await updates.check(), null);
   assert.equal(updates.now(), null);
   assert.equal(asked.length, before);
+});
+
+test('what Settings is told: the last look and whether it worked, the notes, the install line, the notice put away', async () => {
+  const { notesOf, installLineOf, COULD_NOT } = require('../src/main/updates');
+  assert.equal(installLineOf('darwin'), `curl -fsSL ${REPO}/releases/latest/download/install.sh | sh`);
+  assert.equal(installLineOf('linux'), `curl -fsSL ${REPO}/releases/latest/download/install.sh | sh`);
+  assert.equal(installLineOf('win32'), `irm ${REPO}/releases/latest/download/install.ps1 | iex`);
+  assert.equal(
+    notesOf('## What is new\r\n\r\n- **Faster** builds\n- A [link](https://x.test)\n\n\n\n`code`'),
+    'What is new\n\n• Faster builds\n• A link\n\ncode',
+  );
+  assert.equal(notesOf(null), '');
+  assert.equal(notesOf('x'.repeat(5000)).length, 4000);
+  assert.equal(releaseOf(release('v0.14.0', { body: '# Notes\n- one' }), HERE).notes, 'Notes\n• one');
+
+  let kept = {};
+  let answer = release('v0.13.0');
+  let clock = 1000;
+  const updates = createUpdates({
+    get: async () => {
+      if (answer instanceof Error) throw answer;
+      return answer;
+    },
+    ...HERE,
+    wanted: () => true,
+    emit: () => {},
+    feed: 'https://feed.test/latest',
+    timers: { set: () => ({ unref() {} }), clear: () => {} },
+    remember: { get: () => kept, set: (next) => (kept = next) },
+    now: () => clock,
+  });
+  // not looked yet
+  assert.deepEqual(
+    [updates.state().lookedAt, updates.state().lookedOk, updates.state().problem, updates.state().found, updates.state().dismissed],
+    [null, null, null, null, null],
+  );
+  assert.equal(updates.state().version, '0.13.0');
+  assert.equal(updates.state().page, `${REPO}/releases/latest`);
+  // a look that worked and found nothing newer
+  await updates.check();
+  assert.deepEqual(
+    [updates.state().lookedAt, updates.state().lookedOk, updates.state().problem, updates.state().found],
+    [1000, true, null, null],
+  );
+  assert.deepEqual(kept, { lookedAt: 1000, lookedOk: true });
+  // offline: said in plain words, no code; what was known before stays
+  clock = 2000;
+  answer = Object.assign(new Error('fetch failed'), { code: 'ENOTFOUND' });
+  await updates.check();
+  assert.deepEqual([updates.state().lookedAt, updates.state().lookedOk, updates.state().problem], [2000, false, COULD_NOT]);
+  assert.equal(updates.state().problem.includes('ENOTFOUND'), false);
+  // a newer one, two looks at once are one read, and its notice put away for that version only
+  clock = 3000;
+  let reads = 0;
+  answer = release('v0.14.0', { body: 'Better.' });
+  const counted = createUpdates({
+    get: async () => (reads++, answer),
+    ...HERE,
+    wanted: () => true,
+    emit: () => {},
+    remember: { get: () => kept, set: (next) => (kept = next) },
+    now: () => clock,
+  });
+  await Promise.all([counted.check(), counted.check()]);
+  assert.equal(reads, 1);
+  assert.equal(counted.state().checking, false);
+  assert.equal(counted.state().found.version, '0.14.0');
+  assert.equal(counted.state().found.notes, 'Better.');
+  counted.dismiss('0.14.0');
+  assert.equal(counted.state().dismissed, '0.14.0');
+  counted.dismiss('not a version');
+  assert.equal(counted.state().dismissed, '0.14.0');
+  // a new run reads what was kept
+  const again = createUpdates({
+    get: async () => answer,
+    ...HERE,
+    wanted: () => true,
+    emit: () => {},
+    remember: { get: () => kept, set: () => {} },
+  });
+  assert.deepEqual([again.state().lookedAt, again.state().lookedOk, again.state().dismissed], [3000, true, '0.14.0']);
 });

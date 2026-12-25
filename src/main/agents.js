@@ -163,12 +163,21 @@ const AGENTS = Object.freeze([
     // --continue: the most recent conversation of this folder (claude --help)
     // --resume <id>: that conversation; --continue: the most recent one of this folder (claude --help).
     // The message comes after "--": --mcp-config takes several values and would take the message for one.
-    args: ({ message, mcpConfig, settings, resume, sessionId }) => [
+    // --fork-session (with --resume): the conversation goes on as a new one of its own, the first left as it was
+    args: ({ message, mcpConfig, settings, resume, sessionId, fork }) => [
       ...(mcpConfig ? ['--mcp-config', mcpConfig] : []),
       ...(settings ? ['--settings', settings] : []),
-      ...(resume ? (sessionId ? ['--resume', sessionId] : ['--continue']) : message ? ['--', message] : []),
+      ...(resume
+        ? sessionId
+          ? [...(fork ? ['--fork-session'] : []), '--resume', sessionId]
+          : ['--continue']
+        : message
+          ? ['--', message]
+          : []),
     ],
     canResume: true,
+    // a conversation of its own can be continued as a new one (a fork), by its own flag
+    canFork: true,
     // its conversation can be shown as a chat: it names the file it writes it to (transcript.js)
     canChat: true,
     // it can also be talked to without a terminal: its own stream of JSON lines (direct-chat.js)
@@ -286,6 +295,7 @@ async function detectAgents({ searchPath, env, platform = process.platform }) {
         install: agent.install[platform] || null,
         installed: Boolean(file),
         canResume: Boolean(agent.canResume),
+        canFork: Boolean(agent.canFork), // its conversation can go on as a new one (chats-ipc.js)
         canChat: Boolean(agent.canChat),
         direct: Boolean(agent.direct),
         canDraft: Boolean(agent.draft), // it can write a commit message or a pull request (draft-text.js)
@@ -301,7 +311,8 @@ async function detectAgents({ searchPath, env, platform = process.platform }) {
 /**
  * What to run for one session of a tool.
  * @param {string} id
- * @param {{ file: string, first?: boolean, resume?: boolean, sessionId?: string|null, chosen?: string|null, settings?: string|null, hookScript?: string|null, mcpConfig?: string|null, mcpUrl?: string|null, key?: string|null }} ctx
+ * @param {{ file: string, first?: boolean, resume?: boolean, fork?: boolean, sessionId?: string|null, chosen?: string|null, settings?: string|null, hookScript?: string|null, mcpConfig?: string|null, mcpUrl?: string|null, key?: string|null }} ctx
+ *   `fork`: the resumed conversation goes on as a new one (only a tool with `canFork` is given its flag)
  * @returns {{ file: string, args: string[], env: Record<string, string>, typed: string|null }}
  */
 function launchOf(id, ctx) {
@@ -319,6 +330,7 @@ function launchOf(id, ctx) {
     chosen: null,
     ...ctx,
     resume,
+    fork: Boolean(resume && ctx.fork && agent.canFork),
   };
   return {
     file: ctx.file,

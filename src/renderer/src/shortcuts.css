@@ -1,0 +1,31 @@
+/* shortcuts.css — the keyboard shortcuts in Settings (Shortcuts.jsx): the search, the groups, a note under an action */
+.shortcuts-head h2 {
+  flex: 1;
+}
+.shortcuts-search {
+  max-width: 320px;
+}
+.shortcuts-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.shortcuts-group-name {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  padding-top: 6px;
+}
+.shortcut-what {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.shortcut-note {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.shortcut-warn {
+  color: var(--warn);
+}

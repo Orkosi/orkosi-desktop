@@ -27,6 +27,22 @@ function openOutside(url) {
 /** The colour of the window before anything is drawn in it: the app's own background, light or dark. */
 const paper = () => (nativeTheme.shouldUseDarkColors ? '#121214' : '#f7f6f3');
 
+// whether the file pane has a file in front (the interface says so): then Cmd/Ctrl+W closes that file, not the window
+let fileInFront = false;
+const setFileInFront = (yes) => {
+  fileInFront = Boolean(yes);
+};
+
+/**
+ * The browser pane (browser-pane.js), once ipc.js has made it: a local address a folder's terminal or ports list
+ * opens goes there first, and "Point at something" looks at the page it draws before the separate window.
+ * @type {{ open: (workspaceId: string, url: string) => boolean, shownPage: () => any|null } | null}
+ */
+let pane = null;
+const setPane = (hooks) => {
+  pane = hooks;
+};
+
 /**
  * @param {{ store: { get(key: string): any, set(patch: object): any }, devUrl?: string|null }} deps
  */
@@ -67,6 +83,13 @@ function createMainWindow({ store, devUrl }) {
     if (devUrl && url.startsWith(devUrl)) return;
     event.preventDefault();
   });
+  // Cmd/Ctrl+W closes the file in front of the file pane while there is one (the interface says so), the window otherwise
+  win.webContents.on('before-input-event', (event, input) => {
+    if (!fileInFront || input.type !== 'keyDown' || String(input.key).toLowerCase() !== 'w' || input.shift || input.alt) return;
+    if (!(isMac ? input.meta : input.control)) return;
+    event.preventDefault();
+    win.webContents.send('menu:action', 'close-file');
+  });
   win.webContents.setWindowOpenHandler(({ url }) => {
     openOutside(url);
     return { action: 'deny' };
@@ -96,14 +119,26 @@ function createMainWindow({ store, devUrl }) {
 }
 
 /**
- * A window of the app for an address of this computer (the site a coding tool just started): a plain browser page
- * with no door to the computer and a cookie jar of its own. Anything else it links to goes to the system's browser.
+ * An address of this computer (the site a coding tool just started) opened for a folder: in the browser pane of
+ * that folder when the pane is there, else in the separate preview window below. Anything else goes to the
+ * system's browser.
+ * @param {string} url @param {{ workspaceId: string }|null} [from] @param {(() => void)|null} [onPoint]
+ */
+function openPreview(url, from = null, onPoint = null) {
+  if (!isLocalAddress(url)) return openOutside(url);
+  if (pane && from?.workspaceId && pane.open(from.workspaceId, url)) return undefined;
+  return openPreviewWindow(url, from, onPoint);
+}
+
+/**
+ * A window of the app for an address of this computer: a plain browser page with no door to the computer and a
+ * cookie jar of its own. Anything else it links to goes to the system's browser. The choice beside the pane.
  */
 let preview = null;
 let previewFrom = null; // the folder whose terminal the page was opened from
 let onPreviewPoint = null; // what "Point at something" in the page's own menu does (ipc.js)
 /** @param {string} url @param {{ workspaceId: string }|null} [from] @param {(() => void)|null} [onPoint] */
-function openPreview(url, from = null, onPoint = null) {
+function openPreviewWindow(url, from = null, onPoint = null) {
   if (!isLocalAddress(url)) return openOutside(url);
   previewFrom = from || previewFrom;
   onPreviewPoint = onPoint || onPreviewPoint;
@@ -157,6 +192,14 @@ function openPreview(url, from = null, onPoint = null) {
  * @returns {Promise<{ open: boolean, facts?: any, picture?: Buffer|null, from?: any }>}
  */
 async function pointInPreview() {
+  // the page drawn in the browser pane first: it is the one in front of the person
+  const shown = pane?.shownPage();
+  if (shown) {
+    const got = await shown.point();
+    return got
+      ? { open: true, facts: got.facts, picture: got.picture, from: { workspaceId: got.workspaceId } }
+      : { open: true, facts: null };
+  }
   if (!preview || preview.isDestroyed()) return { open: false };
   preview.show();
   preview.focus();
@@ -173,10 +216,21 @@ async function pointInPreview() {
   return { open: true, facts, picture, from: previewFrom };
 }
 
-/** Whether the page in the preview is showing its frame for a choice right now. */
+/** Whether the page in the preview (the pane's, else the window's) is showing its frame for a choice right now. */
 async function pointingInPreview() {
+  const shown = pane?.shownPage();
+  if (shown) return shown.pointing();
   if (!preview || preview.isDestroyed()) return false;
   return Boolean(await preview.webContents.executeJavaScript("Boolean(document.querySelector('[data-orkosi-point]'))").catch(() => false));
 }
 
-module.exports = { createMainWindow, openOutside, openPreview, pointInPreview, pointingInPreview };
+module.exports = {
+  createMainWindow,
+  openOutside,
+  openPreview,
+  openPreviewWindow,
+  pointInPreview,
+  pointingInPreview,
+  setPane,
+  setFileInFront,
+};

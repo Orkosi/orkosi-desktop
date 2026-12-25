@@ -26,6 +26,8 @@ import { onBuildTaskHere, onStartChat, showPage } from './bus.js';
 import { FINDABLE } from './orkosi/nav.js';
 import Welcome from './Welcome.jsx';
 import RowMarks, { useUnread } from './RowMarks.jsx';
+import { NameField, PinMark, PinnedGroup, RowMenu, keepName, togglePin, useChatMarks } from './ChatMarks.jsx';
+import { lineKey, rowKey, shownName, splitPinned, stalePins } from './chat-marks.js';
 import { ageOf, byDay, dayOf, farStateOf, groupLineOf, groupsOf, linesOf, stepsOf, usedOf, whoOf } from './worklist.js';
 import { api, listOf } from './orkosi/api.js';
 import { Face } from './orkosi/screens/account/_face.jsx';
@@ -182,6 +184,10 @@ export default function BuildTab({
   const [foldedGroups, setFoldedGroups] = useState(() => keptJson('orkosi.foldedGroups', {}));
   const [fullGroups, setFullGroups] = useState({}); // the groups whose every line is shown
   const [team, setTeam] = useState({ agents: [], who: new Map(), people: [] }); // the agents, and who each task is with
+  // the pins, the given names and the forks of the chats (ChatMarks.jsx); the row whose name is being changed, its menu
+  const marks = useChatMarks();
+  const [renaming, setRenaming] = useState(null);
+  const [rowMenu, setRowMenu] = useState(null);
 
   const agents = useMemo(() => (tools?.agents || []).filter((a) => a.installed), [tools]);
   const agent = agents.find((a) => a.id === state.defaultAgent)?.id || agents[0]?.id || '';
@@ -399,9 +405,16 @@ export default function BuildTab({
         else if (!active) return;
         else if (action === 'add-folder') addFolder();
         else if (['search', 'usage', 'board', 'remote', 'cleanup'].includes(action)) setOver(action);
+        // the chat in front, pinned or unpinned, or its name changed in place (ChatMarks.jsx)
+        else if (action === 'pin' && current) togglePin(rowKey(current), marks.pins.includes(rowKey(current)), toastRef.current);
+        else if (action === 'rename' && current) setRenaming(rowKey(current));
       }),
-    [active, addFolder],
+    [active, addFolder, current, marks.pins],
   );
+  // a pinned task that is over leaves the pinned group by itself
+  useEffect(() => {
+    for (const key of stalePins(marks.pins, tasks || [])) call('chats:pin', { key, on: false }).catch(() => {});
+  }, [marks.pins, tasks]);
   const runAction = useCallback(
     (action) => {
       if (action === 'add-folder') addFolder();
@@ -567,15 +580,51 @@ export default function BuildTab({
       }),
     [workspaces, tasks, needs, state.connected, allTasks, groupBy],
   );
+  // the pinned lines stand first, in the person's order (ChatMarks.jsx); the rest under who does the work or the day
+  const { pinned, rest } = useMemo(() => splitPinned(listed.lines, marks.pins), [listed, marks.pins]);
   const groups = groupsOf({
-    lines: listed.lines,
+    lines: rest,
     agents: team.agents,
     who: team.who,
     people: team.people,
     me,
     workingOf: (line) => activityOf(line.workspace.id) === 'working',
   });
-  const days = useMemo(() => byDay(listed.lines), [listed]);
+  const days = useMemo(() => byDay(rest), [rest]);
+  const named = useMemo(
+    () => workspaces.map((w) => (marks.names[rowKey(w.id)] ? { ...w, title: marks.names[rowKey(w.id)] } : w)),
+    [workspaces, marks.names],
+  );
+  const visiblePins = pinned.map(lineKey);
+  /** A row of the list with its menu (pin, move, rename), its pin mark and, while it is changed, its name field. */
+  const chatRow = (key, name, canRename, inner) => (
+    <li
+      key={key}
+      className={`chat-row ${marks.pins.includes(key) ? 'is-pinned' : ''}`}
+      onContextMenu={(event) => (event.preventDefault(), setRowMenu(key))}
+      onDoubleClick={() => canRename && setRenaming(key)}
+    >
+      {inner}
+      <RowMenu
+        rowKey={key}
+        name={name}
+        pins={marks.pins}
+        visible={visiblePins}
+        canRename={canRename}
+        open={rowMenu === key}
+        onOpen={(on) => setRowMenu(on ? key : null)}
+        onRename={() => setRenaming(key)}
+        toast={toast}
+      />
+      {renaming === key && (
+        <NameField
+          was={marks.names[key] || ''}
+          label={`Name of ${name}`}
+          onDone={(text) => (setRenaming(null), keepName(key, text, toast))}
+        />
+      )}
+    </li>
+  );
   const steps = useMemo(
     () => stepsOf({ state, tools, agents, products, workspaces, built, ready }),
     [state, tools, agents, products, workspaces, built, ready],
@@ -593,12 +642,17 @@ export default function BuildTab({
   );
   const rowOf = (w) => {
     const doing = activityOf(w.id);
-    return (
-      <li key={w.id}>
+    const key = rowKey(w.id);
+    const shown = shownName({ key, names: marks.names, fallback: w.title });
+    return chatRow(
+      key,
+      shown,
+      true,
+      <>
         <button
           type="button"
           className={`ws-row ${active && w.id === current ? 'is-active' : ''}`}
-          title={[w.title, metaOf(w), w.note].filter(Boolean).join(' · ')}
+          title={[shown, shown !== w.title ? w.title : '', metaOf(w), w.note].filter(Boolean).join(' · ')}
           onClick={() => open(w.id)}
         >
           <span className="ws-state">
@@ -614,11 +668,12 @@ export default function BuildTab({
             <ToolIcon key={tool} tool={tool} size={13} plain={doing === 'idle'} className="ws-tool" />
           ))}
           <span className="ws-text">
-            <span className="task-title">{w.title}</span>
+            <span className="task-title">{shown}</span>
             <span className="task-meta">{metaOf(w)}</span>
             {w.note && <span className="task-meta ws-note">{w.note}</span>}
           </span>
           <RowMarks workspace={w} unread={unread} />
+          {marks.pins.includes(key) && <PinMark />}
           <Icon
             className="ws-kind"
             size={12}
@@ -638,7 +693,7 @@ export default function BuildTab({
           />
           <span className="ws-age">{ageOf(w.usedAt || w.openedAt)}</span>
         </button>
-      </li>
+      </>,
     );
   };
   /** A task of the product in front that is not on this computer: what it is doing, and "Build here" when it can be taken. */
@@ -653,7 +708,14 @@ export default function BuildTab({
         ? 'With you, on another computer'
         : STATUS_WORDS[t.status] || t.status;
     return (
-      <li key={line.key} className="task-line" data-task={t.id} data-takeable={far === 'ready'} data-coming={coming || undefined}>
+      <li
+        key={line.key}
+        className={`task-line chat-row ${marks.pins.includes(line.key) ? 'is-pinned' : ''}`}
+        data-task={t.id}
+        data-takeable={far === 'ready'}
+        data-coming={coming || undefined}
+        onContextMenu={(event) => (event.preventDefault(), setRowMenu(line.key))}
+      >
         <button
           type="button"
           className="ws-row"
@@ -679,6 +741,7 @@ export default function BuildTab({
               #{t.id} · {words}
             </span>
           </span>
+          {marks.pins.includes(line.key) && <PinMark />}
           <Icon
             className="ws-kind"
             size={12}
@@ -686,6 +749,20 @@ export default function BuildTab({
           />
           <span className="ws-age">{ageOf(line.at)}</span>
         </button>
+        {/* (a task of Orkosi's agents is pinned like a folder: the person follows it the same way; its name is Orkosi's) */}
+        {far !== 'ready' && (
+          <RowMenu
+            rowKey={line.key}
+            name={t.title || `Task ${t.id}`}
+            pins={marks.pins}
+            visible={visiblePins}
+            canRename={false}
+            open={rowMenu === line.key}
+            onOpen={(on) => setRowMenu(on ? line.key : null)}
+            onRename={() => {}}
+            toast={toast}
+          />
+        )}
         {far === 'ready' && (
           <button
             type="button"
@@ -888,6 +965,7 @@ export default function BuildTab({
         </select>
       )}
       {state.connected && <NeedsList needs={needs} onOpen={(id) => (open(current), setNeedId(id))} />}
+      <PinnedGroup lines={pinned} draw={(line) => (line.workspace ? rowOf(line.workspace) : farRowOf(line))} />
       {groupBy === 'agent'
         ? groups.map(groupOf)
         : days.map((day) => (
@@ -1068,7 +1146,8 @@ export default function BuildTab({
             onClose={() => setOver(null)}
             onOpen={(hit) => {
               setOver(null);
-              setWanted({ workspaceId: hit.workspaceId, agent: hit.agent, id: hit.id });
+              // (a folder found by its given name: the folder itself, no conversation to show)
+              if (hit.id) setWanted({ workspaceId: hit.workspaceId, agent: hit.agent, id: hit.id });
               setCurrent(hit.workspaceId);
             }}
           />
@@ -1206,7 +1285,7 @@ export default function BuildTab({
       </section>
       {palette && (
         <Palette
-          workspaces={workspaces}
+          workspaces={named}
           current={ws || null}
           toolName={agents.find((a) => a.id === (ws?.agent || agent))?.name || agents[0]?.name || null}
           canResume={Boolean((tools?.agents || []).find((a) => a.id === (ws?.agent || agent))?.canResume)}

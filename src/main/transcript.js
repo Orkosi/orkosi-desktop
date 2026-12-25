@@ -108,6 +108,21 @@ function detailOf(name, input) {
   return rest && rest !== '{}' ? { text: cut(rest, MAX_INPUT) } : null;
 }
 
+const TODO_STATUS = { completed: 'done', in_progress: 'doing', pending: 'todo' };
+/**
+ * The to-do list a tool call keeps (Claude Code's own to-do tool: `todos` with `content` and `status`), as the
+ * window draws it: `{ text, status: 'done'|'doing'|'todo' }`. Null for a call that keeps none.
+ * @param {unknown} input
+ */
+function todosOf(input) {
+  const list = input && typeof input === 'object' ? input.todos : null;
+  if (!Array.isArray(list)) return null;
+  return list
+    .filter((t) => t && typeof t === 'object' && typeof t.content === 'string')
+    .slice(0, 60)
+    .map((t) => ({ text: cut(t.content.replace(/\s+/g, ' ').trim(), 300), status: TODO_STATUS[t.status] || 'todo' }));
+}
+
 /** The text a tool answered with. */
 function resultText(content) {
   if (typeof content === 'string') return content;
@@ -177,7 +192,16 @@ function itemsOf(record) {
         out.push({ kind: 'thinking', id: `${id}:${n}`, at, text: cut(b.thinking, MAX_TEXT) });
       } else if (b.type === 'tool_use' && typeof b.id === 'string') {
         const name = String(b.name || 'Tool');
-        out.push({ kind: 'tool', id: b.id, at, name, summary: summaryOf(name, b.input), detail: detailOf(name, b.input) });
+        const todos = todosOf(b.input);
+        out.push({
+          kind: 'tool',
+          id: b.id,
+          at,
+          name,
+          summary: summaryOf(name, b.input),
+          detail: detailOf(name, b.input),
+          ...(todos ? { todos } : {}),
+        });
       }
     });
     const usage = usageOf(r.message);
@@ -368,4 +392,4 @@ function createTranscripts({ emit, everyMs = 400, files = fs }) {
   };
 }
 
-module.exports = { createTranscripts, itemsOf, parseChunk, transcriptFile, personText, summaryOf };
+module.exports = { createTranscripts, itemsOf, parseChunk, transcriptFile, personText, summaryOf, todosOf };

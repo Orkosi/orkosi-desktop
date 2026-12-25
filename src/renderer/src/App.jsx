@@ -405,15 +405,8 @@ export default function App() {
       }),
     [],
   );
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key.toLowerCase() !== 'b' || !e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-      e.preventDefault();
-      toggleRail();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [toggleRail]);
+  // (its shortcut is the View menu's, the person's own when they chose one: keys.js)
+  useEffect(() => desktop.on('menu:action', (action) => action === 'toggle-rail' && toggleRail()), [toggleRail]);
 
   // where the person has been, to go back and forward: a page of Orkosi, a folder of the work, the settings
   const [folder, setFolder] = useState(null); // the folder in front in the work on this computer
@@ -438,6 +431,16 @@ export default function App() {
     if (to.tab === 'build') setGoFolder({ id: to.folder || null, n: Date.now() });
     setTab(to.tab);
   });
+  // back and forward from the View menu too (their shortcuts are the person's own: keys.js)
+  const placesRef = useRef(places);
+  placesRef.current = places;
+  useEffect(
+    () =>
+      desktop.on('menu:action', (action) =>
+        action === 'back' ? placesRef.current.back() : action === 'forward' && placesRef.current.forward(),
+      ),
+    [],
+  );
 
   // the person as Orkosi has them now (after a change of their name, picture or language on a screen)
   const reloadMe = useCallback(
@@ -633,7 +636,7 @@ export default function App() {
           front={product?.slug || null}
           key={`build-${state.environment.id}-${state.environment.origin}`}
         />
-        {state.tab === 'settings' && <Settings state={state} onState={setState} toast={toast} />}
+        {state.tab === 'settings' && <Settings state={state} onState={setState} toast={toast} folder={folder} />}
       </main>
       {toastsBox}
       <StatusBar
