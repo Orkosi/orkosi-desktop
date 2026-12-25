@@ -20,9 +20,9 @@ const screens = fs
   .flatMap((d) => fs.readdirSync(path.join(dir, 'screens', d.name)).filter((f) => f.endsWith('.jsx') && !f.startsWith('_')))
   .map((f) => f.replace(/\.jsx$/, ''));
 
-test('every page left out is a page of the website and says why', () => {
+test('desktop omits no page of the website', () => {
   const ids = new Set(web.pages.map((p) => p.id));
-  assert.ok(leftOut.length > 0);
+  assert.deepEqual(leftOut, []);
   for (const page of leftOut) {
     assert.ok(ids.has(page.id), `${page.id} is not a page of the website's bar any more: take it off the list`);
     assert.ok(String(page.reason || '').length >= 40, `${page.id} needs its reason in a sentence`);
@@ -77,14 +77,27 @@ test('every page that stays has a screen, and a page left out or merged has none
 });
 
 test('what is left of the bar: the sections and groups that still hold a page', () => {
-  const out = new Set(leftOut.map((p) => p.id));
   const stays = web.pages.filter((p) => !gone.has(p.id));
   const groups = web.groups.filter((g) => stays.some((p) => p.group === g.id));
   assert.equal(stays.length, web.pages.length - leftOut.length - merged.length);
-  assert.ok(!groups.some((g) => g.id === 'g-whitelabel'), 'the Whitelabel group goes with its only page');
+  assert.deepEqual(
+    groups.map((g) => g.id),
+    web.groups.map((g) => g.id),
+  );
   assert.ok(stays.some((p) => p.id === 'social') && stays.some((p) => p.id === 'seo') && stays.some((p) => p.id === 'ads'));
-  // the five pages that make sense only on the website leave; their groups stay, each with its other pages
-  for (const id of ['editor', 'assistant', 'brand-canvas', 'settings:referral', 'settings:danger-zone']) assert.ok(out.has(id), id);
+  for (const id of [
+    'editor',
+    'assistant',
+    'brand-canvas',
+    'settings:referral',
+    'settings:danger-zone',
+    'settings:white-label',
+    'free-tools',
+  ])
+    assert.ok(
+      stays.some((p) => p.id === id),
+      id,
+    );
   for (const id of ['g-editor', 'g-creative', 'g-settings'])
     assert.ok(
       groups.some((g) => g.id === id),
@@ -124,4 +137,25 @@ test('no screen keeps a door to a page that left', () => {
     }
   }
   assert.deepEqual(doors, [], 'a go() to a page the app left out');
+});
+
+test('all web destinations preserve the active app, merged tabs and workspace role', async () => {
+  const source = fs
+    .readFileSync(path.join(dir, 'nav.js'), 'utf8')
+    .replace("import data from './nav.json';", 'const data=' + JSON.stringify(web) + ';')
+    .replace("import desktop from './nav-desktop.json';", 'const desktop=' + JSON.stringify({ leftOut, merged, labels }) + ';');
+  const nav = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+  assert.equal(nav.FINDABLE.length, web.pages.length);
+  const product = { appId: 'selected' };
+  for (const page of web.pages) {
+    const at = nav.placeOf(page.id);
+    const target = nav.pageOf(at.page);
+    assert.ok(target, page.id);
+    const route = page.path.startsWith('/') ? page.path : '/app/selected' + (page.path ? '/' + page.path : '');
+    assert.equal(nav.webDestination(target, at.params, product, 'owner'), route, page.id);
+    if (!page.roles?.includes('viewer')) assert.equal(nav.webDestination(target, at.params, product, 'viewer'), null, page.id);
+  }
+  assert.equal(nav.webDestination(nav.pageOf('team'), {}, null, 'owner'), '/app/team');
+  assert.equal(nav.webDestination(nav.pageOf('editor'), {}, null, 'owner'), null);
+  assert.equal(nav.webDestination(nav.pageOf('tasks'), {}, null, 'owner'), '/app/tasks');
 });

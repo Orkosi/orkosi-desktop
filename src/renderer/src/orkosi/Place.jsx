@@ -8,9 +8,10 @@
 import { Component, Suspense, lazy, useMemo } from 'react';
 import { Icon } from '../icons.jsx';
 import { OrkosiContext } from './context.js';
-import { fileOf, groupOf, webPathOf } from './nav.js';
-import { Empty, InBrowser, Loading, Page } from './kit.jsx';
+import { fileOf, groupOf, webPathOf, webDestination, maySee } from './nav.js';
+import { Empty, InBrowser, Out, Loading, Page } from './kit.jsx';
 import { setCurrency } from './format.js';
+import { NotificationBell, NotificationsProvider } from './NotificationBell.jsx';
 import { FrameMeters, useWall } from './Wall.jsx';
 
 const files = import.meta.glob('./screens/*/*.jsx');
@@ -72,56 +73,78 @@ export default function Place({ page, params, orkosi, stage }) {
   setCurrency(orkosi.product?.currency || orkosi.me?.company?.currency || orkosi.me?.currency);
   const group = groupOf(page.group);
   const Screen = screenOf(page.id);
+  const destination = webDestination(page, params, orkosi.product, orkosi.role);
   const needsProduct = page.scope === 'product' && !orkosi.product;
   return (
     <OrkosiContext.Provider value={value}>
-      <section className="ok-place pane">
-        <header className="bar drag">
-          <div className="ok-crumb">
-            {orkosi.product && page.scope === 'product' && (
-              <>
-                <span>{orkosi.product.name}</span>
-                <Icon name="chevron-right" size={10} />
-              </>
-            )}
-            {group && group.label !== page.label && (
-              <>
-                <span>{group.label}</span>
-                <Icon name="chevron-right" size={10} />
-              </>
-            )}
-            <strong>{page.label}</strong>
-          </div>
-          <FrameMeters />
-          {stage.id !== 'production' && <span className="chip chip-warn no-drag">{stage.label}</span>}
-        </header>
-        <Guard key={`${page.id}:${orkosi.product?.id || ''}`}>
-          {needsProduct ? (
-            <Page>
-              <Empty icon="package" title="No product yet">
-                This page is about one product. Start your first one and it opens here.
-              </Empty>
-            </Page>
-          ) : Screen ? (
-            <Suspense
-              fallback={
-                <Page>
-                  <Loading />
-                </Page>
-              }
+      <NotificationsProvider key={JSON.stringify([orkosi.me?.id, orkosi.me?.active_tenant_id || orkosi.me?.tenant_id])}>
+        <section className="ok-place pane">
+          <header className="bar drag">
+            <div className="ok-crumb">
+              {orkosi.product && page.scope === 'product' && (
+                <>
+                  <span>{orkosi.product.name}</span>
+                  <Icon name="chevron-right" size={10} />
+                </>
+              )}
+              {group && group.label !== page.label && (
+                <>
+                  <span>{group.label}</span>
+                  <Icon name="chevron-right" size={10} />
+                </>
+              )}
+              <strong>{page.label}</strong>
+            </div>
+            <FrameMeters />
+            <button
+              type="button"
+              className="btn btn-sm btn-ghost no-drag"
+              aria-label="Orkosi chat"
+              title="Orkosi chat"
+              onClick={() => orkosi.go('assistant', { conversations: true })}
             >
-              <Screen />
-            </Suspense>
-          ) : (
-            <Page>
-              <InBrowser what="This page is not a screen of the app yet" path={webPathOf(page, orkosi.product)}>
-                {page.hint}
-              </InBrowser>
-            </Page>
-          )}
-        </Guard>
-        {wall.shown}
-      </section>
+              <Icon name="message-circle" />
+            </button>
+            <NotificationBell />
+            {destination && (
+              <div className="no-drag">
+                <Out href={orkosi.origin + destination}>Open on web</Out>
+              </div>
+            )}
+            {stage.id !== 'production' && <span className="chip chip-warn no-drag">{stage.label}</span>}
+          </header>
+          <Guard key={`${orkosi.me?.active_tenant_id || orkosi.me?.tenant_id || ''}:${page.id}:${orkosi.product?.id || ''}`}>
+            {!maySee(page, orkosi.role) ? (
+              <Page>
+                <Empty title="This page is unavailable for your workspace role" icon="lock" />
+              </Page>
+            ) : needsProduct ? (
+              <Page>
+                <Empty icon="package" title="No product yet">
+                  This page is about one product. Start your first one and it opens here.
+                </Empty>
+              </Page>
+            ) : Screen ? (
+              <Suspense
+                fallback={
+                  <Page>
+                    <Loading />
+                  </Page>
+                }
+              >
+                <Screen />
+              </Suspense>
+            ) : (
+              <Page>
+                <InBrowser what="This page is not a screen of the app yet" path={webPathOf(page, orkosi.product)}>
+                  {page.hint}
+                </InBrowser>
+              </Page>
+            )}
+          </Guard>
+          {wall.shown}
+        </section>
+      </NotificationsProvider>
     </OrkosiContext.Provider>
   );
 }

@@ -11,7 +11,7 @@ import { call } from '../../../desktop.js';
 import { api, itemOf, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { Badge, Icon, Panel, Picture, Skeleton, fmt, useLoad, useMediaUrl } from '../../kit.jsx';
-import { webPathOfLeftOut } from '../../nav.js';
+import { webPathOfId } from '../../nav.js';
 import { TOOLS, fitOfPiece, inkFor, kitBadges, ownPiece } from './r2-brand-everywhere-model.js';
 import './r2-brand-brand.css';
 
@@ -118,8 +118,8 @@ export function Everywhere({ base, brand }) {
   const cards = useLoad(() => api.get('/media', { product_slug: product.slug, kind: 'social_card', limit: 12 }), [product.slug]);
   const card = listOf(cards.data, 'items').find((m) => m.variant === 'og' && m.theme !== 'dark' && m.url)?.url || null;
   const showcase = made.error ? null : made.data;
-  // (the design canvas is a page of the website, not of the app: drawing on a board happens in the browser)
-  const canvas = `${origin}${webPathOfLeftOut('brand-canvas', product)}`;
+  // (the full drawing surface is on the website)
+  const canvas = `${origin}${webPathOfId('brand-canvas', product)}`;
   return (
     <Panel
       title="Your brand, everywhere"

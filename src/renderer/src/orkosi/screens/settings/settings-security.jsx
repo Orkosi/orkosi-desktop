@@ -11,6 +11,7 @@ import { useOrkosi } from '../../context.js';
 import { Badge, Field, Load, Page, Panel, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { whereWords } from './r2-acct-settings.js';
 import { Password, Setting, leaveSession, plural } from './_parts.jsx';
+import { PairComputer } from './_pair.jsx';
 import { TwoStep } from './_two-step.jsx';
 
 export default function Security() {
@@ -18,6 +19,7 @@ export default function Security() {
     <Page narrow>
       <NewPassword />
       <TwoStep />
+      <PairComputer />
       <Devices />
     </Page>
   );

@@ -12,7 +12,14 @@ const listeners = new Set();
 export function openCustomize() {
   pending = true;
   call('app:set-tab', 'settings').catch(() => {});
-  for (const fn of listeners) fn();
+  notify();
+}
+
+// A menu event may arrive between the first render and React subscribing.
+function notify() {
+  if (listeners.size && takeCustomizeAsk()) {
+    for (const fn of listeners) fn();
+  }
 }
 
 /** Settings takes the ask, if there is one, when it is drawn. @returns {boolean} */
@@ -25,12 +32,13 @@ export function takeCustomizeAsk() {
 /** Settings, while drawn, hears an ask that comes meanwhile. */
 export function onCustomizeAsk(fn) {
   listeners.add(fn);
+  notify();
   return () => listeners.delete(fn);
 }
 
 desktop.on('menu:action', (action) => {
   if (action === 'customize') {
     pending = true;
-    for (const fn of listeners) fn();
+    notify();
   }
 });

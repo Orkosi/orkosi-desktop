@@ -24,10 +24,10 @@ const isPicture = (a) => /^image\//.test(a.content_type || '') || a.kind === 'im
 /**
  * `begin` makes the thread a first message goes to; `onBegun(id, when)` then shows it, and `asked` says there since
  * when its first answer is waited for.
- * @param {{ id?: string, begin?: () => Promise<string>, onBegun?: (id: string, when: number) => any, asked?: number|null, head: any, empty?: any, onSaid?: () => any, send?: (id: string, said: any) => Promise<any> }} props
+ * @param {{ id?: string, begin?: () => Promise<string>, onBegun?: (id: string, when: number|null) => any, asked?: number|null, head: any, empty?: any, onSaid?: () => any, onSent?: () => any, send?: (id: string, said: any) => Promise<any> }} props
  */
-export function Talk({ id, begin, onBegun, asked = null, head, empty = null, onSaid, send }) {
-  const { toast } = useOrkosi();
+export function Talk({ id, begin, onBegun, asked = null, head, empty = null, onSaid, onSent, send }) {
+  const { toast, wall } = useOrkosi();
   const { run } = useAct();
   const [words, setWords] = useState('');
   const [files, setFiles] = useState([]);
@@ -35,6 +35,8 @@ export function Talk({ id, begin, onBegun, asked = null, head, empty = null, onS
   const [since, setSince] = useState(asked); // when the reply that is waited for was asked
   const [older, setOlder] = useState({ rows: [], more: null });
   const end = useRef(null);
+  const retry = useRef(null);
+  const sending = useRef(false);
   const thread = useLoad(async () => itemOf(await api.get(`${path(id)}/messages`, { limit: 50 })), [id, since], {
     skip: !id,
     every: 20000,
@@ -70,7 +72,8 @@ export function Talk({ id, begin, onBegun, asked = null, head, empty = null, onS
 
   const say = async () => {
     const content = words.trim();
-    if (waits || (!content && !files.length)) return;
+    if (sending.current || waits || (!content && !files.length)) return;
+    sending.current = true;
     const when = Date.now();
     setMine({ content, files });
     setWords('');
@@ -79,16 +82,24 @@ export function Talk({ id, begin, onBegun, asked = null, head, empty = null, onS
       const to = id || (await begin());
       const attachments = [];
       for (const file of files) attachments.push(itemOf(await api.upload(`${path(to)}/attachments`, [{ field: 'file', file }])).url);
-      const message = { content, client_message_id: crypto.randomUUID(), ...(attachments.length ? { attachments } : {}) };
-      await (send ? send(to, message) : api.post(`${path(to)}/messages`, message));
-      if (!id) return void (await onBegun(to, when));
-      setSince(when);
+      // A retry after a lost response must not charge twice for the same composed message.
+      const same = retry.current?.content === content && retry.current.files === files;
+      const clientId = same ? retry.current.clientId : crypto.randomUUID();
+      retry.current = { content, files, clientId };
+      const message = { content, client_message_id: clientId, ...(attachments.length ? { attachments } : {}) };
+      const result = itemOf(await (send ? send(to, message) : api.post(`${path(to)}/messages`, message)));
+      retry.current = null;
+      const pending = result?.human_handling || result?.assistant_message ? null : when;
+      onSent?.();
+      if (!id) return void (await onBegun(to, pending));
+      setSince(pending);
       await thread.reload(true);
     } catch (err) {
-      toast(err.message);
+      if (!wall?.(err)) toast(err.message);
       setWords(content); // what was written is not lost when it could not be sent
       setFiles(files);
     } finally {
+      sending.current = false;
       setMine(null);
     }
   };
@@ -161,6 +172,7 @@ export function Talk({ id, begin, onBegun, asked = null, head, empty = null, onS
           <input
             className="sr"
             type="file"
+            disabled={Boolean(mine)}
             multiple
             aria-label="Attach files"
             onChange={(e) => {
@@ -175,6 +187,7 @@ export function Talk({ id, begin, onBegun, asked = null, head, empty = null, onS
           aria-label="Message"
           placeholder="Write a message"
           value={words}
+          disabled={Boolean(mine)}
           onChange={(e) => setWords(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;

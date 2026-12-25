@@ -205,3 +205,12 @@
 .st-bleed {
   margin: 0 -16px;
 }
+.pair-code {
+  font-family: var(--mono);
+  font-size: 20px;
+  letter-spacing: 0.1em;
+  user-select: text;
+}
+.pair-path {
+  overflow-wrap: anywhere;
+}

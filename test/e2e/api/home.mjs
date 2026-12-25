@@ -1058,11 +1058,19 @@ const otherRoutes = {
   'POST /customer-apps/:id/roadmap/milestones/:key/tick': ({ body, state }) => ((state.homeTicked = body), roadmapView(state)),
   'POST /customer-apps/:id/roadmap/milestones/:key/untick': ({ state }) => ((state.homeTicked = null), roadmapView(state)),
   'GET /settings/preferences': ({ state }) => ({
-    data: { preferences: { dashboard_widgets: state.homeWidgets }, stored: {}, defaults: {}, updated_at: null },
+    data: {
+      preferences: { dashboard_widgets: state.homeWidgets, chat_style: state.parityStyle, chat_memory: state.parityMemory },
+      stored: {},
+      defaults: {},
+      updated_at: null,
+    },
   }),
   'PATCH /settings/preferences': ({ body, state }) => {
     if (body.dashboard_widgets) state.homeWidgets = body.dashboard_widgets;
-    return { data: { preferences: { dashboard_widgets: state.homeWidgets } } };
+    if (body.chat_style) state.parityStyle = body.chat_style;
+    return {
+      data: { preferences: { dashboard_widgets: state.homeWidgets, chat_style: state.parityStyle, chat_memory: state.parityMemory } },
+    };
   },
   'GET /customer-apps/:id/launch-checklist': ({ state }) => {
     const items = CHECKLIST.map((i) => (state.homeSkipped.includes(i.key) ? { ...i, status: 'skipped' } : i));

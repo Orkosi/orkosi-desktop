@@ -1,0 +1,33 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const lib = import('../src/renderer/src/orkosi/notifications.js');
+
+test('only signed-in app links can be opened from notification content', async () => {
+  const { notificationTarget } = await lib;
+  const origin = 'https://orkosi.example';
+  const open = (link) => notificationTarget(link, origin, { appId: 'abc' });
+  for (const link of [
+    undefined,
+    '',
+    '/admin',
+    'javascript:alert(1)',
+    '//elsewhere.test/app/',
+    'https://other.example/app',
+    'https://other@orkosi.example/app',
+    '/app/../admin',
+    '/application',
+    'file:///app/',
+  ])
+    assert.equal(open(link), null, link);
+  assert.deepEqual(open('/app/abc/tasks/22'), { task: 22 });
+  assert.deepEqual(open('/app/tasks/9'), { task: 9 });
+  for (const link of ['/app/else/tasks/11', '/app/abc/tasks/22?mode=all', '/app/abc/tasks/22#details', '/app/settings/security'])
+    assert.deepEqual(open(link), { href: origin + link });
+});
+test('waiting questions appear once and never displace filtered results', async () => {
+  const { inboxRows } = await lib;
+  const history = [{ id: 2 }, { id: 1 }],
+    questions = [{ id: '1', waiting: true }];
+  assert.deepEqual(inboxRows(history, questions, true), [questions[0], history[0]]);
+  assert.deepEqual(inboxRows(history, questions, false), history);
+});

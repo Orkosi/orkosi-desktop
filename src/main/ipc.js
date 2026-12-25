@@ -137,6 +137,9 @@ function registerIpc(ctx) {
     terminalSize: sizeOf(store.get('terminalSize')), // the size of the text in the terminals
     home: os.homedir(),
   });
+  const pairing = require('./paired-computer').createPairHost({ workspaces, session: ctx.session, git });
+  handle('pair:control', pairing.control);
+  app.on('before-quit', pairing.close);
   handle('app:state', state);
   handle('app:set-tab', (tab) => {
     if (['orkosi', 'build', 'settings'].includes(tab)) ctx.setTab(tab);
@@ -296,6 +299,7 @@ function registerIpc(ctx) {
       stageChanged = patch.environment !== store.get('environment') || next.customOrigin !== undefined;
       next.environment = patch.environment;
     }
+    if (stageChanged) pairing.close();
     store.set(next);
     ctx.awake?.look(); // the switch may have been turned: held or given back at once
     if (next.updates !== undefined) ctx.updates?.check().then((now) => main?.send('update:ready', now));
@@ -327,6 +331,7 @@ function registerIpc(ctx) {
 
   // ── the person's Orkosi session, and this computer's key made with it (session-ipc.js) ─────────────────────────
   const sessionIpc = registerSessionIpc({
+    stopSharing: pairing.close,
     handle,
     session: ctx.session,
     provider: ctx.provider,

@@ -9,6 +9,7 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 const INVOKE = [
   'app:state',
+  'pair:control',
   'app:set-tab',
   'open:external',
   'open:link',

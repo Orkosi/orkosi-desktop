@@ -7,7 +7,7 @@
 import { call } from '../../../desktop.js';
 import { useOrkosi } from '../../context.js';
 import { Icon } from '../../kit.jsx';
-import { webPathOfLeftOut } from '../../nav.js';
+import { webPathOfId } from '../../nav.js';
 import { upTo } from './_requests.js';
 import { ideasFor, openingOf } from './r2-brand-ideas.js';
 import './r2-brand-creative.css';
@@ -15,7 +15,7 @@ import './r2-brand-creative.css';
 const WAYS = [
   {
     id: 'canvas',
-    web: 'brand-canvas', // (drawing on a board happens in the browser: the website's page, not a screen of the app)
+    web: 'brand-canvas', // (drawing on a board happens in the browser: the full drawing surface)
     icon: 'pen-tool',
     title: 'Design canvas',
     words:
@@ -36,7 +36,7 @@ const WAYS = [
 /** The two other ways in, as cards */
 export function LeadIns() {
   const { go, origin, product } = useOrkosi();
-  const open = (w) => (w.web ? call('open:external', `${origin}${webPathOfLeftOut(w.web, product)}`).catch(() => {}) : go(w.page));
+  const open = (w) => (w.web ? call('open:external', `${origin}${webPathOfId(w.web, product)}`).catch(() => {}) : go(w.page));
   return (
     <div className="r2i-ways">
       {WAYS.map((w) => (

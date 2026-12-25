@@ -1,7 +1,6 @@
 /**
  * Product › Code — the repository behind the product, to read: its files, branches and commits, the issues people
- * opened and the pull requests waiting. Changing the code is done on this computer, in the Build place: the product's
- * folder, the app's own files view and the person's coding tool (the website's code editor is not a page of the app).
+ * opened and the pull requests waiting. Editing can happen in the shared editor or the Build folder on this computer.
  *
  *   GET /api/customer-apps/:app/code?branch=…          the repository, its state in words, the branches
  *   and the routes of each tab: _code-files.jsx, _code-lists.jsx
@@ -36,9 +35,9 @@ function driftWords(d) {
 }
 
 function Code({ app }) {
-  const { role } = useOrkosi();
-  const [tab, setTab] = useState('files');
-  const [branch, setBranch] = useState('');
+  const { role, params, go } = useOrkosi();
+  const [tab, setTab] = useState(params.tab === 'commits' ? 'commits' : 'files');
+  const [branch, setBranch] = useState(params.branch || '');
   const code = useLoad(() => api.get(`${appPath(app)}/code`, branch ? { branch } : undefined).then(itemOf), [app.id, branch]);
   const repo = code.data?.repo;
   const on = code.data?.branch || branch;
@@ -46,6 +45,11 @@ function Code({ app }) {
     <Page
       actions={
         <>
+          {role !== 'viewer' && (
+            <button className="btn btn-sm" onClick={() => go('editor', { branch: on })}>
+              Shared editor
+            </button>
+          )}
           {repo?.url && <Copy text={`git clone ${repo.url}.git`} label="Copy clone command" />}
           {role !== 'viewer' && (
             <button

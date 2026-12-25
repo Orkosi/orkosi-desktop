@@ -166,10 +166,18 @@ folder is connected to those tools by itself once the computer is connected.
   and sent only to that service. A folder on another computer is reached by your own `ssh`; the app never handles a
   password or a key.
 - **Your code.** It is cloned by your own git into a folder you choose and leaves the computer only when you push
-  or hand a branch back.
+  or hand a branch back. Sharing a folder with a paired device can send Git summaries, filenames and approved test output through the Orkosi service. Review what your tests print before sharing.
 - **No analytics.** The app talks to Orkosi's API when you are signed in, and to the services you connect. Once a
   day it reads this repository's public release page to say when a newer version is out (one anonymous request; a
   switch in Settings turns it off). It then offers the download and installs nothing by itself.
+
+## New in 0.15.0
+
+- Open the bell to check and clear unread notifications. Open the chat icon to search shared assistant conversations, continue a thread or start a personal, workspace or product chat.
+- Desktop navigation covers the full customer menu. The editor, canvas manager, white-label settings, assistant settings and memory, referrals, account controls and free tools have desktop views. Use Open on web for advanced visual editing and account deletion.
+- To pair, open a local Git repository in Build. Under Settings → Security, select the folder and create a code. Open Security on the web or phone with the same account and workspace, enter the code within two minutes and approve the connection on this computer.
+- Keep both pages open. For up to 15 minutes you can read Git status, changed files, branches and recent commits, request a test run, read that run’s output and stop it. Each run needs another local approval. Only approve trusted projects. The test script runs with your computer’s permissions. Disconnect to stop sharing and stop an active run.
+- Pairing requires the matching Orkosi backend and clients. The desktop app does not open a listening port.
 
 ## New in 0.14.0
 
@@ -194,7 +202,7 @@ folder is connected to those tools by itself once the computer is connected.
 | ![The model and its effort](docs/pictures/model-and-effort.jpg) | ![How much the tool asks](docs/pictures/how-much-it-asks.jpg)  |
 | The model and how hard it thinks, from your own tool's list     | How much the tool asks before it acts, chosen per conversation |
 
-- **Orkosi, natively.** Every page of Orkosi is a screen of the app (16 groups, 83 pages), drawn from Orkosi's own
+- **Orkosi, natively.** Every page of Orkosi is a screen of the app (17 groups, 90 pages), drawn from Orkosi's own
   API. The browser pane in Build is separate from Orkosi’s own screens.
 - **A task built here.** "Build here" on a task clones the product, makes the task's own folder and branch and
   starts your coding tool on the brief. "Hand back" gives the branch to Orkosi's checks and review. The first time
@@ -223,8 +231,9 @@ folder is connected to those tools by itself once the computer is connected.
 The Orkosi app for macOS, Windows and Linux. It has two places:
 
 - **Orkosi** — every page of Orkosi as a screen of the app itself: you sign in on the app, the left bar is the
-  one of the website (16 groups, 83 pages), and each page is drawn by the app from Orkosi's own API. Payment pages, consent
-  screens and pages that need the website (such as the design canvas) open in your own browser. Where the website spreads one
+  one of the website (17 groups, 90 pages), and each page is drawn by the app from Orkosi's own API. Payment pages, consent
+  screens and the full drawing canvas open in your own browser. The app covers all 101 navigation entries,
+  with 11 entries sharing a screen. Open on web follows the selected product and page. Where the website spreads one
   topic over several rows, the app shows it on one page: the eight widgets are cards of the Widgets page, Home's
   widgets are a section of the Overview, the transactional kit is a tab of Transactional, the e-mail provider a tab
   of Sending, and Organic SEO has seven tabs for its thirteen parts. The search still finds each under its name.

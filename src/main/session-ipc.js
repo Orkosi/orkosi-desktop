@@ -25,6 +25,7 @@ const { createDeviceAuth } = require('./device-auth');
  * }} deps
  */
 function registerSessionIpc({
+  stopSharing = () => {},
   handle,
   session,
   provider,
@@ -131,11 +132,13 @@ function registerSessionIpc({
     return who();
   });
   handle('session:act-for', async (tenantId) => {
+    stopSharing();
     await session.actFor(tenantId);
     return who();
   });
   // signing out gives up everything the sign-in gave this computer: the session and the key made with it
   handle('session:sign-out', async () => {
+    stopSharing();
     provider.cancel();
     await disconnect();
     await session.signOut();

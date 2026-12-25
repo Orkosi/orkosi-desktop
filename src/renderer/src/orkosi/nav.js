@@ -1,8 +1,7 @@
 /**
  * nav.js — the left bar of Orkosi as data (nav.json: a copy of the web app's own bar, made by scripts/sync-nav.mjs):
  * its sections, their groups in order, and under each group its pages. The bar the app draws and the bar of the
- * website are the same list, so a page is found in the same place in both. The few pages that only make sense on
- * the website are left out, each with its reason (nav-desktop.json); a group left with no page goes with them.
+ * website are the same list, so a page is found in the same place in both. Merged pages are reached by their original names and by their tabs.
  */
 import data from './nav.json';
 import desktop from './nav-desktop.json';
@@ -68,19 +67,25 @@ export const HOME = 'dashboard';
 
 /** Where a page is on the website (for the few things the app hands to the browser, said as such on the screen). */
 export function webPathOf(page, product) {
-  if (page.webPath && !product) return page.webPath;
+  if (page.webPath && !product?.appId) return page.webPath;
   if (String(page.path).startsWith('/')) return page.path;
-  if (!product) return '/app';
+  if (!product?.appId && page.scope === 'organization') return '/app/' + page.path;
   // (the website names a product's pages by the id of its app; a product that has none yet has only the list)
-  if (!product.appId) return '/app';
+  if (!product?.appId) return '/app';
   return `/app/${encodeURIComponent(product.appId)}${page.path ? `/${page.path}` : ''}`;
 }
 
-/**
- * Where a page the app leaves out (nav-desktop.json) is on the website: the door a screen keeps to it opens that
- * page in the person's browser. `/app` when the id is not a page of the website's bar.
- */
-export function webPathOfLeftOut(id, product) {
+/** A link to the web version of a known page. */
+export function webPathOfId(id, product) {
   const page = data.pages.find((p) => p.id === id);
   return page ? webPathOf(page, product) : '/app';
+}
+
+/** A combined screen can represent several web locations. Respect the selected tab and the current role. */
+export function webDestination(page, params, product, role) {
+  const match = MERGED.find((m) => m.into === page.id && m.tab && m.tab === params?.tab);
+  const target = match ? data.pages.find((p) => p.id === match.id) : page;
+  if (!target || !maySee(target, role)) return null;
+  if (target.scope === 'product' && !product?.appId && !target.webPath) return null;
+  return webPathOf(target, product);
 }

@@ -1,35 +1,6 @@
 {
-  "about": "What the desktop app changes in the website's left bar. nav.json stays a whole copy of that bar (scripts/sync-nav.mjs); nav.js applies this file. leftOut: pages that only make sense on the website, each with its reason; to bring one back, delete its line and give it a screen. merged: pages whose content the app shows inside another page (into), at the tab that holds it, each with its reason: the row leaves the bar, the page id still leads there. labels: the name of a page that now holds more than its website name says.",
-  "leftOut": [
-    {
-      "id": "settings:white-label",
-      "reason": "Whitelabel styles a web page: the page where an agency's own customers connect their accounts. It is set up once, in a browser, next to that page; nothing of it is work done from a computer's own folder."
-    },
-    {
-      "id": "free-tools",
-      "reason": "The free tools are public pages of orkosi.com for visitors who have no account yet. A person signed in to the app has the real tools of their product in the bar already."
-    },
-    {
-      "id": "editor",
-      "reason": "The app works on the product's real folder with the person's own editor and coding tool, and has its own files and review views: a second editor inside a page is a duplicate."
-    },
-    {
-      "id": "assistant",
-      "reason": "It is the website's own chat assistant; in the app the chat is the one of the left panel, with the coding tool in a folder of this computer."
-    },
-    {
-      "id": "brand-canvas",
-      "reason": "Drawing on a board happens in the browser; the page here only listed the boards. A door to the canvas opens the website's page in the person's own browser."
-    },
-    {
-      "id": "settings:referral",
-      "reason": "A link to share, nothing to run: the referral page is read once on the website and its link copied from there."
-    },
-    {
-      "id": "settings:danger-zone",
-      "reason": "Deleting an account or a product is done once, deliberately, on the website; the app keeps no door to it."
-    }
-  ],
+  "about": "Every page of the web registry is available in desktop. Merged entries name the screen and tab that present a page. Labels describe screens that combine pages.",
+  "leftOut": [],
   "merged": [
     {
       "id": "email-kit",

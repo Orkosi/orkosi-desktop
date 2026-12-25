@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { api, itemOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { Load, Page, Panel, SearchBox, useAct, useLoad } from '../../kit.jsx';
+import { NotificationBell } from '../../NotificationBell.jsx';
 import { Channels, Delivery, Questions } from './_notice-delivery.jsx';
 import { INHERIT, KINDS, cadenceOptions, cellsOf, changesOf, commonValue } from './_notice-words.js';
 import { Pick, appIdOf, plural } from './_parts.jsx';
@@ -25,7 +26,7 @@ export default function Notifications() {
   const read = () => state.reload(true);
   const everyone = workspace && Boolean(state.data?.can_edit_workspace);
   return (
-    <Page>
+    <Page actions={<NotificationBell full />}>
       <Questions />
       <Panel
         title={everyone ? 'What every member gets' : 'What you get'}
