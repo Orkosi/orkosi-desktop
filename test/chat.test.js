@@ -66,7 +66,7 @@ test('a line of the tool’s file becomes the messages a person reads, and the t
   );
   assert.deepEqual([said[3].summary, said[3].detail.text], ['npm test', 'npm test\necho done']);
   assert.equal(new Set(said.map((i) => i.id)).size, 4, 'every message has a name of its own');
-  assert.equal(summaryOf('Grep', { pattern: 'opening', path: '/site' }), '/site');
+  assert.equal(summaryOf('Grep', { pattern: 'opening', path: '/site' }), 'opening', 'a search says what it looks for');
   assert.deepEqual(kinds(tool([{ type: 'thinking', thinking: '' }])), [], 'a thought that was not kept is not shown');
 
   // what a tool answered belongs to its call; a failure is said

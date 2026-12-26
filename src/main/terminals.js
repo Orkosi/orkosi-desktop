@@ -160,7 +160,7 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
         session.topic = topic;
         session.topicOwn = true; // the tool's own words come before a name made from the conversation
         session.home?.setMeta(session.id, { topic });
-        emit('terminal:topic', { id: session.id, workspaceId: session.workspaceId, topic });
+        emit('terminal:topic', { id: session.id, workspaceId: session.workspaceId, agent: session.agent || null, topic });
       }
       if (session.reported) return undefined; // the tool reports through its hook: that is the state
       if (session.kind === 'agent' && said.states.length > 0) return tell(session, said.states);
@@ -259,7 +259,15 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
     session.activity = activity;
     session.why = activity === 'waiting' ? why : null;
     if (session.why !== 'asks') session.ask = null;
-    emit('terminal:activity', { id: session.id, workspaceId: session.workspaceId, activity, why: session.why, ask: session.ask || null });
+    // (agent rides along: a row of the left bar born from this event wears the tool's mark without a reload)
+    emit('terminal:activity', {
+      id: session.id,
+      workspaceId: session.workspaceId,
+      agent: session.agent || null,
+      activity,
+      why: session.why,
+      ask: session.ask || null,
+    });
     if (was === 'waiting' && activity === 'waiting') return; // the reason changed: the person was already told
     if (activity === 'waiting') onWaiting(describe(session));
   }
@@ -323,7 +331,7 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
       if (!s || !words || s.topicOwn || s.topic === words) return false;
       s.topic = words;
       s.home?.setMeta(s.id, { topic: words });
-      emit('terminal:topic', { id: s.id, workspaceId: s.workspaceId, topic: words });
+      emit('terminal:topic', { id: s.id, workspaceId: s.workspaceId, agent: s.agent || null, topic: words });
       return true;
     },
     /** What is needed to find the conversation file of a tool that does not name it. */
@@ -342,7 +350,14 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
         summary: String(ask?.summary || '').slice(0, 400),
         question: Boolean(ask?.question), // a question with choices, not a request for leave: answered in the terminal
       };
-      emit('terminal:activity', { id: s.id, workspaceId: s.workspaceId, activity: s.activity, why: s.why, ask: s.ask });
+      emit('terminal:activity', {
+        id: s.id,
+        workspaceId: s.workspaceId,
+        agent: s.agent || null,
+        activity: s.activity,
+        why: s.why,
+        ask: s.ask,
+      });
     },
     /**
      * The answer to that request, as the keys of the tool's own prompt: 1 is its first choice (yes, this once),

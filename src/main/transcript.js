@@ -68,9 +68,11 @@ function summaryOf(name, input) {
     for (const key of keys) if (typeof i[key] === 'string' && i[key].trim()) return i[key].trim();
     return '';
   };
+  // a search is about what it looks for, not where: the pattern before the folder it looks in
   const said = first(
     'command',
     'file_path',
+    ...(/^(grep|glob|search)$/i.test(String(name || '')) ? ['pattern'] : []),
     'path',
     'notebook_path',
     'pattern',

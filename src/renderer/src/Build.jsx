@@ -326,7 +326,9 @@ export default function BuildTab({
       )
       .catch(() => {});
     const off = [
-      desktop.on('terminal:activity', (msg) => setBusyTerms((m) => ({ ...m, [msg.id]: { ...m[msg.id], ...msg } }))),
+      desktop.on('terminal:activity', (msg) =>
+        setBusyTerms((m) => ({ ...m, [msg.id]: { ...m[msg.id], ...msg, agent: msg.agent || m[msg.id]?.agent || null } })),
+      ),
       desktop.on('terminal:exit', (msg) =>
         setBusyTerms((m) =>
           m[msg.id]
@@ -336,7 +338,16 @@ export default function BuildTab({
       ),
       // what a conversation is about names its folder's row while the folder is only known by its name
       desktop.on('terminal:topic', (msg) =>
-        setBusyTerms((m) => ({ ...m, [msg.id]: { ...m[msg.id], workspaceId: msg.workspaceId, topic: msg.topic, at: Date.now() } })),
+        setBusyTerms((m) => ({
+          ...m,
+          [msg.id]: {
+            ...m[msg.id],
+            workspaceId: msg.workspaceId,
+            agent: msg.agent || m[msg.id]?.agent || null,
+            topic: msg.topic,
+            at: Date.now(),
+          },
+        })),
       ),
       desktop.on('workspace:show', (msg) => {
         setCurrent(msg.workspaceId);

@@ -234,7 +234,7 @@ test(
       await shell.waitForSelector(`${chat} .chat-work-now:text-is("Thinking")`, { timeout: 15000 });
       // the command that has not answered yet: "Running npm test", and the time so far counts up
       await shell.waitForSelector(`${chat} .chat-work-now:text-is("Running npm test")`, { timeout: 30000 });
-      await shell.waitForSelector(`${chat} .chat-work-words:text-matches("Working for \\d+s")`, { timeout: 10000 });
+      await shell.waitForSelector(`${chat} .chat-work-words:text-matches("Working for [0-9]+s")`, { timeout: 10000 });
       assert.equal(await shell.locator(`${chat} .chat-steps.is-running .pulse`).count(), 1, 'the run of steps shows it is still going');
       await shot('cv1-working');
 

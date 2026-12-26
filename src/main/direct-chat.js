@@ -102,6 +102,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
     emit('terminal:activity', {
       id: s.id,
       workspaceId: s.workspaceId,
+      agent: s.agent || null,
       activity: s.activity,
       why: s.why,
       ask: askNow(s),
@@ -615,7 +616,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       if (!s.topic) {
         // a short title made from the first message (chat-title.js); its first words when none can be made
         s.topic = titleOf(said) || topicOf(said);
-        emit('terminal:topic', { id: s.id, workspaceId: s.workspaceId, topic: s.topic });
+        emit('terminal:topic', { id: s.id, workspaceId: s.workspaceId, agent: s.agent || null, topic: s.topic });
       }
       if (!write(s, userLine(said))) throw new Error('The message could not be given to Claude Code.');
       s.resumable = true;
