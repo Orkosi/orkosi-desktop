@@ -5,3 +5,4 @@ vendor/
 .DS_Store
 *.log
 .scratch/
+native/speech-mac/out/

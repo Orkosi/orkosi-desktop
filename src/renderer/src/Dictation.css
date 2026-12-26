@@ -1,0 +1,82 @@
+/* Dictation.css — the microphone of a text box (Dictation.jsx): a quiet round button like the plus of the message
+   box; while it listens, filled in the primary colour with three bars that move with how loud the voice is. */
+.mic {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.mic:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.mic:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.mic.is-listening {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+  animation: mic-breathe 1.6s ease-in-out infinite;
+}
+@keyframes mic-breathe {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 45%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--primary) 0%, transparent);
+  }
+}
+/* the level: three bars whose height follows --level (0 to 1), the middle one most */
+.mic-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 14px;
+}
+.mic-level i {
+  display: block;
+  width: 3px;
+  height: calc(4px + 10px * var(--level, 0) * 0.6);
+  border-radius: 2px;
+  background: currentColor;
+  transition: height 90ms linear;
+}
+.mic-level i:nth-child(2) {
+  height: calc(5px + 9px * var(--level, 0));
+}
+.mic-level i:nth-child(3) {
+  height: calc(4px + 10px * var(--level, 0) * 0.8);
+}
+/* in the row of a dialog's field label: at the end of the line, a size smaller */
+.field > .field-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.field > .field-label .mic {
+  width: 22px;
+  height: 22px;
+}
+.field > .field-label .mic .mic-level {
+  height: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mic.is-listening {
+    animation: none;
+  }
+  .mic-level i {
+    transition: none;
+  }
+}
