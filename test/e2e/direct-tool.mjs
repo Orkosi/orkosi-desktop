@@ -174,20 +174,42 @@ async function turn(text) {
     }
     return result();
   }
-  if (/which/.test(text)) {
-    const questions = [
-      {
-        question: 'Which colour should the button have?',
-        header: 'Colour',
-        multiSelect: false,
-        options: [
-          { label: 'Blue', description: 'The colour of the brand' },
-          { label: 'Green', description: 'The colour of the old site' },
-        ],
-      },
-    ];
+  // a question with choices: like the real tool, the recommended one is first and its label ends in "(Recommended)";
+  // "… which …" one choice of two, "… pages …" any of four, "… several …" two questions in one ask
+  if (/which|pages|several/.test(text)) {
+    const colour = {
+      question: 'Which colour should the button have?',
+      header: 'Colour',
+      multiSelect: false,
+      options: [
+        { label: 'Blue (Recommended)', description: 'The colour of the brand' },
+        { label: 'Green', description: 'The colour of the old site' },
+      ],
+    };
+    const pages = {
+      question: 'Which pages should the menu link to?',
+      header: 'Pages',
+      multiSelect: true,
+      options: [
+        { label: 'Home (Recommended)', description: 'The front page' },
+        { label: 'Menu', description: 'The dishes and their prices' },
+        { label: 'Contact', description: 'The address, the hours and a form' },
+        { label: 'Blog', description: 'Not written yet' },
+      ],
+    };
+    const payments = {
+      question: 'How do you want to take payments?',
+      header: 'Payments',
+      multiSelect: false,
+      options: [
+        { label: 'Stripe Checkout (Recommended)', description: 'A hosted page: cards, Apple Pay and Google Pay, nothing to keep safe here' },
+        { label: 'PayPal', description: 'Their buttons on the page' },
+        { label: 'Bank transfer', description: 'An invoice with the account number' },
+      ],
+    };
+    const questions = /several/.test(text) ? [payments, pages] : /pages/.test(text) ? [pages] : [colour];
     const answer = await leave('AskUserQuestion', { questions });
-    const chosen = answer.behavior === 'allow' ? answer.updatedInput?.answers?.[questions[0].question] : null;
+    const chosen = answer.behavior === 'allow' ? questions.map((q) => answer.updatedInput?.answers?.[q.question]).filter(Boolean).join(' and ') : null;
     assistant([{ type: 'text', text: chosen ? 'You chose: ' + chosen : 'No answer: ' + (answer.message || '') }]);
     return result();
   }

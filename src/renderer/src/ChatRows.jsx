@@ -12,6 +12,7 @@ import { CodeBlock, CopyButton } from './ChatCopy.jsx';
 import { ChatRowsContext } from './chat-rows-context.js';
 import { Rich } from './ChatRich.jsx';
 import { changedFiles, foldRows, groupWords, isLive, kindOf, stepWords, thoughtWords, verbOf, whatOf, whereOf } from './chat-steps.js';
+import { chosenWords } from './chat-ask.js';
 import './chat-view.css';
 
 export { ChatRowsContext, Rich };
@@ -254,6 +255,20 @@ function Answer({ item }) {
   );
 }
 
+/** The answer the person gave to a question with choices, once the card is gone: a quiet line, like a step. */
+function Chosen({ item }) {
+  const answers = Array.isArray(item.answers) ? item.answers : [];
+  const given = answers.filter((a) => a.answer);
+  const words =
+    item.skipped || !given.length ? 'You skipped the question.' : `You chose: ${given.map((a) => chosenWords(a.answer)).join(' · ')}`;
+  return (
+    <div className="chat-steps-line chat-chosen" title={given.map((a) => `${a.question} ${a.answer}`).join('\n') || undefined}>
+      <Icon name={item.skipped || !given.length ? 'undo-2' : 'check'} size={13} className="chat-steps-icon" />
+      <span className="chat-steps-words">{words}</span>
+    </div>
+  );
+}
+
 /** The items with each call's answer on it, in order (for the chat around the rows). */
 export const pairedRows = rowsOf;
 /** The rows of a conversation, folded for reading (chat-steps.js foldRows), from its items. */
@@ -267,6 +282,7 @@ export function ChatRows({ items }) {
     if (item.kind === 'thought') return <Thought key={item.id} item={item} />;
     if (item.kind === 'user') return <Said key={item.id} text={item.text} />;
     if (item.kind === 'assistant') return <Answer key={item.id} item={item} />;
+    if (item.kind === 'chosen') return <Chosen key={item.id} item={item} />;
     if (item.kind === 'note')
       return (
         <div key={item.id} className={`chat-note ${/stopped/i.test(item.text) ? 'is-stopped' : ''}`}>

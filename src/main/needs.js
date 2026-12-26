@@ -25,7 +25,11 @@ const words = (text, max) =>
     .trim()
     .slice(0, max);
 
-/** The choices a waiting task offers: a list, or the same as text (the column holds either). */
+/**
+ * The choices a waiting task offers: a list, or the same as text (the column holds either). Each is
+ * `{ id, label }` and, when the service says so, `recommended` (the one Orkosi would take), `free_text` (a choice
+ * that asks for the person's words) and `description` (what the choice means).
+ */
 function optionsOf(value) {
   let list = value;
   if (typeof value === 'string') {
@@ -36,7 +40,13 @@ function optionsOf(value) {
     }
   }
   return (Array.isArray(list) ? list : [])
-    .map((o) => ({ id: oneLine(o?.id, 120), label: oneLine(o?.label || o?.id, 200) }))
+    .map((o) => ({
+      id: oneLine(o?.id, 120),
+      label: oneLine(o?.label || o?.id, 200),
+      ...(o?.recommended === true ? { recommended: true } : {}),
+      ...(o?.free_text === true ? { free_text: true } : {}),
+      ...(typeof o?.description === 'string' && oneLine(o.description, 300) ? { description: oneLine(o.description, 300) } : {}),
+    }))
     .filter((o) => o.id && o.label)
     .slice(0, 8);
 }

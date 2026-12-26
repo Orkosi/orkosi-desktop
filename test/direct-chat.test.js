@@ -213,7 +213,7 @@ test('a message goes in as one line; what the tool says comes out as the chat’
 });
 
 test('refused, a question with choices, a plan, and a stop', async () => {
-  const { chats, started } = standIn();
+  const { chats, started, of } = standIn();
   const { id } = chats.start(START);
   const { child } = started[0];
   chats.say(id, 'go');
@@ -262,6 +262,17 @@ test('refused, a question with choices, a plan, and a stop', async () => {
     updatedInput: { questions, answers: { 'Which colour?': 'Blue' } },
     toolUseID: 't2',
   });
+  // the conversation keeps a line of what was chosen, kept with the rest over a restart
+  assert.deepEqual(of('chat:items').at(-1).items, [
+    {
+      kind: 'chosen',
+      id: 'chosen-r2',
+      at: '2026-12-22T10:00:00.000Z',
+      skipped: false,
+      answers: [{ question: 'Which colour?', answer: 'Blue' }],
+    },
+  ]);
+  assert.equal(chats.open(id).items.at(-1).kind, 'chosen');
 
   child.says({
     type: 'control_request',
@@ -641,4 +652,73 @@ test('an answer from a paired device is given like any message, and the conversa
   chats.say(id, 'And green for the footer.');
   assert.equal(of('chat:items').flatMap((m) => m.items).length, 1);
   assert.equal(child.written[2].message.content[0].text, 'And green for the footer.');
+});
+
+test('a recommended choice: the tool gets its own label back whole, tail included, and a skipped question leaves its line', () => {
+  const { chats, started, of } = standIn();
+  const { id } = chats.start(START);
+  const { child } = started[0];
+  chats.say(id, 'go');
+  const questions = [
+    {
+      question: 'How do you want to take payments?',
+      header: 'Payments',
+      multiSelect: false,
+      options: [
+        { label: 'Stripe Checkout (Recommended)', description: 'A hosted page' },
+        { label: 'PayPal', description: 'Their buttons' },
+      ],
+    },
+    { question: 'Which pages?', header: 'Pages', multiSelect: true, options: [{ label: 'Home' }, { label: 'Menu' }] },
+  ];
+  child.says({
+    type: 'control_request',
+    request_id: 'r1',
+    request: { subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input: { questions }, tool_use_id: 't1' },
+  });
+  // the window is given the label as the tool wrote it: taking the tail off is the window's own reading
+  assert.equal(chats.get(id).ask.questions[0].options[0].label, 'Stripe Checkout (Recommended)');
+  assert.equal(chats.get(id).ask.questions[1].multi, true);
+  chats.answer(id, true, {
+    requestId: 'r1',
+    answers: { 'How do you want to take payments?': 'Stripe Checkout (Recommended)', 'Which pages?': 'Home, Menu, and a blog' },
+  });
+  assert.deepEqual(child.written.at(-1).response.response, {
+    behavior: 'allow',
+    updatedInput: {
+      questions,
+      answers: { 'How do you want to take payments?': 'Stripe Checkout (Recommended)', 'Which pages?': 'Home, Menu, and a blog' },
+    },
+    toolUseID: 't1',
+  });
+  assert.deepEqual(of('chat:items').at(-1).items[0].answers, [
+    { question: 'How do you want to take payments?', answer: 'Stripe Checkout (Recommended)' },
+    { question: 'Which pages?', answer: 'Home, Menu, and a blog' },
+  ]);
+  // skipped: the tool is told in words, and the conversation says the question was skipped
+  child.says({
+    type: 'control_request',
+    request_id: 'r2',
+    request: { subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input: { questions: questions.slice(0, 1) }, tool_use_id: 't2' },
+  });
+  chats.answer(id, false, { requestId: 'r2', words: 'The person did not answer the question.' });
+  assert.deepEqual(child.written.at(-1).response.response, {
+    behavior: 'deny',
+    message: 'The person did not answer the question.',
+    toolUseID: 't2',
+  });
+  const line = of('chat:items').at(-1).items[0];
+  assert.deepEqual(
+    [line.kind, line.id, line.skipped, line.answers],
+    ['chosen', 'chosen-r2', true, [{ question: 'How do you want to take payments?', answer: '' }]],
+  );
+  // a tool's leave to run a command leaves no such line
+  child.says({
+    type: 'control_request',
+    request_id: 'r3',
+    request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'ls' }, tool_use_id: 't3' },
+  });
+  const before = of('chat:items').length;
+  chats.answer(id, true, { requestId: 'r3' });
+  assert.equal(of('chat:items').length, before);
 });

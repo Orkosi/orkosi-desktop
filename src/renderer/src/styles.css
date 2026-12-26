@@ -2138,10 +2138,45 @@ textarea.chat-input {
   flex-wrap: wrap;
   gap: 6px;
 }
+/* the recommended choice is the one filled button (and says so in words); a chosen one is marked the same
+   whichever it was, so the fill keeps meaning "recommended" and the mark "chosen" */
+.need-option {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  height: auto;
+  min-height: 28px;
+  max-width: 100%;
+  padding: 5px 10px;
+  white-space: normal;
+  text-align: left;
+}
+.need-option-label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.need-option-rec {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--on-primary) 22%, transparent);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.need-option-more {
+  font-weight: 400;
+  font-size: 12px;
+  opacity: 0.85;
+}
 .need-options .btn.is-on {
   background: var(--active);
   border-color: var(--primary);
   color: var(--link);
+}
+.need-options .btn.is-on .need-option-rec {
+  background: color-mix(in srgb, var(--primary) 16%, transparent);
 }
 .need-row .ws-text {
   flex: 1;
@@ -2745,34 +2780,118 @@ textarea.chat-input::placeholder {
   font-weight: 600;
   font-size: 13.5px;
 }
-.chat-choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+/* the question card: a quiet frame (a question is conversation, not a warning), the tool's header as a chip,
+   one row per choice with its words and what they mean, the recommended one said in words */
+.chat-ask-box.chat-card {
+  gap: 8px;
+  border-color: var(--border);
+  outline-offset: 2px;
 }
-.chat-choice {
-  display: inline-flex;
+.chat-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 0;
+}
+.chat-card-top:empty {
+  display: none;
+}
+.chat-card-chip {
+  height: 20px;
+  padding: 0 7px;
+  font-size: 11px;
+  letter-spacing: 0.01em;
+  background: var(--hover);
+  border-color: transparent;
+}
+.chat-card-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+.chat-options {
+  display: flex;
   flex-direction: column;
+  gap: 4px;
+}
+.chat-option {
+  display: flex;
   align-items: flex-start;
-  gap: 2px;
-  max-width: 100%;
-  padding: 6px 10px;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px 7px 8px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--bg);
   color: var(--text);
   font: inherit;
   font-size: 13px;
+  line-height: 1.4;
   text-align: left;
   cursor: pointer;
 }
-.chat-choice.is-on {
-  border-color: var(--primary);
-  background: color-mix(in srgb, var(--primary) 12%, var(--bg));
+.chat-option:hover {
+  background: var(--hover);
 }
-.chat-choice-more {
+.chat-option.is-on {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, var(--bg));
+}
+.chat-option-key {
+  flex: none;
+  width: 16px;
+  padding-top: 1px;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+}
+.chat-option-box {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 2px 0 0;
+  accent-color: var(--primary);
+}
+.chat-option-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.chat-option-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.chat-option-rec {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 18%, var(--bg));
+  color: var(--ok);
+  font-size: 11px;
+  font-weight: 600;
+}
+.chat-option-more {
   color: var(--muted);
   font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.chat-card-foot {
+  padding-top: 2px;
+}
+/* the answer once given: a quiet line where the card was, like a line of the tool's work */
+.chat-chosen {
+  cursor: default;
+}
+.chat-chosen:hover {
+  background: none;
+  color: var(--muted);
+}
+.chat-chosen .chat-steps-words {
+  white-space: normal;
 }
 .chat-plan {
   max-height: 30vh;
