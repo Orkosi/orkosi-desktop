@@ -83,6 +83,15 @@ test('Claude Code as a chat of the app: no terminal, answered in the chat, kept 
     });
     assert.deepEqual(await said(shell, 'user'), ['Add the opening hours']);
     assert.deepEqual(await said(shell, 'assistant'), ['You said: Add the opening hours']);
+    // Read the first focused frame, before a fade could finish.
+    await shell.mouse.move(0, 0);
+    const copy = shell.locator(`${chat} .chat-msg.is-user .chat-msg-copy`);
+    const opacity = await copy.evaluate((button) => {
+      button.focus();
+      return getComputedStyle(button).opacity;
+    });
+    assert.equal(opacity, '1', 'Copy this message is fully visible on focus');
+    await shell.focus(`${chat} .chat-input`);
     assert.equal(await shell.locator(`${chat} .is-live`).count(), 0, 'what was being written is the message now');
     await shell.waitForSelector('.tab .tab-words:has-text("Add the opening hours")');
     await shell.waitForSelector(`${chat} .chat-ring[title*="stand-in-1"]`);

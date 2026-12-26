@@ -9,7 +9,8 @@
   width: 24px;
   height: 24px;
   opacity: 0;
-  transition: opacity 0.12s;
+  /* Appearing at partial opacity makes the copy icon unreadable on focus and hover. */
+  transition: none;
 }
 .chat-copy.is-done {
   color: var(--accent);
