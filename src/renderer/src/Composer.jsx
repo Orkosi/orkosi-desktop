@@ -37,7 +37,7 @@ function ToolShield({ toolName, onTerminal }) {
 
 /**
  * @param {{ draft: string, inputRef: any, placeholder: string, open: boolean, working: boolean, label: string,
- *   onSend: (now?: boolean) => void, onStop?: (() => void)|null, onPlus: () => void, onChange: (event: any) => void,
+ *   onSend: (now?: boolean) => void, onStop?: (() => void)|null, onPlus?: (() => void)|null, onChange: (event: any) => void,
  *   onKeyDown?: (event: any) => void, onBlur?: () => void, onPaste?: (event: any) => void, onDrop?: (event: any) => void,
  *   setDraft: (text: string) => void, toast: (words: string, tone?: string) => void,
  *   mode: null | { kind: 'menu', mode: string, toolName: string, onChoose: (mode: string) => void } | { kind: 'tool', toolName: string, onTerminal?: (() => void)|null },
@@ -57,7 +57,7 @@ export default function Composer({
   label,
   onSend,
   onStop = null,
-  onPlus,
+  onPlus = null,
   onChange,
   onKeyDown,
   onBlur,
@@ -99,16 +99,19 @@ export default function Composer({
           onKeyDown={onKeyDown}
         />
         <div className="chat-form-row">
-          <button
-            type="button"
-            className="chat-plus"
-            aria-label="Name a file of this folder"
-            title="Name a file of this folder (@). A picture can be pasted, a file dropped."
-            disabled={!open}
-            onClick={onPlus}
-          >
-            <Icon name="plus" size={14} />
-          </button>
+          {/* (the plus names a file: only where "@" really looks one up) */}
+          {onPlus && (
+            <button
+              type="button"
+              className="chat-plus"
+              aria-label="Name a file of this folder"
+              title="Name a file of this folder (@). A picture can be pasted, a file dropped."
+              disabled={!open}
+              onClick={onPlus}
+            >
+              <Icon name="plus" size={14} />
+            </button>
+          )}
           {mode?.kind === 'menu' && <ModeMenu mode={mode.mode} toolName={mode.toolName} onChoose={mode.onChoose} />}
           {mode?.kind === 'tool' && <ToolShield toolName={mode.toolName} onTerminal={mode.onTerminal} />}
           <span className="grow" />

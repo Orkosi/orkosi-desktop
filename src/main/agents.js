@@ -13,6 +13,7 @@
 
 const { execFile } = require('node:child_process');
 const { which } = require('./shell-env');
+const { findKnown } = require('./tool-places');
 
 const BRIEF_FILE = '.orkosi/TASK.md';
 const FIRST_MESSAGE = `Read ${BRIEF_FILE} and build the task it describes, in this folder. Commit your work on the current branch when it is done. Do not push: the Orkosi app sends the branch back.`;
@@ -303,13 +304,18 @@ function versionOf(file, env) {
 }
 
 /**
- * Which tools are on this computer.
- * @param {{ searchPath: string, env?: NodeJS.ProcessEnv, platform?: string }} opts
+ * Which tools are on this computer: on the PATH first, else in the places their installers use (tool-places.js).
+ * The path found here is the one the tool is started from and asked for its models with.
+ * @param {{ searchPath: string, env?: NodeJS.ProcessEnv, platform?: string, home?: string, files?: typeof fs, places?: boolean }} opts
+ *   `home`, `files`: the home folder and file system to look in (a test gives its own); `places`: whether the known
+ *   install places are tried after the PATH (never in a test run, which names the folders of its stand-in tools in
+ *   ORKOSI_DESKTOP_TOOL_PATH and must not find the person's own tools)
  */
-async function detectAgents({ searchPath, env, platform = process.platform }) {
+async function detectAgents({ searchPath, env, platform = process.platform, home, files, places = !process.env.ORKOSI_DESKTOP_TOOL_PATH }) {
   return Promise.all(
     AGENTS.map(async (agent) => {
-      const file = which(agent.bin, searchPath);
+      const file =
+        which(agent.bin, searchPath) || (places ? findKnown({ bin: agent.bin, id: agent.id, platform, home, env, fs: files }) : null);
       return {
         id: agent.id,
         name: agent.name,

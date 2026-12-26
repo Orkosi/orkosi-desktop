@@ -80,11 +80,7 @@ export default function StartBox({ workspaceId, tools, agent, onAgent, onStart, 
         working={false}
         label={tool ? `Message ${tool.name}` : 'Message'}
         onSend={send}
-        onPlus={() => {
-          const text = `${draft}${draft && !/\s$/.test(draft) ? ' ' : ''}@`;
-          setDraft(text);
-          requestAnimationFrame(() => input.current?.focus());
-        }}
+        // (no plus and the short placeholder: "@" files and "/" commands are looked up only once a conversation runs)
         onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing || event.key !== 'Enter' || event.shiftKey) return;

@@ -46,6 +46,23 @@ export default function ModelPicker({ tools, value, onChoose, onOpen, disabled =
       : [];
   }, [tools, shown, query]);
 
+  // where the panel fits: over the button while there is room, under it on a short window with more room below;
+  // `room` is the height it may take, so a long list scrolls instead of leaving the window at the top
+  const [fit, setFit] = useState({ down: false, room: null });
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    const place = () => {
+      const r = button.current?.getBoundingClientRect();
+      if (!r) return;
+      const above = r.top - 12;
+      const below = window.innerHeight - r.bottom - 12;
+      const down = above < 240 && below > above;
+      setFit({ down, room: Math.max(160, Math.floor(down ? below : above)) });
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [open]);
   const close = useCallback((back = true) => {
     setOpen(false);
     setQuery('');
@@ -148,7 +165,12 @@ export default function ModelPicker({ tools, value, onChoose, onOpen, disabled =
         <Icon name="chevron-down" size={12} />
       </button>
       {open && (
-        <div className="menu is-up is-end model-panel" role="dialog" aria-label="Model">
+        <div
+          className={`menu is-up is-end model-panel ${fit.down ? 'is-down' : ''}`}
+          role="dialog"
+          aria-label="Model"
+          style={fit.room ? { '--room': `${fit.room}px` } : undefined}
+        >
           <div className="model-search-row">
             <Icon name="search" size={14} />
             <input

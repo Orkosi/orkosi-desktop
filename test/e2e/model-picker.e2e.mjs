@@ -121,6 +121,29 @@ test('the model picker: the tools of this computer, their own models, one messag
     await shell.keyboard.press('Enter');
     await shell.waitForSelector(panel);
 
+    // a short window: the panel never leaves the window at the top; it takes the room there is and its list scrolls
+    const size = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getSize());
+    await shell.keyboard.press('Escape');
+    await shell.waitForSelector(panel, { state: 'detached' });
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1100, 600)); // (600 is the window's own minimum height)
+    await shell.waitForFunction(() => window.innerHeight <= 620);
+    await shell.click(`${box} button.chat-model`);
+    await shell.waitForSelector(panel);
+    const fits = await shell.evaluate(() => {
+      const r = document.querySelector('.model-panel').getBoundingClientRect();
+      const list = document.querySelector('.model-panel .model-list');
+      return { top: r.top, bottom: r.bottom, height: r.height, inner: window.innerHeight, scrolls: list.scrollHeight >= list.clientHeight };
+    });
+    assert.ok(fits.top >= 0 && fits.bottom <= fits.inner, `the panel stays inside the window: ${JSON.stringify(fits)}`);
+    assert.ok(fits.height < 400, `the panel shrank to the room there is: ${JSON.stringify(fits)}`);
+    await shot('model-short');
+    await shell.keyboard.press('Escape');
+    await shell.waitForSelector(panel, { state: 'detached' });
+    await app.evaluate(({ BrowserWindow }, was) => BrowserWindow.getAllWindows()[0].setSize(was[0], was[1]), size);
+    await shell.waitForFunction((h) => window.innerHeight > h, 600);
+    await shell.click(`${box} button.chat-model`);
+    await shell.waitForSelector(panel);
+
     // another tool for the conversation to come: Cursor Agent, its list folded into models with levels and a fast mode
     await shell.click(`${panel} .model-rail-tool[data-tool="cursor"]`);
     await shell.waitForSelector(`${panel} .model-row[data-tool="cursor"][data-model="gpt-5.3-codex"]`);

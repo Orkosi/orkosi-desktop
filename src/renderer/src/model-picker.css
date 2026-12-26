@@ -42,12 +42,24 @@
 
 /* ── the panel ─────────────────────────────────────────────────────────────────────────────────────────────── */
 .menu.model-panel {
+  display: flex;
+  flex-direction: column;
   width: 440px;
   max-width: calc(100vw - 48px);
+  max-height: var(--room, 80vh); /* the room over (or under) the button: a long list scrolls inside it */
   padding: 0;
   overflow: hidden;
   border-radius: 12px;
   text-align: left; /* (the box of a folder with no conversation stands in a centred page) */
+}
+/* a short window with more room under the button than over it: the panel opens downwards */
+.menu.model-panel.is-down {
+  top: calc(100% + 4px);
+  bottom: auto;
+}
+.model-search-row,
+.model-foot {
+  flex: none;
 }
 .model-search-row {
   display: flex;
@@ -73,7 +85,8 @@
 }
 .model-body {
   display: flex;
-  min-height: 120px;
+  flex: 1 1 auto;
+  min-height: 0;
   max-height: 320px;
 }
 .model-rail {
