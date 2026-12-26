@@ -18,7 +18,7 @@ const mixed = [
 ];
 
 test('task contract over isolated Express routers and the Desktop session', { skip: !root, timeout: 120000 }, async (t) => {
-  const { read, state } = await contract(root, t);
+  const { read, readAdmin, state } = await contract(root, t);
   state.calls = mixed;
   const owner = state.user;
   const admin = { ...owner, id: 'platform', role: 'super_admin' };
@@ -33,21 +33,24 @@ test('task contract over isolated Express routers and the Desktop session', { sk
   state.user = { ...owner, tenant_id: '22222222-2222-4222-8222-222222222222' };
   for (const route of [detail, everything, credits]) assert.equal((await read(route)).status, 404);
   state.user = admin;
-  const partial = (await read(everything)).body;
+  const partial = (await readAdmin(everything)).body;
   assert.equal(partial.totals.attribution.coverage, 'partial');
   assert.equal(partial.totals.provider_cost_usd, null);
   assert.deepEqual(
     partial.calls.map((c) => c.receipt.kind),
     ['reported', 'reported', 'missing', 'estimated'],
   );
-  assert.deepEqual((await read(everything)).body.calls, partial.calls);
+  assert.deepEqual((await readAdmin(everything)).body.calls, partial.calls);
   state.calls = Array.from({ length: 2001 }, (_, id) => ({ ...call, id }));
-  assert.equal((await read(everything)).body.totals.attribution.coverage, 'truncated');
+  assert.equal((await readAdmin(everything)).body.totals.attribution.coverage, 'truncated');
   state.calls = [call, { ...call, id: 2 }];
-  const retry = (await read(everything)).body;
+  const retry = (await readAdmin(everything)).body;
   assert.equal(retry.totals.attribution.reported_usd, 0.0064);
   assert.equal(retry.totals.attribution.coverage, 'complete');
   state.calls = mixed;
+  // A scoped server must scrub receipts even if the signed-in user also has an admin role.
+  const scoped = state.windowed;
+  if (scoped) assert.doesNotMatch(JSON.stringify((await read(everything)).body), /receipt|provider_cost_usd|attribution/);
   let legacy = false,
     held;
   const run = await signedIn({
@@ -97,23 +100,29 @@ test('task contract over isolated Express routers and the Desktop session', { sk
     await wait(/Remote · Served Test Five/);
     assert.equal(await shell.getByTestId('plan-meters').count(), 0);
     await wait(/Charged 12[.,]3 credits/);
-    await wait(/Provider reported USD 0[.,]0032 per call/);
-    await wait(/Provider reported USD 0[.,]00 per call/);
-    await wait(/Fallback · Served · Test Five · Requested · Test Sonnet/);
-    assert.doesNotMatch(await shell.innerText('body'), /USD 99|USD 0[.,]0032 per call · 2/);
-    await wait('Partial provider costs · 2 of 4 calls reported');
-    await run.shot('contract-admin');
+    if (scoped) {
+      await wait('Fallback · Served · Test Five · Requested · Test Sonnet · 4 calls');
+      assert.doesNotMatch(await shell.innerText('body'), /Provider reported|USD |Partial provider costs/);
+      await run.shot('contract-user-view');
+    } else {
+      await wait(/Provider reported USD 0[.,]0032 per call/);
+      await wait(/Provider reported USD 0[.,]00 per call/);
+      await wait(/Fallback · Served · Test Five · Requested · Test Sonnet/);
+      assert.doesNotMatch(await shell.innerText('body'), /USD 99|USD 0[.,]0032 per call · 2/);
+      await wait('Partial provider costs · 2 of 4 calls reported');
+      await run.shot('contract-legacy-admin');
+    }
     await toggle();
     state.calls = [call, { ...call, id: 2 }];
     await toggle();
-    await wait(/Provider reported USD 0[.,]0032 per call · 2 calls/);
+    await wait(scoped ? /Requested · Test Sonnet · 2 calls/ : /Provider reported USD 0[.,]0032 per call · 2 calls/);
     await toggle();
     state.calls = null;
     await toggle();
     await wait('Model reports unavailable. Try again.');
     state.calls = [call];
     await shell.getByRole('button', { name: 'Retry model reports' }).click();
-    await wait(/Provider reported USD 0[.,]0032 per call/);
+    await wait(scoped ? /Requested · Test Sonnet · 1 call/ : /Provider reported USD 0[.,]0032 per call/);
     await toggle();
     const ready = Promise.withResolvers(),
       release = Promise.withResolvers();

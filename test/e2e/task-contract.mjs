@@ -15,12 +15,15 @@ export async function contract(root, t) {
     async all(sql) {
       if (/FROM llm_calls WHERE task_id/.test(sql)) {
         if (!state.calls) throw Error('unread');
+        // The current reader returns a window total. Older versions read one extra row instead.
+        state.windowed = /AS call_count/i.test(sql);
+        if (state.windowed) return state.calls.slice(0, 2000).map((call) => ({ ...structuredClone(call), call_count: state.calls.length }));
         return structuredClone(state.calls);
       }
       return [];
     },
     async get(sql, args) {
-      if (/FROM task_cost_history WHERE/.test(sql)) {
+      if (/FROM task_cost_history (?:WHERE|h\b)/.test(sql)) {
         assert.match(sql, /tenant_id = \?/);
         if (args[1] !== tenant || state.amount === null) return null;
         return { task_id: 501, tenant_id: tenant, status: 'done', upfront_cents: 0, usage_cents: state.amount, refunded_cents: 0 };
@@ -62,11 +65,17 @@ export async function contract(root, t) {
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server.close());
+  // The Desktop session always asks for customer view, including on an administrator's account.
+  // Read the administrative response separately for server-side attribution assertions only.
+  const readAdmin = async (route) => {
+    const response = await request(server).get('/api' + route);
+    return { status: response.status, body: response.body };
+  };
   const read = async (route) => {
     const response = await request(server)
       .get('/api' + route)
       .set('X-View-Mode', 'user');
     return { status: response.status, body: response.body };
   };
-  return { read, state };
+  return { read, readAdmin, state };
 }
