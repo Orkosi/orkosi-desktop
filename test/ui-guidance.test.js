@@ -14,6 +14,7 @@ function expected(query, context) {
 }
 const surfaceTasks = [
   'Build a website for a dog walker',
+  'Build a checkout for a store',
   'Add a dashboard for the dispatch team',
   'Let parents book a visit',
   'Add the returns section',
@@ -96,11 +97,12 @@ test('no UI prompt for unrelated changes, slash commands, shells or other tools'
     'Fix API pagination',
     '/review dashboard',
     'Fix a webhook for checkout',
+    'git checkout main',
     'Update the build script',
     'Backend only: process form data',
     'Add a users API endpoint',
   ]) {
-    assert.equal(providerMessage('codex', message), message);
+    for (const agent of ['codex', 'claude']) assert.equal(providerMessage(agent, message), message);
     assert.ok(!briefFiles({ task: { title: message } })[0].text.includes(current));
   }
   for (const id of [null, 'gemini']) assert.equal(providerMessage(id, surfaceTasks[0]), surfaceTasks[0]);

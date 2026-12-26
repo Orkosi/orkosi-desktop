@@ -6,13 +6,28 @@ const path = require('node:path');
 
 // Packaged by src/main/**. Keep the offline copy byte-identical to Orkosi infra/config/ui-defaults.md.
 // A missing package resource must never stop unrelated work or silently drop UI guidance.
-const digest = 'bca28cf7e7cd8c2a717ac90f958a2490851ede0409f80b0f7bb11ab05aad65a5';
-function verified(text) {
-  return (
-    createHash('sha256')
-      .update(text + '\n')
-      .digest('hex') === digest
-  );
+const digest = 'ecdd5ab9f5c94e03207d971c263c2cda364f3bfe09cb4c703033b4c3c4cb3ad5';
+const replayDigests = new Set([
+  digest,
+  'bca28cf7e7cd8c2a717ac90f958a2490851ede0409f80b0f7bb11ab05aad65a5',
+  '021e936ef6419ce1b96618afd99848f44c6e1ec1bc3ae967625ddc25762a458d',
+]);
+const checksum = (text) =>
+  createHash('sha256')
+    .update(text + '\n')
+    .digest('hex');
+const verified = (text) => checksum(text) === digest;
+
+// Promote complete, pinned twelve-line blocks to the current guidance slot. Never
+// consume a heading, edited line or prefix alone. Preserve surrounding owner bytes.
+function replaceDefaults(text, replacement = '') {
+  if (typeof text !== 'string') return text;
+  return text.replace(/^## UI defaults v1(?:\r?\n(?!## UI defaults v1)[^\r\n]*){11}$/gm, (block) => {
+    if (!replayDigests.has(checksum(block.replace(/\r\n/g, '\n')))) return block;
+    const value = replacement;
+    replacement = '';
+    return value;
+  });
 }
 let bundled;
 function defaults() {
@@ -50,10 +65,12 @@ const edit =
   /\b(?:move|resize|align|reorder|stack|hide|show|remove|replace|shrink|enlarge|make|change) (?:it|that|this|them|those|the (?:first|last|second))\b/i;
 function visible(text, previous = false) {
   if (!text || /^\s*\/[^/\s]+(?:\s|$)/.test(text)) return false;
-  const words = text.replace(
-    /\b(?:app config|app settings|app version|app store|app build|api design|schema design|system design|page size|page token|page cache|page fault|credit card|payment card|site reliability|component test|graph database|form data|profile cpu|user profile api)\b/gi,
-    '',
-  );
+  const words = text
+    .replace(/\bgit[ \t]+checkout\b/gi, 'git')
+    .replace(
+      /\b(?:app config|app settings|app version|app store|app build|api design|schema design|system design|page size|page token|page cache|page fault|credit card|payment card|site reliability|component test|graph database|form data|profile cpu|user profile api)\b/gi,
+      '',
+    );
   if (/\b(?:backend[- ]only|api[- ]only|no (?:ui|frontend) changes?|without (?:changing|touching) (?:the )?ui)\b/i.test(words))
     return false;
   if (
@@ -100,6 +117,7 @@ function lessons(query, previous, supplied) {
   const { selectLessons, parseContext } = require('./design-lessons.cjs');
   // Some connected tasks already carry a complete lesson inside the description.
   // Never infer the next role or surface from instructional text.
+  query = query.replace(/\r\n/g, '\n');
   if (query.includes('Design lessons (v1)')) {
     const context = parseContext(query);
     const embedded = context?.typeId && selectLessons(context).brief;
@@ -126,9 +144,12 @@ function taskLessons(task, sections) {
 function providerMessage(agent, text, session = {}) {
   if (!['codex', 'claude'].includes(agent) || !visible(text, session.uiWork)) return text;
   const guidance = defaults();
-  const { context, brief } = lessons(text.replace(guidance, ''), session.uiWork);
+  const words = replaceDefaults(text);
+  const { context, brief } = lessons(words, session.uiWork);
   session.uiWork = context;
-  return [text, text.includes(guidance) ? '' : guidance, brief].filter(Boolean).join('\n\n');
+  if (words !== text) return [replaceDefaults(text, guidance), brief].filter(Boolean).join('\n\n');
+  if (!brief) return guidance + '\n\n' + words;
+  return [words, guidance, brief].join('\n\n');
 }
 
-module.exports = { providerMessage, taskGuidance, taskLessons, defaults };
+module.exports = { providerMessage, taskGuidance, taskLessons, defaults, replaceDefaults };

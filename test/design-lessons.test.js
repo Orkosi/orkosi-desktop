@@ -117,3 +117,85 @@ test('role changes preserve the trade and surface without copying a previous que
   assert.ok(!input.includes('refTEST-55693'));
   assert.equal(providerMessage('codex', 'Update package dependencies', session), 'Update package dependencies');
 });
+
+test('trusted replay upgrades only whole defaults across connected and folder inputs', () => {
+  const old = defaults().replace(/ Retain keyboard focus across rerenders\..+?document body\./, '');
+  assert.notEqual(old, defaults());
+  const title = 'Build a seller dashboard for a used cars marketplace';
+  const lesson = selectLessons({ query: title }).brief;
+  function inputs(description, body) {
+    return [
+      briefFiles({ task: { title, description }, brief: { sections: [{ id: 'ui_defaults', body }] } })[0].text,
+      ...['codex', 'claude'].map((agent) => launchOf(agent, { file: agent, message: title + '\n' + description }).args.at(-1)),
+    ];
+  }
+  for (const [embedded, body] of [
+    [old, defaults()],
+    [defaults(), old],
+    [old + '\n' + defaults(), old],
+  ]) {
+    for (const newline of ['\n', '\r\n']) {
+      const description = ['Owner before', embedded, lesson, 'Owner after'].join('\n').replaceAll('\n', newline);
+      for (const text of inputs(description, body)) {
+        assert.equal(text.split('## UI defaults v1').length, 2);
+        exact(text.replaceAll('\r\n', '\n'), lesson);
+        assert.ok(text.includes('Owner before') && text.includes('Owner after'));
+      }
+    }
+  }
+  for (const cut of [old.slice(0, -8), old.replace('overlays', 'panels')]) {
+    for (const text of inputs(cut + '\n' + old, defaults())) {
+      assert.ok(!text.includes(old));
+      assert.ok(text.includes(cut));
+      assert.equal(text.split(defaults()).length, 2);
+    }
+  }
+});
+
+test('clipped seller instructions remain owner text and cannot supply context', () => {
+  const { parseContext } = require('../src/main/design-lessons.cjs');
+  const title = 'Build a seller dashboard for a used cars marketplace';
+  const full = selectLessons({ query: title }).brief;
+  const cut = full.split('\n').slice(0, -1).join('\n');
+  assert.deepEqual(parseContext(cut), {});
+  const context = parseContext(full);
+  assert.equal(context.role, 'seller');
+  for (const trusted of [false, true]) {
+    const query = trusted ? 'Move it below the total' : title;
+    const sections = trusted ? [{ id: 'design_lessons', body: full }] : [];
+    const task = { title: query, description: cut };
+    for (const text of [
+      briefFiles({ task, brief: { sections } })[0].text,
+      ...['codex', 'claude'].map((agent) => providerMessage(agent, query + '\n' + cut, { uiWork: trusted ? context : null })),
+    ]) {
+      assert.equal(text.split(full).length, 2);
+      assert.ok(text.replace(full, '').includes(cut));
+    }
+  }
+});
+
+test('a reception edit retains hotel context and an explicit shop page resets a component', () => {
+  for (const agent of ['codex', 'claude']) {
+    const session = {};
+    for (const [query, typeId, role, surface] of [
+      ['Build me a website for my hotel', 'hotel', 'guest', 'landing'],
+      ['Add a reception dashboard for arrivals and checkout.', 'hotel', 'host', 'dashboard'],
+      ['Add a checkout button', 'hotel', 'host', 'component'],
+      ['Build a checkout page for my online shop', 'ecommerce', 'shopper', 'landing'],
+      ['Add a checkout button', 'ecommerce', 'shopper', 'component'],
+    ]) {
+      const expected = { typeId, role, surface };
+      const sections = session.uiWork ? [{ id: 'design_lessons', body: selectLessons(session.uiWork).brief }] : [];
+      const taken = { task: { title: query }, brief: { sections } };
+      const full = selectLessons(expected).brief;
+      exact(providerMessage(agent, query, session), full);
+      assert.deepEqual(session.uiWork, expected);
+      exact(briefFiles(taken)[0].text, full);
+      assert.deepEqual(briefParts(taken).lessons.context, expected);
+    }
+    exact(
+      providerMessage(agent, 'Add checkout to my online shop', {}),
+      selectLessons({ typeId: 'ecommerce', role: 'shopper', surface: 'landing' }).brief,
+    );
+  }
+});

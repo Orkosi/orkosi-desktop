@@ -1,6 +1,6 @@
 'use strict';
 
-const { taskGuidance, taskLessons } = require('./ui-guidance');
+const { taskGuidance, taskLessons, replaceDefaults } = require('./ui-guidance');
 
 /**
  * brief.js — what the coding tool is told about a task, as files of the task's folder. The answer of
@@ -114,9 +114,9 @@ function briefParts(taken) {
   }
   const task = taken.task || {};
   const guidance = taskGuidance(task, sections);
-  const lessons = guidance ? taskLessons(task, sections) : null;
-  const embedded = [task.title, task.description].some((text) => typeof text === 'string' && text.includes(guidance));
-  return { sections, skills, guidance: embedded ? '' : guidance, lessons };
+  const request = guidance ? { ...task, title: replaceDefaults(task.title), description: replaceDefaults(task.description) } : task;
+  const lessons = guidance ? taskLessons(request, sections) : null;
+  return { sections, skills, guidance, lessons, request };
 }
 
 const sectionPath = (id) => `.orkosi/${id}.md`;
@@ -149,12 +149,11 @@ function declaredChecks(dir) {
  * @param {{ tracked?: (path: string) => boolean }} [o] `tracked`: a path the repository itself has (never overwritten)
  */
 function briefOf(taken, declared = [], { tracked = () => false } = {}) {
-  const task = taken.task || {};
   const b = taken.branches || {};
   const part = (title, body) => (body && String(body).trim() ? `## ${title}\n\n${String(body).trim()}\n` : '');
   const checks = taken.checks && typeof taken.checks === 'object' ? taken.checks : null;
   const never = list(b.never_push_to).join(', ');
-  const { sections, skills, guidance, lessons } = briefParts(taken);
+  const { sections, skills, guidance, lessons, request: task } = briefParts(taken);
   const toRead = [
     ...sections.filter((s) => !s.inline).map((s) => ({ path: sectionPath(s.id), what: `${s.title}.` })),
     ...skills.map((s) => ({

@@ -105,7 +105,7 @@ const surfaceRules = {
     'Lead with actionable exceptions. Keep filters on drill-down and provide empty, loading and retry states.',
   ],
   landing: [
-    /\b(landing|homepage|home page|marketing page)\b/,
+    /\b(landing|homepage|home page|marketing page|checkout page|website)\b/,
     'Lead with the offer, show one useful example and put the primary action beside it.',
   ],
 };
@@ -182,10 +182,12 @@ function matchType(text) {
   return distinct;
 }
 function selectLessons({ query, surface, role, typeId } = {}) {
-  const text = clean(query);
+  const text = clean(inferenceWords(query));
   const matches = matchType(text);
   const prior = types.find((t) => t.id === typeId);
-  const inferred = Object.keys(signals).find((key) => signals[key].test(text));
+  // Checkout alone belongs to the current stay. A store, cart or other explicit switch still wins.
+  const signalsText = prior?.id === 'hotel' ? text.replace(/\bcheck ?out\b/g, ' ') : text;
+  const inferred = Object.keys(signals).find((key) => signals[key].test(signalsText));
   const fallback = typeof typeId === 'string' && Object.hasOwn(families, typeId) ? typeId : null;
   const changed = inferred && inferred !== prior?.family;
   const candidate = matches.length === 1 ? matches[0] : matches.length || changed ? null : prior;
@@ -202,6 +204,12 @@ function selectLessons({ query, surface, role, typeId } = {}) {
   // A role inside the business name (e.g. student portal) is not an audience instruction.
   const audience = type ? text.replaceAll(type.subtype, ' ') : text;
   const requested = roles.filter((r) => new RegExp('\\b' + r + 's?\\b').test(audience));
+  if (
+    !requested.length &&
+    type?.id === 'hotel' &&
+    /\b(reception|receptionist|front desk|hotel staff|room departures)\b/.test(text)
+  )
+    requested.push('host');
   const view =
     Object.keys(surfaceRules).find((s) => surfaceRules[s][0].test(audience)) ||
     (surfaces.includes(surface) ? surface : 'landing');
@@ -218,7 +226,11 @@ function selectLessons({ query, surface, role, typeId } = {}) {
     '[' + id + ' / ' + actor + ' / ' + view + ']',
     'Use only where relevant. Respect the brief and existing design. Invent no facts or features.',
     (!type || family === 'marketplace') && action,
-    type && family !== 'marketplace' && 'Help visitors ' + type.intent + '.',
+    type &&
+      family !== 'marketplace' &&
+      (type.id === 'hotel' && actor === 'host'
+        ? 'Group arrivals and departures by time. Show room readiness beside each stay and confirm checkout before closing it.'
+        : 'Help visitors ' + type.intent + '.'),
     type &&
       family === 'marketplace' &&
       (actor === 'buyer' || actor === 'general') &&
@@ -241,10 +253,48 @@ function selectLessons({ query, surface, role, typeId } = {}) {
     brief,
   };
 }
+const heading = /Design lessons \(v1\)\n\[([a-z0-9-]+) \/ ([a-z]+) \/ ([a-z]+)\]/;
+
+// Reconstruct from the closed vocabulary only to recognize generated text.
+// Never use a pasted or clipped header as the current request's context.
+function canonical(match) {
+  return selectLessons({ typeId: match[1], role: match[2], surface: match[3] });
+}
+
+function inferenceWords(query) {
+  if (typeof query !== 'string') return '';
+  let remaining = query
+    .slice(0, 4096)
+    .replace(/\r\n/g, '\n')
+    .replace(/Design lessons \(v1\)\n\[[a-z0-9 /-]*$/, '');
+  let words = '';
+  for (let match; (match = heading.exec(remaining));) {
+    words += remaining.slice(0, match.index) + ' ';
+    remaining = remaining.slice(match.index + match[0].length);
+    const { brief } = canonical(match);
+    if (!brief.startsWith(match[0])) continue;
+    // Strip only identical generated lines. Keep user instructions following a cut.
+    for (const line of brief.split('\n').slice(2)) {
+      const next = '\n' + line;
+      if (next.startsWith(remaining)) {
+        remaining = '';
+        break;
+      }
+      if (!remaining.startsWith(next)) break;
+      remaining = remaining.slice(next.length);
+    }
+  }
+  return words + remaining;
+}
+
 function parseContext(brief) {
-  const m = typeof brief === 'string' && /Design lessons \(v1\)\n\[([a-z0-9-]+) \/ ([a-z]+) \/ ([a-z]+)\]/.exec(brief);
-  if (!m) return {};
-  const { typeId, role, surface } = selectLessons({ typeId: m[1], role: m[2], surface: m[3] });
+  if (typeof brief !== 'string') return {};
+  const text = brief.replace(/\r\n/g, '\n');
+  const match = heading.exec(text);
+  if (!match) return {};
+  const selected = canonical(match);
+  if (!text.startsWith(selected.brief, match.index)) return {};
+  const { typeId, role, surface } = selected;
   return { typeId, role, surface };
 }
 module.exports = { selectLessons, parseContext, types: structuredClone(types) };
