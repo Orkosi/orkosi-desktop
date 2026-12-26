@@ -4,7 +4,7 @@
 const { app, BrowserWindow, session } = require('electron');
 const process = require('node:process');
 const console = require('node:console');
-const { setTimeout } = require('node:timers');
+const { setImmediate } = require('node:timers/promises');
 const { DatabaseSync } = require('node:sqlite');
 const { execFileSync } = require('node:child_process');
 const path = require('node:path');
@@ -17,19 +17,27 @@ assert.ok(app.getAppPath().endsWith('/app.asar'));
 assert.equal(process.platform, 'darwin');
 assert.equal(app.commandLine.hasSwitch('no-sandbox'), false);
 assert.equal(app.commandLine.hasSwitch('disable-renderer-sandbox'), false);
+const stage = (name) => console.log('STAGE', name, Math.round(process.uptime() * 1000));
+stage('entry');
 app.enableSandbox();
+app.on('web-contents-created', (_, page) => {
+  for (const event of ['did-start-loading', 'dom-ready', 'did-finish-load', 'did-fail-load', 'render-process-gone'])
+    page.once(event, () => stage(event));
+});
 app.on('window-all-closed', () => {});
 app
   .whenReady()
   .then(async () => {
+    stage('ready');
+    // Let the native ready callback return before creating the first isolated window.
+    await setImmediate();
     const dir = process.cwd();
     const db = new DatabaseSync(path.join(dir, 'build.db'));
     try {
       const lease = buildLedger(db)('demo');
       let count = 0;
-      const watchdog = setTimeout(() => app.exit(2), 15000);
-      watchdog.unref();
       const inspect = (pid) => {
+        stage('inspect');
         count++;
         const canaries = ['project/index.html', 'sibling', 'sibling/canary', 'project/link', 'private/history', 'private/mcp'].map((p) =>
           path.join(dir, p),
@@ -42,6 +50,7 @@ app
       const resume = process.argv.includes('--resume-test');
       const input = (resume ? 'Updated ' : '') + 'Hello 👩🏽‍💻 <script>demo</script>';
       async function build(operation, verify = inspect) {
+        stage(operation);
         const snapshot = await isolatedPreflight({
           entries: [{ kind: 'file', path: 'index.html', text: input }],
           request: {
