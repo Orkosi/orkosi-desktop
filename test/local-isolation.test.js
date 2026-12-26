@@ -65,3 +65,29 @@ test('unsupported isolation stops before profile reads, shell discovery, IPC reg
     assert.deepEqual(calls, ['refused', 78]);
   }
 });
+
+test('trusted text snapshots issue revocable read and patch capabilities only', () => {
+  const { projectBroker } = require('../src/main/project-broker');
+  const entry = { path: 'src/ui.js', kind: 'file', text: 'hello' };
+  for (const path of ['../other', 'dir/../x', '/root', 'a\\b', './x', 'a/.git/x', 'a:b'])
+    assert.throws(() => projectBroker([{ ...entry, path }]));
+  for (const kind of ['link', 'directory', 'device']) assert.throws(() => projectBroker([{ ...entry, kind }]));
+  const b = projectBroker([entry]);
+  let last;
+  for (const [revision, text] of ['hello', 'edited'].entries()) {
+    const invoke = b.open();
+    const read = { op: 'read', path: entry.path };
+    if (last) assert.throws(() => last(read));
+    assert.deepEqual(invoke(read), { revision, text });
+    for (const op of ['list', 'network', 'mcp', 'hooks', 'history', 'accounts', 'spawn', 'connect', '__proto__'])
+      assert.throws(() => invoke({ ...read, op }));
+    assert.throws(() => invoke({ ...read, path: '../sibling' }));
+    const edit = { ...read, op: 'replace', base: revision, text: 'edited' };
+    invoke(edit);
+    assert.throws(() => invoke(edit));
+    last = invoke;
+  }
+  b.close();
+  assert.throws(() => last({ op: 'read', path: entry.path }));
+  assert.deepEqual(b.changes(), [{ path: entry.path, text: 'edited' }]);
+});
