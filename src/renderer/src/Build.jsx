@@ -670,7 +670,6 @@ export default function BuildTab({
     [active],
   );
   const rowOf = (w) => {
-    const doing = activityOf(w.id);
     const key = rowKey(w.id);
     const shown = shownName({ key, names: marks.names, fallback: autoNameOf(w) });
     const rowState = rowStateOf(w.id);
@@ -686,19 +685,15 @@ export default function BuildTab({
           title={[shown, shown !== w.title ? w.title : '', metaOf(w), w.note].filter(Boolean).join(' · ')}
           onClick={() => open(w.id)}
         >
-          <span className="ws-state">
-            <RowState state={rowState} />
-          </span>
-          {/* the name first and whole; the folder's own name under it, quiet, when the conversation named the row */}
+          {/* the tool's mark at the left, the state in its place or on its corner (RowState.jsx) */}
+          <RowState state={rowState} tool={toolsOf(w)[0] || null} />
+          {/* the name takes every pixel to the age; the folder's own name under it, quiet, when the conversation named the row */}
           <span className="ws-text">
             <span className="task-title">{shown}</span>
             <span className="task-meta">{metaOf(w)}</span>
             {shown !== w.title && w.kind !== 'task' && <span className="ws-sub">{w.title}</span>}
             {w.note && <span className="task-meta ws-note">{w.note}</span>}
           </span>
-          {toolsOf(w).map((tool) => (
-            <ToolIcon key={tool} tool={tool} size={13} plain={doing === 'idle'} className="ws-tool" />
-          ))}
           <RowMarks workspace={w} unread={unread} />
           {marks.pins.includes(key) && <PinMark />}
           {/* (a plain folder of this computer needs no mark of its kind: its name says it) */}

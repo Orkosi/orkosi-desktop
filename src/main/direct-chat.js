@@ -556,6 +556,8 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
     };
     for (const item of s.items) if (item.id) s.seen.add(`${item.kind}:${item.id}`);
     sessions.set(s.id, s);
+    // (told the way every change of its state is: a row drawn before it existed learns of it and of its tool)
+    tellActivity(s);
     return s;
   }
 

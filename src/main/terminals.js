@@ -133,6 +133,16 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
     };
     sessions.set(session.id, session);
     wire(session);
+    // the new terminal is told the way every change of its state is: a row drawn from the list asked before it
+    // existed learns of it and of the tool that works in it (a tool that stays quiet changes no state for a while)
+    emit('terminal:activity', {
+      id: session.id,
+      workspaceId: session.workspaceId,
+      activity: session.activity,
+      why: null,
+      ask: null,
+      agent: session.agent || null,
+    });
     return describe(session);
   }
 

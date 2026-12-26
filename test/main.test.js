@@ -481,6 +481,9 @@ test('a coding tool that worked and went quiet waits for the person, until they 
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const tool = terminals.start({ workspaceId: 'w1', cwd: '/', title: 'Claude Code', kind: 'agent', file: '/bin/tool', env: {} });
   const shell = terminals.start({ workspaceId: 'w1', cwd: '/', title: 'Terminal', kind: 'shell', env: {} });
+  // each terminal is told as it starts, with its first state (a row drawn before it existed learns of it)
+  assert.deepEqual(events, ['idle', 'idle']);
+  events.length = 0;
 
   procs[0].data('x'.repeat(200));
   procs[1].data('y'.repeat(200)); // a plain terminal never asks for anybody

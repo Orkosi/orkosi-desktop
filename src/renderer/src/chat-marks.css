@@ -15,8 +15,9 @@
 .chat-row:has(.row-more[aria-expanded='true']) {
   z-index: 30;
 }
+/* (the name keeps the room: the menu button comes over the age, which hides while the row is pointed at) */
 .chat-row > .ws-row {
-  padding-right: 28px;
+  padding-right: 8px;
 }
 .row-menu-wrap {
   position: absolute;

@@ -1,10 +1,12 @@
 /**
- * RowState.jsx — the mark at the start of a folder's row in the left bar that says how its conversation stands:
- * a quiet animation while the tool works, a clear mark when it waits for the person, a tick when it finished, a
- * stop mark when its session ended, a dot when nothing is going on. The words are in the mark's title and label.
+ * RowState.jsx — the mark at the start of a folder's row in the left bar: the tool that works in it, and how its
+ * conversation stands. While the tool works a quiet ring turns in the mark's place; when it waits for the person a
+ * clear mark stands there; finished, the tool's mark carries a small tick; a session that ended keeps the mark
+ * with a small stop; a folder nobody works in has a quiet dot. The words are in the mark's title and label.
  * Motion follows the system's reduced-motion setting (RowState.css).
  */
 import { Icon } from './icons.jsx';
+import { ToolIcon } from './ToolIcon.jsx';
 import './RowState.css';
 
 export const STATE_WORDS = {
@@ -29,28 +31,42 @@ export function stateOf(terms) {
   return 'idle';
 }
 
-/** @param {{ state: 'working'|'asks'|'done'|'ended'|'idle' }} props */
-export default function RowState({ state }) {
+/**
+ * @param {{ state: 'working'|'asks'|'done'|'ended'|'idle', tool?: string|null }} props
+ * `tool`: the coding tool of the folder (its mark stands in the slot; the state replaces it while it works or asks,
+ * and sits on its corner once it finished or ended).
+ */
+export default function RowState({ state, tool = null }) {
   const words = STATE_WORDS[state] || '';
+  const replaces = state === 'working' || state === 'asks';
+  const badge = Boolean(tool) && !replaces;
   // (the classes `pulse` and `dot-wait` stay on the marks: what else reads the row knows them by those names)
-  if (state === 'working') return <span className="row-state is-working pulse" role="img" aria-label={words} title={words} />;
-  if (state === 'asks')
-    return (
-      <span className="row-state is-asks dot-wait" title={words}>
-        <Icon name="circle-alert" size={13} label={words} />
-      </span>
-    );
-  if (state === 'done')
-    return (
-      <span className="row-state is-done dot-wait" title={words}>
-        <Icon name="check" size={13} label={words} />
-      </span>
-    );
-  if (state === 'ended')
-    return (
-      <span className="row-state is-ended" title={words}>
-        <Icon name="circle-stop" size={12} label={words} />
-      </span>
-    );
-  return <span className="dot dot-idle" />;
+  return (
+    <span className={`ws-state is-${state}`} title={words || undefined}>
+      {tool && !replaces && <ToolIcon tool={tool} size={14} plain={state !== 'done'} className="ws-tool" />}
+      {state === 'working' && <span className="row-state is-working pulse" role="img" aria-label={words} title={words} />}
+      {state === 'asks' && (
+        <span className="row-state is-asks dot-wait" title={words}>
+          <Icon name="circle-alert" size={14} label={words} />
+        </span>
+      )}
+      {state === 'done' &&
+        (badge ? (
+          <span className="row-state is-done is-badge dot-wait" role="img" aria-label={words} title={words} />
+        ) : (
+          <span className="row-state is-done dot-wait" title={words}>
+            <Icon name="check" size={14} label={words} />
+          </span>
+        ))}
+      {state === 'ended' &&
+        (badge ? (
+          <span className="row-state is-ended is-badge" role="img" aria-label={words} title={words} />
+        ) : (
+          <span className="row-state is-ended" title={words}>
+            <Icon name="circle-stop" size={13} label={words} />
+          </span>
+        ))}
+      {state === 'idle' && !tool && <span className="dot dot-idle" />}
+    </span>
+  );
 }
