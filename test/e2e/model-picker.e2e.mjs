@@ -60,7 +60,17 @@ test('the model picker: the tools of this computer, their own models, one messag
     const { app, shell } = run;
     const errors = [];
     shell.on('pageerror', (e) => errors.push(e.message));
-    const shot = async (name) => shots && shell.screenshot({ path: path.join(shots, `${name}.png`) });
+    // (a capture waits for the entry animations of what is on screen, up to 0.4 s, so a panel is not caught mid-fade)
+    const shot = async (name) => {
+      if (!shots) return;
+      await shell.evaluate(() =>
+        Promise.race([
+          Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))),
+          new Promise((done) => setTimeout(done, 400)),
+        ]),
+      );
+      await shell.screenshot({ path: path.join(shots, `${name}.png`) });
+    };
     await app.evaluate(({ dialog }, picked) => {
       dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [picked] });
     }, repo);

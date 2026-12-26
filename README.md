@@ -322,6 +322,9 @@ A first sign-in on a computer lands on the steps to a first task built there: si
 your coding tool found (when none is, the line that installs Claude Code or Codex, to copy, and "Look again"), a
 product, a first task. Each step is checked against the computer as it is; the same count stands at the foot of
 the bar until the steps are done or put away. The app installs no coding tool and asks for no sign-in of one.
+A tool is looked for on the PATH of your login shell first, then where its installers put it (Codex inside the
+ChatGPT app, the npm, Homebrew, bun, pnpm and nvm folders, `~/.local/bin`); a copy counts only when it is an
+executable file in a folder nobody else can write to, and the same copy is started and asked for its models.
 
 What the Build place does today:
 
