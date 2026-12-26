@@ -24,8 +24,8 @@ $exe = Join-Path $dir 'Orkosi.exe'
 # with install.sh: nothing is downloaded, the version is the folder's VERSION file.)
 $from = "$env:ORKOSI_INSTALL_FROM"
 $version = "$env:ORKOSI_VERSION".TrimStart('v')
-if (-not $version -and $from) {
-  $version = (Get-Content (Join-Path $from 'VERSION') -ErrorAction SilentlyContinue | Select-Object -First 1)
+if (-not $version -and $from -and (Test-Path (Join-Path $from 'VERSION'))) {
+  $version = [IO.File]::ReadAllText((Join-Path $from 'VERSION'))
 }
 if (-not $version) {
   $latest = (Invoke-WebRequest -UseBasicParsing -Method Head -Uri "$repo/releases/latest").BaseResponse

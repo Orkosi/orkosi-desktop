@@ -725,7 +725,8 @@ test('a commit of the chosen files only, names as they are, and a branch brought
     [['M', 'README.md']],
   );
   assert.equal(fs.readFileSync(path.join(repo, 'README.md'), 'utf8'), '# My site\n\nWith opening hours.\n');
-  assert.deepEqual(sh(repo, 'show', '--name-status', '--format=%s', '-M', 'HEAD').split('\n').filter(Boolean), [
+  // (git is asked for the names as they are, not in its quoted form for a name with a character outside ASCII)
+  assert.deepEqual(sh(repo, '-c', 'core.quotepath=off', 'show', '--name-status', '--format=%s', '-M', 'HEAD').split('\n').filter(Boolean), [
     'Opening hours page',
     'R100\told name.md\tnew name.md',
     `A\t${ARROW_NAME}`,

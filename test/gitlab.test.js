@@ -109,7 +109,10 @@ test('what a pipeline and a merge request say, in the words of a pull request', 
   assert.equal(labSummaryOf({ iid: 3, web_url: 'javascript:alert(1)' }).url, null, 'only a web address is ever opened');
 });
 
-test('glab is asked as GitLab is read: issues, merge requests, the one of a branch, its review; and one is opened', async () => {
+// (the stand-in glab is a POSIX shell script: on Windows there is no sh to run it)
+const needsSh = { skip: process.platform === 'win32' && 'the stand-in glab is a POSIX shell script, which Windows cannot run' };
+
+test('glab is asked as GitLab is read: issues, merge requests, the one of a branch, its review; and one is opened', needsSh, async () => {
   const dir = tmp();
   const bin = path.join(dir, 'bin');
   fs.mkdirSync(bin);

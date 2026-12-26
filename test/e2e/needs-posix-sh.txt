@@ -1,0 +1,23 @@
+# The real-app suites whose stand-in programs (a coding tool, gh, glab, ssh, npm) are POSIX shell scripts.
+# Windows has no sh and the app runs a tool there as an .exe or a .cmd, so these suites cannot run on Windows as
+# they are: the Windows jobs of .github/workflows/desktop.yml leave them out (grep -vxFf), every other system runs
+# them. A suite leaves this list when its stand-ins get a Windows form (a .cmd that runs a Node program, as
+# test/e2e/direct-tool.mjs does).
+test/e2e/brief.e2e.mjs
+test/e2e/build.e2e.mjs
+test/e2e/chat.e2e.mjs
+test/e2e/customize.e2e.mjs
+test/e2e/find.e2e.mjs
+test/e2e/folder.e2e.mjs
+test/e2e/gitlab.e2e.mjs
+test/e2e/keep.e2e.mjs
+test/e2e/more.e2e.mjs
+test/e2e/onboarding.e2e.mjs
+test/e2e/own-checks.e2e.mjs
+test/e2e/ready.e2e.mjs
+test/e2e/remote.e2e.mjs
+test/e2e/review.e2e.mjs
+test/e2e/schedules.e2e.mjs
+test/e2e/sessions.e2e.mjs
+test/e2e/source-control.e2e.mjs
+test/e2e/unread.e2e.mjs

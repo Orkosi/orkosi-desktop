@@ -70,8 +70,16 @@ jobs:
           test "$(readlink "$HOME/.local/bin/orkosi")" = "$app/orkosi"
           grep -Fxq "Exec=\"$app/orkosi\" %U" "$HOME/.local/share/applications/orkosi.desktop"
           grep -q "^Name=Orkosi$" "$HOME/.local/share/applications/orkosi.desktop"
-          # the version the app itself carries: package.json of its own archive
-          got=$(node -e "const a=require('fs').readFileSync('$app/resources/app.asar');const m=/\"version\":\"(\\d+\\.\\d+\\.\\d+)\"/.exec(a.toString('latin1',0,1<<20));console.log(m?m[1]:'')")
+          # the version the app itself carries: the package.json inside its own archive (an asar: a JSON index of the
+          # files after a 16-byte head, the files themselves after the index)
+          got=$(node -e '
+            const fs = require("node:fs");
+            const asar = fs.readFileSync(process.argv[1]);
+            const index = JSON.parse(asar.toString("utf8", 16, 16 + asar.readUInt32LE(12)));
+            const entry = index.files["package.json"];
+            const at = 8 + asar.readUInt32LE(4) + Number(entry.offset);
+            console.log(JSON.parse(asar.toString("utf8", at, at + entry.size)).version);
+          ' "$app/resources/app.asar")
           echo "Installed: $got ($(uname -m) Linux)"
           test "$got" = "${{ steps.latest.outputs.version }}"
           echo "ORKOSI_INSTALLED_APP=$app/orkosi" >> "$GITHUB_ENV"
@@ -136,7 +144,7 @@ jobs:
           - { os: macos-15-intel, system: mac-intel }
     name: source (${{ matrix.system }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 150
+    timeout-minutes: 120
     defaults:
       run:
         shell: bash
@@ -149,17 +157,24 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: What this computer's git is (read when a run differs from the Mac that made the release)
+        run: git --version && (git config --show-origin --list || true)
       - run: npm test
       - run: npm run build:ui
         if: ${{ !cancelled() }}
-      # (run even after a failed unit step: a system's whole picture in one run, not one step at a time)
+      # (run even after a failed unit step: a system's whole picture in one run, not one step at a time. On Windows the
+      # suites whose stand-in programs are POSIX shell scripts are left out: test/e2e/needs-posix-sh.txt says which and
+      # why. --test-timeout bounds a run that would otherwise wait forever on a system where the app does not start.)
       - name: The whole real-app suite, one run at a time
         if: ${{ !cancelled() }}
-        run: >
-          node --test --test-concurrency=1
-          --test-reporter=spec --test-reporter-destination=stdout
-          --test-reporter=tap --test-reporter-destination="e2e-${{ matrix.system }}.tap"
-          test/e2e/*.e2e.mjs
+        run: |
+          suites=$(ls test/e2e/*.e2e.mjs)
+          if [ "$RUNNER_OS" = Windows ]; then suites=$(printf '%s\n' $suites | grep -vxFf test/e2e/needs-posix-sh.txt); fi
+          echo "$(printf '%s\n' $suites | wc -l) suites"
+          node --test --test-concurrency=1 --test-timeout=300000 \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=tap --test-reporter-destination="e2e-${{ matrix.system }}.tap" \
+            $suites
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -247,13 +262,17 @@ jobs:
           if (-not ($lines -match 'Checked Orkosi-win-x64\.zip against SHA256SUMS\.txt')) { throw 'The checksum line was not printed.' }
           if (-not (Test-Path (Join-Path $env:ORKOSI_DIR 'Orkosi.exe'))) { throw 'The app is not where the script said.' }
 
+      # (on Windows, onboarding and brief drive a stand-in coding tool that is a POSIX shell script: left out there,
+      # test/e2e/needs-posix-sh.txt)
       - name: The installed app, driven through the real-app suites
         shell: bash
-        run: >
-          node --test --test-concurrency=1
-          --test-reporter=spec --test-reporter-destination=stdout
-          --test-reporter=tap --test-reporter-destination="installed-${{ matrix.system }}.tap"
-          test/e2e/files.e2e.mjs test/e2e/onboarding.e2e.mjs test/e2e/paired-computer.e2e.mjs test/e2e/brief.e2e.mjs
+        run: |
+          suites='test/e2e/files.e2e.mjs test/e2e/onboarding.e2e.mjs test/e2e/paired-computer.e2e.mjs test/e2e/brief.e2e.mjs'
+          if [ "$RUNNER_OS" = Windows ]; then suites=$(printf '%s\n' $suites | grep -vxFf test/e2e/needs-posix-sh.txt); fi
+          node --test --test-concurrency=1 --test-timeout=300000 \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=tap --test-reporter-destination="installed-${{ matrix.system }}.tap" \
+            $suites
       - uses: actions/upload-artifact@v4
         if: always()
         with:
