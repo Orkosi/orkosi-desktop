@@ -264,16 +264,23 @@ function fileOf(out) {
 
 /**
  * What is typed in here becomes the file there, in place (it keeps its permissions); only a file that is there.
- * The text first lands in a file of its own and is counted: a connection that drops half way leaves the file as it was.
+ * Stage the original bytes followed by the replacement on stdin. Check the whole transfer, then
+ * compare against the original on the remote host immediately before writing the replacement.
+ * No file content goes on the command line. A missing original (-1) never authorizes a save.
  */
-const writeLine = (dir, file, bytes) => {
+const writeLine = (dir, file, bytes, original) => {
   const f = quote(`./${file}`);
+  const prefix = original > 0 ? `head -c ${original} "$t/input"` : ':'; // BSD head rejects a zero byte count
   return (
     // (a folder that is no longer there: nothing after it may run, or a file of that name in the home folder would be written)
     `${cdTo(dir)} || { echo ${SAVED}gone; cat > /dev/null; exit 0; }; ` +
-    `${insideLine(f)} if [ -z "$inside" ] || [ -L ${f} ] || [ ! -f ${f} ]; then echo ${SAVED}gone; cat > /dev/null; ` +
-    `else t=$(mktemp) && trap 'rm -f "$t"' EXIT && trap 'exit 1' HUP INT TERM PIPE && cat > "$t" && ` +
-    `if [ "$(wc -c < "$t" | tr -d '[:space:]')" = "${Number(bytes)}" ]; then cat "$t" > ${f} && echo ${SAVED}yes; else echo ${SAVED}cut; fi; fi`
+    `t=$(mktemp -d) || exit 1; trap 'rm -f "$t/input" "$t/old" "$t/new"; rmdir "$t"' EXIT; trap 'exit 1' HUP INT TERM PIPE; ` +
+    `cat > "$t/input" || exit 1; ${insideLine(f)} ` +
+    `if [ -z "$inside" ] || [ -L ${f} ] || [ ! -f ${f} ]; then echo ${SAVED}gone; ` +
+    `elif [ "$(wc -c < "$t/input" | tr -d '[:space:]')" != "${bytes}" ]; then echo ${SAVED}cut; ` +
+    `elif [ ${original} -lt 0 ]; then echo ${SAVED}conflict; ` +
+    `else ${prefix} > "$t/old" && tail -c +${original + 1} "$t/input" > "$t/new" || exit 1; ` +
+    `if cmp -s "$t/old" ${f}; then cat "$t/new" > ${f} && echo ${SAVED}yes; else echo ${SAVED}conflict; fi; fi`
   );
 };
 
@@ -407,6 +414,7 @@ function hostsOf(text) {
  *   config?: () => string }} deps  `find`: where `ssh` is on this computer; `config`: the person's ssh config file
  */
 function createRemote({ find, env, run = execFile, config = () => path.join(os.homedir(), '.ssh', 'config') }) {
+  const saving = new Set();
   const must = (host, dir) => {
     const name = String(host ?? '').trim();
     if (!HOST.test(name)) throw new Error('Name the other computer as ssh knows it: a host of your ssh config, or user@machine.');
@@ -652,17 +660,26 @@ function createRemote({ find, env, run = execFile, config = () => path.join(os.h
       return { path: name, discarded: true };
     },
     /** Saves the text of a file there, in place. Only a file that is there already. */
-    async write(host, dir, file, text) {
+    async write(host, dir, file, text, expected) {
       const at = must(host, dir);
       const name = cleanFile(file);
       if (!name || name.split('/').includes('.git')) throw new Error('That is not a file of the folder.');
       if (typeof text !== 'string' || Buffer.byteLength(text) > MOST_FILE) throw new Error('This file is too large to save from here.');
+      const original = typeof expected === 'string' && Buffer.byteLength(expected) <= MOST_FILE ? Buffer.byteLength(expected) : -1;
+      const input = original < 0 ? text : expected + text;
+      const key = JSON.stringify([at.host, at.dir, name]);
+      if (saving.has(key)) throw new Error('This file is already being saved. Try again when the save finishes.');
+      saving.add(key);
       let out;
       try {
-        out = await ask(at.host, writeLine(at.dir, name, Buffer.byteLength(text)), 30000, { input: text });
+        out = await ask(at.host, writeLine(at.dir, name, Buffer.byteLength(input), original), 30000, { input });
       } catch (err) {
         throw why(at, err, `${at.host} did not save that file`);
+      } finally {
+        saving.delete(key);
       }
+      if (out.includes(`${SAVED}conflict`))
+        throw Object.assign(new Error('The file changed on disk. Your edits are still open.'), { code: 'FILE_CONFLICT' });
       if (out.includes(`${SAVED}gone`)) throw new Error('This file is no longer there.');
       if (out.includes(`${SAVED}cut`)) throw new Error(`Not all of the file reached ${at.host}, so it is there as it was. Save again.`);
       if (!out.includes(`${SAVED}yes`)) throw new Error(`${at.host} did not save that file.`);

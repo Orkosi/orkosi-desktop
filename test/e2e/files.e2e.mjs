@@ -207,6 +207,33 @@ test('files: a picture, a page and a table are shown; a file is made, renamed an
     await shell.waitForSelector('.file-pane .chip-warn', { state: 'detached' });
     assert.match(fs.readFileSync(path.join(repo, 'hours.md'), 'utf8'), /^# Opening hours of the shop this week\n/);
 
+    // A competing edit must survive even a confirmed replacement if it changes again during review.
+    await shell.click('.file-pane .cm-line:has-text("Opening hours of the shop this week")');
+    await shell.keyboard.press('End');
+    await shell.keyboard.type(' only');
+    const hoursPath = path.join(repo, 'hours.md');
+    fs.writeFileSync(hoursPath, 'First external edit');
+    const save = shell.locator('.file-pane button:text-is("Save")');
+    await save.click();
+    await shell.getByRole('alert').filter({ hasText: 'changed on disk' }).waitFor();
+    await shell.locator('.file-pane .cm-deletedChunk').filter({ hasText: 'First external edit' }).waitFor();
+    assert.equal(fs.readFileSync(hoursPath, 'utf8'), 'First external edit');
+    await shot('02c-conflict');
+    answer = false;
+    await save.click();
+    assert.match(said.pop(), /Replace the newer copy/);
+    assert.equal(fs.readFileSync(hoursPath, 'utf8'), 'First external edit');
+    answer = true;
+    fs.writeFileSync(hoursPath, 'Second external edit');
+    await save.click();
+    await shell.locator('.file-pane .cm-deletedChunk').filter({ hasText: 'Second external edit' }).waitFor();
+    assert.equal(fs.readFileSync(hoursPath, 'utf8'), 'Second external edit');
+    assert.match(said.pop(), /Replace the newer copy/);
+    await save.click();
+    assert.match(said.pop(), /Replace the newer copy/);
+    await shell.waitForSelector('.file-pane .chip-warn', { state: 'detached' });
+    assert.match(fs.readFileSync(hoursPath, 'utf8'), /^# Opening hours of the shop this week only\n/);
+
     // a CSV file is a table; its text is one press away
     await shell.click(`${row('prices.csv')} .file`);
     await shell.waitForSelector('.csv tbody tr');
@@ -307,7 +334,7 @@ test('files: a picture, a page and a table are shown; a file is made, renamed an
     });
     const recovery = shell.getByRole('dialog', { name: 'Recover unsaved edits' });
     await recovery.waitFor();
-    assert.match(await recovery.locator('textarea').inputValue(), /^# Opening hours of the shop this week \(draft\)\n/);
+    assert.match(await recovery.locator('textarea').inputValue(), /^# Opening hours of the shop this week only \(draft\)\n/);
     assert.doesNotMatch(fs.readFileSync(path.join(repo, 'hours.md'), 'utf8'), /\(draft\)/);
     await shot('06-recover');
     answer = false;

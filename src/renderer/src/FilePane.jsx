@@ -37,6 +37,7 @@ export default function FilePane({
   const notes = useNotesInEditor({ review, path: file.path });
   const host = useRef(null);
   const editor = useRef(null);
+  const revision = useRef(0);
   const unsaved = useRef(false);
   unsaved.current = dirty;
 
@@ -53,6 +54,7 @@ export default function FilePane({
       .catch((err) => !gone && (toast(err.message), onClose()));
     return () => {
       gone = true;
+      revision.current += 1;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new file is the only reason to start over
   }, [read]);
@@ -63,13 +65,15 @@ export default function FilePane({
   const text = info?.text;
   const shown = info && !info.binary && !info.tooLarge && (typeof text === 'string' || typeof info.base === 'string');
   const removed = Boolean(info?.missing);
-  const hasChange = shown && !info.baseCut && info.base !== text;
+  const conflict = info?.conflict && dirty;
+  const comparison = conflict ? text : info?.base;
+  const hasChange = conflict || (shown && !info.baseCut && info.base !== text);
   const isNew = (shown && info.base === null && !removed && !info.baseCut) || Boolean(!shown && info?.isNew);
   // a file that is not only text: a picture (its bytes are read apart, up to a size of their own), a page, a table
   const kind = info && !removed ? previewOf(file.path) : null;
   const onlyPicture = kind === 'picture' && !shown;
   const preview = shown && kind && view === 'preview';
-  const asText = view === 'file' || (view === 'changes' && typeof info?.base !== 'string');
+  const asText = view === 'file' || (view === 'changes' && typeof comparison !== 'string');
 
   // the list of files does not rename or delete a file whose edits are not saved
   useEffect(() => {
@@ -87,7 +91,11 @@ export default function FilePane({
       text: text ?? '',
       base: null,
       readOnly: removed,
-      onChange: setDirty,
+      onChange: (changed) => {
+        unsaved.current = changed;
+        setDirty(changed);
+        if (!changed) setInfo((current) => (current?.conflict ? { ...current, conflict: false } : current));
+      },
       onSave: () => saveRef.current(),
       extensions: review && !removed ? notes.layer : [],
     });
@@ -112,15 +120,16 @@ export default function FilePane({
 
   // what the change is drawn against follows the view and what the disk says
   useEffect(() => {
-    if (shown) editor.current?.setBase(view === 'changes' && typeof info.base === 'string' ? info.base : null);
-  }, [shown, view, info?.base]);
+    if (shown) editor.current?.setBase(view === 'changes' && typeof comparison === 'string' ? comparison : null);
+  }, [shown, view, comparison]);
 
   // the workspace was read again: follow the file on the disk, unless the person is editing it
   useEffect(() => {
-    if (!info || unsaved.current) return;
+    if (!info || unsaved.current || busy) return;
+    const turn = ++revision.current;
     read()
       .then((now) => {
-        if (unsaved.current) return;
+        if (unsaved.current || turn !== revision.current) return;
         if (now.missing !== info.missing || now.binary !== info.binary || now.tooLarge !== info.tooLarge) return setInfo(now);
         if (now.text !== info.text && typeof now.text === 'string') editor.current?.setText(now.text);
         if (now.text !== info.text || now.base !== info.base || now.uncommitted !== info.uncommitted) setInfo(now);
@@ -132,18 +141,32 @@ export default function FilePane({
 
   const save = async () => {
     if (!editor.current || !unsaved.current || busy) return;
+    if (conflict && !window.confirm(`Replace the newer copy of ${file.path} on disk with your edits?`)) return;
+    revision.current += 1;
+    const source = editor.current;
     setBusy(true);
     try {
-      const source = editor.current;
       const next = source.text();
-      const saved = await call('file:write', { id: workspaceId, path: file.path, text: next });
+      const saved = await call('file:write', { id: workspaceId, path: file.path, text: next, expected: text });
       if (editor.current !== source) return;
       source.markSaved(next);
       if (visible) source.focus(); // typing goes on where it was, also after a press on the button
       // (on another computer a change is not taken back from here: the answer says so)
-      setInfo((was) => (was ? { ...was, text: next, uncommitted: saved?.uncommitted !== false } : was));
+      setInfo((was) => (was ? { ...was, text: next, conflict: false, uncommitted: saved?.uncommitted !== false } : was));
       onSaved();
     } catch (err) {
+      if (err.code === 'FILE_CONFLICT' && editor.current === source) {
+        const now = await read().catch(() => null);
+        if (editor.current !== source) return;
+        // Keep typing in the same editor. Show a diff against the new disk version,
+        // which will be checked again even if the person confirms replacement.
+        if (typeof now?.text === 'string') {
+          source.markSaved(now.text);
+          setInfo({ ...now, conflict: source.text() !== now.text });
+          setView('changes');
+          return;
+        }
+      }
       toast(err.message);
     } finally {
       setBusy(false);
@@ -157,6 +180,7 @@ export default function FilePane({
       ? `Remove ${file.path}? It is in no commit, so it cannot be brought back.`
       : `Take back the changes of ${file.path} that are in no commit? They cannot be brought back.`;
     if (!window.confirm(ask)) return;
+    revision.current += 1;
     setBusy(true);
     try {
       await call('file:discard', { id: workspaceId, path: file.path });
@@ -213,9 +237,9 @@ export default function FilePane({
         ) : null}
         {dirty && <span className="chip chip-warn">Not saved</span>}
         <span className="grow" />
-        {shown && (typeof info.base === 'string' || kind) && !removed && (
+        {shown && (typeof comparison === 'string' || kind) && !removed && (
           <div className="seg" role="group" aria-label="What to show">
-            {typeof info.base === 'string' && (
+            {typeof comparison === 'string' && (
               <button
                 type="button"
                 className={view === 'changes' ? 'is-on' : ''}
@@ -261,7 +285,7 @@ export default function FilePane({
             <Icon name="message-square" /> <span className="bar-words">Ask {tool.name}</span>
           </button>
         )}
-        {info?.uncommitted && (
+        {info?.uncommitted && !conflict && (
           <button
             type="button"
             className="btn btn-sm"
@@ -281,6 +305,11 @@ export default function FilePane({
           <Icon name="x" />
         </button>
       </header>
+      {conflict && (
+        <p className="file-note" role="alert">
+          This file changed on disk. Review your edits against the newer copy in Changes before saving again.
+        </p>
+      )}
       {asking && tool && (
         <form className="notice file-ask" onSubmit={ask}>
           <span className="file-ask-where">

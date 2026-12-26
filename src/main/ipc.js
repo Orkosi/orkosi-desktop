@@ -563,7 +563,9 @@ function registerIpc(ctx) {
   });
   handle('file:write', (input) => {
     const at = there(input?.id);
-    return at ? remote.write(at.host, at.dir, input?.path, input?.text) : files.write(input?.id, input?.path, input?.text);
+    return at
+      ? remote.write(at.host, at.dir, input?.path, input?.text, input?.expected)
+      : files.write(input?.id, input?.path, input?.text, input?.expected);
   });
   handle('file:discard', (input) => {
     const at = there(input?.id);

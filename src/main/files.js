@@ -193,7 +193,7 @@ function createFiles({ workspaces, git }) {
   }
 
   /** Saves an edit of a file that exists. @returns {Promise<{ path: string, saved: true }>} */
-  async function write(id, file, text) {
+  async function write(id, file, text, expected) {
     const ws = must(id);
     const { rel, full } = locate(ws, file);
     if (typeof text !== 'string' || Buffer.byteLength(text) > MAX_FILE)
@@ -205,7 +205,24 @@ function createFiles({ workspaces, git }) {
       throw new FileError('This file is no longer there.', 'FILE_MISSING');
     }
     if (!stat.isFile()) throw new FileError('That is not a file.', 'NOT_A_FILE');
-    fs.writeFileSync(full, text); // in place: the file keeps its permissions
+    // Compare the bytes the editor read, including line endings, on the same
+    // descriptor used to write. A path replaced mid-save must not be overwritten.
+    const conflict = () => new FileError('The file changed on disk. Your edits are still open.', 'FILE_CONFLICT');
+    if (typeof expected !== 'string' || stat.size > MAX_FILE || stat.size !== Buffer.byteLength(expected)) throw conflict();
+    const fd = fs.openSync(full, 'r+');
+    try {
+      const current = fs.fstatSync(fd);
+      if (current.dev !== stat.dev || current.ino !== stat.ino || current.size !== stat.size) throw conflict();
+      const bytes = Buffer.alloc(current.size);
+      // A positional read leaves the write cursor at zero.
+      if (fs.readSync(fd, bytes, 0, bytes.length, 0) !== bytes.length || !bytes.equals(Buffer.from(expected))) throw conflict();
+      fs.writeFileSync(fd, text);
+      fs.ftruncateSync(fd, Buffer.byteLength(text));
+      const after = fs.statSync(full, { throwIfNoEntry: false });
+      if (after?.dev !== current.dev || after.ino !== current.ino) throw conflict();
+    } finally {
+      fs.closeSync(fd);
+    }
     return { path: rel, saved: true };
   }
 

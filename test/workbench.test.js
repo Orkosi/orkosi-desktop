@@ -206,9 +206,17 @@ test('the files of a workspace: the list, a file with what it was, a saved edit,
 
   // an edit is saved in place
   fs.chmodSync(path.join(repo, 'hours.md'), 0o755);
-  await files.write('w1', 'hours.md', 'Monday to Saturday\n');
+  await files.write('w1', 'hours.md', 'Monday to Saturday\n', fresh.text);
+  await assert.rejects(files.write('w1', 'hours.md', 'stale edit', fresh.text), { code: 'FILE_CONFLICT' });
+  await assert.rejects(files.write('w1', 'hours.md', 'same length', 'Sunday to Saturday\n'), { code: 'FILE_CONFLICT' });
+  await assert.rejects(files.write('w1', 'hours.md', 'no snapshot'), { code: 'FILE_CONFLICT' });
   assert.equal(fs.readFileSync(path.join(repo, 'hours.md'), 'utf8'), 'Monday to Saturday\n');
   assert.equal(fs.statSync(path.join(repo, 'hours.md')).mode & 0o777, 0o755, 'the file keeps its permissions');
+  await files.write('w1', 'hours.md', 'é', 'Monday to Saturday\n');
+  assert.equal(fs.readFileSync(path.join(repo, 'hours.md'), 'utf8'), 'é');
+  await files.write('w1', 'hours.md', '', 'é');
+  assert.equal(fs.readFileSync(path.join(repo, 'hours.md'), 'utf8'), '');
+  await files.write('w1', 'hours.md', 'Monday to Saturday\n', '');
   await assert.rejects(files.write('w1', 'not-there.md', 'x'), /no longer there/);
 
   // a change taken back: the file of the last commit returns, a new file goes, a commit is never touched

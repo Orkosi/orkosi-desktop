@@ -480,10 +480,22 @@ test(
 
     // saved in place: the text is the file's, to the byte, and the file keeps its permissions
     const text = '#!/bin/sh\necho "it\'s $HOME" `date`\n\\ é\n';
-    assert.deepEqual(await remote.write('dev', site, 'run.sh', text), { path: 'run.sh', saved: true });
+    const original = (await remote.read('dev', site, 'run.sh')).text;
+    assert.deepEqual(await remote.write('dev', site, 'run.sh', text, original), { path: 'run.sh', saved: true });
     assert.equal(fs.readFileSync(path.join(site, 'run.sh'), 'utf8'), text);
     assert.equal(fs.statSync(path.join(site, 'run.sh')).mode & 0o777, 0o755);
-    await remote.write('dev', site, 'pages/hours page.md', '');
+    await assert.rejects(remote.write('dev', site, 'run.sh', 'stale edit', original), { code: 'FILE_CONFLICT' });
+    await assert.rejects(remote.write('dev', site, 'run.sh', 'no snapshot'), { code: 'FILE_CONFLICT' });
+    assert.equal(fs.readFileSync(path.join(site, 'run.sh'), 'utf8'), text);
+    // An unavailable splitting utility cannot truncate the destination.
+    fs.writeFileSync(path.join(home, 'bin', 'tail'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+    await assert.rejects(remote.write('dev', site, 'run.sh', 'not written', text), /did not save/);
+    fs.rmSync(path.join(home, 'bin', 'tail'));
+    assert.equal(fs.readFileSync(path.join(site, 'run.sh'), 'utf8'), text);
+    const hours = 'pages/hours page.md';
+    await remote.write('dev', site, hours, '', (await remote.read('dev', site, hours)).text);
+    await remote.write('dev', site, hours, 'à bientôt', '');
+    await remote.write('dev', site, hours, '', 'à bientôt');
     assert.equal(fs.readFileSync(path.join(site, 'pages', 'hours page.md'), 'utf8'), '');
     // only a file that is there, and never through a link out of the folder
     await assert.rejects(remote.write('dev', site, 'gone.txt', 'x'), /no longer there/);
@@ -502,7 +514,7 @@ test(
     assert.match(fs.readFileSync(cut, 'utf8'), /head -c 5 \|/);
     const dropped = createRemote({ find: async () => cut, env: async () => ({ PATH: process.env.PATH }) });
     await assert.rejects(
-      dropped.write('dev', site, 'run.sh', 'only the first five bytes of this arrive\n'),
+      dropped.write('dev', site, 'run.sh', 'only the first five bytes of this arrive\n', text),
       /Not all of the file reached dev, so it is there as it was/,
     );
     assert.equal(fs.readFileSync(path.join(site, 'run.sh'), 'utf8'), text);
