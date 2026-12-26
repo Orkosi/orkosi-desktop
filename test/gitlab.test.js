@@ -159,6 +159,7 @@ test('glab is asked as GitLab is read: issues, merge requests, the one of a bran
       url: 'https://gitlab.com/example/my-site/-/merge_requests/14',
       gitlab: true,
       head: 'merge-requests/14/head',
+      sha: null,
     },
     {
       number: 15,
@@ -171,6 +172,7 @@ test('glab is asked as GitLab is read: issues, merge requests, the one of a bran
       url: 'https://gitlab.com/example/my-site/-/merge_requests/15',
       gitlab: true,
       head: 'merge-requests/15/head',
+      sha: null,
     },
   ]);
 
