@@ -14,6 +14,7 @@ import { buildTaskHere, onShowPage } from './bus.js';
 import BuildTab from './Build.jsx';
 import Settings from './Settings.jsx';
 import StatusBar from './StatusBar.jsx';
+import CrashNotice from './CrashNotice.jsx';
 import { setTerminalSize } from './TerminalView.jsx';
 import SignIn from './orkosi/SignIn.jsx';
 import Place from './orkosi/Place.jsx';
@@ -690,6 +691,7 @@ export default function App() {
       </main>
       {toastsBox}
       {recover}
+      <CrashNotice toast={toast} />
       <StatusBar
         state={state}
         folder={state.tab === 'build' || (!signedIn && state.tab === 'orkosi') ? folder : null}

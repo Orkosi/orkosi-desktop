@@ -47,6 +47,7 @@ const { createAttachments } = require('./attachments');
 const { createPullRequests, openThreads, reviewMessage, checksMessage } = require('./pull-request');
 const { registerSourceControlIpc } = require('./source-control-ipc');
 const { registerCustomizeIpc } = require('./customize-ipc');
+const { registerDiagnosticsIpc } = require('./diagnostics-ipc');
 const { registerChatLoopIpc } = require('./chat-loop-ipc');
 const { registerChatsIpc } = require('./chats-ipc');
 const { createIssues, messageOf, pullMessageOf } = require('./issues');
@@ -135,6 +136,7 @@ function registerIpc(ctx) {
     notices: store.get('notices') !== false, // the system says when a tool waits or finishes and when a task moves
     noticeSound: store.get('noticeSound') !== false, // with a sound, or silently
     terminalSize: sizeOf(store.get('terminalSize')), // the size of the text in the terminals
+    crashReports: store.get('crashReports') === true, // a crash report posted to Orkosi: off until the person says so (diagnostics.js)
     home: os.homedir(),
   });
   const pairing = require('./paired-computer').createPairHost({ workspaces, session: ctx.session, git });
@@ -274,9 +276,12 @@ function registerIpc(ctx) {
   });
   // the person's own setup of their coding tool, the shortcuts reset, what Settings says of a newer version (customize-ipc.js)
   registerCustomizeIpc({ handle, ctx });
+  // the log kept on this computer, its export, the notice of a crash (diagnostics-ipc.js)
+  registerDiagnosticsIpc({ handle, ctx });
   // ── settings ──────────────────────────────────────────────────────────────────────────────────────────────────
   handle('settings:set', (patch) => {
     const next = {};
+    if (typeof patch?.crashReports === 'boolean') next.crashReports = patch.crashReports;
     if (typeof patch?.defaultAgent === 'string') next.defaultAgent = patch.defaultAgent;
     if (typeof patch?.workspaceRoot === 'string') next.workspaceRoot = patch.workspaceRoot;
     if (typeof patch?.orchestrate === 'boolean') next.orchestrate = patch.orchestrate;

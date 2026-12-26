@@ -274,6 +274,29 @@ if (require.main === module) {
     process.exit(2);
   }
   const versionAt = process.argv.indexOf('--version-of-app');
+  // its own errors, kept beside the app's log in the data folder (the home folder written as ~), for the export
+  const { createLogFile } = require('./log-file');
+  const home = os.homedir();
+  const log = createLogFile({
+    dir: path.join(dir, 'logs'),
+    name: 'terminals',
+    maxBytes: 256 * 1024,
+    keep: 2,
+    clean: (text) => (home.length > 3 ? text.split(home).join('~') : text),
+  });
+  const said = (err) => ({
+    message: err?.message || String(err),
+    stack: typeof err?.stack === 'string' ? err.stack.split('\n').slice(0, 14).join('\n') : null,
+  });
+  process.on('uncaughtException', (err) => {
+    log.write({ level: 'error', source: 'terminals', message: 'The terminals’ process stopped on an error.', detail: said(err) });
+    process.stderr.write(`pty-host: ${err?.message || err}\n`);
+    process.exit(1);
+  });
+  process.on('unhandledRejection', (reason) =>
+    log.write({ level: 'error', source: 'terminals', message: 'An unanswered error.', detail: said(reason) }),
+  );
+  log.write({ level: 'info', source: 'terminals', message: 'The terminals’ process started.', detail: { pid: process.pid } });
   const host = createHost({
     dir,
     version: versionAt > 0 ? process.argv[versionAt + 1] : '0',

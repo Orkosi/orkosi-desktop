@@ -45,6 +45,7 @@
  *   kit.js               the skills and the servers the coding tools have in a folder, read from their files
  *   notices.js           the system's notices (sound, muted folders) and the folders with something not seen yet
  *   keys.js              the keyboard shortcuts of the Build menu, which the person can change
+ *   diagnostics.js       the log kept on this computer (errors, a window that stopped), and its export as one zip
  *   ipc.js               what the window may ask of all the above
  */
 
@@ -68,6 +69,7 @@ const { createDirectChats } = require('./direct-chat');
 const { createTray, trayPictureOf } = require('./tray');
 const { createKeys } = require('./keys');
 const { createNotices, createUnread } = require('./notices');
+const { createDiagnostics } = require('./diagnostics');
 const { createTerminals } = require('./terminals');
 const { connectPtyHost } = require('./pty-client');
 
@@ -164,6 +166,19 @@ function start() {
     if (process.env.ORKOSI_DESKTOP_WORKSPACES) store.set({ workspaceRoot: path.resolve(process.env.ORKOSI_DESKTOP_WORKSPACES) });
 
     const env = () => environment(store.get('environment'), store.get('customOrigin'));
+    // the log kept on this computer (diagnostics.js): the errors of this process from here on, the window's process
+    // gone (then opened again), the export in Settings. Nothing in it leaves the computer unless the person sends it.
+    const diagnostics = createDiagnostics({
+      dir: app.getPath('userData'),
+      version: app.getVersion(),
+      platform: process.platform,
+      arch: process.arch,
+      packaged: app.isPackaged,
+      versions: process.versions,
+      home: app.getPath('home'),
+      store,
+      about: () => ({ stage: env().id, locale: app.getLocale(), systemVersion: process.getSystemVersion?.() || null }),
+    });
     const keyName = () => deviceKeyName(env(), session);
     const key = () => {
       const name = keyName();
@@ -431,7 +446,14 @@ function start() {
       dialog,
       shell,
       hooks: () => hooks,
+      diagnostics,
     };
+    diagnostics.attach({
+      proc: process,
+      app,
+      contents: main.win.webContents,
+      reload: () => !main.win.isDestroyed() && main.win.webContents.reload(),
+    });
     tray = createTray({
       make: () => {
         // (its picture is beside this file, in two sizes; without it there would be an item nobody can see)

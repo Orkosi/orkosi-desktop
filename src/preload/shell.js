@@ -205,6 +205,12 @@ const INVOKE = [
   'browser:picture',
   'browser:point',
   'links:check',
+  'diag:state',
+  'diag:log',
+  'diag:export',
+  'diag:dismiss',
+  'diag:reveal',
+  'diag:clear',
 ];
 const SEND = ['term:write', 'term:resize', 'term:seen', 'chat:close', 'past:close', 'ws:front', 'browser:bounds', 'files:front'];
 const EVENTS = [

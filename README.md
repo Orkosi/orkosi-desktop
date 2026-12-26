@@ -170,6 +170,11 @@ folder is connected to those tools by itself once the computer is connected.
 - **No analytics.** The app talks to Orkosi's API when you are signed in, and to the services you connect. Once a
   day it reads this repository's public release page to say when a newer version is out (one anonymous request; a
   switch in Settings turns it off). It then offers the download and installs nothing by itself.
+- **Your diagnostics.** When something breaks, the app writes it down in a log in its own data folder (a few
+  megabytes at most, older parts dropped) and sends it nowhere. Settings, Diagnostics exports it as one zip you can
+  send to support: the app's version and system, the log and your switches, with every key, token, e-mail address,
+  chat and file of yours left out. After the window stops working it is opened again and a quiet card offers that
+  export.
 
 ## New in 0.15.3
 
@@ -549,6 +554,7 @@ never reads, stores or forwards that sign-in.
 | Kit         | the skills and servers the tools have in a folder, read from the tools' own files  | `src/main/kit.js`                   |
 | Keys        | the shortcuts of the Build menu, the person's own in place of the standard ones    | `src/main/keys.js`                  |
 | Elsewhere   | a folder on another computer: what the person's own `ssh` is asked to run          | `src/main/remote.js`                |
+| Diagnostics | the log kept on this computer, a window that stopped, the export as one zip        | `src/main/diagnostics.js`           |
 
 `src/main/index.js` lists every module of the main process in its header. The interface reaches the computer only
 through the fixed list of requests in `src/preload/shell.js`. A screen asks Orkosi with one of them (`api:request`:
