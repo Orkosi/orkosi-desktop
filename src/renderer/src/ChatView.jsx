@@ -140,6 +140,7 @@ export default function ChatView({
               items: [...c.items, ...(msg.items || [])].slice(-800),
               title: msg.title || c.title,
               usage: msg.usage || c.usage,
+              execution: msg.execution ?? c.execution,
             },
       );
     });
@@ -620,6 +621,15 @@ export default function ChatView({
             <Icon name="monitor" size={12} /> {where.place}
           </span>
         )}
+        <span className="chat-billing">
+          {chat.execution?.actual
+            ? 'Used ' + chat.execution.actual + ' · '
+            : term?.agent === 'codex' && chat.usage?.model
+              ? 'Context ' + chat.usage.model + ' · '
+              : ''}
+          {chat.execution?.apiKey && 'API key · '}
+          Billing unavailable
+        </span>
         <span className="grow" />
         <ForkControl
           term={term}
@@ -633,7 +643,7 @@ export default function ChatView({
         {/* (the ring in the box says how full the conversation is; a tool that names no limit is told in words) */}
         {chat.usage && !chat.usage.window && chat.usage.tokens > 0 && (
           <span className="chat-meta" title="What the tool said it had in front of it for its last answer">
-            {chat.usage.model ? `${chat.usage.model} · ` : ''}
+            {chat.usage.model && !chat.execution?.actual && term?.agent !== 'codex' ? `${chat.usage.model} · ` : ''}
             {short(chat.usage.tokens)} tokens in the conversation
           </span>
         )}

@@ -11,6 +11,12 @@ test('workspace usage comes from signed-in limits and credits, and disappears on
   });
   const { shell } = run;
   try {
+    const rail = shell.locator('.rail');
+    await rail.getByRole('button', { name: /New chat.*Open a folder/ }).waitFor({ timeout: 5000 });
+    await rail.getByRole('button', { name: /Search.*Find in earlier conversations/ }).waitFor({ timeout: 5000 });
+    await rail.getByRole('button', { name: /Tasks.*Build/ }).waitFor({ timeout: 5000 });
+    await shell.getByRole('button', { name: /Computers.*CPU.*other computers/ }).waitFor({ timeout: 5000 });
+    await shell.getByRole('button', { name: /Ports [0-9]+/ }).waitFor({ timeout: 5000 });
     await shell.locator('.rail .used-strip').press('Enter');
     const panel = shell.getByRole('dialog', { name: 'Provider usage' });
     await panel.getByRole('button', { name: /Orkosi/ }).press('Space');

@@ -58,7 +58,7 @@ function Details({ id, data, report, now, signedIn }) {
       <strong>
         <Mark id={id} />
         {id === 'codex' ? 'Codex · ChatGPT' : names[id]} · {report?.plan || 'Plan unavailable'}
-        {id === 'codex' && report?.plan && report.plan !== 'free' ? ' subscription' : ''}
+        {id === 'codex' && report?.plan && <small>Plan reported by Codex</small>}
       </strong>
       <p className="muted">
         {remote ? 'Workspace · Orkosi credits' : 'Local · Selected tool account'}
@@ -93,11 +93,12 @@ function Details({ id, data, report, now, signedIn }) {
       )}
       <p className="muted">
         {Number.isFinite(report?.apiCost)
-          ? 'Open chats · API cost reported by Claude ' +
+          ? 'Open API chats · Claude cost estimate ' +
             report.apiCost.toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 6 })
           : 'On-demand cost unavailable'}
       </p>
-      <b>By model · Last 7 days</b>
+      <b>{id === 'codex' ? 'By context model' : 'By model'} · Last 7 days</b>
+      {!remote && <p className="muted">Account usage does not establish how an individual task was billed.</p>}
       {models?.length ? (
         models.map(([model, value], i) => (
           <div className="provider-model" key={i}>
@@ -248,7 +249,7 @@ export default function ProviderUsage({ signedIn, onHistory, toast, working }) {
                           {name}
                           {data?.[id]?.plan && <small> · {data[id].plan}</small>}
                         </span>
-                        {row && <progress value={row.percent} max="100" aria-label={row.label} />}
+                        {row && <progress value={row.percent} max="100" aria-label={name + ' · ' + row.label + ' used'} />}
                         <b>{pct(row)}</b>
                         <Icon name="chevron-right" size={12} />
                       </button>
@@ -273,7 +274,9 @@ export default function ProviderUsage({ signedIn, onHistory, toast, working }) {
                     <Accounts toast={toast} />
                   </div>
                 ) : busy ? (
-                  <p role="status">Reading reports…</p>
+                  <p id="provider-details" role="status">
+                    Reading reports…
+                  </p>
                 ) : (
                   <Details id={selected} data={data} report={data?.[selected]} now={now} signedIn={signedIn} />
                 )}

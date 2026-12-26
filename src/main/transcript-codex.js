@@ -174,7 +174,10 @@ function createCodexDecoder() {
         const last = isObject(p.info.last_token_usage) ? p.info.last_token_usage : {};
         const n = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
         const tokens = n(last.total_tokens) || n(last.input_tokens) + n(last.output_tokens);
-        return tokens ? [{ kind: 'usage', id: 'usage', at, tokens, model: context, window: n(p.info.model_context_window) || null }] : [];
+        // A cumulative token count cannot stand in for the size of the latest context.
+        return tokens || context
+          ? [{ kind: 'usage', id: 'usage', at, tokens: tokens || null, model: context, window: n(p.info.model_context_window) || null }]
+          : [];
       }
       if (p.type === 'user_message' && typeof p.message === 'string' && p.message.trim()) return once('user', p.message, at);
       if (p.type === 'agent_message' && typeof p.message === 'string' && p.message.trim()) return once('assistant', p.message, at);

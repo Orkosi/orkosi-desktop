@@ -84,7 +84,7 @@
   outline-offset: -2px;
 }
 .provider-panel small {
-  color: var(--muted);
+  color: var(--text);
   font-size: 12px;
 }
 .provider-list hr {
@@ -132,12 +132,19 @@
 .provider-model span:first-child {
   min-width: 0;
 }
+.chat-under:has(.chat-billing) {
+  flex-wrap: wrap;
+  row-gap: 5px;
+}
+.chat-billing {
+  overflow-wrap: anywhere;
+}
 .provider-details .link {
   margin-top: 14px;
 }
 .ws-execution {
   font-size: 11px;
-  color: var(--muted);
+  color: var(--text);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

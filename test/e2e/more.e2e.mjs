@@ -308,6 +308,8 @@ test('another coding tool, a kept command, a find in earlier conversations, usag
     const panel = shell.getByRole('dialog', { name: 'Provider usage' });
     await panel.getByRole('button', { name: /Codex/ }).press('Space');
     await panel.getByText('13% used').waitFor();
+    assert.doesNotMatch(await panel.innerText(), /subscription/i);
+    assert.match(await panel.innerText(), /On-demand cost unavailable/);
     await shell.emulateMedia({ colorScheme: 'dark' });
     await shot('64a-provider-dark');
     const screen = await shell.context().newCDPSession(shell);

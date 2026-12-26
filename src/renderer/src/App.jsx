@@ -43,11 +43,13 @@ function ProductMark({ product, origin }) {
   if (!product) return <Mark size={20} />;
   if (!url || broken)
     return (
-      <span className="nav-mark-letter">
-        {String(product.name || '?')
+      <span
+        className="nav-mark-letter"
+        aria-hidden="true"
+        data-initial={String(product.name || '?')
           .slice(0, 1)
           .toUpperCase()}
-      </span>
+      />
     );
   return <img className="nav-mark" src={url} alt="" onError={() => setBroken(true)} />;
 }
@@ -168,11 +170,13 @@ function Account({ me, onWorkspace, onPage, onSignOut }) {
         className="nav-row nav-account"
         aria-haspopup="menu"
         aria-expanded={open}
+        id="account-toggle"
         aria-label="Account"
+        aria-labelledby="account-words account-toggle"
         onClick={() => setOpen(!open)}
       >
-        <span className="nav-mark-letter">{String(name).slice(0, 1).toUpperCase()}</span>
-        <span className="nav-who">
+        <span className="nav-mark-letter" aria-hidden="true" data-initial={String(name).slice(0, 1).toUpperCase()} />
+        <span className="nav-who" id="account-words">
           <span>{name}</span>
           <span className="muted">{active?.name || me?.email || ''}</span>
         </span>
@@ -660,13 +664,19 @@ export default function App() {
             <button
               type="button"
               className={`nav-row ${state.tab === 'settings' ? 'is-active' : ''}`}
+              id="settings-toggle"
               aria-label="App settings"
+              aria-labelledby={state.environment.id !== 'production' ? 'settings-toggle settings-stage' : undefined}
               aria-current={state.tab === 'settings' ? 'page' : undefined}
               onClick={() => setTab('settings')}
             >
               <Icon name="cog" />
               <span className="nav-words">App settings</span>
-              {state.environment.id !== 'production' && <span className="chip chip-warn">{state.environment.label}</span>}
+              {state.environment.id !== 'production' && (
+                <span className="chip chip-warn" id="settings-stage">
+                  {state.environment.label}
+                </span>
+              )}
             </button>
           </div>
         </div>

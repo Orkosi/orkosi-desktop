@@ -249,6 +249,7 @@ D="$(dirname "$0")/../codex-home/sessions/$(date +%Y/%m/%d)"; mkdir -p "$D"
 T="$D/rollout-$(date +%Y-%m-%dT%H-%M-%S)-5e55104e.jsonl"
 now() { date -u +%Y-%m-%dT%H:%M:%S.000Z; }
 printf '{"type":"session_meta","timestamp":"%s","payload":{"id":"5e55104e","cwd":"%s"}}\n' "$(now)" "$PWD" > "$T"
+printf '{"type":"turn_context","timestamp":"%s","payload":{"model":"gpt-stand-in"}}\n' "$(now)" >> "$T"
 echo "STAND-IN CODEX ready"
 N=0
 while IFS= read -r line; do
@@ -257,6 +258,7 @@ while IFS= read -r line; do
   printf '{"type":"event_msg","timestamp":"%s","payload":{"type":"user_message","message":"%s"}}\n' "$(now)" "$line" >> "$T"
   printf '{"type":"response_item","timestamp":"%s","payload":{"type":"function_call","name":"shell","call_id":"call_%s","arguments":"{\\"command\\":[\\"bash\\",\\"-lc\\",\\"npm test\\"]}"}}\n' "$(now)" "$N" >> "$T"
   printf '{"type":"response_item","timestamp":"%s","payload":{"type":"function_call_output","call_id":"call_%s","output":"3 tests passed"}}\n' "$(now)" "$N" >> "$T"
+  printf '{"type":"event_msg","timestamp":"%s","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":500}},"rate_limits":{"plan_type":"pro"}}}\n' "$(now)" >> "$T"
   printf '{"type":"event_msg","timestamp":"%s","payload":{"type":"agent_message","message":"Codex heard: %s"}}\n' "$(now)" "$line" >> "$T"
 done
 `;
@@ -312,6 +314,10 @@ test('Codex’s conversation is a chat too: its session file is found by the fol
     assert.equal(await shell.textContent('.chat-tool .chat-tool-what'), 'npm test');
     await shell.click('.chat-tool .chat-tool-line');
     assert.equal(await shell.textContent('.chat-tool .chat-result'), '3 tests passed');
+    const billing = shell.locator('.chat:not([hidden]) .chat-billing');
+    assert.equal(await billing.innerText(), 'Context gpt-stand-in · Billing unavailable');
+    assert.equal(await shell.locator('.chat:not([hidden]) .chat-cost').count(), 0);
+    assert.equal(await shell.locator('.chat:not([hidden]) .chat-ring').count(), 0);
     if (shots) await shell.screenshot({ path: path.join(shots, '45-chat-codex.png') });
     assert.deepEqual(errors, []);
   } finally {

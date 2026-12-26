@@ -38,7 +38,7 @@ export function taskRun(task) {
     run?.actual ? (own ? 'Orkosi used ' : 'Used ') + run.actual : task.model ? 'Model · ' + task.model : null,
     run?.requested ? 'Requested ' + run.requested : null,
     run?.fallback ? 'Fallback' : null,
-    Number(task.credits_cost) > 0 ? 'Orkosi credits' : null,
+    Number(task.credits_cost) > 0 ? 'Orkosi credits' : own ? null : 'Billing unavailable',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -52,12 +52,16 @@ export function LocalRun({ workspace, terms }) {
     [
       e.actual ? 'Used ' + e.actual : e.context ? 'Context ' + e.context : null,
       e.requested ? 'Requested ' + e.requested : null,
-      e.billing || 'Billing unavailable',
+      e.apiKey ? 'API key' : null,
+      'Billing unavailable',
     ]
       .filter(Boolean)
       .join(' · '),
   );
-  if (!words.length && !workspace.agent && !workspace.remote) return null;
+  if (!words.length) {
+    if (!workspace.agent && !Object.values(terms).some((t) => t.workspaceId === workspace.id && t.agent)) return null;
+    words.push('Billing unavailable');
+  }
   const text = [workspace.remote ? 'Remote' : 'Local', ...words].join(' · ');
   return (
     <span className="ws-execution" title={text}>

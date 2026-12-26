@@ -886,24 +886,32 @@ export default function BuildTab({
           <button
             type="button"
             className="nav-row"
+            id="new-chat-toggle"
             aria-label="Open a folder"
+            aria-labelledby="new-chat-words new-chat-toggle"
             title="Start a chat with your coding tool in a folder of this computer"
             onClick={addFolder}
           >
             <Icon name="pencil" />
-            <span className="nav-words">New chat</span>
+            <span className="nav-words" id="new-chat-words">
+              New chat
+            </span>
           </button>
         </li>
         <li>
           <button
             type="button"
             className="nav-row"
+            id="find-toggle"
             aria-label="Find in earlier conversations"
+            aria-labelledby="find-words find-toggle"
             title="Find in earlier conversations"
             onClick={() => (open(current), setOver('search'))}
           >
             <Icon name="search" />
-            <span className="nav-words">Search</span>
+            <span className="nav-words" id="find-words">
+              Search
+            </span>
           </button>
         </li>
       </ul>
@@ -911,13 +919,15 @@ export default function BuildTab({
         <button
           type="button"
           className="nav-caption"
+          id="build-toggle"
           aria-label="Build"
+          aria-labelledby="build-words build-toggle"
           aria-current={active ? 'page' : undefined}
           title="The work on this computer and the tasks of the product in front"
           // from another place: back to the work as it was left; already there: no folder in front, the overview
           onClick={() => (active ? welcome() : call('app:set-tab', 'build').catch(() => {}))}
         >
-          {state.connected ? 'Tasks' : 'On this computer'}
+          <span id="build-words">{state.connected ? 'Tasks' : 'On this computer'}</span>
         </button>
         <div className="bar-group">
           <button
@@ -1014,17 +1024,20 @@ export default function BuildTab({
         type="button"
         className="start-card-main"
         aria-label={`Getting started: ${stepsDone} of ${steps.length} done`}
+        aria-labelledby="start-progress start-next"
         aria-current={active && !ws ? 'page' : undefined}
         onClick={welcome}
       >
-        <span className="start-card-title">
+        <span className="start-card-title" id="start-progress">
           Getting started
           <span className="muted">
             {stepsDone}/{steps.length}
           </span>
         </span>
-        <progress value={stepsDone} max={steps.length} />
-        <span className="muted start-card-next">Next: {steps.find((s) => !s.done).words}</span>
+        <progress aria-label="Getting started" value={stepsDone} max={steps.length} />
+        <span className="muted start-card-next" id="start-next">
+          Next: {steps.find((s) => !s.done).words}
+        </span>
       </button>
       <button
         type="button"

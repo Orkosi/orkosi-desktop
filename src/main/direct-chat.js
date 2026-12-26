@@ -204,7 +204,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       s.execution = {
         actual: m.message.model,
         requested: safeModel(s.wantModel),
-        billing: ['user', 'project', 'org', 'temporary', 'ANTHROPIC_API_KEY'].includes(s.signIn) ? 'API' : null,
+        apiKey: ['user', 'project', 'org', 'temporary', 'ANTHROPIC_API_KEY'].includes(s.signIn),
         at: Date.parse(now()),
       };
     }
@@ -612,7 +612,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       for (const s of sessions.values()) {
         if (s.env?.ORKOSI_ACCOUNT_CLAUDE !== home) continue;
         for (const row of s.limits?.values() || []) if (!rows.has(row.label) || row.at > rows.get(row.label).at) rows.set(row.label, row);
-        if (s.execution?.billing === 'API' && Number.isFinite(s.cost)) apiCost = (apiCost ?? 0) + s.cost;
+        if (s.execution?.apiKey && Number.isFinite(s.cost)) apiCost = (apiCost ?? 0) + s.cost;
       }
       const windows = [...rows.values()];
       return { windows, at: windows.length ? Math.max(...windows.map((w) => w.at)) : null, apiCost };
@@ -636,6 +636,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
         items: s.items.slice(),
         title: s.topic || null,
         usage: s.usage || null,
+        execution: s.execution,
         cutStart: s.cutStart,
         live: { ...s.live },
       };

@@ -696,8 +696,28 @@ test('reports the answer rather than the requested alias and scopes rate windows
   );
   assert.equal(chats.get(id).execution.actual, 'claude-x');
   assert.equal(chats.get(id).execution.requested, 'sonnet');
-  assert.equal(chats.get(id).execution.billing, null);
+  assert.equal(chats.get(id).execution.apiKey, false);
+  assert.equal(chats.open(id).execution.actual, 'claude-x');
   assert.equal(chats.report('work').windows[0].percent, 30);
   assert.deepEqual(chats.report('personal').windows, []);
   chats.close(id);
+});
+
+test('only an identified API key can contribute to the tool-reported API estimate', () => {
+  for (const [source, expected] of [
+    ['none', null],
+    ['unknown', null],
+    ['ANTHROPIC_API_KEY', 0.02],
+  ]) {
+    const { chats, started } = standIn();
+    const { id } = chats.start({ ...START, env: { ORKOSI_ACCOUNT_CLAUDE: 'work' } });
+    started[0].child.says({ type: 'system', subtype: 'init', apiKeySource: source }, assistant('a1', [{ type: 'text', text: 'Done' }]), {
+      type: 'result',
+      subtype: 'success',
+      total_cost_usd: 0.02,
+    });
+    assert.equal(chats.report('work').apiCost, expected);
+    assert.equal(chats.report('other').apiCost, null);
+    chats.close(id);
+  }
 });

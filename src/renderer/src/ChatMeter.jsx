@@ -49,8 +49,8 @@ export function ChatCost({ usage, toolName }) {
   const words = costWords(usage?.cost);
   if (words === null) return null;
   return (
-    <span className="chat-chip chat-cost" title={`What ${toolName} reports this conversation has cost since its program started`}>
-      <Icon name="coins" size={12} /> {words} so far
+    <span className="chat-chip chat-cost" title={`Cost reported by ${toolName} for this run. Actual charges are unavailable.`}>
+      <Icon name="coins" size={12} /> Reported {words} so far
     </span>
   );
 }
