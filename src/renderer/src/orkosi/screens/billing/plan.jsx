@@ -39,6 +39,8 @@ import { Overview } from './r2-acct-plan.jsx';
 import { PlanLimits } from '../../PlanLimits.jsx';
 import { bumpPlanLimits } from '../../use-plan-limits.js';
 
+import { paidPlan, planOffers, storeOf } from './plan-offers.js';
+
 const TABS = [
   { id: 'plans', label: 'Plans' },
   { id: 'products', label: 'Products' },
@@ -79,8 +81,8 @@ export default function Plan() {
   };
   const pay = usePayPage(again);
   const sub = state.data?.sub;
-  const live =
-    Boolean(sub?.stripe_subscription_id) && sub.plan_active !== false && !['canceled', 'incomplete_expired'].includes(sub.status);
+  const store = storeOf(sub);
+  const live = paidPlan(sub);
   const ending = live && Boolean(sub.cancel_at_period_end);
 
   // (Danger zone sends here with the question already open)
@@ -95,12 +97,12 @@ export default function Plan() {
     <Page
       actions={
         <>
-          {live && !ending && (
+          {live && !store && !ending && (
             <button type="button" className="btn btn-sm" onClick={() => setCancel({ product: null })}>
               Cancel subscription
             </button>
           )}
-          {ending && (
+          {ending && !store && (
             <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={keep}>
               Keep my plan
             </button>
@@ -116,11 +118,13 @@ export default function Plan() {
       <Load state={state} skeleton={<Skeleton tiles={4} />}>
         {(data) => <Now data={data} ending={ending} live={live} pay={pay} />}
       </Load>
-      {tab === 'plans' && sub && <Plans key={`p${turn}`} sub={sub} live={live} pay={pay} onChanged={again} />}
-      {tab === 'products' && <Products key={`r${turn}`} onChanged={again} onCancel={(id) => setCancel({ product: id })} />}
+      {tab === 'plans' && sub && !store && <Plans key={`p${turn}`} sub={sub} live={live} pay={pay} onChanged={again} />}
+      {tab === 'products' && sub && (
+        <Products managed={Boolean(store)} key={`r${turn}`} onChanged={again} onCancel={(id) => setCancel({ product: id })} />
+      )}
       {tab === 'budgets' && <Budgets key={`b${turn}`} />}
       {tab === 'meter' && <Allowances key={`m${turn}`} />}
-      {cancel && (
+      {cancel && sub && !store && (
         <CancelPlan
           preselect={cancel.product}
           onClose={() => setCancel(null)}
@@ -137,13 +141,14 @@ export default function Plan() {
 /** The plan in force, when it renews, the card that pays. */
 function Now({ data, ending, live, pay }) {
   const { sub, summary, card, balance, lines, creditBalance } = data;
-  const ended = !live && sub.paid_ended_at;
+  const store = storeOf(sub);
+  const ended = !store && !live && sub.paid_ended_at;
   const renews = fmt.date(sub.current_period_end);
   const allowance = sub.credit_allowance;
   const booked = sub.pending_downgrade;
   return (
     <>
-      {ending && (
+      {ending && !store && (
         <Note tone="warn" title={renews ? `Your plan ends on ${renews}.` : 'Your plan ends with this billing period.'}>
           Nothing more is charged. Press Keep my plan to undo it.
         </Note>
@@ -153,14 +158,19 @@ function Now({ data, ending, live, pay }) {
           Pick a plan below to bring your products back.
         </Note>
       )}
-      {sub.status === 'past_due' && (
+      {!store && sub.status === 'past_due' && (
         <Note tone="bad" title="The last payment did not go through.">
           Update your card to keep your plan.
         </Note>
       )}
-      {booked && (
+      {booked && !store && (
         <Note tone="info" title={`A change to ${booked.name || cap(booked.tier || sub.pending_tier)} is booked.`}>
           {`It starts ${fmt.date(booked.effective_at || booked.at) ? `on ${fmt.date(booked.effective_at || booked.at)}` : 'at the end of the billing period'}. Pick your current plan again to keep it.`}
+        </Note>
+      )}
+      {store && (
+        <Note tone="info" title={`Manage your plan in ${store.name}`}>
+          {store.steps}
         </Note>
       )}
       <Overview
@@ -177,26 +187,28 @@ function Now({ data, ending, live, pay }) {
       <Panel
         title="Subscription"
         actions={
-          <>
-            <button
-              type="button"
-              className="btn btn-sm"
-              disabled={pay.busy}
-              onClick={() => pay.open(() => api.post('/billing/payment-method/setup', { return_to: 'billing' }), 'The card page')}
-            >
-              {card?.has_payment_method ? 'Change card' : 'Add a card'} in the browser <Icon name="external-link" size={12} />
-            </button>
-            {sub.stripe_subscription_id && (
+          !store && (
+            <>
               <button
                 type="button"
                 className="btn btn-sm"
                 disabled={pay.busy}
-                onClick={() => pay.open(() => api.post('/billing/portal', {}), 'The billing portal')}
+                onClick={() => pay.open(() => api.post('/billing/payment-method/setup', { return_to: 'billing' }), 'The card page')}
               >
-                Billing portal <Icon name="external-link" size={12} />
+                {card?.has_payment_method ? 'Change card' : 'Add a card'} in the browser <Icon name="external-link" size={12} />
               </button>
-            )}
-          </>
+              {sub.stripe_subscription_id && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={pay.busy}
+                  onClick={() => pay.open(() => api.post('/billing/portal', {}), 'The billing portal')}
+                >
+                  Billing portal <Icon name="external-link" size={12} />
+                </button>
+              )}
+            </>
+          )
         }
       >
         <Facts
@@ -209,9 +221,9 @@ function Now({ data, ending, live, pay }) {
                 'No paid subscription'
               ),
             ],
-            ['Billing', live ? (sub.interval === 'year' ? 'Yearly' : 'Monthly') : ''],
+            ['Billing', live ? ((sub.interval ?? sub.billing_period) === 'year' ? 'Yearly' : 'Monthly') : ''],
             [ending ? 'Ends' : 'Renews', live ? renews : ''],
-            ['Card', card?.has_payment_method ? cardWords(card.payment_method) : 'No card on file'],
+            store ? ['Managed by', store.name] : ['Card', card?.has_payment_method ? cardWords(card.payment_method) : 'No card on file'],
             [
               'Without a paid plan',
               allowance?.not_on_plan?.length
@@ -233,20 +245,13 @@ const isCustom = (t) => t.pricing_model === 'custom';
 /** The plans on sale. */
 function Plans({ sub, live, pay, onChanged }) {
   const { origin } = useOrkosi();
+  const current = sub.effective_tier || sub.plan || sub.tier;
   const state = useLoad(async () => {
     const [plans, tiers] = await Promise.all([api.get('/pricing'), api.get('/billing/tiers').catch(() => null)]);
-    const yearly = Object.fromEntries(listOf(tiers).map((t) => [t.slug, t]));
-    return listOf(plans)
-      .map((p) => ({
-        ...p,
-        annual_price_cents: yearly[p.slug]?.annual_price_cents ?? null,
-        saves: yearly[p.slug]?.annual_savings_percent ?? null,
-      }))
-      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-  }, []);
+    return planOffers(listOf(plans), plans?.meta, listOf(tiers), current);
+  }, [current]);
   const [interval, setPeriod] = useState(sub.interval === 'year' ? 'year' : 'month');
   const [change, setChange] = useState(null); // the plan being looked at
-  const current = sub.effective_tier || sub.plan || sub.tier;
   return (
     <Load state={state}>
       {(plans) => {
@@ -284,7 +289,7 @@ function Plans({ sub, live, pay, onChanged }) {
                     <p className="bl-price">
                       {isYear ? usd(plan.annual_price_cents) : plan.price_label || usd(plan.price_cents)}{' '}
                       {isYear ? (
-                        <span className="muted">per product a year</span>
+                        <span className="muted">{plan.sold_by === 'call' ? 'a year' : 'per product a year'}</span>
                       ) : (
                         plan.price_unit_label && <span className="muted">{plan.price_unit_label}</span>
                       )}
@@ -299,7 +304,9 @@ function Plans({ sub, live, pay, onChanged }) {
                         </li>
                       ))}
                     </ul>
-                    {isCustom(plan) ? (
+                    {plan.sold_by === 'call' ? (
+                      <Out href={`${origin}/agency`}>{plan.cta || 'Book a call'}</Out>
+                    ) : isCustom(plan) ? (
                       !mine && <Out href={`${origin}/support`}>{plan.cta || 'Contact sales'}</Out>
                     ) : mine && !otherPeriod && !sub.pending_downgrade ? null : Number(plan.price_cents) === 0 ? null : (
                       <button

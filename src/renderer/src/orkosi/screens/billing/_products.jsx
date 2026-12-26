@@ -48,7 +48,7 @@ function stateOf(line, state, paid) {
   return [paid && line.included ? 'No charge of its own' : 'No paid plan', 'muted'];
 }
 
-export function Products({ onChanged, onCancel }) {
+export function Products({ onChanged, onCancel, managed = false }) {
   const { run, busy } = useAct();
   const [pick, setPick] = useState(null); // { line, tier } being looked at
   const state = useLoad(read, []);
@@ -96,7 +96,7 @@ export function Products({ onChanged, onCancel }) {
                   key: 'tier',
                   label: 'Plan',
                   render: (l) =>
-                    data.mayCancel && data.tiers.length ? (
+                    !managed && data.mayCancel && data.tiers.length ? (
                       <Pick
                         label={`Plan of ${l.name}`}
                         value={l.tier || ''}
@@ -122,12 +122,12 @@ export function Products({ onChanged, onCancel }) {
                     return (
                       <span className="row">
                         <Badge tone={tone}>{words}</Badge>
-                        {l.extra && !l.billed && !l.acknowledged && data.mayCancel && Number(l.pending_price_cents) > 0 && (
+                        {l.extra && !l.billed && !l.acknowledged && !managed && data.mayCancel && Number(l.pending_price_cents) > 0 && (
                           <button type="button" className="btn btn-sm" onClick={() => setPick({ line: l, tier: l.tier })}>
                             Start it
                           </button>
                         )}
-                        {data.mayCancel && s?.state === 'ending' && (
+                        {!managed && data.mayCancel && s?.state === 'ending' && (
                           <button
                             type="button"
                             className="btn btn-sm"
@@ -138,7 +138,7 @@ export function Products({ onChanged, onCancel }) {
                             Keep
                           </button>
                         )}
-                        {data.mayCancel && s?.state === 'active' && s.cancellable && (
+                        {!managed && data.mayCancel && s?.state === 'active' && s.cancellable && (
                           <button
                             type="button"
                             className="btn btn-sm btn-ghost"

@@ -1,8 +1,8 @@
 /**
  * api/billing-settings.mjs — the billing pages and eight of the settings pages: plan, credits, invoices; profile,
  * security, organization, models, webhooks, notifications, instructions, team; and the deletion of a product, which
- * Settings › Products asks. The shapes are the real server's, cut to a few rows; the people, the products and every
- * number are invented. (Referral and the danger zone are pages of the website, not of the app: not here.)
+ * Settings › Products asks. The shapes are the real server's, cut to a few rows; the people, the products and usage
+ * examples are invented. The advertised plans mirror the public pricing response. (Referral and the danger zone are pages of the website, not of the app: not here.)
  */
 import { ORG } from './core.mjs';
 import { file, refuse } from './index.mjs';
@@ -34,11 +34,11 @@ const tier = (slug, name, cents, credits, sort, extra = {}) => ({
   price_unit_label: cents ? 'per product a month' : null,
   credits_label: credits,
   is_popular: false,
-  features: ['Hosting, database and an agent included', credits],
+  features: ['Hosting, database and an agent included', 'Custom domain'],
   cta: `Choose ${name}`,
   sort_order: sort,
-  annual_price_cents: cents ? cents * 10 : null,
-  annual_savings_percent: cents ? 17 : null,
+  annual_price_cents: cents ? cents * 12 * 0.8 : null,
+  annual_savings_percent: cents ? 20 : null,
   ...extra,
 });
 const TIERS = [
@@ -47,16 +47,24 @@ const TIERS = [
     features: ['One product on an orkosi.app address', 'DeepSeek as the AI model', '50 chat messages a day'],
   }),
   tier('starter', 'Starter', 2500, '2,000 credits every month', 1),
-  tier('pro', 'Pro', 7500, '7,000 credits every month', 2, { is_popular: true }),
-  tier('enterprise', 'Enterprise', 24500, 'Custom credit allowance', 3, {
-    pricing_model: 'custom',
-    price_label: 'From $245/mo plus usage',
-    price_unit_label: null,
-    annual_price_cents: null,
-    annual_savings_percent: null,
-    cta: 'Contact sales',
+  tier('pro', 'Pro', 10000, '6,000 credits every month', 2, {
+    is_popular: true,
+    features: ['More tasks at once and higher rate limits', 'Custom domains'],
   }),
 ];
+const AGENCY = {
+  slug: 'agency',
+  name: 'Agency',
+  sold_by: 'call',
+  price_cents: 50000,
+  price_label: '$500',
+  price_unit_label: 'a month',
+  credits_monthly: 20000,
+  credits_label: '20,000 credits every month',
+  features: ['A planning call with our team every month'],
+  yearly: { price_cents: 480000, savings_pct: 20 },
+  cta: 'Book a call',
+};
 /** The subscription of a workspace on the free plan: the free row in force, no paid subscription behind it. */
 const FREE_SUB = (state) => ({
   ...state.bsSub,
@@ -74,7 +82,7 @@ const FREE_SUB = (state) => ({
   cancel_at_period_end: 0,
 });
 const tierOf = (slug) => TIERS.find((t) => t.slug === slug) || TIERS[0];
-const PER_MONTH = { free: 0, starter: 2000, pro: 7000 };
+const PER_MONTH = { free: 0, starter: 2000, pro: 6000 };
 const PACKS = [
   ['credits-2000', '2,000 credits', 2000, true],
   ['credits-500', '5,000 credits', 5000, false],
@@ -699,7 +707,7 @@ export const routes = {
   // (`meta.free_plan.open`: whether a new person may start on the free plan; a run turns it on in `state.fp`)
   'GET /pricing': ({ state }) => {
     const out = paged(TIERS);
-    return { ...out, meta: { ...out.meta, free_plan: { open: Boolean(state.fp?.open) } } };
+    return { ...out, meta: { ...out.meta, agency: AGENCY, free_plan: { open: Boolean(state.fp?.open) } } };
   },
   'GET /billing/tiers': () => paged(TIERS),
   'GET /billing/change-plan/preview': ({ query, state }) => {

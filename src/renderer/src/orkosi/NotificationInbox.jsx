@@ -13,12 +13,13 @@ const CHANNELS = { ui: 'In app', email: 'E-mail', telegram: 'Telegram' };
 const STATUS = { sent: 'Sent', queued: 'Queued', failed: 'Failed', skipped: 'Skipped', suppressed: 'Held back' };
 
 function HistoryRow({ notice, mark, busy, onClose }) {
-  const { go, product, origin } = useOrkosi();
-  const target = notificationTarget(notice.link, origin, product);
-  function openTask() {
+  const { go, product, origin, role } = useOrkosi();
+  const target = notificationTarget(notice.link, origin, product, (id) => Boolean(role && pageOf(id) && maySee(pageOf(id), role)));
+  function openTarget() {
     if (!notice.read && !notice.waiting) mark(notice.id);
     onClose();
-    go('tasks', { task: target.task });
+    if (target.task) go('tasks', { task: target.task });
+    else go(target.page, target.params);
   }
   return (
     <li className="notice-row">
@@ -41,9 +42,9 @@ function HistoryRow({ notice, mark, busy, onClose }) {
         )}
       </div>
       <div className="notice-controls">
-        {target?.task && (
-          <button className="btn btn-sm" disabled={busy} onClick={openTask}>
-            Open task
+        {(target?.task || target?.page) && (
+          <button className="btn btn-sm" disabled={busy} onClick={openTarget}>
+            {target.task ? 'Open task' : `Open ${pageOf(target.page).label}`}
           </button>
         )}
         {target?.href && <Out href={target.href}>View on web</Out>}

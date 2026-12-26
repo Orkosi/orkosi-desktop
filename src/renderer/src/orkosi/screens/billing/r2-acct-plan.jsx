@@ -9,6 +9,7 @@
 import { Icon, Meter, Panel, Stats, fmt } from '../../kit.jsx';
 import { count, creditsOf, credits, usd } from './_words.js';
 import { balanceFigures, openTasksRow, periodUsedCents, planTile, productsRow, usedWindow } from './r2-acct-plan.js';
+import { storeOf } from './plan-offers.js';
 import './r2-acct.css';
 
 /** When the window began: the minute a plan's period began, in the reader's time; the first of the month in UTC. */
@@ -26,7 +27,10 @@ export function Overview({ sub, summary, card, balance, lines, creditBalance, li
   const used = usedWindow(balance, since);
   const usedCents = periodUsedCents(balance);
   const usedCredits = creditsOf(usedCents, bal.perDollar);
-  const plan = planTile(sub, lines, { live, ending }, { date: fmt.date, money: usd });
+  const store = storeOf(sub);
+  const plan = store
+    ? { value: sub.tier_name || fmt.words(sub.tier || sub.plan), hint: store.name }
+    : planTile(sub, lines, { live, ending }, { date: fmt.date, money: usd });
   const pm = card?.payment_method;
   const unknown = { value: '—', hint: 'The server did not say' };
   const items = [
@@ -47,19 +51,21 @@ export function Overview({ sub, summary, card, balance, lines, creditBalance, li
       ? { label: used.label, ...unknown }
       : { label: used.label, value: usedCredits === null ? usd(usedCents) : count(usedCredits), hint: used.hint },
     { label: 'Plan', value: plan.value, hint: plan.hint, tone: tone(plan.tone) },
-    pm
-      ? {
-          label: 'Payment method',
-          value: `${fmt.words(pm.brand || pm.card_brand) || 'Card'} ···· ${pm.last4 || pm.card_last4 || ''}`,
-          hint: pm.exp_month && pm.exp_year ? `Expires ${String(pm.exp_month).padStart(2, '0')}/${pm.exp_year}` : '',
-        }
-      : {
-          label: 'Payment method',
-          value: card?.owners_card ? 'Handled by the workspace owner' : 'No card on file',
-          hint: card?.owners_card
-            ? 'An owner or admin pays for plans and credits'
-            : 'Added when you pick a plan, or when you save your card during a top-up',
-        },
+    store
+      ? { label: 'Plan billing', value: store.name, hint: ending ? 'Ends at period end' : fmt.words(sub.status) }
+      : pm
+        ? {
+            label: 'Payment method',
+            value: `${fmt.words(pm.brand || pm.card_brand) || 'Card'} ···· ${pm.last4 || pm.card_last4 || ''}`,
+            hint: pm.exp_month && pm.exp_year ? `Expires ${String(pm.exp_month).padStart(2, '0')}/${pm.exp_year}` : '',
+          }
+        : {
+            label: 'Payment method',
+            value: card?.owners_card ? 'Handled by the workspace owner' : 'No card on file',
+            hint: card?.owners_card
+              ? 'An owner or admin pays for plans and credits'
+              : 'Added when you pick a plan, or when you save your card during a top-up',
+          },
   ];
   return (
     <div className="ok-stack" data-testid="plan-overview">
