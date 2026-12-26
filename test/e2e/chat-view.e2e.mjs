@@ -278,6 +278,7 @@ test(
       assert.equal(await shell.locator(`${chat} .chat-work`).count(), 0, 'the working line is gone');
       assert.equal(await shell.locator(`${chat} .chat-live-pill`).count(), 0, 'nothing is still going: no pill');
       await shell.waitForSelector(row('Add the opening hours'), { timeout: 15000 });
+      assert.equal(await shell.locator(`${row('Add the opening hours')} .ws-sub`).count(), 1, 'the folder’s name once, not twice');
       assert.equal(await shell.textContent(`${row('Add the opening hours')} .ws-sub`), 'my-site', 'the folder’s own name stays beside it');
       assert.match(await shell.getAttribute(`${row('Add the opening hours')} .ws-row`, 'title'), /^Add the opening hours · my-site/);
       await shell.waitForSelector('.tab .tab-words:has-text("Add the opening hours")');
