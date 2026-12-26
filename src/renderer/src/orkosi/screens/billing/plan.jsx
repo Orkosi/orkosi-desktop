@@ -27,6 +27,7 @@ import {
   toneOf,
   useAct,
   useLoad,
+  useTab,
 } from '../../kit.jsx';
 import { Budgets } from './_budgets.jsx';
 import { CancelPlan } from './_cancel.jsx';
@@ -69,7 +70,7 @@ async function readPlan() {
 
 export default function Plan() {
   const { params } = useOrkosi();
-  const [tab, setTab] = useState(TABS.some((t) => t.id === params?.tab) ? params.tab : 'plans');
+  const [tab, setTab] = useTab(TABS, 'plans');
   const [turn, setTurn] = useState(0); // counts what makes every tab read again
   const state = useLoad(readPlan, []);
   const [cancel, setCancel] = useState(null); // { product } while "Cancel subscription" is open

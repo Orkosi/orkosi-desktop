@@ -8,7 +8,7 @@
  *   GET  /api/bug-bounty/rules                  what a confirmed report earns
  *   (writing one: _report-new.jsx; one report: _report.jsx)
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, itemOf, listOf, totalOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { Badge, Empty, Icon, Load, Page, Panel, Stats, Table, Tabs, fmt, useLoad } from '../../kit.jsx';
@@ -21,13 +21,19 @@ export default function Reports() {
   const { role, params } = useOrkosi();
   const app = useApp();
   const [tab, setTab] = useState('mine');
-  const [open, setOpen] = useState(params.report ? { id: params.report, team: false } : null);
-  const [writing, setWriting] = useState(Boolean(params.new));
+  const [open, setOpen] = useState(null);
+  const [writing, setWriting] = useState(false);
+  // A second visit to the same report is meaningful after returning to the list.
+  useEffect(() => {
+    setOpen(params.report ? { id: params.report, team: false } : null);
+    setWriting(Boolean(params.new));
+  }, [params]);
   const [turn, setTurn] = useState(0);
   const manages = role === 'owner' || role === 'admin';
   if (open)
     return (
       <Report
+        key={open.id}
         id={open.id}
         team={open.team}
         onBack={() => {

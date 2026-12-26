@@ -4,7 +4,7 @@
  * Routes (`/customer-apps/:app/user-chats`): GET list (read again every 30 seconds, as the website does), the
  * thread and its changes in `_chat.jsx`, saved replies in `_chat-saved.jsx`; GET /customer-apps/:app/team.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, itemOf, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { Empty, Icon, Load, Page, Rows, SearchBox, Skeleton, Tabs, fmt, useLoad } from '../../kit.jsx';
@@ -26,7 +26,11 @@ function UserChats({ app }) {
   const [status, setStatus] = useState('open');
   const [assignee, setAssignee] = useState('');
   const [q, setQ] = useState('');
-  const [open, setOpen] = useState(params?.chat || params?.c || null);
+  const [open, setOpen] = useState(null);
+  // The inbox stays mounted when a notification opens another conversation.
+  useEffect(() => {
+    setOpen(params?.chat || params?.c || null);
+  }, [params]);
   const [saved, setSaved] = useState(false);
   const base = `/customer-apps/${app}/user-chats`;
   const list = usePages(

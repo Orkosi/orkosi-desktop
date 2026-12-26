@@ -72,3 +72,53 @@ test('Viewers have a personal inbox without admin settings and a failed request 
   await bell(3).waitFor();
   assert.equal(state.noticeHistory.find((n) => n.id === 13).read, false);
 });
+
+test('notifications change the destination even when the same screen is already open', async (t) => {
+  const { open, s, state, shot } = await start(t);
+  const links = {
+    'Budget reached': '/app/billing?tab=budgets',
+    'Fix deployed': '/app/bugs?report=71',
+    'New reply': '/app/user-chats?c=c2',
+  };
+  Object.entries(links).forEach(([title, link], i) => {
+    Object.assign(
+      state.noticeHistory.find((row) => row.id === 11 + i),
+      { title, link },
+    );
+  });
+  const follow = async (title, label) => {
+    await s
+      .locator('.ok-place > .bar')
+      .getByRole('button', { name: /^Notification inbox/ })
+      .click();
+    const row = s.locator('.notice-row').filter({ hasText: title });
+    await row.getByRole('button', { name: 'Open ' + label, exact: true }).click();
+    await s.locator('.notice-items').waitFor({ state: 'detached' });
+  };
+
+  const plan = await open('g-billing', 'plan');
+  await plan.getByRole('tab', { name: 'Plans', selected: true }).waitFor();
+  await follow('Budget reached', 'Plan');
+  await plan.getByRole('tab', { name: 'Budgets', selected: true }).waitFor();
+
+  const reports = await open('g-settings', 'reports');
+  await reports.getByText('Prices show no comma').first().click();
+  await reports.getByRole('heading', { name: 'Prices show no comma' }).waitFor();
+  await follow('Fix deployed', 'Problem reports');
+  await reports.getByRole('heading', { name: 'The booking form does not send' }).waitFor();
+  await reports.getByRole('button', { name: 'Problem reports', exact: true }).click();
+  await follow('Fix deployed', 'Problem reports');
+  await reports.getByRole('heading', { name: 'The booking form does not send' }).waitFor();
+
+  const chats = await open('g-comms', 'user-chats');
+  await chats.getByText('Marta Reis').first().click();
+  await chats.getByRole('region', { name: 'Conversation with Marta Reis' }).waitFor();
+  await follow('New reply', 'Chats');
+  await chats
+    .getByRole('region', { name: /Conversation with/ })
+    .getByText('When do you open?')
+    .waitFor();
+  assert.equal(await chats.getByRole('region', { name: 'Conversation with Marta Reis' }).count(), 0);
+  assert.equal(state.noticeHistory.filter((n) => !n.read).length, 0);
+  await shot('inbox-same-page-chat');
+});
