@@ -19,7 +19,19 @@
     "Make a city-guide for tourists.",
     "Add a dashboard showing each customer UUID.",
     "Show the GUID on the details page.",
-    "Create a city guide for visitors with UUID links."
+    "Create a city guide for visitors with UUID links.",
+    "Build a citizen science editor to submit observations for members",
+    "Build a guest hotel catalog to compare room types",
+    "Build a magazine issue viewer for spreads",
+    "Build a citizen science editor screen to submit observations for members",
+    "Build a guest hotel catalog screen to compare room types",
+    "Build a weather forecast screen comparing hourly conditions",
+    "Build a web traffic demo screen comparing referrers",
+    "Build a magazine issue viewer screen for spreads",
+    "Build a lingerie sizing guide screen with underbust and cup measurements",
+    "Edit the magazine issue viewer for spreads",
+    "Update the guest hotel catalogue to compare room types",
+    "Create a citizen science editor to submit observations for members"
   ],
   "other": [
     "Create an API for a city guide.",
@@ -42,6 +54,22 @@
     "Generate a UUID for each city guide.",
     "Create a GUID for an online shop.",
     "Create a GUID for a city guide.",
-    "Build a GUID index for the marketplace."
+    "Build a GUID index for the marketplace.",
+    "Build a weather forecast comparing hourly conditions",
+    "Build a web traffic demo comparing referrers",
+    "Build a lingerie sizing guide with underbust and cup measurements",
+    "Build a citizen science editor API to submit observations for members",
+    "Build a guest hotel catalog to compare room types in a PDF",
+    "Build a magazine issue viewer for spreads CLI",
+    "Write a weather forecast comparing hourly conditions",
+    "Build a web traffic demo comparing referrers in SQL",
+    "Write a lingerie sizing guide with underbust and cup measurements",
+    "Explain how to build a magazine issue viewer for spreads",
+    "Edit the guest hotel catalog database to compare room types",
+    "Edit the citizen science editor permissions",
+    "Build a magazine issue viewer for spreads with a test script",
+    "Build a hotel catalog to compare amenities",
+    "Build a guest hotel catalog to compare room types as CSV",
+    "Build a guest hotel catalog to compare room types for print"
   ]
 }

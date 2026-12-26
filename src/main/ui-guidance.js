@@ -63,6 +63,27 @@ const workflow =
 const roleEdit = /^(?:for |switch to |now for |make (?:it|this) for )\w+(?: instead)?[.!]?$/i;
 const edit =
   /\b(?:move|resize|align|reorder|stack|hide|show|remove|replace|shrink|enlarge|make|change) (?:it|that|this|them|those|the (?:first|last|second))\b/i;
+// An editor or viewer can refer to a person or a process. Require a direct
+// request for the tool and a concrete interaction with its content.
+const hotelCatalog = /\bhotel[ \t-]+catalog(?:ue)?s?\b/gi;
+function interactiveTool(words) {
+  const request = words.trim().replace(/[ \t-]+/g, ' ');
+  const tool = /^(?:please )?(?:build|create|make|add|edit|update) (?:[a-z]+ ){0,7}?(editor|viewer|hotel catalog(?:ue)?)\b/i.exec(request);
+  if (!tool) return false;
+  if (
+    /\b(?:scripts?|tests?|pipeline|config|version|pdf|print(?:ed|able)?|csv|json|export|feed|text|report|email|terminal|storage|parser|service|fixtures?|mock|only)\b/i.test(
+      request,
+    )
+  )
+    return false;
+  const purpose = request.slice(tool[0].length).trimStart();
+  if (/^editor$/i.test(tool[1]))
+    return /^(?:to (?:submit|record|enter|upload)|for (?:submitting|recording|entering|uploading)) \w+/i.test(purpose);
+  if (/^viewer$/i.test(tool[1]))
+    return /^(?:for|to (?:browse|view|read)) (?:[a-z]+ ){0,3}(?:spreads?|pages?|images?|photos?)\b/i.test(purpose);
+  return /^(?:to compare|for comparing) (?:[a-z]+ ){0,2}rooms?\b/i.test(purpose);
+}
+
 function visible(text, previous = false) {
   if (!text || /^\s*\/[^/\s]+(?:\s|$)/.test(text)) return false;
   const words = text
@@ -102,7 +123,9 @@ function visible(text, previous = false) {
   )
     return true;
   return (
-    surface.test(words) ||
+    interactiveTool(words) ||
+    // A hotel catalog alone can be a document. Keep independent UI signals.
+    surface.test(words.replace(hotelCatalog, 'hotel')) ||
     functional.test(words) ||
     workflow.test(words) ||
     (previous &&

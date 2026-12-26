@@ -125,8 +125,32 @@ test('a missing or altered local copy is caught on UI work, without blocking bac
 
 test('plain product requests and technical operations match the worker corpus', () => {
   const cases = require('./plain-briefs.json');
-  for (const agent of ['codex', 'claude']) {
-    for (const message of cases.visible) assert.equal(providerMessage(agent, message), expected(message), message);
-    for (const message of cases.other) assert.equal(providerMessage(agent, message), message, message);
+  for (const [kind, messages] of Object.entries(cases)) {
+    for (const message of messages) {
+      const prompt = kind === 'visible' ? expected(message) : message;
+      for (const agent of ['codex', 'claude']) {
+        assert.equal(providerMessage(agent, message, {}), prompt, message);
+        assert.equal(launchOf(agent, { file: agent, first: true, message }).args.at(-1), prompt, message);
+      }
+      assert.equal(briefFiles({ task: { title: message } })[0].text.includes(current), kind === 'visible', message);
+    }
   }
+});
+
+test('direct interactions generalize beyond the corpus while documents and maintenance stay separate', () => {
+  for (const message of [
+    'Please create an editor for recording field notes.',
+    'Update our portfolio viewer to browse two-page spreads.',
+    'Make a hotel catalogue for comparing available rooms.',
+    'Build a hotel catalog screen to compare amenities with a PDF export.',
+    'Add a product catalog',
+  ])
+    assert.equal(providerMessage('codex', message), expected(message));
+  for (const message of [
+    'Explain how to build a viewer for spreads',
+    'Create a hotel catalogue to compare rooms as a printable brochure',
+    'Edit the field editor permissions',
+    'Update the portfolio viewer for spreads test fixtures',
+  ])
+    assert.equal(providerMessage('claude', message), message);
 });
