@@ -45,6 +45,7 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
     why: s.why,
     sessionId: s.sessionId,
     topic: s.topic || null, // what the conversation is about, as the tool's own title says
+    startedAt: s.startedAt || 0,
     site: s.site || null, // the last address of this computer its program printed (a site it serves)
     remote: Boolean(s.remote), // it runs on another computer, through ssh
     forward: s.forward || null, // it brings a port of that computer here: { port, local }
@@ -157,6 +158,7 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
       const topic = session.kind === 'agent' && said.title ? topicOf(said.title) : null;
       if (topic && topic !== session.topic) {
         session.topic = topic;
+        session.topicOwn = true; // the tool's own words come before a name made from the conversation
         session.home?.setMeta(session.id, { topic });
         emit('terminal:topic', { id: session.id, workspaceId: session.workspaceId, topic });
       }
@@ -311,6 +313,19 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
       return true;
     },
     transcriptOf: (id) => sessions.get(id)?.transcript || null,
+    /**
+     * The conversation of a terminal got a name from its own file (the tool's title for it, or a short title made
+     * from the first message): the terminal is named by it while the tool's own window title names nothing.
+     */
+    suggestTopic(id, topic) {
+      const s = sessions.get(id);
+      const words = typeof topic === 'string' ? topic.replace(/\s+/g, ' ').trim().slice(0, 120) : '';
+      if (!s || !words || s.topicOwn || s.topic === words) return false;
+      s.topic = words;
+      s.home?.setMeta(s.id, { topic: words });
+      emit('terminal:topic', { id: s.id, workspaceId: s.workspaceId, topic: words });
+      return true;
+    },
     /** What is needed to find the conversation file of a tool that does not name it. */
     startOf(id) {
       const s = sessions.get(id);

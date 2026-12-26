@@ -385,11 +385,22 @@ export default function Workspace({
   const served = [...terms].reverse().find((t) => t.running && t.site) || null;
   // a tool on another computer keeps its conversation file there: only its terminal can be shown
   const canChat = (t) => Boolean(t && t.kind === 'agent' && !t.remote && allAgents.find((a) => a.id === t.agent)?.canChat);
-  // a chat of the app has no terminal at all: the tool is driven directly
-  const viewOf = (t) =>
-    t?.direct ? 'chat' : canChat(t) ? views[t.id] || localStorage.getItem('orkosi.toolView') || 'terminal' : 'terminal';
+  // a chat of the app has no terminal at all: the tool is driven directly. A tool whose conversation can be read
+  // (Claude Code, Codex) opens as a chat unless the person chose the terminal in Settings; the choice made with the
+  // switch is kept for that conversation, and is what the next one starts with
+  const viewOf = (t) => {
+    if (t?.direct) return 'chat';
+    if (!canChat(t)) return 'terminal';
+    const kept = views[t.id] || localStorage.getItem(`orkosi.toolView.${t.id}`) || localStorage.getItem('orkosi.toolView');
+    if (kept === 'chat' || kept === 'terminal') return kept;
+    // (the setting speaks of the tool the app can drive itself: a person who sends that one to its terminal reads
+    // it there; any other tool whose conversation can be read, Codex among them, is read as a chat)
+    const direct = Boolean(allAgents.find((a) => a.id === t.agent)?.direct);
+    return toolOpens === 'terminal' && direct ? 'terminal' : 'chat';
+  };
   const setView = (id, view) => {
     localStorage.setItem('orkosi.toolView', view);
+    localStorage.setItem(`orkosi.toolView.${id}`, view);
     setViews((v) => ({ ...v, [id]: view }));
   };
   const frontTerm = terms.find((t) => t.id === inFront);
@@ -959,6 +970,8 @@ export default function Workspace({
                       above={chatFront && t.id === inFront ? actions : null}
                       toast={toast}
                       where={{ branch: status?.branch || workspace.branch || null, place: remote ? remote.host : 'This computer' }}
+                      dir={workspace.dir}
+                      onOpenFile={(path) => openFile({ path, view: 'file', asked: Date.now() })}
                       onTerminal={() => (t.direct ? start('shell') : setView(t.id, 'terminal'))}
                       onMode={(mode) => setTerms((list) => list.map((had) => (had.id === t.id ? { ...had, mode } : had)))}
                       onModel={(now) =>

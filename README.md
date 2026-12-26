@@ -319,10 +319,19 @@ What the Build place does today:
   by the system. The other tools are read from what they say in their own output: the spinner and the words of
   their window title (Gemini CLI, Cursor Agent, opencode) and their program status report (Codex); a tool that
   says nothing is read from its screen (a bell, or quiet after work)
-- the conversation of Claude Code or Codex as a chat, one press from its terminal and back: the messages, what
-  the tool did (each command and change, opened for its details) and, for Claude Code, its requests for leave,
-  answered there. The tool still runs in its terminal; the chat is read from the tool's own conversation file
-  (Claude Code names it, Codex's is found by the folder it runs in) and what is written is typed into the terminal
+- the conversation of Claude Code or Codex as a chat (the view it opens in; its terminal one press away and the
+  choice kept per conversation): the messages as the tool wrote them (headings, lists, tables, code with a copy
+  button, links: a file of the folder opens in the app, a page in the browser), what the tool did as quiet lines in
+  plain words ("Read 3 files, ran 2 commands", "Thought for 11s") that open to each step and its output, each file
+  it changed as a card with the lines added and taken away that opens the file, a "Working for …" line that says
+  what it does right now, and a quiet line when a turn finished, failed or was stopped. For Claude Code its requests
+  for leave are answered there. The tool still runs in its terminal; the chat is read from the tool's own
+  conversation file (Claude Code names it, Codex's is found by the folder it runs in) and what is written is typed
+  into the terminal
+- the row of a folder in the left bar goes by a real name: the task's title, else a short title made from the first
+  message (by rule, on this computer), with the folder's own name beside it; a double click renames it in place
+  and the name is kept. Its mark says how it stands: turning while the tool works, a warning when it asks for you,
+  a tick when it finished, a stop mark when its session ended
 - in the chat's message: `@` and a few letters name a file of the folder, a pasted picture is kept as a file and
   its path given to the tool, the arrow up brings the last message back; a ring in the box says how much of the
   conversation the tool holds, in the tool's own figures

@@ -134,9 +134,10 @@ test(
       await write('Add the opening hours');
       await shell.waitForSelector('.chat-msg.is-assistant:has-text("You said: Add the opening hours")', { timeout: 20000 });
       assert.deepEqual(await said('user'), ['Add the opening hours'], 'shown once: the message being sent became the one the tool read');
-      assert.equal(await shell.textContent('.chat-tool .chat-tool-name'), 'Thought');
-      await shell.click('.chat-tool .chat-tool-line');
-      assert.equal(await shell.textContent('.chat-tool .chat-code'), 'A simple request.');
+      // the thought is a quiet line with its time; the thought itself one press away
+      assert.equal(await shell.textContent('.chat-thought .chat-steps-words'), 'Thought briefly');
+      await shell.click('.chat-thought .chat-steps-line');
+      assert.equal((await shell.textContent('.chat-thought-body')).trim(), 'A simple request.');
       await shot('41-chat-answer');
 
       // the tool asks leave to run a command: said in the chat, answered there with the first choice of its prompt
@@ -144,15 +145,17 @@ test(
       await shell.waitForSelector('.chat-ask');
       assert.match(await shell.textContent('.chat-ask'), /Claude Code asks to use Bash: npm test/);
       // the ask is read from the terminal and the command's line from the tool's file: either may be drawn first
-      await shell.waitForSelector('.chat-tool:has-text("Bash") .pulse', { timeout: 20000 });
+      // (the call is said in words, never as the tool's name and its arguments)
+      await shell.waitForSelector('.chat-steps:has-text("Running npm test") .pulse', { timeout: 20000 });
       await shot('42-chat-asks');
       await shell.click('.chat-ask button:has-text("Allow once")');
       await shell.waitForSelector('.chat-msg.is-assistant:has-text("All 3 tests pass.")', { timeout: 20000 });
       assert.equal(await shell.textContent('.chat-msg.is-assistant strong'), '3 tests');
       await shell.waitForSelector('.chat-ask', { state: 'detached' });
-      await shell.click('.chat-tool:has-text("Bash") .chat-tool-line');
-      assert.equal(await shell.textContent('.chat-tool:has-text("Bash") .chat-result'), '3 tests passed');
-      assert.equal(await shell.isVisible('.chat-tool:has-text("Bash") .pulse'), false);
+      await shell.waitForSelector('.chat-steps:has-text("Ran npm test")');
+      await shell.click('.chat-steps:has-text("Ran npm test") .chat-steps-line');
+      assert.equal(await shell.textContent('.chat-steps:has-text("Ran npm test") .chat-result'), '3 tests passed');
+      assert.equal(await shell.isVisible('.chat-steps:has-text("Ran npm test") .pulse'), false);
       await shot('43-chat-allowed');
 
       // refused: the Escape key of the tool's own prompt
@@ -160,7 +163,7 @@ test(
       await shell.waitForSelector('.chat-ask');
       await shell.click('.chat-ask button:has-text("Refuse")');
       await shell.waitForSelector('.chat-msg.is-assistant:has-text("I did not run them.")', { timeout: 20000 });
-      assert.equal(await shell.isVisible('.chat-tool.is-error .chat-tool-failed'), true);
+      assert.equal(await shell.isVisible('.chat-steps .chat-tool-failed'), true);
       assert.deepEqual(await said('user'), ['Add the opening hours', 'Run the tests', 'Run the tests again']);
 
       // a note from the editor: the file and the line it is about go to the tool as a message
@@ -308,9 +311,8 @@ test('Codex’s conversation is a chat too: its session file is found by the fol
     await shell.waitForSelector('.chat-msg.is-assistant:has-text("Codex heard: Add the opening hours")', { timeout: 20000 });
     const users = await shell.$$eval('.chat-msg.is-user', (els) => els.map((el) => el.textContent.trim()));
     assert.deepEqual(users, ['Add the opening hours'], 'Codex writes a message twice in its file: it is shown once');
-    assert.equal(await shell.textContent('.chat-tool .chat-tool-name'), 'shell');
-    assert.equal(await shell.textContent('.chat-tool .chat-tool-what'), 'npm test');
-    await shell.click('.chat-tool .chat-tool-line');
+    assert.equal(await shell.textContent('.chat-steps .chat-steps-words'), 'Ran npm test');
+    await shell.click('.chat-steps .chat-steps-line');
     assert.equal(await shell.textContent('.chat-tool .chat-result'), '3 tests passed');
     if (shots) await shell.screenshot({ path: path.join(shots, '45-chat-codex.png') });
     assert.deepEqual(errors, []);

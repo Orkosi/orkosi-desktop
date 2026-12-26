@@ -10,7 +10,7 @@
  * the find bar (ChatFind.jsx), "/" (SlashPicker.jsx), the tool's to-do list (ChatTodos.jsx), the meter and the
  * cost (ChatMeter.jsx), copying (ChatCopy.jsx).
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { onInsertInChat } from './browser-bus.js';
 import { Icon } from './icons.jsx';
 import { ToolIcon } from './ToolIcon.jsx';
@@ -19,7 +19,8 @@ import { ModeMenu, ModelMenu } from './ChatControls.jsx';
 
 import { ForkControl } from './ChatFork.jsx'; // the conversation continued in a new chat (its own file)
 import { cutClass, useCutEdges } from './cut-edges.js';
-import { ChatRows, ChatRowsContext, Rich } from './ChatRows.jsx';
+import { ChatRows, ChatRowsContext, Rich, pairedRows } from './ChatRows.jsx';
+import { doingWords, durationWords, insideFolder, turnEndOf } from './chat-steps.js';
 import DirectAsk from './ChatAsk.jsx';
 import ChatQueue, { useChatQueue } from './ChatQueue.jsx';
 import ChatFind, { useChatFinder } from './ChatFind.jsx';
@@ -31,7 +32,7 @@ import { ChatCost, ContextRing } from './ChatMeter.jsx';
 import { short } from './chat-meter.js';
 import { ChatMore } from './ChatCopy.jsx';
 
-export { Rich, ChatRows, stepsLine, foldedOf } from './ChatRows.jsx';
+export { Rich, ChatRows, stepsLine } from './ChatRows.jsx';
 
 const same = (a, b) => String(a).replace(/\s+/g, ' ').trim() === String(b).replace(/\s+/g, ' ').trim();
 
@@ -60,9 +61,48 @@ const wordsPen = { canvas: null };
 const NO_STEPS = new Set();
 
 /**
+ * While the tool works: a quiet ring, "Working for 1m 12s" (counted from when the turn began) and one line that
+ * says what it is doing right now. @param {{ since: number|null, now: string }} props
+ */
+function WorkingRow({ since, now }) {
+  const [, tickOver] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => tickOver((n) => n + 1), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const ms = since ? Date.now() - since : 0;
+  return (
+    <div className="chat-work" role="status" aria-live="polite">
+      <span className="chat-work-ring" aria-hidden="true" />
+      <span className="chat-work-words">{ms >= 1000 ? `Working for ${durationWords(ms)}` : 'Working'}</span>
+      {now && <span className="chat-work-now">{now}</span>}
+    </div>
+  );
+}
+
+/** How the last turn ended: finished and how long it took, failed, or stopped (stopped is the tool's own note). */
+function EndLine({ end }) {
+  if (!end || end.state === 'stopped') return null;
+  if (end.state === 'failed')
+    return (
+      <div className="chat-end is-failed">
+        <Icon name="circle-alert" size={12} /> It did not finish: its last message says what went wrong.
+      </div>
+    );
+  return (
+    <div className="chat-end is-done">
+      <Icon name="check" size={12} /> {end.ms != null && end.ms >= 1000 ? `Finished in ${durationWords(end.ms)}` : 'Finished'}
+    </div>
+  );
+}
+
+/**
  * @param {{ id: string, workspaceId: string, active: boolean, focused?: boolean, place?: number, term: any,
  *   toolName: string, where?: { branch: string|null, place: string }, onTerminal: () => void,
- *   onMode?: (mode: string) => void, onModel?: (now: object) => void, onFocus?: () => void, toast: (words: string, tone?: string) => void }} props
+ *   onMode?: (mode: string) => void, onModel?: (now: object) => void, onFocus?: () => void, toast: (words: string, tone?: string) => void,
+ *   dir?: string|null, onOpenFile?: ((path: string) => void)|null }} props
+ *   `dir`, `onOpenFile`: the folder of the conversation and how a file of it is opened in the app (a file the tool
+ *   changed, a file a message links to)
  */
 export default function ChatView({
   id,
@@ -79,6 +119,8 @@ export default function ChatView({
   above = null,
   onFocus,
   toast,
+  dir = null,
+  onOpenFile = null,
 }) {
   // a chat of the app: the tool is driven directly, there is no terminal behind this screen
   const direct = Boolean(term?.direct);
@@ -212,6 +254,34 @@ export default function ChatView({
   const open = direct || running;
   const working = (direct || running) && term?.activity === 'working';
   const asks = (direct || running) && term?.activity === 'waiting' && term?.why === 'asks';
+  // the rows with each call's answer on it: what the tool is doing now, and how the last turn ended
+  const rows = useMemo(() => pairedRows(chat.items), [chat.items]);
+  const doing = working ? doingWords(rows) : '';
+  const end = useMemo(() => turnEndOf(rows, working), [rows, working]);
+  // when the turn began: the moment the tool started working, else the person's last message
+  const workSince = useRef(null);
+  useEffect(() => {
+    if (!working) workSince.current = null;
+    else if (!workSince.current) {
+      const asked = [...rows].reverse().find((r) => r.kind === 'user');
+      const at = Date.parse(asked?.at || '');
+      workSince.current = Number.isFinite(at) && Date.now() - at < 6 * 3600 * 1000 ? at : Date.now();
+    }
+  }, [working, rows]);
+  /** A file the tool named (often by its whole path) is opened in the app when it is inside this folder. */
+  const openFile = useCallback(
+    (file) => {
+      if (!onOpenFile) return;
+      const inside = insideFolder(file, dir);
+      if (inside) onOpenFile(inside);
+      else toast('That file is outside this folder.');
+    },
+    [onOpenFile, dir, toast],
+  );
+  const rowsContext = useMemo(
+    () => ({ open: openSteps, toast, openFile: onOpenFile ? openFile : null }),
+    [openSteps, toast, openFile, onOpenFile],
+  );
 
   /** Enter: the message goes to the tool; while the tool works it joins the queue instead. `now`: sent at once (asked first). */
   const send = async (now = false) => {
@@ -385,9 +455,10 @@ export default function ChatView({
                 </p>
               </div>
             )}
-            <ChatRowsContext.Provider value={{ open: openSteps, toast }}>
+            <ChatRowsContext.Provider value={rowsContext}>
               <ChatRows items={chat.items} />
             </ChatRowsContext.Provider>
+            {!working && <EndLine end={end} />}
             {pending.map((p) => (
               <div
                 key={p.at}
@@ -407,11 +478,7 @@ export default function ChatView({
                 <Rich text={live.text} />
               </div>
             )}
-            {working && !live.text && !live.thinking && (
-              <div className="chat-working">
-                <span className="pulse" /> {toolName} is working
-              </div>
-            )}
+            {working && !live.text && !live.thinking && <WorkingRow since={workSince.current} now={doing} />}
             {!direct && !running && <div className="chat-note">This session has ended.</div>}
           </div>
         )}

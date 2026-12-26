@@ -20,6 +20,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { StringDecoder } = require('node:string_decoder');
 const { createCodexDecoder } = require('./transcript-codex');
+const { changesOf } = require('./transcript-files');
+const { titleOf } = require('./chat-title');
 
 const TAIL_BYTES = 6 * 1024 * 1024; // how much of a long file is read when a chat opens
 const READ_BYTES = 4 * 1024 * 1024; // the most read in one look
@@ -193,6 +195,7 @@ function itemsOf(record) {
       } else if (b.type === 'tool_use' && typeof b.id === 'string') {
         const name = String(b.name || 'Tool');
         const todos = todosOf(b.input);
+        const files = changesOf(name, b.input);
         out.push({
           kind: 'tool',
           id: b.id,
@@ -201,6 +204,7 @@ function itemsOf(record) {
           summary: summaryOf(name, b.input),
           detail: detailOf(name, b.input),
           ...(todos ? { todos } : {}),
+          ...(files ? { files } : {}),
         });
       }
     });
@@ -253,9 +257,12 @@ function transcriptFile(file, sessionId) {
 
 /**
  * The conversations of the terminals, read as they grow while a window shows them.
- * @param {{ emit: (channel: string, payload: any) => void, everyMs?: number, files?: typeof fs }} deps
+ * `onTitle(id, title)`: the conversation of a terminal got a name (the tool's own, else one made from the first
+ * message): the terminal's row and tab may take it when the tool's own title gave none.
+ * @param {{ emit: (channel: string, payload: any) => void, everyMs?: number, files?: typeof fs,
+ *   onTitle?: (id: string, title: string) => void }} deps
  */
-function createTranscripts({ emit, everyMs = 400, files = fs }) {
+function createTranscripts({ emit, everyMs = 400, files = fs, onTitle = () => {} }) {
   /** How the lines of a tool's file are read: Claude Code's by default, Codex's own records for 'codex'. */
   const decoderOf = (format) => (format === 'codex' ? createCodexDecoder() : itemsOf);
   /** @type {Map<string, any>} terminal id → what is followed */
@@ -267,7 +274,8 @@ function createTranscripts({ emit, everyMs = 400, files = fs }) {
     offset: 0,
     rest: '',
     items: [],
-    title: null,
+    title: null, // the tool's own name for the conversation
+    autoTitle: null, // the one made from the first message while the tool gives none
     usage: null, // { tokens, model, window }: what the tool last said it had in front of it
     cutStart: false,
     read: false,
@@ -332,22 +340,34 @@ function createTranscripts({ emit, everyMs = 400, files = fs }) {
         if (item.kind === 'title') f.title = item.text;
         else if (item.kind === 'usage')
           f.usage = { tokens: item.tokens, model: item.model || f.usage?.model || null, window: item.window || null };
-        else added.push(item);
+        else {
+          if (item.kind === 'user' && !f.autoTitle) f.autoTitle = titleOf(item.text) || null;
+          added.push(item);
+        }
       }
     }
     if (added.length) f.items = [...f.items, ...added].slice(-KEEP_ITEMS);
     return added;
   }
+  /** The name of a conversation as it is shown: the tool's own, else the one made from the first message. */
+  const titleShown = (f) => f.title || f.autoTitle || null;
+  /** A conversation that got a name, or a better one: whoever draws the terminal is told. */
+  const named = (id, f, was) => {
+    const now = titleShown(f);
+    if (now && now !== was) onTitle(id, now);
+    return now;
+  };
 
   function tick() {
     let shown = 0;
     for (const [id, f] of followed) {
       if (f.shown <= 0) continue;
       shown += 1;
-      const was = f.title;
+      const was = titleShown(f);
       const had = f.usage;
       const added = look(id);
-      if (added.length || f.title !== was || f.usage !== had) emit('chat:items', { id, items: added, title: f.title, usage: f.usage });
+      const title = named(id, f, was);
+      if (added.length || title !== was || f.usage !== had) emit('chat:items', { id, items: added, title, usage: f.usage });
     }
     if (!shown && timer) {
       clearInterval(timer);
@@ -364,8 +384,10 @@ function createTranscripts({ emit, everyMs = 400, files = fs }) {
       const f = entry(id);
       if (!file || f.file === file) return false;
       Object.assign(f, fresh(format), { file });
-      if (f.shown > 0)
-        emit('chat:items', { id, reset: true, known: true, items: look(id), title: f.title, usage: f.usage, cutStart: f.cutStart });
+      if (f.shown > 0) {
+        const items = look(id);
+        emit('chat:items', { id, reset: true, known: true, items, title: named(id, f, null), usage: f.usage, cutStart: f.cutStart });
+      }
       return true;
     },
     fileOf: (id) => followed.get(id)?.file || null,
@@ -373,12 +395,13 @@ function createTranscripts({ emit, everyMs = 400, files = fs }) {
     open(id) {
       const f = entry(id);
       f.shown += 1;
+      const was = titleShown(f);
       look(id);
       if (!timer) {
         timer = setInterval(tick, everyMs);
         timer.unref?.();
       }
-      return { known: Boolean(f.file), items: f.items, title: f.title, usage: f.usage, cutStart: f.cutStart };
+      return { known: Boolean(f.file), items: f.items, title: named(id, f, was), usage: f.usage, cutStart: f.cutStart };
     },
     close(id) {
       const f = followed.get(id);
