@@ -286,6 +286,11 @@ that shape too when it is handed one.
   for you in Build follow at once. A word in the bar says "Live"; while the connection is down it says
   "Reconnecting", the screens are read now and then until it is back, and it comes back by itself. Signing out or
   switching workspace closes it, and nothing of the account before is shown.
+- **Your site, edited in place.** Product › Editor › Page shows your own site (its Development environment) in the
+  app's browser pane. Turn on Edit text, click a text, type, press Enter: it lands on Development as one commit,
+  listed beside the page with Undo. Words that come from code are refused there and go as one task instead.
+  Beside it, "Ask for a change" is the editor's assistant, told which element you clicked; its change is accepted
+  or rejected in place. The same routes of Orkosi the website's editor uses, never a page of the website.
 - **A task built here.** "Build here" on a task clones the product, makes the task's own folder and branch and
   starts your coding tool on the brief. "Hand back" gives the branch to Orkosi's checks and review. The first time
   on a product, the app asks for what Orkosi needs (your GitHub account, connected on GitHub's own page, then your
@@ -713,6 +718,10 @@ needs, what was run where, what signing needs and how a release is published.
   real install wrote (neither was on the computer this was built on); Cursor Agent's against real files.
 - On another computer, the earlier conversations of a folder are not listed, and Cursor Agent's and opencode's
   conversations there (a database) are not read.
+- The page editor changes text in place and asks the assistant. What the website's editor does beyond that is not
+  in the app yet: moving, resizing, deleting or duplicating a block, drawn notes and pins on the page, a style
+  change routed to the code, the hot preview workspace (edits here show on Development after its next build),
+  a draft typed into a file with live reload, the branch chooser for edits, and the design canvas board.
 
 ## Learn more
 

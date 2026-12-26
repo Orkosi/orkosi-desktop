@@ -226,6 +226,10 @@ const INVOKE = [
   'speech:available',
   'speech:start',
   'speech:stop',
+  'visual:open',
+  'visual:tool',
+  'visual:apply',
+  'visual:close',
 ];
 const SEND = ['term:write', 'term:resize', 'term:seen', 'chat:close', 'past:close', 'ws:front', 'browser:bounds', 'files:front'];
 const EVENTS = [
@@ -265,6 +269,7 @@ const EVENTS = [
   'browser:key',
   'app:link',
   'speech:event',
+  'visual:event',
 ];
 
 contextBridge.exposeInMainWorld('desktop', {
