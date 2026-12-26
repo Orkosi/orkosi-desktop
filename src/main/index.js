@@ -45,6 +45,7 @@
  *   kit.js               the skills and the servers the coding tools have in a folder, read from their files
  *   notices.js           the system's notices (sound, muted folders) and the folders with something not seen yet
  *   keys.js              the keyboard shortcuts of the Build menu, which the person can change
+ *   speech.js            dictation: the system's own recogniser on this computer, through a small helper program
  *   ipc.js               what the window may ask of all the above
  */
 
@@ -547,6 +548,7 @@ function start() {
     ctx.left = true;
     ctx.awake?.stop();
     ctx.tray?.stop();
+    ctx.speech?.dispose(); // nothing keeps listening after a quit
     ctx.direct?.closeAll(); // a conversation without a terminal is a program of this app: it ends with it, and is continued next time
     const host = ctx.host?.();
     if (answer === 'keep') {

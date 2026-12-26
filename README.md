@@ -326,6 +326,11 @@ What the Build place does today:
 - in the chat's message: `@` and a few letters name a file of the folder, a pasted picture is kept as a file and
   its path given to the tool, the arrow up brings the last message back; a ring in the box says how much of the
   conversation the tool holds, in the tool's own figures
+- dictation: a microphone in the message box and on the fields of New task. Press, speak, the words appear after
+  what was typed, press again to stop; while it listens the button moves with the voice. On a Mac the words are
+  recognised by the system's own recogniser on the computer itself (a small helper program, `native/speech-mac`);
+  no sound is recorded, kept or sent anywhere, and the first press says in plain words what the system will ask.
+  A computer without such a recogniser (Windows and Linux today) shows no microphone
 - how much Claude Code asks before it acts, chosen per conversation in the box: ask for approval, accept edits,
   approve for me, plan only, or full access. Full access is never one press: the app says what it means and asks
   again, it holds for that conversation only, it is never where a conversation starts, and a computer whose own
@@ -549,6 +554,7 @@ never reads, stores or forwards that sign-in.
 | Kit         | the skills and servers the tools have in a folder, read from the tools' own files  | `src/main/kit.js`                   |
 | Keys        | the shortcuts of the Build menu, the person's own in place of the standard ones    | `src/main/keys.js`                  |
 | Elsewhere   | a folder on another computer: what the person's own `ssh` is asked to run          | `src/main/remote.js`                |
+| Dictation   | the system's own speech recogniser on this computer, through a small helper        | `src/main/speech.js`, `native/`     |
 
 `src/main/index.js` lists every module of the main process in its header. The interface reaches the computer only
 through the fixed list of requests in `src/preload/shell.js`. A screen asks Orkosi with one of them (`api:request`:
@@ -610,7 +616,8 @@ how a release is published.
 
 - The installers are not signed, so the app does not update itself: it says when a newer version is out and offers
   the download.
-- Dictation by voice is not built.
+- Dictation by voice works on a Mac (the system's own recogniser, on the computer). Windows and Linux show no
+  microphone until a recogniser that keeps the sound on the computer is built for them.
 - A chat of the app (without a terminal) exists for Claude Code; the other tools are a chat read from their
   terminal, or the terminal itself.
 

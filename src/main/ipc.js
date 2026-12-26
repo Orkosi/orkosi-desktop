@@ -1851,6 +1851,18 @@ function registerIpc(ctx) {
   on('term:write', (id, data) => terminals.write(id, data));
   on('term:resize', (id, cols, rows) => terminals.resize(id, cols, rows));
   on('term:seen', (id) => (direct.has(id) ? direct.seen(id) : terminals.seen(id)));
+
+  // ── dictation: the system's own recogniser on this computer (speech.js); no microphone is drawn where there is none
+  const { createSpeech, helperPath } = require('./speech');
+  const speech = createSpeech({
+    helper: helperPath({ resourcesPath: app.isPackaged ? process.resourcesPath : null }),
+    standIn: Boolean(process.env.ORKOSI_DESKTOP_SPEECH_HELPER),
+    send: (channel, payload) => main.send(channel, payload),
+  });
+  ctx.speech = speech;
+  handle('speech:available', ({ lang } = {}) => speech.available(typeof lang === 'string' ? lang : null));
+  handle('speech:start', ({ id, lang } = {}) => speech.start({ id: String(id), lang: typeof lang === 'string' ? lang : null }));
+  handle('speech:stop', ({ id } = {}) => speech.stop({ id: id ? String(id) : undefined }));
 }
 
 module.exports = { registerIpc };

@@ -28,6 +28,7 @@ import SlashPicker, { useSlash } from './SlashPicker.jsx';
 import ChatTodos from './ChatTodos.jsx';
 import { todoListOf } from './chat-todos.js';
 import { ChatCost, ContextRing } from './ChatMeter.jsx';
+import { MicButton } from './Dictation.jsx'; // dictation into the box, where this computer has a recogniser
 import { short } from './chat-meter.js';
 import { ChatMore } from './ChatCopy.jsx';
 
@@ -583,6 +584,7 @@ export default function ChatView({
             />
           )}
           <ContextRing usage={chat.usage} />
+          <MicButton value={draft} onChange={setDraft} toast={toast} disabled={!open} what="the message" />
           {working && (
             <button
               type="button"
