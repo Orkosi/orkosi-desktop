@@ -183,7 +183,7 @@ test(
     const home = path.join(dir, 'home');
     fs.mkdirSync(home);
     const first = installWindows(release, home);
-    assert.equal(first.status, 0, first.stderr || first.stdout);
+    assert.equal(first.status, 0, `${first.stderr}\n${first.stdout}`);
     const app = path.join(home, 'Programs', 'Orkosi');
     assert.match(first.stdout, /Checked Orkosi-win-x64\.zip against SHA256SUMS\.txt of 9\.9\.9/);
     assert.match(first.stdout, /Orkosi 9\.9\.9 is in /);

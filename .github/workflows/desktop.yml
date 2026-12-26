@@ -83,13 +83,19 @@ jobs:
           echo "Installed: $got ($(uname -m) Linux)"
           test "$got" = "${{ steps.latest.outputs.version }}"
           echo "ORKOSI_INSTALLED_APP=$app/orkosi" >> "$GITHUB_ENV"
+      # (a second installation beside the person's: its command and menu entry in folders of its own, as the script
+      # refuses to take over the ~/.local/bin/orkosi of the first)
       - name: This checkout's install.sh against the published release
+        env:
+          ORKOSI_INSTALL_BIN: ${{ runner.temp }}/orkosi-again-bin
+          ORKOSI_INSTALL_MENU: ${{ runner.temp }}/orkosi-again-menu
         run: |
           sh scripts/install.sh --dry-run --dir "$RUNNER_TEMP/orkosi-again"
           sh scripts/install.sh --no-open --dir "$RUNNER_TEMP/orkosi-again" | tee install-again.log
           grep -q "Checked Orkosi-linux-x64.tar.gz against SHA256SUMS.txt" install-again.log
+          test "$(readlink "$ORKOSI_INSTALL_BIN/orkosi")" = "$RUNNER_TEMP/orkosi-again/orkosi"
           sh scripts/install.sh --uninstall --dir "$RUNNER_TEMP/orkosi-again"
-          test ! -e "$RUNNER_TEMP/orkosi-again"
+          test ! -e "$RUNNER_TEMP/orkosi-again" && test ! -e "$ORKOSI_INSTALL_BIN/orkosi"
       - run: npm run build:ui
       - name: The whole real-app suite on the source, one run at a time
         run: >

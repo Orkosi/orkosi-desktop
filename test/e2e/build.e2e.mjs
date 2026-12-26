@@ -260,11 +260,10 @@ test('a task is taken, built in its own folder and handed back', { timeout: 1800
       ['status --porcelain', 'log --graph --oneline --all --decorate', 'config --show-origin --list', 'version']
         .map((words) => `git ${words}:\n${execFileSync('git', words.split(' '), { cwd: folder, encoding: 'utf8' })}`)
         .join('\n');
-    assert.equal(
-      execFileSync('git', ['rev-list', '--count', `HEAD..${keptCopy}`], { cwd: folder, encoding: 'utf8' }).trim(),
-      '0',
-      `taken again: what Orkosi kept is in the folder already\n${picture()}`,
-    );
+    // (the join is the last step of the take: a slower computer may still be at it when the tab is already there)
+    const behind = () => execFileSync('git', ['rev-list', '--count', `HEAD..${keptCopy}`], { cwd: folder, encoding: 'utf8' }).trim();
+    for (let i = 0; i < 100 && behind() !== '0'; i += 1) await new Promise((r) => setTimeout(r, 100));
+    assert.equal(behind(), '0', `taken again: what Orkosi kept is in the folder already\n${picture()}`);
     fs.appendFileSync(path.join(folder, 'hours.md'), '\nOn a phone the hours stand under each other.\n');
     await shell.click('.ws-side [aria-label="Refresh changes"]');
     await shell.click('.ws .ws-actions >> text=Hand back');
