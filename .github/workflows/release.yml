@@ -1,0 +1,106 @@
+# A version tag (v0.16.0) builds every file of a release on GitHub's runners and puts them in a DRAFT release of
+# that tag, which Rui reads and publishes (docs/RELEASE.md, "Publishing a version").
+#
+# Each runner makes the files of its own system from one unpacked copy of the app (scripts/dist.mjs):
+#   - the Mac: the two disk images (Apple silicon and Intel), sealed with a local signature until there is a
+#     Developer ID (scripts/mac-signing.mjs);
+#   - Linux: the AppImage, the .deb and the .tar.gz, for x64 and arm64;
+#   - Windows: the one-click installer (.exe) and the .zip, for x64 and arm64.
+# The packers of the Linux and Windows installers are Intel programs, which is why they are made here and not on
+# the Apple silicon Mac that made the releases up to 0.15.3.
+#
+# The last job gathers them, adds what every link depends on (scripts/release-assets.mjs --complete: each file under
+# its name without the version, install.sh, install.ps1, Orkosi-icon.png, SHA256SUMS.txt) and writes the Homebrew
+# cask and the winget manifests of the version (scripts/packaging.mjs) as an artifact for Rui to publish
+# (packaging/README.md). A release that lacks one installer kind fails here, on purpose: the fixed names are what
+# the download page of orkosi.com, the README and the install scripts use.
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, system: mac, archs: 'arm64 x64', mode: '' }
+          - { os: ubuntu-24.04, system: linux, archs: 'x64 arm64', mode: '--also-archive' }
+          - { os: windows-latest, system: win, archs: 'x64 arm64', mode: '--also-archive' }
+    name: build (${{ matrix.system }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: The tag is the version of package.json
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "package.json says $version, the tag is $GITHUB_REF_NAME"
+          test "v$version" = "$GITHUB_REF_NAME"
+      - run: npm run lint
+      - run: npm test
+      # the interface is built by dist itself; the installers of this system, and its archive from the same copy
+      - run: npm run dist -- ${{ matrix.system }} ${{ matrix.archs }} ${{ matrix.mode }}
+      - run: ls -l release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: files-${{ matrix.system }}
+          path: release/Orkosi-*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: files-*
+          path: release
+          merge-multiple: true
+      # every file under its fixed name, the install scripts, the icon, the checksums; refuses a release that lacks
+      # one of the twelve files
+      - run: npm run release:assets -- --complete
+      - name: The Homebrew cask and the winget manifests of this version
+        run: node scripts/packaging.mjs --version "${GITHUB_REF_NAME#v}" --sums release/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packaging-${{ github.ref_name }}
+          path: |
+            packaging/homebrew
+            packaging/winget
+            packaging/SHA256SUMS.txt
+          retention-days: 90
+      - name: The draft release of the tag, with every file
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --draft --title "Orkosi ${GITHUB_REF_NAME#v}" --generate-notes
+          fi
+          gh release upload "$GITHUB_REF_NAME" release/Orkosi-* release/install.sh release/install.ps1 release/SHA256SUMS.txt --clobber
+          gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' | sort

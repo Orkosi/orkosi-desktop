@@ -56,7 +56,9 @@ test -x ~/.local/share/orkosi-desktop/orkosi && echo installed                  
 ```
 
 `scripts/install.sh` and `scripts/install.ps1` are the scripts, `scripts/release-assets.mjs` makes the files of a
-release they need, `test/install.test.js` tests both.
+release they need, `test/install.test.js` tests both. A release built by GitHub's runners also holds an installer
+for Windows (`.exe`) and Linux (`.AppImage`, `.deb`); the scripts keep to the archives, which need no
+administrator right (`test/release-kinds.test.js`).
 
 ## Check the computer (an agent)
 
