@@ -228,6 +228,11 @@ folder is connected to those tools by itself once the computer is connected.
 
 - **Orkosi, natively.** Every page of Orkosi is a screen of the app (17 groups, 90 pages), drawn from Orkosi's own
   API. The browser pane in Build is separate from Orkosi’s own screens.
+- **Live.** The app holds the same live connection as the website and the phone: a task that moves, a message in a
+  conversation with Orkosi, a notice or a change of credits shows the moment it happens, and the tasks that wait
+  for you in Build follow at once. A word in the bar says "Live"; while the connection is down it says
+  "Reconnecting", the screens are read now and then until it is back, and it comes back by itself. Signing out or
+  switching workspace closes it, and nothing of the account before is shown.
 - **A task built here.** "Build here" on a task clones the product, makes the task's own folder and branch and
   starts your coding tool on the brief. "Hand back" gives the branch to Orkosi's checks and review. The first time
   on a product, the app asks for what Orkosi needs (your GitHub account, connected on GitHub's own page, then your

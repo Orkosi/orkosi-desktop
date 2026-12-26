@@ -91,7 +91,7 @@ function List({ filters, onFilter, layout, onLayout, offset, onOffset, onOpen, o
     limit: board ? 200 : PAGE,
     offset: board ? 0 : offset,
   };
-  const tasks = useLoad(() => api.get('/customer/tasks/board', query), [JSON.stringify(query)], { every: 20000 });
+  const tasks = useLoad(() => api.get('/customer/tasks/board', query), [JSON.stringify(query)], { every: 20000, live: 'task' });
   const views = useLoad(() => api.get('/customer/tasks/views'), []);
   const counts = tasks.data?.meta?.board || {};
   const total = tasks.data?.meta?.total;

@@ -29,7 +29,7 @@ export function withApp(Screen) {
  * A long list, one page after another: `more()` reads the next one, a reload reads again all that is shown.
  * @param {(page: { limit: number, offset: number }) => Promise<any>} read
  */
-export function usePages(read, deps, { size = 50, every = 0, names = [] } = {}) {
+export function usePages(read, deps, { size = 50, every = 0, names = [], live = null } = {}) {
   const [count, setCount] = useState(1);
   const key = JSON.stringify(deps);
   const last = useRef(key);
@@ -43,6 +43,7 @@ export function usePages(read, deps, { size = 50, every = 0, names = [] } = {}) 
   }, [key]);
   const state = useLoad(() => Promise.all(Array.from({ length: pages }, (_, n) => read({ limit: size, offset: n * size }))), [key, pages], {
     every,
+    live,
   });
   const seen = new Set();
   const rows = (state.data || [])

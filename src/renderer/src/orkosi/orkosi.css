@@ -30,6 +30,35 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* the live connection to Orkosi, in the frame of every screen (LiveMark.jsx): a dot and one word */
+.ok-live {
+  gap: 6px;
+}
+.ok-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.55;
+}
+.ok-live[data-live='on'] .ok-live-dot {
+  opacity: 1;
+  animation: ok-live-beat 2.4s ease-in-out infinite;
+}
+@keyframes ok-live-beat {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ok-live[data-live='on'] .ok-live-dot {
+    animation: none;
+  }
+}
 /* the two meters of a free workspace, in the frame of every screen (Wall.jsx FrameMeters) */
 .ok-meters {
   display: inline-flex;

@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { loadApi } from './api/index.mjs';
 import { ME, ORG } from './api/core.mjs';
 import { BRIEF_501 } from './brief-of-the-cafe.mjs';
+import { attachSockets } from './stand-in-sockets.mjs';
 
 const KEY = `ak_${'ab12'.repeat(12)}`;
 /** The person of the stand-in, and the password the sign-in screen is given. */
@@ -70,12 +71,17 @@ export async function startStandIn({ dir, role = 'owner', product = {} }) {
   const asked = []; // every route of Orkosi's own API the app asked, in order
   const missing = []; // the ones no file of test/e2e/api has
   const keys = []; // the keys of the workspace (the one this computer was given at sign-in is among them)
+  // the workspace each token acts for (the real token carries it as a claim): read by the live sockets
+  const pairs = new Map(); // access token → { refresh, tenant }
+  const refreshTenant = new Map(); // refresh token → the workspace its next access token is for
   let minted = 0;
-  const open = () => {
+  const open = (tenant = ORG) => {
     minted += 1;
     const pair = { token: `st_access_${minted}`, refresh_token: `st_refresh_${minted}` };
     sessions.add(pair.token);
     refreshes.add(pair.refresh_token);
+    pairs.set(pair.token, { refresh: pair.refresh_token, tenant });
+    refreshTenant.set(pair.refresh_token, tenant);
     return pair;
   };
   // (what a screen changed about the person, their name, is told again here: a fixture keeps it in `state.me`)
@@ -278,9 +284,9 @@ export async function startStandIn({ dir, role = 'owner', product = {} }) {
     }
     if (route === 'POST /api/auth/forgot-password') return json(200, { success: true });
     if (route === 'POST /api/auth/refresh') {
-      // a refresh token works once: the next one comes with the answer
+      // a refresh token works once: the next one comes with the answer (for the workspace the account acts for)
       if (!refreshes.delete(String(body.refresh_token))) return json(401, { error: 'Refresh token expired' });
-      return json(200, { success: true, ...open() });
+      return json(200, { success: true, ...open(refreshTenant.get(String(body.refresh_token)) || ORG) });
     }
     // the price list is public, as on the real server: a new account is told of the free plan before it signs in
     if (route === 'GET /api/pricing' && !bearer) {
@@ -327,7 +333,10 @@ export async function startStandIn({ dir, role = 'owner', product = {} }) {
       if (route === 'POST /api/auth/active-tenant') {
         if (!ME.companies.some((c) => c.id === body.tenant_id)) return refuse(403, 'FORBIDDEN', 'You are not a member of that workspace.');
         api.state.me = { ...api.state.me, active_tenant_id: body.tenant_id };
-        return json(200, { data: { token: open().token, tenant_id: body.tenant_id } });
+        // (the refresh token in the app's hands stays; its next access token is for the new workspace too)
+        const was = pairs.get(bearer);
+        if (was) refreshTenant.set(was.refresh, body.tenant_id);
+        return json(200, { data: { token: open(body.tenant_id).token, tenant_id: body.tenant_id } });
       }
       // this computer's key: asked for by the app, approved with the session, listed and ended like any key
       if (route === 'POST /api/ai-connect/cli/approve') {
@@ -571,6 +580,44 @@ export async function startStandIn({ dir, role = 'owner', product = {} }) {
     return refuse(404, 'NOT_FOUND', 'Not found');
   });
 
+  // ── the live sockets (stand-in-sockets.mjs): what the real service pushes, pushed here when a run says so ──────
+  const homeTasks = () => (Array.isArray(api.state.homeTasks) ? api.state.homeTasks : []);
+  const feedOf = () => ({
+    active: homeTasks()
+      .filter((t) => ['todo', 'queued', 'in_progress', 'review'].includes(t.status))
+      .map((t) => ({ id: Number(t.id), title: t.title, status: t.status, step: t.current_step || null, updated_at: t.updated_at })),
+    counts: Object.fromEntries(
+      ['todo', 'in_progress', 'review', 'done', 'failed'].map((s) => [s, homeTasks().filter((t) => t.status === s).length]),
+    ),
+  });
+  const unreadOf = () => (Array.isArray(api.state.noticeHistory) ? api.state.noticeHistory.filter((n) => !n.read).length : 0);
+  const sockets = attachSockets(server, {
+    identity: (token) => (sessions.has(token) ? { userId: ME.id, tenant: pairs.get(token)?.tenant || ORG } : null),
+    snapshot: feedOf,
+    unread: unreadOf,
+  });
+  const live = Object.assign(sockets, {
+    /** A task of the workspace moved (its row in `api.state.homeTasks` already changed): said as the service says it. */
+    taskMoved(task, tenant = ORG) {
+      const status = { type: 'live_status', kind: 'task', id: Number(task.id), status: task.status };
+      return (
+        sockets.push('/ws', status, { tenant }) +
+        sockets.push(`/ws/tasks/${tenant}`, { type: 'task_feed', data: feedOf(), timestamp: new Date().toISOString() }, { tenant })
+      );
+    },
+    /** A notice for the person (its row already in `api.state.noticeHistory`). */
+    notify(row, tenant = ORG) {
+      return (
+        sockets.push('/ws', { type: 'notification', data: row }, { tenant, userId: ME.id }) +
+        sockets.push('/ws', { type: 'notification:unread_count', count: unreadOf() }, { tenant, userId: ME.id })
+      );
+    },
+    /** A message in one of the person's conversations (already in `api.state.accountSaid`). */
+    message(conversationId, message, tenant = ORG) {
+      return sockets.push('/ws/messaging', { type: 'message', conversation_id: conversationId, message }, { tenant, userId: ME.id });
+    },
+  });
+
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const origin = `http://localhost:${server.address().port}`;
   return {
@@ -584,6 +631,11 @@ export async function startStandIn({ dir, role = 'owner', product = {} }) {
     api,
     sessions,
     keys,
-    close: () => new Promise((resolve) => server.close(resolve)),
+    live,
+    close: () =>
+      new Promise((resolve) => {
+        for (const one of sockets.sockets()) one.cut();
+        server.close(resolve);
+      }),
   };
 }

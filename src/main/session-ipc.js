@@ -20,6 +20,7 @@ const { createDeviceAuth } = require('./device-auth');
  *   env: () => { id: string, origin: string },
  *   keyName: () => string|null,
  *   onKey: () => void,
+ *   onSession?: () => void,  told after a sign-in, a switch of workspace or a sign-out (the live sockets follow)
  *   saveAs?: (name: string, data: Uint8Array) => Promise<string|null>,
  *   fetch?: typeof globalThis.fetch,
  * }} deps
@@ -33,6 +34,7 @@ function registerSessionIpc({
   env,
   keyName,
   onKey,
+  onSession = () => {},
   saveAs = async () => null,
   fetch: doFetch = globalThis.fetch,
 }) {
@@ -121,11 +123,13 @@ function registerSessionIpc({
     store.set({ withoutAccount: false });
     await session.me().catch(() => null);
     const connected = noKey || (await connect().catch((err) => ({ refused: err?.message || 'This computer could not be connected.' })));
+    onSession();
     return { ...who(), connected: connected === true, connectRefused: connected === true ? null : connected.refused };
   }
 
   handle('session:state', async () => {
     if (session.signedIn() && !session.user()) await session.me().catch(() => null);
+    onSession();
     return who();
   });
   handle('session:sign-in', async (input) => arrived(await session.signIn(input?.email, input?.password)));
@@ -149,6 +153,7 @@ function registerSessionIpc({
     // pasted key is only removed locally, as when disconnecting explicitly.
     await Promise.all([stopSharing(), disconnect()]);
     await session.actFor(tenantId);
+    onSession();
     const refused = noKey
       ? null
       : await connect().then(
@@ -162,6 +167,7 @@ function registerSessionIpc({
     provider.cancel();
     await Promise.all([stopSharing(), disconnect()]);
     await session.signOut();
+    onSession();
     return who();
   });
   handle('session:connect', async () => {
