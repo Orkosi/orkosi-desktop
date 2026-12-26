@@ -101,18 +101,36 @@ export default function Updates({ state, onState, toast }) {
                 </>
               )}
               <h3 className="updates-title">How to get it</h3>
-              <p className="muted">
-                Quit Orkosi, then run this line in a terminal; your folders and conversations are there when the new version opens.
-              </p>
-              <div className="row updates-line">
-                <code className="mono updates-install" aria-label="The one-line install">
-                  {look.install}
-                </code>
-                <button type="button" className="btn btn-sm" onClick={copy}>
-                  <Icon name={copied ? 'check' : 'copy'} /> {copied ? 'Copied' : 'Copy'}
-                </button>
-              </div>
+              {look.install ? (
+                <>
+                  <p className="muted">
+                    Quit Orkosi, then run this line in a terminal; your folders and conversations are there when the new version opens.
+                  </p>
+                  <div className="row updates-line">
+                    <code className="mono updates-install" aria-label="The one-line install">
+                      {look.install}
+                    </code>
+                    <button type="button" className="btn btn-sm" onClick={copy}>
+                      <Icon name={copied ? 'check' : 'copy'} /> {copied ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                // (a Linux copy installed from the .deb or as an AppImage: the same kind of file, not a second copy)
+                <p className="muted updates-how">{found.how || 'Quit Orkosi, then download the file and open it.'}</p>
+              )}
+              {found.file && (
+                <p className="muted updates-file">
+                  The file for this computer is <code className="mono">{found.file}</code>
+                  {found.kind === 'installer' ? ' (an installer)' : found.kind === 'archive' ? ' (the app as it is)' : ''}.
+                </p>
+              )}
               <div className="row end">
+                {found.download && (
+                  <button type="button" className="btn btn-sm" onClick={() => call('updates:open', 'download')}>
+                    <Icon name="download" /> Download
+                  </button>
+                )}
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => call('updates:open', 'notes')}>
                   <Icon name="external-link" /> Open the download page
                 </button>

@@ -2,16 +2,28 @@
 
 ## What a release holds
 
-| System  | File                               | Made by                              | Needs                                   |
-| ------- | ---------------------------------- | ------------------------------------ | --------------------------------------- |
-| macOS   | `Orkosi-<v>-mac-arm64.dmg`, `-x64` | `npm run dist -- mac`                | a Mac                                   |
-| Linux   | `.AppImage`, `.deb`                | `npm run dist -- linux`              | Linux, or a Mac with Rosetta            |
-| Windows | `.exe` installer                   | `npm run dist -- win`                | Windows or Linux, or a Mac with Rosetta |
-| any     | `.tar.gz` (Linux), `.zip`          | `npm run dist -- <system> --archive` | any computer                            |
+| System  | File                                            | Made by                                   | Needs                                   |
+| ------- | ----------------------------------------------- | ----------------------------------------- | --------------------------------------- |
+| macOS   | `Orkosi-<v>-mac-arm64.dmg`, `-x64`              | `npm run dist -- mac`                     | a Mac                                   |
+| Linux   | `Orkosi-<v>-linux-<arch>.AppImage`, `.deb`      | `npm run dist -- linux`                   | Linux, or a Mac with Rosetta            |
+| Windows | `Orkosi-<v>-win-<arch>.exe` (one click)         | `npm run dist -- win`                     | Windows or Linux, or a Mac with Rosetta |
+| any     | `.tar.gz` (Linux), `.zip` (Windows)             | `npm run dist -- <system> --archive`      | any computer                            |
+| runner  | that system's installers and archive in one run | `npm run dist -- <system> --also-archive` | what the installers need                |
+
+`<arch>` is `arm64` or `x64` in every name: `scripts/dist.mjs` renames what electron-builder writes the Debian way
+(`amd64`) or the AppImage way (`x86_64`), so `scripts/release-assets.mjs` reads one scheme.
 
 `scripts/dist.mjs` explains the stages. electron-builder's own packers for AppImage, deb and the Windows installer
 are Intel programs: an Apple silicon Mac runs them only with Rosetta installed. The archive mode uses the system's
-`tar` and `zip` and runs anywhere, which is how the Linux and Windows files of 0.1.0 and 0.2.0 were made.
+`tar` and `zip` and runs anywhere, which is how the Linux and Windows files of every release up to 0.15.3 were made.
+The installers are made by GitHub's runners on a version tag (`.github/workflows/release.yml`, below), which is
+where the `--also-archive` mode is used: each runner's archive and installers hold the same files.
+
+The Windows installer is electron-builder's one-click NSIS: for the person alone (no administrator right), into
+`%LOCALAPPDATA%\Programs\Orkosi`, the same folder `install.ps1` uses, with a Start menu entry and an uninstaller
+that leaves the person's folders and settings. The `.deb` installs to `/opt/Orkosi` and gives the sandbox helper
+its rights; the AppImage runs from wherever it is put. None of the three has been built or run yet: the first tag
+after 0.15.3 is their first run.
 
 The Windows program gets its icon and name from `scripts/after-pack.cjs` (plain JavaScript), not from
 electron-builder's Windows tool, so it is the same on every build computer.
@@ -28,20 +40,31 @@ A link on a website, in the README or in a script cannot know the version. So `n
 (`scripts/release-assets.mjs`) puts every installer in `release/` a second time under a name without the version,
 and beside them what the one-command install needs:
 
-| File                                                   | What it is                                             |
-| ------------------------------------------------------ | ------------------------------------------------------ |
-| `Orkosi-mac-arm64.dmg`, `Orkosi-mac-x64.dmg`           | the Mac installers                                     |
-| `Orkosi-win-x64.zip`, `Orkosi-win-arm64.zip`           | the Windows archives                                   |
-| `Orkosi-linux-x64.tar.gz`, `Orkosi-linux-arm64.tar.gz` | the Linux archives                                     |
-| `install.sh`, `install.ps1`                            | the one-command installs (`scripts/`)                  |
-| `Orkosi-icon.png`                                      | the picture of the Linux menu entry `install.sh` makes |
-| `SHA256SUMS.txt`                                       | the checksum of every file above, under both its names |
+| File                                                       | What it is                                             |
+| ---------------------------------------------------------- | ------------------------------------------------------ |
+| `Orkosi-mac-arm64.dmg`, `Orkosi-mac-x64.dmg`               | the Mac installers                                     |
+| `Orkosi-win-x64.zip`, `Orkosi-win-arm64.zip`               | the Windows archives                                   |
+| `Orkosi-linux-x64.tar.gz`, `Orkosi-linux-arm64.tar.gz`     | the Linux archives                                     |
+| `Orkosi-win-x64.exe`, `Orkosi-win-arm64.exe`               | the Windows installers (runner-built releases)         |
+| `Orkosi-linux-x64.AppImage`, `Orkosi-linux-arm64.AppImage` | the Linux AppImages (runner-built releases)            |
+| `Orkosi-linux-x64.deb`, `Orkosi-linux-arm64.deb`           | the Linux packages (runner-built releases)             |
+| `install.sh`, `install.ps1`                                | the one-command installs (`scripts/`)                  |
+| `Orkosi-icon.png`                                          | the picture of the Linux menu entry `install.sh` makes |
+| `SHA256SUMS.txt`                                           | the checksum of every file above, under both its names |
 
 GitHub answers `https://github.com/Orkosi/orkosi-desktop/releases/latest/download/<file>` with the file of the
 newest normal release. That address is what the download page of orkosi.com (`orkosi.com/download`, which finds
 the visitor's computer and sends each button through an address of the website), the README and the install
 scripts use: **a release without these files breaks all three**, so `release:assets` refuses a `release/` folder
-that misses one of the six installers.
+that misses one of the six archives. The six installers are required too when the release is the runners'
+(`npm run release:assets -- --complete`, what the workflow runs) and only named as absent when it was made on a
+Mac. The install scripts keep to the archives (they put the app in the person's own folders, never as
+administrator), and find their own line in `SHA256SUMS.txt` whatever else the release holds
+(`test/release-kinds.test.js`).
+
+The app itself offers the right kind when a newer version is out (`src/main/updates.js`): the installer on Windows,
+the disk image on a Mac, and on Linux the kind this copy was installed as (the `.deb` in `/opt`, an AppImage, or the
+archive), so a new version never sits beside the old one; the one-line install is shown only where it is the way.
 
 The install scripts ask the release for `SHA256SUMS.txt` and install nothing that does not match it. What was run
 where:
@@ -86,20 +109,25 @@ where:
 
 ## The builds GitHub can make
 
-Two GitHub Actions workflows are kept under `docs/ci/`, because the token this repository was created with may not
-write workflow files:
+Two GitHub Actions workflows live in `.github/workflows/` (workflow files can be pushed from the Mac that made the
+releases: `desktop.yml` landed first):
 
-- `ci.yml`: on every pull request and every push to `main`, the lint, the format, the tests and the real app on a
-  Mac, a Linux and a Windows runner, and the one-command install run for real on each.
-- `release.yml`: on a version tag, the same checks, then every installer, the files of "The names that never
-  change", and the release of that tag.
+- `desktop.yml`: on every pull request and every push to `main`, the lint, the format, the tests and four real-app
+  suites on a Linux runner; the pull request `ci/windows-intel-mac-runs` adds the source and the published release
+  on Windows and on an Intel Mac. `docs/ci/ci.yml` is the older draft of the same and is kept until that lands.
+- `release.yml`: on a version tag, each system's runner (a Mac, Ubuntu, Windows) runs the lint and the unit tests,
+  checks the tag is `v` + the version of `package.json`, and builds its own files from one unpacked copy
+  (`npm run dist -- <system> <archs> --also-archive`): the two disk images; the AppImage, the `.deb` and the
+  `.tar.gz` for x64 and arm64; the `.exe` and the `.zip` for x64 and arm64. A last job gathers them, runs
+  `release:assets --complete` (which fails the release when one of the twelve is missing), writes the Homebrew cask
+  and the winget manifests of the version as the artifact `packaging-v<version>` (`packaging/README.md`), and puts
+  everything in a **draft** release of the tag. Nothing is public until Rui reads the draft and publishes it. The
+  end-to-end suites are not run there (they are the pull-request workflow's); `test/release-workflow.test.js` holds
+  what the file promises.
 
-Neither has run yet. To switch them on (an account that may write workflows, or `gh auth refresh -s workflow`):
-
-```bash
-mkdir -p .github/workflows && git mv docs/ci/ci.yml docs/ci/release.yml .github/workflows/
-git commit -m "ci: check every pull request, build the installers on a version tag" && git push
-```
+`release.yml` has not run yet: no tag has been pushed since it was written. The first run is the first time the
+Windows and Linux installers exist, so that release is read file by file before it is published (the `.exe`
+opened on a Windows computer, the `.deb` installed on Ubuntu, the AppImage run) and what was seen is written here.
 
 ## Signing: what each system asks for
 
@@ -163,20 +191,28 @@ so this runs on a computer that holds it, not on GitHub's.
 ## Publishing a version
 
 1. Raise `version` in `package.json`, commit, tag `v<version>`, push the tag.
-2. With the workflow on: the release is filled by it. Without it, on one computer:
+2. The `release` workflow builds every file and fills a draft release of the tag (about an hour). Read the draft:
+   its assets are the twelve files twice, the scripts, the icon and `SHA256SUMS.txt`. Without the workflow, on one
+   computer (the installers of Windows and Linux cannot be made this way):
 
    ```bash
    npm run dist -- mac arm64 x64
    npm run dist -- win x64 arm64 --archive
    npm run dist -- linux x64 arm64 --archive
    npm run release:assets        # the fixed names, the install scripts, the checksums; prints the upload command
+   gh release create v<version> --draft --generate-notes
    gh release upload v<version> release/Orkosi-* release/install.sh release/install.ps1 release/SHA256SUMS.txt
    ```
 
-3. Publish it as a normal release (not a pre-release): the app's "a newer version is out" line, the download page
-   of orkosi.com, the README's links and the one-command install all follow the latest normal release.
+3. Publish it as a normal release (`gh release edit v<version> --draft=false`, not a pre-release): the app's "a
+   newer version is out" line, the download page of orkosi.com, the README's links and the one-command install
+   all follow the latest normal release.
 4. Check it from outside: `curl -fsSL https://github.com/Orkosi/orkosi-desktop/releases/latest/download/install.sh | sh -s -- --dry-run`
    names the new version and the file of this computer.
+5. Homebrew and winget: take the workflow's `packaging-v<version>` artifact (or run `node scripts/packaging.mjs`
+   with the release's `SHA256SUMS.txt`), commit the files under `packaging/`, and publish them as
+   `packaging/README.md` says: the cask to the tap `Orkosi/homebrew-tap`, the manifests as a pull request to
+   `microsoft/winget-pkgs`. Neither place exists yet; making them is Rui's step.
 
 The download on orkosi.com reads the platform setting `desktop.download_url` of Orkosi, set by an admin to this
 repository's releases page (the newest release) or to one release's page (that version for everybody).

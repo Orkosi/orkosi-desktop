@@ -13,6 +13,11 @@
  *   - `Orkosi-icon.png` (build/icon.png), the picture of the Linux menu entry install.sh writes;
  *   - `SHA256SUMS.txt` over all of them, which the install scripts check a download against.
  * It then prints the command that uploads them. It uploads nothing itself.
+ *
+ * Two kinds of file are in a release. The six ARCHIVES (`TARGETS`: the Mac disk images, the Windows zips, the
+ * Linux tarballs) are what every link depends on and are always required. The INSTALLERS (the Windows `.exe`, the
+ * Linux `.AppImage` and `.deb`) can only be made on GitHub's runners (.github/workflows/release.yml): a release
+ * built there passes `--complete`, which requires them too; one built on a Mac leaves them out and says so.
  */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -20,7 +25,7 @@ import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
 
-/** The six computers a release is built for, with the kind of file each gets. */
+/** The six computers a release is built for, with the kind of file each gets. Every link depends on these. */
 export const TARGETS = Object.freeze([
   Object.freeze({ id: 'mac-arm64', ext: 'dmg' }),
   Object.freeze({ id: 'mac-x64', ext: 'dmg' }),
@@ -30,6 +35,28 @@ export const TARGETS = Object.freeze([
   Object.freeze({ id: 'linux-arm64', ext: 'tar.gz' }),
 ]);
 
+/** The installers GitHub's runners add beside the archives: one-click for Windows, AppImage and deb for Linux. */
+export const INSTALLERS = Object.freeze([
+  Object.freeze({ id: 'win-x64', ext: 'exe' }),
+  Object.freeze({ id: 'win-arm64', ext: 'exe' }),
+  Object.freeze({ id: 'linux-x64', ext: 'AppImage' }),
+  Object.freeze({ id: 'linux-arm64', ext: 'AppImage' }),
+  Object.freeze({ id: 'linux-x64', ext: 'deb' }),
+  Object.freeze({ id: 'linux-arm64', ext: 'deb' }),
+]);
+
+/** Every file a complete release holds, the archives first. */
+export const ALL = Object.freeze([...TARGETS, ...INSTALLERS]);
+
+/**
+ * The one name scheme, Orkosi-<version>-<system>-<arm64|x64>.<ext>: a Linux processor electron-builder wrote the
+ * Debian way (amd64), the AppImage way (x86_64) or the kernel's way (aarch64), said as every other file says it.
+ */
+export const normalName = (name) =>
+  String(name)
+    .replace(/-linux-(x86_64|amd64)\./, '-linux-x64.')
+    .replace(/-linux-aarch64\./, '-linux-arm64.');
+
 /** The name with the version, and the name that never changes, of one computer's file. */
 export const namesOf = (target, version) => ({
   versioned: `Orkosi-${version}-${target.id}.${target.ext}`,
@@ -37,21 +64,26 @@ export const namesOf = (target, version) => ({
 });
 
 /**
- * What to do with the files that are there: which fixed-name copies to make and which installers are missing.
+ * What to do with the files that are there: which fixed-name copies to make and which required files are missing.
  * @param {string[]} present  the file names in release/
  * @param {string} version
- * @returns {{ copies: { from: string, to: string }[], missing: string[] }}
+ * @param {{ complete?: boolean }} [opts]  `complete`: the installers are required too (a release built by the runners)
+ * @returns {{ copies: { from: string, to: string }[], missing: string[], absent: string[] }}
+ *   `missing`: required files that are not there; `absent`: installers that are not there and were not required
  */
-export function plan(present, version) {
+export function plan(present, version, { complete = false } = {}) {
   const have = new Set(present);
   const copies = [];
   const missing = [];
-  for (const target of TARGETS) {
+  const absent = [];
+  for (const target of ALL) {
     const { versioned, fixed } = namesOf(target, version);
+    const required = complete || TARGETS.includes(target);
     if (have.has(versioned)) copies.push({ from: versioned, to: fixed });
-    else missing.push(versioned);
+    else if (required) missing.push(versioned);
+    else absent.push(versioned);
   }
-  return { copies, missing };
+  return { copies, missing, absent };
 }
 
 /** One line of SHA256SUMS.txt per file, in the form `shasum -a 256` writes and `shasum -c` reads. */
@@ -68,9 +100,12 @@ export function sumsOf(dir, names) {
     .join('');
 }
 
-/** Makes the files in `release` and answers their names, the installers first. */
-export function prepare({ release, version, scripts, icon, allowMissing = false }) {
-  const { copies, missing } = plan(fs.readdirSync(release), version);
+/**
+ * Makes the files in `release` and answers their names, the installers first.
+ * `allowMissing`: a release in part (a test, one system's files); `complete`: the installers are required too.
+ */
+export function prepare({ release, version, scripts, icon, allowMissing = false, complete = false }) {
+  const { copies, missing } = plan(fs.readdirSync(release), version, { complete });
   if (missing.length && !allowMissing) {
     throw new Error(`release/ does not hold ${missing.join(', ')}. Build them first (npm run dist), or pass --partial.`);
   }
@@ -92,13 +127,18 @@ export function prepare({ release, version, scripts, icon, allowMissing = false 
 
 if (import.meta.filename === path.resolve(process.argv[1] ?? '')) {
   const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
+  const release = path.join(root, 'release');
+  const complete = process.argv.includes('--complete');
   const names = prepare({
-    release: path.join(root, 'release'),
+    release,
     version,
     scripts: path.join(root, 'scripts'),
     icon: path.join(root, 'build', 'icon.png'),
     allowMissing: process.argv.includes('--partial'),
+    complete,
   });
+  const { absent } = plan(fs.readdirSync(release), version, { complete });
+  if (absent.length) console.log(`Without the installers only GitHub's runners make: ${absent.join(', ')}.\n`);
   console.log(`release/ holds the ${names.length} files of ${version}. To add them to the release:\n`);
   console.log(`  gh release upload v${version} ${names.map((n) => `release/${n}`).join(' ')} --clobber`);
 }

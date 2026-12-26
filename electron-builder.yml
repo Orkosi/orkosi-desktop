@@ -44,14 +44,29 @@ mac:
   hardenedRuntime: false
 dmg:
   title: Orkosi ${version}
+# The Linux and Windows installers (AppImage, deb, the one-click .exe) are made by GitHub's runners on a version
+# tag (.github/workflows/release.yml): their packers are Intel programs an Apple silicon Mac without Rosetta cannot
+# run. The archives (.tar.gz, .zip) need no packer and are made on any computer (`npm run dist -- linux --archive`).
+# scripts/dist.mjs names every file Orkosi-<version>-<system>-<arm64|x64>.<ext>; scripts/release-assets.mjs copies
+# each under its name without the version.
 linux:
   target: [AppImage, deb]
   category: Development
   icon: build/icon.png
   executableName: orkosi
   synopsis: Orkosi, and your products built on this computer
+  description: Every page of Orkosi as a screen of the app, and your products built on this computer by the coding tool you already use.
   maintainer: Orkosi <support@orkosi.com>
+  vendor: Orkosi
   mimeTypes: [x-scheme-handler/orkosi]
+  desktop:
+    entry:
+      StartupWMClass: Orkosi
+deb:
+  # (electron-builder's own after-install step gives the sandbox helper the rights it needs, so the app installed
+  # from the .deb builds its sandbox on every system; build/linux-launcher.sh then changes nothing)
+  packageCategory: devel
+  priority: optional
 win:
   target: [nsis]
   icon: build/icon.ico
@@ -59,6 +74,14 @@ win:
   signAndEditExecutable: false
 afterPack: scripts/after-pack.cjs
 nsis:
+  # one click, for this person only (no administrator right), into %LOCALAPPDATA%\Programs\Orkosi: the same place
+  # scripts/install.ps1 uses, so either way of installing takes the place of the other
   oneClick: true
   perMachine: false
   shortcutName: Orkosi
+  createDesktopShortcut: false
+  createStartMenuShortcut: true
+  runAfterFinish: true
+  # the person's folders and settings stay when the app is removed
+  deleteAppDataOnUninstall: false
+  uninstallDisplayName: Orkosi

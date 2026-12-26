@@ -63,7 +63,7 @@ const { createNeeds } = require('./needs');
 const { spawn } = require('node:child_process');
 const { createAwake } = require('./awake');
 const { createMachine } = require('./machine');
-const { createUpdates, FEED } = require('./updates');
+const { createUpdates, installedAs, FEED } = require('./updates');
 const { createDirectChats } = require('./direct-chat');
 const { createTray, trayPictureOf } = require('./tray');
 const { createKeys } = require('./keys');
@@ -475,6 +475,9 @@ function start() {
         version: process.env.ORKOSI_DESKTOP_UPDATE_FEED ? process.env.ORKOSI_DESKTOP_UPDATE_FROM || app.getVersion() : app.getVersion(),
         platform: process.platform,
         arch: process.arch,
+        // how this copy was installed on Linux (the .deb, an AppImage, or the archive): the new version is offered
+        // the same way. A test run says it (ORKOSI_DESKTOP_UPDATE_AS) to see the words of another way.
+        installed: process.env.ORKOSI_DESKTOP_UPDATE_AS || installedAs(process.platform, process.env, app.getPath('exe')),
         wanted: () => store.get('updates') !== false,
         emit: (now) => main?.send('update:ready', now),
         feed,

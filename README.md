@@ -112,6 +112,17 @@ review sends back comes back to the same folder with the reason.
 | Linux, Intel or AMD                   | [Orkosi-linux-x64.tar.gz](https://github.com/Orkosi/orkosi-desktop/releases/latest/download/Orkosi-linux-x64.tar.gz)     |
 | Linux, ARM                            | [Orkosi-linux-arm64.tar.gz](https://github.com/Orkosi/orkosi-desktop/releases/latest/download/Orkosi-linux-arm64.tar.gz) |
 
+From the first release built on GitHub's runners (the one after 0.15.3) every release also has an **installer**
+for Windows and Linux, under names that never change too, on the
+[releases page](https://github.com/Orkosi/orkosi-desktop/releases/latest):
+
+| Your computer         | Installer                                               |
+| --------------------- | ------------------------------------------------------- |
+| Windows, Intel or AMD | `Orkosi-win-x64.exe` (one click, for you only)          |
+| Windows, ARM          | `Orkosi-win-arm64.exe`                                  |
+| Linux, Intel or AMD   | `Orkosi-linux-x64.AppImage`, `Orkosi-linux-x64.deb`     |
+| Linux, ARM            | `Orkosi-linux-arm64.AppImage`, `Orkosi-linux-arm64.deb` |
+
 **Or run one command.** It finds your computer, downloads its build, checks it against the release's
 `SHA256SUMS.txt` and puts the app in place. It asks for no password and never runs as an administrator.
 
@@ -135,10 +146,15 @@ The builds carry no publisher certificate yet, so a downloaded file makes each s
 
 - **Mac**: open the `.dmg` and drag Orkosi to Applications. Open it, close the message that macOS cannot check the
   app, then press Open Anyway in System Settings, Privacy and Security.
-- **Windows**: unpack the `.zip`, run `Orkosi.exe`, choose "More info", then "Run anyway".
-- **Linux**: unpack the `.tar.gz` and run `./orkosi` in the folder. On a system that does not let an unpacked
-  program build its sandbox (Ubuntu 24.04 and later) the app starts without it and prints the one command that
-  turns it on.
+- **Windows**: open the `.exe` (it installs for you alone, no administrator right) or unpack the `.zip` and run
+  `Orkosi.exe`; either way choose "More info", then "Run anyway" the first time.
+- **Linux**: install the `.deb` (`sudo apt install ./Orkosi-linux-x64.deb`), make the `.AppImage` executable and
+  run it, or unpack the `.tar.gz` and run `./orkosi` in the folder. On a system that does not let an unpacked
+  program build its sandbox (Ubuntu 24.04 and later) the unpacked app starts without it and prints the one command
+  that turns it on; the `.deb` sets that up itself.
+
+Homebrew (`brew install --cask orkosi/tap/orkosi`) and winget (`winget install Orkosi.Orkosi`) are prepared in
+[`packaging/`](packaging/README.md) and not published yet.
 
 Every release also has each file under its name with the version, and a `SHA256SUMS.txt` to check any of them
 against, on the [releases page](https://github.com/Orkosi/orkosi-desktop/releases/latest).
@@ -597,19 +613,23 @@ stage, and reach neither Linear, GitLab nor another computer.
 ## Installers
 
 ```bash
-npm run dist -- mac                 # .dmg (arm64 and x64), on a Mac
-npm run dist -- linux               # .AppImage and .deb
-npm run dist -- win                 # .exe installer
-npm run dist -- linux --archive     # the app as it is: .tar.gz (Linux), .zip (Windows, Mac)
+npm run dist -- mac                      # .dmg (arm64 and x64), on a Mac
+npm run dist -- linux                    # .AppImage and .deb (on Linux, or a Mac with Rosetta)
+npm run dist -- win                      # .exe installer (on Windows or Linux, or a Mac with Rosetta)
+npm run dist -- linux --archive          # the app as it is: .tar.gz (Linux), .zip (Windows, Mac); any computer
+npm run dist -- linux --also-archive     # the installers and the archive from one copy (what a release runner does)
 ```
 
-The files land in `release/`. `docs/RELEASE.md` says what each needs, what was run where, what signing needs and
-how a release is published.
+The files land in `release/`, named `Orkosi-<version>-<system>-<processor>.<kind>`. A version tag builds all of
+them on GitHub's runners (`.github/workflows/release.yml`) into a draft release. `docs/RELEASE.md` says what each
+needs, what was run where, what signing needs and how a release is published.
 
 ## Not there yet
 
 - The installers are not signed, so the app does not update itself: it says when a newer version is out and offers
-  the download.
+  the file for your computer (the installer, or the archive if that is how you installed it).
+- The Windows and Linux installers have not been built yet: the first release after 0.15.3 is the first one GitHub's
+  runners make. Homebrew and winget are prepared under `packaging/` and not published.
 - Dictation by voice is not built.
 - A chat of the app (without a terminal) exists for Claude Code; the other tools are a chat read from their
   terminal, or the terminal itself.

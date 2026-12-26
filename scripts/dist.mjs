@@ -14,12 +14,19 @@
  * `--archive` makes no installer: the unpacked app is packed as it is (.tar.gz for Linux, .zip for Windows and Mac),
  * which needs no second copy of the app on disk. An installer needs about 700 MB free, an archive about 450 MB;
  * the script stops before a step that would fill the disk.
+ * `--also-archive` makes the installers AND the archive from the same unpacked copy: what a runner of
+ * .github/workflows/release.yml does for its own system, so a release's archive and installer hold the same files.
+ *
+ * Every file is named Orkosi-<version>-<mac|win|linux>-<arm64|x64>.<ext>. electron-builder writes the Linux
+ * processor the Debian way (amd64) or the AppImage way (x86_64); those are renamed to the one word the other files
+ * and scripts/release-assets.mjs use.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { builderArgs, macSigning, says } from './mac-signing.mjs';
+import { normalName } from './release-assets.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const release = path.join(root, 'release');
@@ -32,6 +39,7 @@ const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { cwd: root, stdio
 const args = process.argv.slice(2);
 const lowDisk = args.includes('--low-disk');
 const archive = args.includes('--archive');
+const alsoArchive = args.includes('--also-archive');
 const appVersion = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
 
 /** Stops before a step that would fill the disk (other work on this computer needs room too). */
@@ -42,7 +50,7 @@ function needFree(mb, step) {
 }
 const [system, ...asked] = args.filter((a) => !a.startsWith('--'));
 if (!SYSTEMS[system]) {
-  console.error('usage: npm run dist -- <mac|linux|win> [arm64|x64 ...] [--low-disk] [--archive]');
+  console.error('usage: npm run dist -- <mac|linux|win> [arm64|x64 ...] [--low-disk] [--archive | --also-archive]');
   process.exit(2);
 }
 const archs = asked.length ? asked : system === 'win' ? ['x64'] : ['arm64', 'x64'];
@@ -120,7 +128,7 @@ for (const arch of archs) {
   }
   const each = (full) => lowDisk && process.env.ORKOSI_DIST_EACH && run('sh', ['-c', process.env.ORKOSI_DIST_EACH, 'dist-each', full]);
   // 3a. the app as it is, in one archive
-  if (archive) {
+  if (archive || alsoArchive) {
     needFree(180, 'Packing the archive');
     const name = `Orkosi-${appVersion}-${system}-${arch}`;
     if (system === 'mac') {
@@ -135,6 +143,8 @@ for (const arch of archs) {
       // warns about each one while unpacking: COPYFILE_DISABLE and --no-xattrs keep them out)
       if (system === 'linux')
         run('tar', ['--no-xattrs', '-czf', out, name], { cwd: release, env: { ...process.env, COPYFILE_DISABLE: '1' } });
+      // (a Windows computer has no `zip`; its own tar writes a zip when the name ends in .zip)
+      else if (process.platform === 'win32') run('tar', ['-a', '-cf', out, name], { cwd: release });
       else run('zip', ['-r', '-q', '-X', out, name], { cwd: release });
       fs.renameSync(named, unpacked);
       each(path.join(release, out));
@@ -156,12 +166,19 @@ for (const arch of archs) {
       // (the app is signed already: only the installer is made here)
       ...(signing.identity ? signArgs.map((a) => (a.startsWith('-c.mac.notarize=') ? '-c.mac.notarize=false' : a)) : signArgs),
     ]);
-    for (const name of files()) {
-      if (before.has(name)) continue;
-      const full = path.join(release, name);
+    for (const made of files()) {
+      if (before.has(made)) continue;
+      let name = made;
+      let full = path.join(release, name);
       if (/\.(blockmap|yml|yaml)$/.test(name)) {
         fs.rmSync(full);
         continue;
+      }
+      // one name scheme for every file of a release (release-assets.mjs reads these names)
+      if (normalName(name) !== name) {
+        name = normalName(name);
+        fs.renameSync(full, path.join(release, name));
+        full = path.join(release, name);
       }
       // the disk image itself is signed and checked too, and carries Apple's answer: it opens with no network
       if (system === 'mac' && name.endsWith('.dmg') && signing.identity) {

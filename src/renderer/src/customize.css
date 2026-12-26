@@ -97,6 +97,15 @@
 .updates-line {
   gap: 8px;
 }
+.updates-how,
+.updates-file {
+  margin: 0;
+  line-height: 1.5;
+}
+.updates-file code {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
 .updates-install {
   flex: 1;
   min-width: 0;
