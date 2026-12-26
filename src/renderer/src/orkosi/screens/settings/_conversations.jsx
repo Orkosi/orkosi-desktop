@@ -27,7 +27,7 @@ export function Conversations({ initialId, back }) {
       return data.conversations.filter(isAssistant);
     },
     [space, search],
-    { skip: Boolean(reading), every: 20000 },
+    { skip: Boolean(reading), every: 20000, live: 'message' },
   );
 
   if (reading) {

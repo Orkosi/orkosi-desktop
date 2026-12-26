@@ -12,6 +12,7 @@ import { fileOf, groupOf, webPathOf, webDestination, maySee } from './nav.js';
 import { Empty, InBrowser, Out, Loading, Page } from './kit.jsx';
 import { setCurrency } from './format.js';
 import { NotificationBell, NotificationsProvider } from './NotificationBell.jsx';
+import { LiveMark } from './LiveMark.jsx';
 import { FrameMeters, useWall } from './Wall.jsx';
 
 const files = import.meta.glob('./screens/*/*.jsx');
@@ -96,6 +97,7 @@ export default function Place({ page, params, orkosi, stage }) {
               <strong>{page.label}</strong>
             </div>
             <FrameMeters />
+            <LiveMark />
             <button
               type="button"
               className="btn btn-sm btn-ghost no-drag"

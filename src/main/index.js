@@ -14,6 +14,7 @@
  *   workspaces.js        a task built here: clone, task folder, brief, hand back
  *   task-watch.js        a task that was handed back, followed in Orkosi (shipped, or sent back by the review)
  *   needs.js             the tasks of the person's products that wait for the person, and the answer they give
+ *   live.js              the live connection to Orkosi: a task that moves, a message, a notice, told the moment it happens
  *   agents.js            the coding tools on this computer and how each is started
  *   terminals.js         real terminals for those tools
  *   agent-hooks.js       what a coding tool says about itself (working, asks, finished), on this computer only
@@ -60,6 +61,7 @@ const { createWorkspaces } = require('./workspaces');
 const { createFiles } = require('./files');
 const { createTaskWatch } = require('./task-watch');
 const { createNeeds } = require('./needs');
+const { createLive } = require('./live');
 const { spawn } = require('node:child_process');
 const { createAwake } = require('./awake');
 const { createMachine } = require('./machine');
@@ -188,9 +190,11 @@ function start() {
       onWorkspaceChange: (ready) => {
         if (!ready) void ctx?.stopSharing?.();
         void ctx?.needs?.look();
+        ctx?.live?.look();
         if (ready && ctx?.sessionIpc) main?.send('session:changed', { ...ctx.sessionIpc.who(), workspaceChanged: true });
       },
       onChange: (signedIn) => {
+        ctx?.live?.look();
         if (!signedIn) {
           void ctx?.stopSharing?.();
           void ctx?.needs?.look();
@@ -346,6 +350,28 @@ function start() {
       },
     });
 
+    // the live connection to Orkosi (live.js): the sockets the website and the phone hold, for the signed-in person
+    // and the workspace they act for. A change is told to the window, which reads the screen again; a task that
+    // moved is also looked at by the two watchers above at once, not at their next minute
+    const live = createLive({
+      origin: () => env().origin,
+      token: () => session.token(),
+      scope: () => {
+        const me = session.signedIn() ? session.user() : null;
+        const tenant = me?.active_tenant_id ?? me?.tenant_id;
+        return me?.id && tenant ? { id: String(me.id), tenant: String(tenant) } : null;
+      },
+      refresh: () => session.refresh(),
+      onEvent: (event) => {
+        main?.send('live:event', event);
+        if (event.kind === 'task') {
+          needs.look().catch(() => {});
+          taskWatch.look().catch(() => {});
+        }
+      },
+      onState: (now) => main?.send('live:state', now),
+    });
+
     const ptyReady =
       process.env.ORKOSI_DESKTOP_PTY_HOST === 'off'
         ? Promise.resolve()
@@ -415,6 +441,7 @@ function start() {
       workspaces,
       files,
       needs,
+      live,
       notices,
       unread,
       awake,
@@ -492,6 +519,7 @@ function start() {
     ctx.rebuildMenu();
     taskWatch.start();
     needs.start();
+    live.start();
 
     const first = earlyLink || linkIn(process.argv);
     if (first) handleLink(first);
@@ -546,6 +574,7 @@ function start() {
     if (answer === 'cancel') return event.preventDefault();
     ctx.left = true;
     ctx.awake?.stop();
+    ctx.live?.stop();
     ctx.tray?.stop();
     ctx.direct?.closeAll(); // a conversation without a terminal is a program of this app: it ends with it, and is continued next time
     const host = ctx.host?.();

@@ -342,6 +342,7 @@ function registerIpc(ctx) {
     env,
     keyName,
     onKey: () => ctx.needs.look(),
+    onSession: () => ctx.live?.look(),
     // a file of Orkosi kept on this computer: the person chooses where, in the system's own dialog
     saveAs: async (name, data) => {
       const plain = path.basename(String(name)).replace(/[\\/:*?"<>|]/g, '_') || 'download';
@@ -461,6 +462,8 @@ function registerIpc(ctx) {
   // the tasks that wait for the person, and the person's answer to one (needs.js); the window names a task by its
   // number and a choice by its id, and both are looked up in what Orkosi last listed
   handle('needs:list', () => ctx.needs.look());
+  // whether the live connection to Orkosi is up (live.js); its changes arrive as `live:state` and `live:event`
+  handle('live:state', () => (ctx.live ? ctx.live.state() : { connected: false, channels: {} }));
   handle('needs:decide', (input) =>
     ctx.needs.decide(input?.taskId, {
       decision: input?.decision,

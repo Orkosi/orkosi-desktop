@@ -8,7 +8,7 @@ const Inbox = lazy(() => import('./NotificationInbox.jsx'));
 /** One unread count per signed-in workspace. Opening the inbox leaves ongoing work and drafts mounted. */
 export function NotificationsProvider({ children }) {
   const [shown, show] = useState(false);
-  const unread = useLoad(() => api.get('/notifications/unread-count').then(itemOf), [], { every: 30000 });
+  const unread = useLoad(() => api.get('/notifications/unread-count').then(itemOf), [], { every: 30000, live: 'notification' });
   const count = unread.data?.count;
   const waiting = unread.data?.waiting;
   const close = () => show(false);

@@ -625,6 +625,11 @@ function createSession({
       return user;
     },
     user: () => user,
+    /** The access token in use, for the live sockets the app itself opens (live.js). Never given to the window. */
+    token() {
+      load();
+      return tokens?.token || null;
+    },
     /** Acts for another workspace of the account: the server answers the access token of that workspace. */
     async actFor(tenantId) {
       const body = await request({ method: 'POST', path: '/auth/active-tenant', body: { tenant_id: String(tenantId) } });

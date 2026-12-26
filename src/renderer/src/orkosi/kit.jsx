@@ -18,6 +18,7 @@ import { call } from '../desktop.js';
 import { useOrkosi } from './context.js';
 import { api } from './api.js';
 import { fmt } from './format.js';
+import { onLive, useLiveState } from './live.js';
 import { hrefOf, wallOf } from './plan-limits.js';
 import { skeletonPlan } from './skeleton-shape.js';
 import { statusLabel, statusTone } from './status-tones.js';
@@ -27,14 +28,16 @@ import { tabFocusIndex, tabOf } from './tabs.js';
 
 /**
  * Reads something when the screen opens and again when `deps` change. The answer of an earlier read never
- * replaces a later one. `every` (ms) reads again while the window is in front.
+ * replaces a later one. `every` (ms) reads again while the window is in front. `live` (a kind, or kinds: 'task',
+ * 'message', 'notification', 'credit') reads again the moment the app's live connection to Orkosi says something
+ * of that kind changed (live.js); while that connection is up, the timer reads only now and then, as a fallback.
  * @template T
  * @param {() => Promise<T>} read
  * @param {any[]} deps
- * @param {{ every?: number, skip?: boolean }} [opts]
+ * @param {{ every?: number, skip?: boolean, live?: string|string[] }} [opts]
  * @returns {{ data: T|undefined, error: any, loading: boolean, reload: () => Promise<void>, setData: (next: any) => void }}
  */
-export function useLoad(read, deps, { every = 0, skip = false } = {}) {
+export function useLoad(read, deps, { every = 0, skip = false, live = null } = {}) {
   // Hide a prior query's answer on the very render that changes the product, period or filter.
   // Refreshes with identical inputs may keep their figures while the next request is pending.
   const inputs = [...deps, skip];
@@ -45,6 +48,10 @@ export function useLoad(read, deps, { every = 0, skip = false } = {}) {
   const turn = useRef(0);
   const reader = useRef(read);
   reader.current = read;
+  const kinds = live ? (Array.isArray(live) ? live : [live]).join(',') : '';
+  const { connected } = useLiveState();
+  // (a read that follows the live connection leaves its timer to the slow fallback while the connection is up)
+  const period = every && kinds && connected ? Math.max(every * 5, 60000) : every;
   const reload = useCallback(async (quiet = false) => {
     const mine = (turn.current += 1);
     if (!quiet) setState((s) => ({ ...s, loading: true, error: null }));
@@ -67,11 +74,30 @@ export function useLoad(read, deps, { every = 0, skip = false } = {}) {
       return undefined;
     }
     reload();
-    if (!every) return undefined;
-    const timer = setInterval(() => document.hasFocus() && reload(true), every);
-    return () => clearInterval(timer);
+    return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the caller names what a new read depends on
-  }, [...deps, skip, every, reload]);
+  }, [...deps, skip, reload]);
+  useEffect(() => {
+    if (skip || !period) return undefined;
+    const timer = setInterval(() => document.hasFocus() && reload(true), period);
+    return () => clearInterval(timer);
+  }, [skip, period, reload]);
+  useEffect(() => {
+    if (skip || !kinds) return undefined;
+    let soon = null;
+    // (changes that arrive together are one read; the window need not be in front: it is current when it is)
+    const off = onLive(kinds.split(','), () => {
+      if (soon) return;
+      soon = setTimeout(() => {
+        soon = null;
+        reload(true);
+      }, 150);
+    });
+    return () => {
+      off();
+      if (soon) clearTimeout(soon);
+    };
+  }, [skip, kinds, reload]);
   const setData = useCallback((next) => setState((s) => ({ ...s, data: typeof next === 'function' ? next(s.data) : next })), []);
   return { ...(same ? state : empty), reload, setData };
 }
