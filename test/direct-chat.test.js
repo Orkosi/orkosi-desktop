@@ -684,3 +684,20 @@ test('Claude stream input carries distinct business lessons per conversation, in
     assert.deepEqual(chats.get(id).uiWork, { typeId, role, surface: 'component' });
   }
 });
+
+test('reports the answer rather than the requested alias and scopes rate windows to the tool account', () => {
+  const { chats, started } = standIn();
+  const { id } = chats.start({ ...START, env: { ORKOSI_ACCOUNT_CLAUDE: 'work' }, model: 'sonnet' });
+  const { child } = started[0];
+  child.says(
+    { type: 'system', subtype: 'init', model: 'other', apiKeySource: 'none' },
+    { type: 'rate_limit_event', rate_limit_info: { rateLimitType: 'five_hour', utilization: 0.3 } },
+    assistant('a1', [{ type: 'text', text: 'Done' }]),
+  );
+  assert.equal(chats.get(id).execution.actual, 'claude-x');
+  assert.equal(chats.get(id).execution.requested, 'sonnet');
+  assert.equal(chats.get(id).execution.billing, null);
+  assert.equal(chats.report('work').windows[0].percent, 30);
+  assert.deepEqual(chats.report('personal').windows, []);
+  chats.close(id);
+});

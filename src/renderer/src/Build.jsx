@@ -13,6 +13,8 @@ import { call, desktop, STATUS_WORDS, OWN_WORDS } from './desktop.js';
 import Workspace from './Workspace.jsx';
 import Palette from './Palette.jsx';
 import Search from './Search.jsx';
+import ProviderUsage from './ProviderUsage.jsx';
+import { TaskMark, taskRun, LocalRun } from './TaskExecution.jsx';
 import Usage from './Usage.jsx';
 import Board from './Board.jsx';
 import Cleanup from './Cleanup.jsx';
@@ -28,7 +30,7 @@ import Welcome from './Welcome.jsx';
 import RowMarks, { useUnread } from './RowMarks.jsx';
 import { NameField, PinMark, PinnedGroup, RowMenu, keepName, togglePin, useChatMarks } from './ChatMarks.jsx';
 import { lineKey, rowKey, shownName, splitPinned, stalePins } from './chat-marks.js';
-import { ageOf, byDay, dayOf, farStateOf, groupLineOf, groupsOf, linesOf, stepsOf, usedOf, whoOf } from './worklist.js';
+import { ageOf, byDay, farStateOf, groupLineOf, groupsOf, linesOf, stepsOf, whoOf } from './worklist.js';
 import { api, listOf } from './orkosi/api.js';
 import { Face } from './orkosi/screens/account/_face.jsx';
 
@@ -132,7 +134,7 @@ const keptJson = (name, fallback) => {
   }
 };
 /** How many lines a group shows before "N more". */
-const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
+
 const GROUP_LINES = 6;
 
 const keptFlag = (name) => {
@@ -310,13 +312,35 @@ export default function BuildTab({
           Object.fromEntries(
             list.map((t) => [
               t.id,
-              { workspaceId: t.workspaceId, activity: t.activity, why: t.why, agent: t.agent || null, running: t.running },
+              {
+                workspaceId: t.workspaceId,
+                activity: t.activity,
+                why: t.why,
+                agent: t.agent || null,
+                running: t.running,
+                execution: t.execution,
+              },
             ]),
           ),
         ),
       )
       .catch(() => {});
     const off = [
+      desktop.on('chat:items', ({ id, usage, source, execution: report, workspaceId, agent }) => {
+        if (report) {
+          setBusyTerms((m) => ({ ...m, [id]: { ...m[id], workspaceId, agent, execution: report } }));
+          return;
+        }
+        if (!source) return;
+        setBusyTerms((m) => {
+          const t = m[id];
+          if (!t) return m;
+          const execution = usage?.model
+            ? { transcript: true, at: Date.now(), ...(source === 'codex' ? { context: usage.model } : { actual: usage.model }) }
+            : null;
+          return { ...m, [id]: { ...t, execution } };
+        });
+      }),
       desktop.on('terminal:activity', (msg) => setBusyTerms((m) => ({ ...m, [msg.id]: { ...m[msg.id], ...msg } }))),
       desktop.on('terminal:exit', (msg) =>
         setBusyTerms((m) => (m[msg.id]?.activity === 'working' ? { ...m, [msg.id]: { ...m[msg.id], activity: 'idle' } } : m)),
@@ -360,24 +384,6 @@ export default function BuildTab({
   // "go to anything": opened from the menu or its keys; what is chosen there is done here or in the workspace
   const [palette, setPalette] = useState(false);
   const [command, setCommand] = useState(null); // what the workspace in front is asked to do: { action | file, n }
-  // what the tools used today, as their own records say: read as the app opens, every ten minutes, and a little
-  // after a tool finished an answer
-  const [used, setUsed] = useState([]);
-  const anyWorking = Object.values(busyTerms).some((t) => t.activity === 'working');
-  useEffect(() => {
-    let live = true;
-    const read = () =>
-      call('usage:read', { days: 1 })
-        .then((use) => live && setUsed(usedOf(use, dayOf())))
-        .catch(() => {});
-    const soon = setTimeout(read, anyWorking ? 60 * 1000 : 3000);
-    const again = setInterval(read, 10 * 60 * 1000);
-    return () => {
-      live = false;
-      clearTimeout(soon);
-      clearInterval(again);
-    };
-  }, [anyWorking]);
   const [over, setOver] = useState(null); // what is open over every folder: 'search' | 'usage' | 'board' | 'remote' | 'cleanup'
   // the tasks of the person's products that wait for the person, and the one being answered
   const [needs, loadNeeds] = useNeeds(state.connected);
@@ -669,6 +675,7 @@ export default function BuildTab({
           ))}
           <span className="ws-text">
             <span className="task-title">{shown}</span>
+            <LocalRun workspace={w} terms={busyTerms} />
             <span className="task-meta">{metaOf(w)}</span>
             {w.note && <span className="task-meta ws-note">{w.note}</span>}
           </span>
@@ -719,7 +726,7 @@ export default function BuildTab({
         <button
           type="button"
           className="ws-row"
-          title={[t.title || `Task ${t.id}`, `#${t.id}`, words].join(' · ')}
+          title={[t.title || `Task ${t.id}`, `#${t.id}`, words, taskRun(t)].join(' · ')}
           onClick={() => (state.signedIn ? showPage('tasks', { task: t.id }) : far === 'ready' && build(t))}
         >
           <span className="ws-state">
@@ -735,8 +742,10 @@ export default function BuildTab({
               <span className="dot dot-idle" />
             )}
           </span>
+          <TaskMark task={t} />
           <span className="ws-text">
             <span className="task-title">{t.title || `Task ${t.id}`}</span>
+            <span className="ws-execution">{taskRun(t)}</span>
             <span className="task-meta">
               #{t.id} · {words}
             </span>
@@ -1029,25 +1038,17 @@ export default function BuildTab({
     </div>
   );
 
-  /** What the tools used today, at the foot of the bar; the whole count is one press away. */
-  const usedStrip = used.length > 0 && (
-    <button
-      type="button"
-      className="used-strip"
-      aria-label="Used today"
-      title="Tokens your coding tools were sent and answered today, counted from their own records on this computer. A count, not a share of any plan."
-      onClick={() => (call('app:set-tab', 'build').catch(() => {}), setOver('usage'))}
-    >
-      <span className="used-word">Today</span>
-      {used.slice(0, 3).map((t) => (
-        <span key={t.tool} className="used-tool" data-tool={t.tool}>
-          <ToolIcon tool={t.tool} name={(tools?.agents || []).find((a) => a.id === t.tool)?.name || t.tool} size={12} />
-          {compact.format(t.tokens)}
-        </span>
-      ))}
-    </button>
+  const usedStrip = (
+    <ProviderUsage
+      working={Object.values(busyTerms).some((t) => t.activity === 'working')}
+      signedIn={state.signedIn}
+      toast={toast}
+      onHistory={() => {
+        call('app:set-tab', 'build').catch(() => {});
+        setOver('usage');
+      }}
+    />
   );
-
   return (
     <>
       <section className="pane" hidden={!active}>

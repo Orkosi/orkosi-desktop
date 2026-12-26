@@ -13,6 +13,7 @@
  * app is open.
  */
 
+const { codexReport, safeModel } = require('./provider-report');
 const fs = require('node:fs');
 const path = require('node:path');
 const { eachLine } = require('./lines');
@@ -58,8 +59,8 @@ async function claudeUse(file, opts = {}) {
       if (r?.type !== 'assistant' || !u || typeof u !== 'object' || !day) return;
       const named = typeof r.message.id === 'string' && r.message.id ? r.message.id : null;
       const id = named || `unnamed-${(unnamed += 1)}`;
-      const model = typeof r.message.model === 'string' && r.message.model ? r.message.model.slice(0, 60) : 'unknown';
-      if (model === '<synthetic>') return; // a line the tool wrote itself, not an answer of a model
+      const model = safeModel(r.message.model) || 'unknown';
+      if (r.message.model === '<synthetic>') return; // a line the tool wrote itself, not an answer of a model
       answers.set(id, {
         id: named,
         day,
@@ -82,6 +83,7 @@ async function codexUse(file, opts = {}) {
   const rows = [];
   let model = 'unknown';
   let before = null;
+  let report = null;
   const { partial } = await eachLine(
     file,
     (line) => {
@@ -95,7 +97,9 @@ async function codexUse(file, opts = {}) {
       }
       const p = r?.payload;
       if (!p || typeof p !== 'object') return;
-      if (r.type === 'turn_context' && typeof p.model === 'string' && p.model) model = p.model.slice(0, 60);
+      if (r.type === 'turn_context') model = safeModel(p.model) || 'unknown';
+      const snapshot = codexReport(r);
+      if (snapshot && (!report || snapshot.at >= report.at)) report = snapshot;
       const total = p.type === 'token_count' ? p.info?.total_token_usage : null;
       const day = dayOf(r.timestamp);
       if (!total || typeof total !== 'object' || !day) return;
@@ -111,7 +115,7 @@ async function codexUse(file, opts = {}) {
     },
     opts,
   );
-  return { rows: sum(rows), partial };
+  return { rows: sum(rows), partial, report };
 }
 
 /** One row per day and model. */
@@ -178,6 +182,7 @@ function createUsage({ env = () => process.env, now = () => Date.now() } = {}) {
       const total = {};
       let partial = false;
       let looked = 0;
+      let codex = null;
       // an answer is counted once: a conversation continued or branched into a new file carries its earlier answers along
       const counted = new Set();
       for (const f of files) {
@@ -192,10 +197,11 @@ function createUsage({ env = () => process.env, now = () => Date.now() } = {}) {
             partial = true;
             continue; // half a file is not counted: its numbers would be wrong, not merely incomplete
           }
-          known = { at: f.at, size: f.size, rows: got.each || got.rows };
+          known = { at: f.at, size: f.size, rows: got.each || got.rows, report: got.report };
           read.set(f.file, known);
         }
         looked += 1;
+        if (known.report && known.report.at <= now() && (!codex || known.report.at > codex.at)) codex = known.report;
         for (const row of known.rows) {
           if (row.id) {
             if (counted.has(row.id)) continue;
@@ -218,6 +224,7 @@ function createUsage({ env = () => process.env, now = () => Date.now() } = {}) {
         models: [...byModel.values()].sort((a, b) => b.output - a.output),
         total,
         files: looked,
+        codex,
         partial,
       };
     },

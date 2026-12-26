@@ -19,6 +19,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { StringDecoder } = require('node:string_decoder');
+const { safeModel } = require('./provider-report');
 const { createCodexDecoder } = require('./transcript-codex');
 
 const TAIL_BYTES = 6 * 1024 * 1024; // how much of a long file is read when a chat opens
@@ -330,8 +331,7 @@ function createTranscripts({ emit, everyMs = 400, files = fs }) {
       f.rest = parsed.rest;
       for (const item of parsed.items) {
         if (item.kind === 'title') f.title = item.text;
-        else if (item.kind === 'usage')
-          f.usage = { tokens: item.tokens, model: item.model || f.usage?.model || null, window: item.window || null };
+        else if (item.kind === 'usage') f.usage = { tokens: item.tokens, model: safeModel(item.model), window: item.window || null };
         else added.push(item);
       }
     }
@@ -347,7 +347,8 @@ function createTranscripts({ emit, everyMs = 400, files = fs }) {
       const was = f.title;
       const had = f.usage;
       const added = look(id);
-      if (added.length || f.title !== was || f.usage !== had) emit('chat:items', { id, items: added, title: f.title, usage: f.usage });
+      if (added.length || f.title !== was || f.usage !== had)
+        emit('chat:items', { source: f.format, id, items: added, title: f.title, usage: f.usage });
     }
     if (!shown && timer) {
       clearInterval(timer);
@@ -365,7 +366,16 @@ function createTranscripts({ emit, everyMs = 400, files = fs }) {
       if (!file || f.file === file) return false;
       Object.assign(f, fresh(format), { file });
       if (f.shown > 0)
-        emit('chat:items', { id, reset: true, known: true, items: look(id), title: f.title, usage: f.usage, cutStart: f.cutStart });
+        emit('chat:items', {
+          source: f.format,
+          id,
+          reset: true,
+          known: true,
+          items: look(id),
+          title: f.title,
+          usage: f.usage,
+          cutStart: f.cutStart,
+        });
       return true;
     },
     fileOf: (id) => followed.get(id)?.file || null,

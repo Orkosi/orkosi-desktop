@@ -1515,9 +1515,15 @@ function registerIpc(ctx) {
   });
   // more than one account of a coding tool (accounts.js): listed, added, chosen, taken out of the list
   handle('accounts:list', () => accounts.list());
-  handle('accounts:add', (input) => accounts.add(String(input?.tool), String(input?.name || '')));
-  handle('accounts:choose', (input) => accounts.choose(String(input?.tool), input?.id ? String(input.id) : null));
-  handle('accounts:remove', (id) => accounts.remove(String(id)));
+  let usageEpoch = 0;
+  const changedAccounts = (list) => {
+    usageEpoch++;
+    main.send('usage:changed', {});
+    return list;
+  };
+  handle('accounts:add', (input) => changedAccounts(accounts.add(String(input?.tool), String(input?.name || ''))));
+  handle('accounts:choose', (input) => changedAccounts(accounts.choose(String(input?.tool), input?.id ? String(input.id) : null)));
+  handle('accounts:remove', (id) => changedAccounts(accounts.remove(String(id))));
 
   // ── schedules: a message a tool is started on, in a folder, at set times (schedules.js) ───────────────────────
   const schedules = createSchedules({
@@ -1674,7 +1680,12 @@ function registerIpc(ctx) {
   });
   // ── how much the coding tools were used on this computer, from their own files (usage.js) ────────────────────
   const usage = createUsage({ env: () => childEnv() });
-  handle('usage:read', (input) => usage.read({ days: Number(input?.days) || 30 }));
+  handle('usage:read', async (input) => {
+    const epoch = usageEpoch;
+    const result = await usage.read({ days: Number(input?.days) || 30 });
+    if (epoch !== usageEpoch) throw new Error('The coding account changed.');
+    return { ...result, claude: direct.report(accounts.current('claude')?.dir) };
+  });
   // terminals that went on while the app was closed are in the list from the first time it is asked for
   handle('term:list', async (workspaceId) => {
     await ctx.ptyReady;

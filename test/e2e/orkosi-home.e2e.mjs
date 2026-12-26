@@ -47,7 +47,12 @@ test('Home: tasks, the overview, the mission, the journey and the widgets', { ti
       .getByRole('definition')
       .filter({ hasText: /^Harbor Cafe$/ })
       .waitFor();
+    const meter = tasks.getByRole('meter', { name: 'Task credits used' });
+    assert.match(await meter.getAttribute('aria-valuetext', { timeout: 5000 }), /credits of .*credits/);
+    await tasks.getByRole('button', { name: 'Models used by Orkosi' }).press('Enter');
+    await tasks.getByText('Fallback · Served · Reported model · Requested · Original model · 1 call').waitFor({ timeout: 5000 });
     await run.shot('task-501');
+    await tasks.getByRole('button', { name: 'Models used by Orkosi' }).press('Space');
     await press('Change the limit');
     await shell.locator('.dialog').getByLabel('Most credits').fill('9000');
     await yes('Save');

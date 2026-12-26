@@ -26,6 +26,7 @@ const { itemsOf } = require('./transcript');
 const MOST_LINE = 32 * 1024 * 1024; // a line longer than this is not a message of the tool
 const KEEP_ITEMS = 800;
 const STDERR_TAIL = 8 * 1024;
+const { safeModel, claudeReport } = require('./provider-report');
 const {
   MODES,
   effortOf,
@@ -71,6 +72,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
     direct: true,
     mode: s.mode,
     model: s.model || null,
+    execution: s.execution,
     // the models the person's own tool says it offers (its first answer), and the one chosen here
     models: s.models,
     wanted: s.wantModel || null,
@@ -107,6 +109,8 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       activity: s.activity,
       why: s.why,
       ask: askNow(s),
+      agent: s.agent,
+      execution: s.execution,
     });
   const setActivity = (s, activity, why = null) => {
     if (s.activity === activity && s.why === why) return;
@@ -145,7 +149,14 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       s.items.splice(0, s.items.length - KEEP_ITEMS);
       s.cutStart = true;
     }
-    emit('chat:items', { id: s.id, items: shown, usage: s.usage || null });
+    emit('chat:items', {
+      id: s.id,
+      items: shown,
+      usage: s.usage || null,
+      execution: s.execution,
+      workspaceId: s.workspaceId,
+      agent: s.agent,
+    });
   };
   const note = (s, text, error = false) =>
     push(s, [{ kind: error ? 'assistant' : 'note', id: `note-${(s.noteN += 1)}`, at: now(), text, ...(error ? { error: true } : {}) }]);
@@ -184,6 +195,19 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       return; // not a message of the tool (a line some hook printed)
     }
     if (!m || typeof m !== 'object') return;
+    if (m.type === 'rate_limit_event') {
+      const row = claudeReport(m.rate_limit_info, Date.parse(now()));
+      if (row) (s.limits ??= new Map()).set(row.label, row);
+      return;
+    }
+    if (m.type === 'assistant' && !m.error && !m.parent_tool_use_id && !m.isReplay && safeModel(m.message?.model)) {
+      s.execution = {
+        actual: m.message.model,
+        requested: safeModel(s.wantModel),
+        billing: ['user', 'project', 'org', 'temporary', 'ANTHROPIC_API_KEY'].includes(s.signIn) ? 'API' : null,
+        at: Date.parse(now()),
+      };
+    }
     if (m.type === 'system') {
       if (m.subtype === 'init') {
         if (typeof m.model === 'string') s.model = m.model;
@@ -581,6 +605,17 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
     restore(o) {
       const s = make({ ...o, resume: true });
       return publicOf(s);
+    },
+    report(home) {
+      const rows = new Map();
+      let apiCost = null;
+      for (const s of sessions.values()) {
+        if (s.env?.ORKOSI_ACCOUNT_CLAUDE !== home) continue;
+        for (const row of s.limits?.values() || []) if (!rows.has(row.label) || row.at > rows.get(row.label).at) rows.set(row.label, row);
+        if (s.execution?.billing === 'API' && Number.isFinite(s.cost)) apiCost = (apiCost ?? 0) + s.cost;
+      }
+      const windows = [...rows.values()];
+      return { windows, at: windows.length ? Math.max(...windows.map((w) => w.at)) : null, apiCost };
     },
     has: (id) => sessions.has(id),
     /** The commands the tool of a conversation said it offers (none until it has spoken). */

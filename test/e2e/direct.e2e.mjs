@@ -243,6 +243,12 @@ test('Claude Code as a chat of the app: no terminal, answered in the chat, kept 
     assert.equal(notes.starts[1].session, started.session);
     assert.equal(notes.starts[1].args[notes.starts[1].args.indexOf('--permission-mode') + 1], 'plan');
     assert.equal(notes.starts[1].args[notes.starts[1].args.indexOf('--model') + 1], 'stand-in-small');
+    const report = second.shell.locator('.rail .ws-row.is-active .ws-execution');
+    await report.waitFor({ timeout: 5000 });
+    assert.match(await report.innerText(), /Local · Used stand-in-1 · Requested stand-in-small · Billing unavailable/);
+    await second.shell.keyboard.press('Tab');
+    await second.shell.locator('.rail .ws-row.is-active').focus();
+    assert.ok(await report.evaluate((el) => el.scrollWidth <= el.clientWidth));
     if (shots) await second.shell.screenshot({ path: path.join(shots, 'd6-again.png') });
 
     // closed: its program ends and it is not there the next time

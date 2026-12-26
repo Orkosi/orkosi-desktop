@@ -10,6 +10,8 @@
  *   (what it waits for: _task-answer.jsx; its cost: _task-money.jsx; its log and comments: _task-talk.jsx; what can
  *   be done with it: _task-actions.jsx; its result and what comes next: _task-result.jsx)
  */
+import { useState } from 'react';
+import { TaskMark, taskRun } from '../../../TaskExecution.jsx';
 import { api, itemOf, listOf } from '../../api.js';
 import { Badge, Columns, Facts, Icon, Load, Meter, Page, Panel, Prose, fmt, useLoad } from '../../kit.jsx';
 import { useOrkosi } from '../../context.js';
@@ -69,6 +71,11 @@ export default function TaskDetail({ id, onBack, onOpen }) {
           {works && (approves || pending.length > 0) && (
             <Approve id={t.id} approvals={pending} reason={t.waiting_for_user_question} onDone={again} />
           )}
+          <div className="row muted">
+            <TaskMark task={t} />
+            {taskRun(t)}
+          </div>
+          <ModelCalls key={id} id={id} />
           <Where task={t} state={now} status={status.data} control={held} />
           <Panel title="What was asked">
             <Prose text={t.description || words.request || 'Only the title was written.'} />
@@ -188,5 +195,44 @@ function Depends({ body, onOpen }) {
         </div>
       ))}
     </Panel>
+  );
+}
+
+function ModelCalls({ id }) {
+  const [expanded, setExpanded] = useState(false);
+  const state = useLoad(() => api.get('/tasks/' + Number(id) + '/everything'), [id], { skip: !expanded });
+  const pairs = new Map();
+  for (const row of state.data?.calls || []) {
+    const actual = row.model_served || row.execution?.actual;
+    const requested = row.fallback_model || row.model_requested || row.execution?.requested;
+    if (!actual && !requested) continue;
+    const words = [
+      row.execution?.fallback ? 'Fallback' : null,
+      actual ? 'Served · ' + actual : 'Served model unavailable',
+      requested ? 'Requested · ' + requested : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    pairs.set(words, (pairs.get(words) || 0) + 1);
+  }
+  return (
+    <div>
+      <button type="button" className="link" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        Models used by Orkosi
+      </button>
+      {expanded && (
+        <div role="status">
+          {state.loading
+            ? 'Loading…'
+            : pairs.size
+              ? [...pairs].map(([words, n]) => (
+                  <p key={words}>
+                    {words} · {n} {n === 1 ? 'call' : 'calls'}
+                  </p>
+                ))
+              : 'No model reports available.'}
+        </div>
+      )}
+    </div>
   );
 }

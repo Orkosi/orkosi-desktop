@@ -68,6 +68,7 @@ export const seed = () => ({
     task(501, 'Add opening hours to the home page', 'backlog', 2, {
       description: 'Show the opening hours under the picture on the home page. Weekdays 8 to 18, Saturday 9 to 16, closed on Sunday.',
       labels: 'home,content',
+      execution: { actual: 'Reported model', vendor: 'OpenAI' },
     }),
     task(507, 'Correct the price of the flat white', 'waiting_for_user', 3, {
       description: 'The price on the site does not match the board in the cafe.',
@@ -404,6 +405,9 @@ const taskRoutes = {
     return [201, { data: say(state, params.id, body.content) }];
   },
   'POST /tasks/:id/activity': ({ params, body, state }) => [201, { data: say(state, params.id, body.message) }],
+  'GET /tasks/:id/everything': () => ({
+    calls: [{ execution: { actual: 'Reported model', requested: 'Original model', fallback: true } }],
+  }),
   'GET /tasks/:id/credits': ({ params, state }) => {
     const t = find(state, params.id);
     const used = t.status === 'in_progress' ? 134 : t.credits_cost;
