@@ -17,6 +17,52 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const script = path.join(root, 'scripts', 'install.sh');
 const posix = process.platform !== 'win32';
+const windows = process.platform === 'win32';
+
+/**
+ * A folder that stands for a release with one Windows build in it (the archive the way `npm run dist -- win
+ * --archive` packs it: one folder named after the version, Orkosi.exe inside), made by the real release-assets step.
+ * Packed by the system's own tar, which writes a zip on Windows when the name ends in .zip.
+ */
+async function standInWindowsRelease(t, { version = '9.9.9', arch = 'x64' } = {}) {
+  const { prepare } = await import('../scripts/release-assets.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-install-test-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const release = path.join(dir, 'release');
+  const inner = path.join(dir, 'build', `Orkosi-${version}-win-${arch}`);
+  fs.mkdirSync(path.join(inner, 'resources'), { recursive: true });
+  fs.mkdirSync(release);
+  fs.writeFileSync(path.join(inner, 'Orkosi.exe'), 'stand-in orkosi');
+  fs.writeFileSync(path.join(inner, 'resources', 'app.asar'), 'not a real archive');
+  execFileSync('tar', [
+    '-a',
+    '-cf',
+    path.join(release, `Orkosi-${version}-win-${arch}.zip`),
+    '-C',
+    path.join(dir, 'build'),
+    path.basename(inner),
+  ]);
+  prepare({ release, version, scripts: path.join(root, 'scripts'), icon: path.join(root, 'build', 'icon.png'), allowMissing: true });
+  fs.writeFileSync(path.join(release, 'VERSION'), `${version}\n`);
+  return { dir, release, version };
+}
+
+/** One run of install.ps1 on this Windows computer, into folders under `home` (the Start menu folder among them). */
+function installWindows(release, home, env = {}) {
+  const appData = path.join(home, 'AppData', 'Roaming');
+  fs.mkdirSync(path.join(appData, 'Microsoft', 'Windows', 'Start Menu', 'Programs'), { recursive: true });
+  return spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-File', path.join(root, 'scripts', 'install.ps1')], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      ORKOSI_INSTALL_FROM: release,
+      ORKOSI_DIR: path.join(home, 'Programs', 'Orkosi'),
+      ORKOSI_OPEN: 'no',
+      APPDATA: appData,
+      ...env,
+    },
+  });
+}
 
 /** A folder that stands for a release with one Linux build in it, made by the real release-assets step. */
 async function standInRelease(t, { version = '9.9.9', arch = 'x64' } = {}) {
@@ -117,6 +163,7 @@ test('install.sh puts the app, its command and its menu entry in place, and take
   const first = install(release, home);
   assert.equal(first.status, 0, first.stderr);
   const app = path.join(home, '.local', 'share', 'orkosi-desktop');
+  assert.match(first.stdout, /Checked Orkosi-linux-x64\.tar\.gz against SHA256SUMS\.txt of 9\.9\.9/);
   assert.match(first.stdout, /Orkosi 9\.9\.9 is in /);
   assert.equal(execFileSync(path.join(home, '.local', 'bin', 'orkosi'), { encoding: 'utf8' }).trim(), 'stand-in orkosi');
   assert.ok(fs.existsSync(path.join(app, 'resources', 'app.asar')), 'the folder of the archive is not kept as a level');
@@ -135,6 +182,48 @@ test('install.sh puts the app, its command and its menu entry in place, and take
   assert.ok(!fs.existsSync(path.join(home, '.local', 'bin', 'orkosi')));
   assert.ok(!fs.existsSync(path.join(home, '.local', 'share', 'applications', 'orkosi.desktop')));
 });
+
+test(
+  'install.ps1 puts the app and its Start menu entry in place, checks the download first, and refuses a folder that holds something else',
+  { skip: !windows },
+  async (t) => {
+    const { dir, release } = await standInWindowsRelease(t);
+    const home = path.join(dir, 'home');
+    fs.mkdirSync(home);
+    const first = installWindows(release, home);
+    assert.equal(first.status, 0, first.stderr || first.stdout);
+    const app = path.join(home, 'Programs', 'Orkosi');
+    assert.match(first.stdout, /Checked Orkosi-win-x64\.zip against SHA256SUMS\.txt of 9\.9\.9/);
+    assert.match(first.stdout, /Orkosi 9\.9\.9 is in /);
+    assert.equal(
+      fs.readFileSync(path.join(app, 'Orkosi.exe'), 'utf8'),
+      'stand-in orkosi',
+      'the folder of the archive is not kept as a level',
+    );
+    assert.ok(fs.existsSync(path.join(app, 'resources', 'app.asar')));
+    assert.ok(fs.existsSync(path.join(home, 'AppData', 'Roaming', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Orkosi.lnk')));
+
+    // again, over itself: a newer version takes the place of the one that is there
+    assert.equal(installWindows(release, home).status, 0);
+
+    // a folder that holds something else is never emptied
+    const mine = path.join(dir, 'documents');
+    fs.mkdirSync(mine);
+    fs.writeFileSync(path.join(mine, 'thesis.txt'), 'years of work');
+    const refused = installWindows(release, home, { ORKOSI_DIR: mine });
+    assert.notEqual(refused.status, 0);
+    assert.match(refused.stderr + refused.stdout, /holds something else/);
+    assert.equal(fs.readFileSync(path.join(mine, 'thesis.txt'), 'utf8'), 'years of work');
+
+    // a download that does not match its checksum installs nothing
+    fs.appendFileSync(path.join(release, 'Orkosi-win-x64.zip'), 'changed on the way');
+    fs.rmSync(app, { recursive: true, force: true });
+    const bad = installWindows(release, home);
+    assert.notEqual(bad.status, 0);
+    assert.match(bad.stderr + bad.stdout, /does not match its checksum/);
+    assert.ok(!fs.existsSync(app), 'nothing was put in place');
+  },
+);
 
 test('install.sh installs nothing when the download does not match its checksum', { skip: !posix }, async (t) => {
   const { dir, release } = await standInRelease(t);

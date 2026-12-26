@@ -1,3 +1,6 @@
+# Checks of a pull request: the source on Linux (quality, the required check), and on the two systems nobody at
+# Orkosi has at hand, Windows and a Mac with an Intel processor: the source (source), and the published release
+# installed for real with its one command and started (installed). docs/RELEASE.md, "The builds GitHub can make".
 name: Desktop checks
 on:
   pull_request:
@@ -27,3 +30,137 @@ jobs:
       - run: npm run build:ui
       - name: Electron smoke tests with stand-in services
         run: xvfb-run -a node --test --test-concurrency=1 test/e2e/{files,onboarding,paired-computer,brief}.e2e.mjs
+
+  # The source on Windows and on an Intel Mac: the unit tests, the interface built, then the whole real-app suite
+  # one run at a time, its TAP log kept as an artifact. (macos-15-intel is GitHub's free Intel Mac for a public
+  # repository; macos-latest is Apple silicon. windows-latest is Windows Server 2025 on x64.)
+  source:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, system: windows }
+          - { os: macos-15-intel, system: mac-intel }
+    name: source (${{ matrix.system }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:ui
+      - name: The whole real-app suite, one run at a time
+        run: >
+          node --test --test-concurrency=1
+          --test-reporter=spec --test-reporter-destination=stdout
+          --test-reporter=tap --test-reporter-destination="e2e-${{ matrix.system }}.tap"
+          test/e2e/*.e2e.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-source-${{ matrix.system }}
+          path: e2e-${{ matrix.system }}.tap
+          if-no-files-found: ignore
+
+  # The published release on Windows and on an Intel Mac, for real: the one command of the README installs the newest
+  # release into a folder of the runner (the version it names must be the one GitHub calls latest), this checkout's
+  # own copy of the script installs it a second time (the script of the next release still works against the files of
+  # this one), and the installed app is started and driven through the same real-app suites the Linux job runs.
+  installed:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, system: windows }
+          - { os: macos-15-intel, system: mac-intel }
+    name: installed (${{ matrix.system }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: The newest release, as GitHub names it
+        id: latest
+        shell: bash
+        run: |
+          address=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/Orkosi/orkosi-desktop/releases/latest)
+          version="${address##*/v}"
+          echo "The newest release is $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: The one command of the README (Mac)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          curl -fsSL https://github.com/Orkosi/orkosi-desktop/releases/latest/download/install.sh | sh -s -- --dir "$RUNNER_TEMP/orkosi" --no-open | tee install.log
+          grep -q "Orkosi ${{ steps.latest.outputs.version }} is in " install.log
+          app="$RUNNER_TEMP/orkosi/Orkosi.app"
+          got=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")
+          echo "Installed: $got ($(uname -m) Mac)"
+          test "$got" = "${{ steps.latest.outputs.version }}"
+          file "$app/Contents/MacOS/Orkosi"
+          echo "ORKOSI_DESKTOP_APP=$app/Contents/MacOS/Orkosi" >> "$GITHUB_ENV"
+      - name: This checkout's install.sh against the published release (Mac)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          sh scripts/install.sh --dry-run --dir "$RUNNER_TEMP/orkosi-again"
+          sh scripts/install.sh --no-open --dir "$RUNNER_TEMP/orkosi-again" | tee install-again.log
+          grep -q "Checked Orkosi-mac-x64.dmg against SHA256SUMS.txt" install-again.log
+          sh scripts/install.sh --uninstall --dir "$RUNNER_TEMP/orkosi-again"
+          test ! -e "$RUNNER_TEMP/orkosi-again/Orkosi.app"
+
+      - name: The one command of the README (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:ORKOSI_OPEN = 'no'
+          $env:ORKOSI_DIR = Join-Path $env:RUNNER_TEMP 'orkosi'
+          irm https://github.com/Orkosi/orkosi-desktop/releases/latest/download/install.ps1 | iex
+          $exe = Join-Path $env:ORKOSI_DIR 'Orkosi.exe'
+          if (-not (Test-Path $exe)) { throw 'The app is not where the script said.' }
+          $got = (Get-Item $exe).VersionInfo.ProductVersion
+          Write-Host "Installed: $got ($env:PROCESSOR_ARCHITECTURE Windows)"
+          if ($got -ne '${{ steps.latest.outputs.version }}') { throw "The installed app is $got, the newest release is ${{ steps.latest.outputs.version }}." }
+          $menu = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Orkosi.lnk'
+          if (-not (Test-Path $menu)) { throw 'The Start menu entry is missing.' }
+          "ORKOSI_DESKTOP_APP=$exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - name: This checkout's install.ps1 against the published release (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:ORKOSI_OPEN = 'no'
+          $env:ORKOSI_DIR = Join-Path $env:RUNNER_TEMP 'orkosi-again'
+          $lines = ./scripts/install.ps1 *>&1 | ForEach-Object { "$_" }
+          $lines | Write-Host
+          if (-not ($lines -match 'Checked Orkosi-win-x64\.zip against SHA256SUMS\.txt')) { throw 'The checksum line was not printed.' }
+          if (-not (Test-Path (Join-Path $env:ORKOSI_DIR 'Orkosi.exe'))) { throw 'The app is not where the script said.' }
+
+      - name: The installed app, driven through the real-app suites
+        shell: bash
+        run: >
+          node --test --test-concurrency=1
+          --test-reporter=spec --test-reporter-destination=stdout
+          --test-reporter=tap --test-reporter-destination="installed-${{ matrix.system }}.tap"
+          test/e2e/files.e2e.mjs test/e2e/onboarding.e2e.mjs test/e2e/paired-computer.e2e.mjs test/e2e/brief.e2e.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-installed-${{ matrix.system }}
+          path: installed-${{ matrix.system }}.tap
+          if-no-files-found: ignore

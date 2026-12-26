@@ -251,6 +251,7 @@ want=$(awk -v f="$file" '$2 == f || $2 == "*" f { print $1 }' "$work/SHA256SUMS.
 [ -n "$want" ] || stop "SHA256SUMS.txt of version $version does not name $file, so the download cannot be checked"
 got=$(sum "$work/$file")
 [ "$want" = "$got" ] || stop "the download does not match its checksum (wanted $want, got $got). Nothing was installed"
+say "Checked $file against SHA256SUMS.txt of $version"
 
 mkdir -p "$dir"
 if [ "$system" = mac ]; then
