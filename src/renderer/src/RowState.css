@@ -1,0 +1,54 @@
+/* the mark of a folder's row: how its conversation stands (RowState.jsx) */
+.row-state {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+/* at work: a ring that turns, quietly */
+.row-state.is-working {
+  width: 11px;
+  height: 11px;
+  background: none;
+  border: 2px solid color-mix(in srgb, var(--primary) 30%, transparent);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+.row-state.is-asks,
+.row-state.is-done {
+  width: auto;
+  height: auto;
+  background: none;
+}
+.row-state.is-asks {
+  color: var(--warn);
+}
+.row-state.is-done {
+  color: var(--ok);
+}
+.row-state.is-ended {
+  color: var(--muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .row-state.is-working {
+    animation: none;
+    border-color: var(--primary);
+  }
+}
+/* the folder's own name beside the name the conversation goes by, small and quiet */
+.ws-sub {
+  margin-left: 6px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 400;
+}
+.ws-row .ws-sub {
+  flex: none;
+  max-width: 34%;
+  margin-left: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -33,6 +33,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { patchFiles, execCommandsOf } = require('./transcript-files');
 
 const MAX_TEXT = 24000;
 const MAX_RESULT = 8000;
@@ -69,21 +70,34 @@ function inputOf(payload) {
   }
 }
 
-/** One line that says what a call does, and what it was given. */
+/**
+ * One line that says what a call does, and what it was given. `commands`: what really runs, when the call is a
+ * shell command (also the ones inside Codex's `exec` wrapper); `files`: what a patch changes.
+ * @returns {{ summary: string, detail: any, commands?: string[], files?: any[] }}
+ */
 function describeCall(input) {
   if (typeof input === 'string') {
-    // a patch: the first file it touches says what it is
-    const file = /^\*\*\* (?:Update|Add|Delete) File: (.+)$/m.exec(input);
-    return { summary: cut(file ? file[1] : input.split('\n')[0], 300), detail: { text: cut(input, MAX_INPUT) } };
+    // a patch: the files it touches say what it is
+    const files = patchFiles(input);
+    if (files) return { summary: cut(files.map((f) => f.path).join(', '), 300), detail: { text: cut(input, MAX_INPUT) }, files };
+    // Codex's `exec` tool wraps the command in code: the command is what the person reads
+    const commands = execCommandsOf(input);
+    if (commands.length) {
+      return { summary: cut(commands[0].split('\n')[0], 300), detail: { text: cut(commands.join('\n'), MAX_INPUT) }, commands };
+    }
+    return { summary: cut(input.split('\n')[0], 300), detail: { text: cut(input, MAX_INPUT) } };
   }
   if (!isObject(input)) return { summary: '', detail: null };
   const command = Array.isArray(input.command) ? input.command : typeof input.command === 'string' ? [input.command] : null;
   if (command) {
     // ["bash", "-lc", "npm test"]: the last part is what runs
     const line = command.length > 2 && /^-\w*c$/.test(String(command[1])) ? String(command[command.length - 1]) : command.join(' ');
-    return { summary: cut(line.split('\n')[0], 300), detail: { text: cut(line, MAX_INPUT) } };
+    return { summary: cut(line.split('\n')[0], 300), detail: { text: cut(line, MAX_INPUT) }, commands: [line] };
   }
-  const said = ['cmd', 'path', 'file_path', 'query', 'pattern', 'url', 'prompt']
+  if (typeof input.cmd === 'string' && input.cmd.trim()) {
+    return { summary: cut(input.cmd.split('\n')[0], 300), detail: { text: cut(input.cmd, MAX_INPUT) }, commands: [input.cmd] };
+  }
+  const said = ['path', 'file_path', 'query', 'pattern', 'url', 'prompt']
     .map((k) => input[k])
     .find((v) => typeof v === 'string' && v.trim());
   const rest = JSON.stringify(input, null, 2);
@@ -150,9 +164,20 @@ function createCodexDecoder() {
         return text.trim() ? [{ kind: 'thinking', id: `c-${(n += 1)}`, at, text: cut(text, MAX_TEXT) }] : [];
       }
       if (['function_call', 'local_shell_call', 'custom_tool_call'].includes(p.type)) {
-        const { summary, detail } = describeCall(inputOf(p));
+        const { summary, detail, commands, files } = describeCall(inputOf(p));
         const id = typeof p.call_id === 'string' && p.call_id ? p.call_id : `c-${(n += 1)}`;
-        return [{ kind: 'tool', id, at, name: String(p.name || 'tool'), summary, detail }];
+        return [
+          {
+            kind: 'tool',
+            id,
+            at,
+            name: String(p.name || (p.type === 'local_shell_call' ? 'shell' : 'tool')),
+            summary,
+            detail,
+            ...(commands ? { commands } : {}),
+            ...(files ? { files } : {}),
+          },
+        ];
       }
       if (p.type === 'function_call_output' || p.type === 'custom_tool_call_output') {
         if (typeof p.call_id !== 'string') return [];

@@ -26,6 +26,7 @@ import { onBuildTaskHere, onStartChat, showPage } from './bus.js';
 import { FINDABLE } from './orkosi/nav.js';
 import Welcome from './Welcome.jsx';
 import RowMarks, { useUnread } from './RowMarks.jsx';
+import RowState, { stateOf } from './RowState.jsx';
 import { NameField, PinMark, PinnedGroup, RowMenu, keepName, togglePin, useChatMarks } from './ChatMarks.jsx';
 import { lineKey, rowKey, shownName, splitPinned, stalePins } from './chat-marks.js';
 import { ageOf, byDay, dayOf, farStateOf, groupLineOf, groupsOf, linesOf, stepsOf, usedOf, whoOf } from './worklist.js';
@@ -310,7 +311,15 @@ export default function BuildTab({
           Object.fromEntries(
             list.map((t) => [
               t.id,
-              { workspaceId: t.workspaceId, activity: t.activity, why: t.why, agent: t.agent || null, running: t.running },
+              {
+                workspaceId: t.workspaceId,
+                activity: t.activity,
+                why: t.why,
+                agent: t.agent || null,
+                running: t.running,
+                topic: t.topic || null,
+                at: t.startedAt || 0,
+              },
             ]),
           ),
         ),
@@ -319,7 +328,15 @@ export default function BuildTab({
     const off = [
       desktop.on('terminal:activity', (msg) => setBusyTerms((m) => ({ ...m, [msg.id]: { ...m[msg.id], ...msg } }))),
       desktop.on('terminal:exit', (msg) =>
-        setBusyTerms((m) => (m[msg.id]?.activity === 'working' ? { ...m, [msg.id]: { ...m[msg.id], activity: 'idle' } } : m)),
+        setBusyTerms((m) =>
+          m[msg.id]
+            ? { ...m, [msg.id]: { ...m[msg.id], activity: m[msg.id].activity === 'working' ? 'idle' : m[msg.id].activity, running: false } }
+            : m,
+        ),
+      ),
+      // what a conversation is about names its folder's row while the folder is only known by its name
+      desktop.on('terminal:topic', (msg) =>
+        setBusyTerms((m) => ({ ...m, [msg.id]: { ...m[msg.id], workspaceId: msg.workspaceId, topic: msg.topic, at: Date.now() } })),
       ),
       desktop.on('workspace:show', (msg) => {
         setCurrent(msg.workspaceId);
@@ -341,10 +358,22 @@ export default function BuildTab({
       .map((t) => t.agent);
     return [...new Set(at.length ? at : w.agent ? [w.agent] : [])].slice(0, 3);
   };
-  const whyOf = (workspaceId) => Object.values(busyTerms).find((t) => t.workspaceId === workspaceId && t.activity === 'waiting')?.why;
   const activityOf = (workspaceId) => {
     const mine = Object.values(busyTerms).filter((t) => t.workspaceId === workspaceId);
     return mine.some((t) => t.activity === 'waiting') ? 'waiting' : mine.some((t) => t.activity === 'working') ? 'working' : 'idle';
+  };
+  /** How the row's mark says a folder stands: at work, asks, finished, its session ended, nothing going on. */
+  const rowStateOf = (workspaceId) => stateOf(Object.values(busyTerms).filter((t) => t.workspaceId === workspaceId));
+  /**
+   * The name a folder goes by when the person gave none: its task's title; else what its newest conversation is
+   * about (the tool's own title, or a short title made from the first message); else the folder's name.
+   */
+  const autoNameOf = (w) => {
+    if (w.kind === 'task' && w.title && !/^Task \d+$/i.test(w.title)) return w.title;
+    const topic = Object.values(busyTerms)
+      .filter((t) => t.workspaceId === w.id && t.topic)
+      .sort((a, b) => (b.at || 0) - (a.at || 0))[0]?.topic;
+    return topic || w.title;
   };
 
   const addFolder = useCallback(async () => {
@@ -643,7 +672,8 @@ export default function BuildTab({
   const rowOf = (w) => {
     const doing = activityOf(w.id);
     const key = rowKey(w.id);
-    const shown = shownName({ key, names: marks.names, fallback: w.title });
+    const shown = shownName({ key, names: marks.names, fallback: autoNameOf(w) });
+    const rowState = rowStateOf(w.id);
     return chatRow(
       key,
       shown,
@@ -652,17 +682,12 @@ export default function BuildTab({
         <button
           type="button"
           className={`ws-row ${active && w.id === current ? 'is-active' : ''}`}
+          data-state={rowState}
           title={[shown, shown !== w.title ? w.title : '', metaOf(w), w.note].filter(Boolean).join(' · ')}
           onClick={() => open(w.id)}
         >
           <span className="ws-state">
-            {doing === 'waiting' ? (
-              <span className="dot dot-wait" title={whyOf(w.id) === 'done' ? 'Finished' : 'Asks for you'} />
-            ) : doing === 'working' ? (
-              <span className="pulse" title="Working" />
-            ) : (
-              <span className="dot dot-idle" />
-            )}
+            <RowState state={rowState} />
           </span>
           {toolsOf(w).map((tool) => (
             <ToolIcon key={tool} tool={tool} size={13} plain={doing === 'idle'} className="ws-tool" />
@@ -672,6 +697,8 @@ export default function BuildTab({
             <span className="task-meta">{metaOf(w)}</span>
             {w.note && <span className="task-meta ws-note">{w.note}</span>}
           </span>
+          {/* (the folder's own name stays in sight beside the name its conversation gave the row) */}
+          {shown !== w.title && w.kind !== 'task' && <span className="ws-sub">{w.title}</span>}
           <RowMarks workspace={w} unread={unread} />
           {marks.pins.includes(key) && <PinMark />}
           <Icon

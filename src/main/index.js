@@ -295,7 +295,11 @@ function start() {
     });
 
     // a coding tool's conversation, read from its own file while a window shows it as a chat
-    const transcripts = createTranscripts({ emit: (channel, payload) => main?.send(channel, payload) });
+    const transcripts = createTranscripts({
+      emit: (channel, payload) => main?.send(channel, payload),
+      // a conversation that got a name (the tool's, or one made from the first message) names its terminal's row
+      onTitle: (id, title) => terminals.suggestTopic?.(id, title),
+    });
 
     // tasks handed back are followed in Orkosi; one that was shipped or sent back is said, wherever the person is
     const taskWatch = createTaskWatch({
