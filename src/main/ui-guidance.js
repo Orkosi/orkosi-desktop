@@ -86,10 +86,16 @@ function visible(text, previous = false) {
     )
   )
     return true;
+  // Generating identifiers for an existing product does not create its interface.
+  if (
+    /\b(?:build|create|make|generate|add) (?:a |an |the )?(?:guid|uuid)s?\b/i.test(words) &&
+    !/\b(?:ui|frontend|page|screen|dashboard|button|form|modal|display|render|show)\b/i.test(words)
+  )
+    return false;
   // A new product can be the whole request. Require creation intent and a concrete
   // product, so references to an existing app in technical maintenance stay out.
   if (
-    /\b(?:build|create|make) (?:me |us )?(?:a |an |the |our |my )?(?:[a-z-]+ ){0,3}(?:app for|online shop|online store|city guide|marketplace)\b/i.test(
+    /\b(?:build|create|make) (?:me |us )?(?:a |an |the |our |my )?(?:[a-z-]+ ){0,3}(?:app for|online shop|online store|city[ -]guides?|marketplace)\b/i.test(
       words,
     ) &&
     !/\b(?:cli|script|tests?|documentation|readme|cache|pipeline|config|version)\b/i.test(words)
