@@ -20,13 +20,11 @@ const verified = (text) => checksum(text) === digest;
 
 // Promote complete, pinned twelve-line blocks to the current guidance slot. Never
 // consume a heading, edited line or prefix alone. Preserve surrounding owner bytes.
-function replaceDefaults(text, replacement = '') {
+function replaceDefaults(text) {
   if (typeof text !== 'string') return text;
   return text.replace(/^## UI defaults v1(?:\r?\n(?!## UI defaults v1)[^\r\n]*){11}$/gm, (block) => {
     if (!replayDigests.has(checksum(block.replace(/\r\n/g, '\n')))) return block;
-    const value = replacement;
-    replacement = '';
-    return value;
+    return '';
   });
 }
 let bundled;
@@ -111,45 +109,59 @@ function taskGuidance(task, sections) {
   return given && verified(given.body) ? given.body : defaults();
 }
 
-// The shared offline selector returns only public lesson text. Carry its three labels
-// between turns, never the owner's query or a previous generated prompt.
+// Only a complete canonical block can provide context. Keep all other words,
+// including clipped blocks and instructions following them, in the owner request.
+// Scan each heading once so an earlier fragment cannot hide a valid replay.
+function ownerWords(text, embedded) {
+  if (typeof text !== 'string') return text;
+  const words = replaceDefaults(text);
+  if (!words.includes('Design lessons (v1)')) return words;
+  const { matchedBrief } = require('./design-lessons.cjs');
+  return words
+    .split(/(?=Design lessons \(v1\))/)
+    .map((part) => {
+      const brief = matchedBrief(part);
+      if (!brief) return part;
+      embedded.brief ||= brief;
+      // matchedBrief normalizes line endings. Count actual newlines in the
+      // source rather than normalizing unrelated owner prose.
+      const lines = brief.split('\n');
+      let offset = 0;
+      for (let i = 1; i < lines.length; i++) offset = part.indexOf('\n', offset) + 1;
+      return part.slice(offset + lines.at(-1).length);
+    })
+    .join('');
+}
+
+// Carry only labels between turns. Preserve the supplied wording when it still
+// fits. Only the default writer may produce new lessons during the rollout.
 function lessons(query, previous, supplied) {
-  const { selectLessons, parseContext } = require('./design-lessons.cjs');
-  // Some connected tasks already carry a complete lesson inside the description.
-  // Never infer the next role or surface from instructional text.
-  query = query.replace(/\r\n/g, '\n');
-  if (query.includes('Design lessons (v1)')) {
-    const context = parseContext(query);
-    const embedded = context?.typeId && selectLessons(context).brief;
-    if (embedded && query.includes(embedded)) return { context, brief: '' };
-  }
-  if (supplied) {
-    const context = parseContext(supplied);
-    // A heading alone cannot prove the section is complete.
-    if (context?.typeId && selectLessons(context).brief === supplied) previous = context;
-  }
-  const picked = selectLessons({ typeId: previous?.typeId, role: previous?.role, surface: previous?.surface, query });
-  const { typeId, role, surface, brief } = picked;
-  return { context: { typeId, role, surface }, brief };
+  const { selectLessons, parseContext, matchedBrief } = require('./design-lessons.cjs');
+  const match = matchedBrief(supplied);
+  const known = match && match === supplied?.replace(/\r\n/g, '\n') ? parseContext(match) : null;
+  const { typeId, role, surface, brief } = selectLessons({ ...(known || previous || {}), query });
+  const same = known && known.typeId === typeId && known.role === role && known.surface === surface;
+  return { context: { typeId, role, surface }, brief: same ? match : brief };
 }
 
 function taskLessons(task, sections) {
-  const query = [task.title, task.description].filter(Boolean).join('\n');
+  const embedded = {};
+  const request = { ...task, title: ownerWords(task.title, embedded), description: ownerWords(task.description, embedded) };
+  const query = [request.title, request.description].filter(Boolean).join('\n');
   const given = sections.find((s) => s.id === 'design-lessons')?.body;
   const facts = sections.find((s) => s.id === 'product-facts')?.body;
   const previous = facts ? lessons(facts).context : undefined;
-  return lessons(query, previous, given);
+  return { request, lessons: lessons(query, previous, embedded.brief || given) };
 }
 
 function providerMessage(agent, text, session = {}) {
   if (!['codex', 'claude'].includes(agent) || !visible(text, session.uiWork)) return text;
   const guidance = defaults();
-  const words = replaceDefaults(text);
-  const { context, brief } = lessons(words, session.uiWork);
+  const embedded = {};
+  const words = ownerWords(text, embedded);
+  const { context, brief } = lessons(words, session.uiWork, embedded.brief);
   session.uiWork = context;
-  if (words !== text) return [replaceDefaults(text, guidance), brief].filter(Boolean).join('\n\n');
-  if (!brief) return guidance + '\n\n' + words;
-  return [words, guidance, brief].join('\n\n');
+  return [words === text ? words : words.trimEnd(), guidance, brief].filter(Boolean).join('\n\n');
 }
 
-module.exports = { providerMessage, taskGuidance, taskLessons, defaults, replaceDefaults };
+module.exports = { providerMessage, taskGuidance, taskLessons, defaults };

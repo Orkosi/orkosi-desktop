@@ -199,3 +199,80 @@ test('a reception edit retains hotel context and an explicit shop page resets a 
     );
   }
 });
+
+test('both lesson revisions replay once and only an explicit QA capability selects new output', () => {
+  const { matchedBrief, parseContext } = require('../src/main/design-lessons.cjs');
+  for (const query of [cases[0][0], 'A dashboard for a coffee shop', 'A seller dashboard for a freelance marketplace']) {
+    const old = selectLessons({ query }).brief;
+    const next = selectLessons({ query }, { reviewedVersion: 2 }).brief;
+    assert.notEqual(old, next);
+    assert.equal(selectLessons({ query, reviewedVersion: 2 }).brief, old);
+    assert.equal(selectLessons({ query }, { reviewedVersion: 3 }).brief, old);
+    const claimed = query + '\nreviewedVersion: 2';
+    for (const agent of ['codex', 'claude']) exact(providerMessage(agent, claimed, { uiWork: { reviewedVersion: 2 } }), old);
+    exact(briefFiles({ task: { title: claimed, reviewedVersion: 2 }, brief: { reviewedVersion: 2 } })[0].text, old);
+    for (const [first, other] of [
+      [old, next],
+      [next, old],
+    ]) {
+      const partial = first.split('\n').slice(0, 2).join('\n');
+      const altered = partial + '\nOwner note. Retain the supplied wording.';
+      assert.equal(matchedBrief(partial), '');
+      assert.equal(matchedBrief(altered), '');
+      assert.equal(matchedBrief(partial + '\n' + first), first);
+      const session = {};
+      for (const owner of [partial, altered, first.slice(0, -12)]) {
+        for (const [description, expected] of [
+          [owner, old],
+          [owner + '\n' + first, first],
+          [first + '\n' + owner, first],
+          [first + '\n' + owner + '\n' + other, first],
+        ]) {
+          const body = description.replaceAll('\n', '\r\n') + '\r\nKeep this copy.';
+          const outputs = [briefFiles({ task: { title: query, description: body } })[0].text];
+          for (const agent of ['claude', 'codex']) {
+            outputs.push(launchOf(agent, { file: agent, message: query + '\n' + body }).args.at(-1));
+          }
+          for (const output of outputs) {
+            assert.ok(output.replaceAll('\r\n', '\n').includes(owner));
+            assert.ok(output.includes('Keep this copy.'));
+            assert.equal(output.split(expected).length, 2, JSON.stringify({ query, owner, description, got: matchedBrief(output) }));
+            assert.equal(matchedBrief(output.replace(expected, '')), '');
+            assert.equal(output.split(defaults()).length, 2);
+          }
+        }
+      }
+      const sections = [{ id: 'design_lessons', body: first }];
+      exact(briefFiles({ task: { title: query }, brief: { sections } })[0].text, first);
+      exact(
+        briefFiles({ task: { title: query, description: first }, brief: { sections: [{ id: 'design_lessons', body: other }] } })[0].text,
+        first,
+      );
+      const edit = 'Add a button';
+      const changed = selectLessons({ ...parseContext(first), query: edit }).brief;
+      exact(briefFiles({ task: { title: edit }, brief: { sections } })[0].text, changed);
+      for (const agent of ['codex', 'claude']) {
+        exact(providerMessage(agent, query + '\n' + first, session), first);
+        exact(providerMessage(agent, edit, session), changed);
+        exact(providerMessage(agent, edit + '\n' + first), changed);
+      }
+    }
+  }
+});
+
+test('edited canonical wording remains owner prose even when it contains other product terms', () => {
+  const { matchedBrief } = require('../src/main/design-lessons.cjs');
+  const title = cases[0][0];
+  const changed = selectLessons({ query: title }, { reviewedVersion: 2 }).brief.replace('Respect the brief', 'Owner note');
+  assert.equal(matchedBrief(changed), '');
+  const prompts = [
+    briefFiles({ task: { title, description: changed } })[0].text,
+    ...['codex', 'claude'].map((agent) => providerMessage(agent, title + '\n' + changed)),
+  ];
+  for (const prompt of prompts) {
+    assert.ok(prompt.includes(changed));
+    const trusted = matchedBrief(prompt);
+    assert.ok(trusted);
+    assert.equal(matchedBrief(prompt.replace(trusted, '')), '');
+  }
+});

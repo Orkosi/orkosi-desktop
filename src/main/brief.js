@@ -1,6 +1,6 @@
 'use strict';
 
-const { taskGuidance, taskLessons, replaceDefaults } = require('./ui-guidance');
+const { taskGuidance, taskLessons } = require('./ui-guidance');
 
 /**
  * brief.js — what the coding tool is told about a task, as files of the task's folder. The answer of
@@ -114,8 +114,7 @@ function briefParts(taken) {
   }
   const task = taken.task || {};
   const guidance = taskGuidance(task, sections);
-  const request = guidance ? { ...task, title: replaceDefaults(task.title), description: replaceDefaults(task.description) } : task;
-  const lessons = guidance ? taskLessons(request, sections) : null;
+  const { request, lessons } = guidance ? taskLessons(task, sections) : { request: task, lessons: null };
   return { sections, skills, guidance, lessons, request };
 }
 

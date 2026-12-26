@@ -138,7 +138,7 @@ const aliases = {
   'e learning': 'online-course',
 };
 // Original guidance abstracted from reviewed previews. No record text or references travel with it.
-const observed = {
+const legacy = {
   landing: {
     shoes: 'Separate a large detail view from a uniform comparison grid. Keep labels off the footwear.',
     fonts: 'Hold specimen size constant when comparing faces. Let users switch scripts independently.',
@@ -155,6 +155,168 @@ const observed = {
     hospital: 'Separate staffing from service volume. Repeat units and time ranges on each drill-down.',
   },
 };
+// Static previews support layout suggestions, never claims about the product.
+// Each key fixes a surface, business and audience. No evidence is loaded at runtime.
+const reviewed = new Map(
+  `
+dashboard accountant provider|Keep the source credit note beside the reversal and align both sides of the journal for reconciliation.
+dashboard accounting-software user|Arrange common entries by incoming and outgoing funds. Explain the effect of each document choice.
+dashboard analytics user|Use shared filters for the time series and product ranking. Show the selected scope above both.
+dashboard art-marketplace buyer|Pair title and thumbnail with the order identifier. Separate payment progress from delivery progress.
+dashboard attendance admin|Align daily exceptions with the corresponding dates. Provide a text key for shift and absence marks.
+dashboard audio-equipment merchant|Align catalog photos and stock actions. Move destructive account controls away from routine inventory tasks.
+dashboard auto-repair provider|Put technician, job stage and invoice state on each repair row. Label the reporting period above totals.
+dashboard barber host|Use one date heading for the appointment list and staff capacity so both refer to the same day.
+dashboard bootcamp instructor|Group open places and local session time with cohort controls. Move the course overview below.
+dashboard car-parts merchant|Align the part identifier, compatible vehicle and stock balance. State which rows an export includes.
+dashboard car-wash provider|Compare booked and completed washes as distinct series. Keep current status with each row action.
+dashboard cleaning provider|Show connection recovery in place of unavailable booking counts. Reserve zero for confirmed empty results.
+dashboard coding-lessons student|Keep upcoming reviews above history. Group difficulty, prior attempts and next practice date by problem.
+dashboard coffee-shop host|List drinks on the vertical axis so long names stay readable. Keep the date range above the sales breakdown.
+dashboard collectibles seller|Separate estimated profit on available items from completed sales. Remove duplicate all-time comparisons.
+dashboard concert host|Offer a performance filter and repeat date and venue together when reviewing an event change.
+dashboard contact-management admin|Give each vendor a named detail link. Separate account lookup from approval and show currency on totals.
+dashboard continuous-integration user|Anchor the selected job beside its output. Distinguish retrying one stage from rerunning the pipeline.
+dashboard conversion-tracking user|Give each funnel stage a visitor count and label rates relative to entry separately from the prior stage.
+dashboard course-marketplace seller|Show enrollment alongside score and label courses without ratings separately from poorly rated ones.
+dashboard customer-success user|Show cohort size with retention rates. Separate historical movement from proposed customer contact.
+dashboard educational-games student|Leave unlock requirements readable on unavailable rewards and identify the challenge that earns each one.
+dashboard employee-engagement admin|Pair scores with dates and response coverage. Protect confidentiality when a segment has too few responses.
+dashboard employee-onboarding admin|Keep approval state separate from completion. Identify who handles a rejected request that remains open.
+dashboard error-tracking user|Separate occurrence count from people affected and caption small trend lines with a readable status.
+dashboard exam-practice student|Group test length, item count and pass criteria by the start action. Label untouched tests as pending.
+dashboard feature-flags admin|Pair environment and enabled state with each rollout control. Explain which audience the percentage covers.
+dashboard financial-advisor provider|Keep recipient and fund visible at confirmation. Distinguish unsent drafts from delivery records.
+dashboard flashcards student|Indent nested decks and identify totals that include them. Separate items due from completed study.
+dashboard freelance-marketplace seller|Align bid price and delivery time with the original terms. Place withdrawal behind a deliberate confirmation.
+dashboard grocery-delivery operator|Give a failed refresh a retry action distinct from a genuinely clear dispatch queue.
+dashboard gym guest|Repeat the week range on the training calendar and load chart so visits and volume can be read together.
+dashboard home-services-marketplace operator|Show provider and service together. Keep the selected booking stage visible while examining cancellations.
+dashboard hospital host|Keep staffing and patient activity in separate groups. Caption each trend with the period and unit.
+dashboard inventory user|Label the baseline for each growth figure. Leave room around chart dates for floating controls.
+dashboard kanban user|Mark the current board view. Group analysis separately so choosing a view leaves the active task visible.
+dashboard knowledge-base-software admin|Keep author, change rationale and page count visible with the comparison and review decision.
+dashboard language-app user|Label the population behind mastery scores and give vocabulary entry a stable place outside the results list.
+dashboard lead-scoring user|Place the grade beside its numeric score and include a dated explanation of the main contributing factor.
+dashboard learning-management user|When no exam is live, show the next opening time and where to check entry requirements.
+dashboard lesson-plans instructor|Mark revised activities in the plan and place the updated time total beside the proposed changes.
+dashboard manufacturing-software admin|Keep targets visible for each production line. Use a common downtime unit across shift comparisons.
+dashboard marketing-automation user|Put the time window beside any zero count. Distinguish campaign publication from audience eligibility.
+dashboard nutrition-app user|Put portion examples beside meal entry. Keep submission reachable above the keyboard and fixed navigation.
+dashboard order-management admin|Connect a negative amount to its original delivery and give returns a separate marker from draft status.
+dashboard password-manager user|Identify folder and entry above masked fields. Keep disclosure separate from routine navigation.
+dashboard personal-trainer host|Flag absent training logs separately from recorded zeros and tie each warning to its target.
+dashboard physiotherapy host|Associate session controls with booked slots only. Separate note editing from releasing a slot.
+dashboard point-of-sale user|Anchor the amount due and change beside editable quantities. Distinguish payment from receipt printing.
+dashboard product-metrics user|Use matching feature labels on adoption and failure charts. Compare errors relative to usage.
+dashboard reporting user|Identify incomplete periods on totals and pair dense category plots with a readable breakdown.
+dashboard resource-planning admin|Keep resource labels aligned with time slots. Identify occupied intervals with text inside the blocks.
+dashboard sales-pipeline user|Display owner and time in stage on each deal. Maintain stage headings when the board scrolls.
+dashboard shipping-software user|Pair each exception count with its shipment volume. Show outstanding units beside the quantity assigned.
+dashboard spa host|Separate access to work tools from today's duty status. Show the upcoming shift on rest days.
+dashboard stationery merchant|Identify the active store before showing its order queue. Keep store creation outside daily catalog work.
+dashboard subscription-billing admin|Distinguish scheduled renewals from retained records. Use matching status definitions on totals and rows.
+dashboard survey-software user|Label whether percentages count people or choices and display both totals for multiple responses.
+dashboard tattoo-studio host|Align duration and finishing time. Give schedule changes more prominence than removal.
+dashboard tax-advisor client|Put pending client work first and link the requested document directly to its filing deadline.
+dashboard team-calendar admin|Span each absence across its dates and make its explanation available to keyboard users.
+dashboard test-prep student|Show overdue work first and compare estimated effort with days left before the exam.
+dashboard therapist host|Separate missing session notes from billing work and label each deferral with a specific interval.
+dashboard tour-operator host|Rank offers by remaining time and preserve price and expiry information when a photo is missing.
+dashboard used-books buyer|Use separate inputs for edition and condition and show recent requests beside the entry area.
+dashboard venue-hire operator|Pair each venue with local start and duration. Identify the currency for each charge across locations.
+dashboard warehouse-management user|Mark subtotals that include nested bins. Show the scope choice beside the location tree to prevent double counting.
+dashboard wealth-management client|Put valuation time and currency beside quotes. Separate individual prices from aggregate holdings.
+landing ai-assistant user|Keep the example task legible inside the device frame. Give install choices less emphasis than the active step.
+landing applicant-tracking user|Identify the hiring tool above the promise. Reserve uncluttered space beside the team image for a demo link.
+landing architect visitor|Keep building lines unobstructed. Group project title, place and year in a compact caption.
+landing art-classes student|Show a beginner outcome in the chosen medium beside a clear route to the introductory session.
+landing arts-foundation donor|Use display lettering for the mission only. Give program listings plain headings and short joining instructions.
+landing baby-clothes shopper|Introduce an outfit before individual pieces and identify collections by age range.
+landing belts shopper|Use the buckle close-up to orient a hole-spacing diagram beside the length selector.
+landing benefits-management admin|Give plan comparison a direct quote path and place optional advice beside it with lower emphasis.
+landing brand-management user|Keep the subject fixed while comparing treatments. Identify the selected brand variant beside the image.
+landing branding-agency client|Match each hiring challenge to a project example with the same short label so clients can scan by need.
+landing cafe guest|Put directions on a stable contrast surface so a change of coffee photography cannot hide the route.
+landing coding-lessons student|Follow a sample project with course choices labeled by learner age and what they will build.
+landing concert guest|Keep performance details outside posters. Offer artist and date search beside the schedule.
+landing continuous-integration user|Pair one setup step with an example run history. Write the outcome beside each commit.
+landing coworking member|Pair membership options with everyday activities. Separate member access from joining.
+landing creative-director visitor|Keep navigation away from overlapping photography. State the director's contribution beside the featured project.
+landing creative-talent buyer|Introduce both sides of the collaboration beside a sample project. Give hiring teams their own entry point.
+landing designer-portfolio visitor|Limit cropped typography to decoration. Give the work index a complete, readable heading of its own.
+landing developer-community member|Place a labeled code example beside community signup. Keep commercial inquiries visually secondary.
+landing developer-portfolio visitor|Offer a text project index beside the showreel so browsing never requires playback.
+landing digital-downloads shopper|Make search the first clear action. Attach format, size and usage terms to every file result.
+landing error-tracking user|Use the same timestamp and severity label on a chart peak and its example error report.
+landing escape-room guest|Carry a clue from the opening scene into the premise. Group capacity, venue and date near booking.
+landing essential-oils shopper|Give each blend a text identifier alongside its color and align ingredients under equal-size bottle views.
+landing festival guest|Reserve a clean band for dates and venue so illustrations can change without hiding the schedule.
+landing fonts shopper|Compare typefaces with identical sample text and size. Put weight and script choices above the proof.
+landing freelance-marketplace buyer|Pair a prominent search with example skills. Follow the first match with a short explanation of hiring steps.
+landing gaming-community member|Show one conversation at two device sizes. Separate installation from access for existing players.
+landing grocery-delivery buyer|Keep delivery terms near the basket example and put unit cost beside each discount.
+landing guesthouse guest|Reserve clear space around the availability action and put property details on a predictable background.
+landing gym guest|Reserve a clear corner for trial booking and keep headlines out of the athlete's movement path.
+landing handbags shopper|Show how a bag sits when worn. Align strap drop and body measurements beneath the product views.
+landing headphones shopper|Show ear coverage from the side. Align battery life and control details below each finish.
+landing hvac client|Route home and commercial requests separately. Put service hours next to the contact number.
+landing journaling user|Match the selected calendar day to a dated entry. Give any walkthrough its own labeled play action.
+landing language-school student|Separate trial lessons from general inquiries and use consistent action names across the page.
+landing learning-management user|Use one course to compare phone and desktop views. Distinguish a guided tour from school setup.
+landing lighting shopper|Show each setting in the same room and pair every symbol with a readable mode name.
+landing luggage shopper|Show scale against a traveler before comparing bags. Align cabin measurements under consistently framed cases.
+landing maternity-wear shopper|Follow an active pose with close views showing how fit adjusts as the garment is worn.
+landing math-tutoring student|Lead with a short worked example at the intended level and place the tutor profile nearby.
+landing medical-foundation donor|Provide distinct routes for seeking care and making a contribution above the campaign image.
+landing musical-instruments shopper|Connect each labeled instrument control to a specific playing technique. Caption audio samples for silent browsing.
+landing ocean-protection volunteer|Divide the cause and the participation options with a coastal image. Put a concrete volunteer task within reach.
+landing office-rental buyer|Show headcount and available viewing times beside the interior photo with a separate tour action.
+landing olive-oil shopper|Carry the harvest and variety from the grove image to each bottle, with comparable unit pricing.
+landing open-source member|Show a minimal result beside the setup command. Name example tabs by the task each solves.
+landing packaging client|Keep the box orientation stable from the quote example to the style options, then collect measurements.
+landing parenting-blog reader|Combine topic and age labels on featured articles and offer shortcuts to related parenting questions.
+landing printing client|Show the order cutoff beside the delivery estimate. Let visitors choose a print format before requesting a price.
+landing reading-tracker user|Use a small shelf to introduce the catalog, then show how a reading target relates to saved books and notes.
+landing recipe-site reader|Offer an equipment shortcut beside the featured dish. Put the appliance name under each recipe thumbnail.
+landing researcher visitor|Use a research motif for orientation and place publications beside the investigator's identity.
+landing resort guest|Use an overview to orient visitors to rooms and shoreline. Keep the destination name legible over the crop.
+landing rugs shopper|Use the same furniture as a scale reference across room photos and caption each rug with its dimensions.
+landing science-center student|Make exhibition dates as easy to find as the title. Give audio and navigation their own clear area.
+landing shoes shopper|Use a close view to show construction, then line up pairs at one scale with captions below.
+landing sunglasses shopper|Compare tints on matching front views and repeat their names on outdoor examples.
+landing support-group member|Give the help route a fixed position above dated announcements so it stays easy to find as news changes.
+landing technology-news reader|Put headlines on a quiet field beside the artwork and keep topic links visible beyond featured articles.
+landing test-prep student|Show how a practice result informs study choices. Distinguish a sample attempt from paid enrollment.
+landing therapist guest|Place contact details beside the program name. Offer a readable program index outside any rotating feature.
+landing tiles shopper|Connect a finish swatch to a room-scale installation and put the sample action beside the swatch.
+landing tutorials reader|Introduce the finished result, then show required equipment and a direct route to lesson one.
+landing vinyl-records shopper|Use consistent cover crops below a highlighted release. Put preorder status and dates beneath the artwork.
+landing virtual-classroom student|Name each audience at the demo entrance. Keep the product preview separate from any adoption figures.
+landing volunteer-network volunteer|Set the mission and milestone on a plain field before the project history. Keep fine lettering off the photograph.
+landing workwear shopper|Pair a working pose with a fastening close-up and use that detail to introduce material choices.
+landing yarn shopper|Link a strand close-up to a finished example. Keep buying yarn distinct from choosing a pattern.
+`
+    .trim()
+    .split('\n')
+    .map((row) => row.split('|')),
+);
+
+// These display decisions also apply without a specified dashboard persona.
+// Privileged workflows and marketplace actions always require the matching role.
+const neutral = new Set(
+  'analytics hospital coffee-shop attendance sales-pipeline resource-planning inventory survey-software shipping-software conversion-tracking customer-success product-metrics error-tracking reporting'.split(
+    ' ',
+  ),
+);
+function reviewedLesson(type, actor, view) {
+  if (!type) return;
+  const key = view + ' ' + type.id + ' ';
+  if (view === 'dashboard' && actor === 'general' && neutral.has(type.id)) {
+    return type.roles.map((role) => reviewed.get(key + role)).find(Boolean);
+  }
+  return reviewed.get(key + actor);
+}
 const marketActions = {
   buyer: 'Compare offers, review total cost and contact the seller.',
   seller: 'Edit listings, check availability and fulfill incoming orders.',
@@ -171,6 +333,7 @@ const clean = (value) =>
         .trim()
     : '';
 function matchType(text) {
+  if (!text) return [];
   const padded = ' ' + text + ' ';
   const contains = (term) => padded.includes(' ' + term + ' ') || padded.includes(' ' + term + 's ');
   const hits = types.filter((t) => contains(t.subtype));
@@ -181,7 +344,28 @@ function matchType(text) {
   );
   return distinct;
 }
-function selectLessons({ query, surface, role, typeId } = {}) {
+function workflow(type, actor) {
+  if (type.family === 'marketplace') {
+    const prefix =
+      actor === 'seller'
+        ? 'Supply the details buyers need to '
+        : actor === 'operator'
+          ? 'Audit the information needed to '
+          : 'Help buyers ';
+    return prefix + type.intent + '.';
+  }
+  if (type.id === 'hotel' && actor === 'host')
+    return 'Group arrivals and departures by time. Show room readiness beside each stay and confirm checkout before closing it.';
+  return 'Help visitors ' + type.intent + '.';
+}
+
+// The caller negotiates the reader version separately from untrusted task fields.
+// Missing, old or unknown capabilities must keep the original writer byte-for-byte.
+const reviewedVersion = 2;
+function selectLessons(input = {}, peer) {
+  return select(input, peer?.reviewedVersion !== reviewedVersion);
+}
+function select({ query, surface, role, typeId }, previous) {
   const text = clean(inferenceWords(query));
   const matches = matchType(text);
   const prior = types.find((t) => t.id === typeId);
@@ -221,24 +405,16 @@ function selectLessons({ query, surface, role, typeId } = {}) {
       ? marketActions[actor] || 'Separate discovery, listing management and moderation by permission.'
       : families[family]?.split('|')[1];
   const id = type?.id || family;
+  const lesson = previous ? legacy[view]?.[type?.id] : reviewedLesson(type, actor, view);
+  const specific = lesson && !previous;
   const brief = [
     'Design lessons (v1)',
     '[' + id + ' / ' + actor + ' / ' + view + ']',
     'Use only where relevant. Respect the brief and existing design. Invent no facts or features.',
-    (!type || family === 'marketplace') && action,
-    type &&
-      family !== 'marketplace' &&
-      (type.id === 'hotel' && actor === 'host'
-        ? 'Group arrivals and departures by time. Show room readiness beside each stay and confirm checkout before closing it.'
-        : 'Help visitors ' + type.intent + '.'),
-    type &&
-      family === 'marketplace' &&
-      (actor === 'buyer' || actor === 'general') &&
-      'Help buyers ' + type.intent + '.',
-    type && family === 'marketplace' && actor === 'seller' && 'Supply the details buyers need to ' + type.intent + '.',
-    type && family === 'marketplace' && actor === 'operator' && 'Audit the information needed to ' + type.intent + '.',
-    type && observed[view]?.[type.id],
-    type?.lesson,
+    !specific && (!type || family === 'marketplace') && action,
+    type && (!specific || (view === 'landing' && family !== 'marketplace')) && workflow(type, actor),
+    lesson,
+    !specific && type?.lesson,
     surfaceRules[view][1],
   ]
     .filter(Boolean)
@@ -249,7 +425,7 @@ function selectLessons({ query, surface, role, typeId } = {}) {
     family,
     role: actor,
     surface: view,
-    basis: type ? (observed[view]?.[type.id] ? 'reviewed' : 'authored') : family === 'general' ? 'general' : 'family',
+    basis: type ? (lesson ? 'reviewed' : 'authored') : family === 'general' ? 'general' : 'family',
     brief,
   };
 }
@@ -257,8 +433,27 @@ const heading = /Design lessons \(v1\)\n\[([a-z0-9-]+) \/ ([a-z]+) \/ ([a-z]+)\]
 
 // Reconstruct from the closed vocabulary only to recognize generated text.
 // Never use a pasted or clipped header as the current request's context.
-function canonical(match) {
-  return selectLessons({ typeId: match[1], role: match[2], surface: match[3] });
+function recognized(match, text) {
+  const input = { typeId: match[1], role: match[2], surface: match[3] };
+  let length = match[0].length;
+  for (const previous of [false, true]) {
+    const result = select(input, previous);
+    if (!result.brief.startsWith(match[0])) continue;
+    if (text.startsWith(result.brief)) return { length: result.brief.length, result };
+    // Match generated lines only, never trusting a fragment as context.
+    let offset = match[0].length;
+    for (const line of result.brief.split('\n').slice(2)) {
+      const next = '\n' + line;
+      if (next.startsWith(text.slice(offset))) {
+        offset = text.length;
+        break;
+      }
+      if (!text.startsWith(next, offset)) break;
+      offset += next.length;
+    }
+    length = Math.max(length, offset);
+  }
+  return { length };
 }
 
 function inferenceWords(query) {
@@ -270,31 +465,29 @@ function inferenceWords(query) {
   let words = '';
   for (let match; (match = heading.exec(remaining));) {
     words += remaining.slice(0, match.index) + ' ';
-    remaining = remaining.slice(match.index + match[0].length);
-    const { brief } = canonical(match);
-    if (!brief.startsWith(match[0])) continue;
-    // Strip only identical generated lines. Keep user instructions following a cut.
-    for (const line of brief.split('\n').slice(2)) {
-      const next = '\n' + line;
-      if (next.startsWith(remaining)) {
-        remaining = '';
-        break;
-      }
-      if (!remaining.startsWith(next)) break;
-      remaining = remaining.slice(next.length);
-    }
+    const tail = remaining.slice(match.index);
+    remaining = tail.slice(recognized(match, tail).length);
   }
   return words + remaining;
 }
 
-function parseContext(brief) {
-  if (typeof brief !== 'string') return {};
-  const text = brief.replace(/\r\n/g, '\n');
-  const match = heading.exec(text);
-  if (!match) return {};
-  const selected = canonical(match);
-  if (!text.startsWith(selected.brief, match.index)) return {};
-  const { typeId, role, surface } = selected;
+function supplied(text) {
+  if (typeof text !== 'string') return;
+  const normalized = text.replace(/\r\n/g, '\n');
+  // A clipped block must neither confer context nor conceal a later complete one.
+  for (const match of normalized.matchAll(new RegExp(heading.source, 'g'))) {
+    const block = normalized.slice(match.index, match.index + 512);
+    const { result } = recognized(match, block);
+    if (result) return result;
+  }
+}
+function matchedBrief(text) {
+  return supplied(text)?.brief || '';
+}
+function parseContext(text) {
+  const result = supplied(text);
+  if (!result) return {};
+  const { typeId, role, surface } = result;
   return { typeId, role, surface };
 }
-module.exports = { selectLessons, parseContext, types: structuredClone(types) };
+module.exports = { selectLessons, parseContext, matchedBrief, reviewedVersion, types: structuredClone(types) };
