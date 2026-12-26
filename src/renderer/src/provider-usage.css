@@ -102,7 +102,7 @@
   overflow: hidden;
 }
 .provider-panel progress::-webkit-progress-value {
-  background: var(--accent);
+  background: var(--ok);
   border-radius: 6px;
 }
 .provider-list progress {

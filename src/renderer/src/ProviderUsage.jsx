@@ -58,7 +58,6 @@ function Details({ id, data, report, now, signedIn }) {
       <strong>
         <Mark id={id} />
         {id === 'codex' ? 'Codex · ChatGPT' : names[id]} · {report?.plan || 'Plan unavailable'}
-        {id === 'codex' && report?.plan && <small>Plan reported by Codex</small>}
       </strong>
       <p className="muted">
         {remote ? 'Workspace · Orkosi credits' : 'Local · Selected tool account'}
@@ -98,7 +97,7 @@ function Details({ id, data, report, now, signedIn }) {
           : 'On-demand cost unavailable'}
       </p>
       <b>{id === 'codex' ? 'By context model' : 'By model'} · Last 7 days</b>
-      {!remote && <p className="muted">Account usage does not establish how an individual task was billed.</p>}
+      {!remote && <p className="muted">This account report does not show charges for individual tasks.</p>}
       {models?.length ? (
         models.map(([model, value], i) => (
           <div className="provider-model" key={i}>
