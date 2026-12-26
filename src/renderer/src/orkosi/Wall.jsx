@@ -140,7 +140,22 @@ export function FrameMeters() {
   useEffect(() => {
     bumpPlanLimits();
   }, [page?.id]);
-  const meters = frameMeters(answer);
+  // The provider panel keeps an expired reading as history. The frame only shows current balances.
+  const [clock, setClock] = useState(Date.now);
+  const now = Math.max(clock, Date.now());
+  const meters = frameMeters(answer).filter(({ limit }) => !(Date.parse(limit.resets_at) <= now));
+  const next = Math.min(...meters.map(({ limit }) => Date.parse(limit.resets_at)).filter(Number.isFinite));
+  useEffect(() => {
+    if (!Number.isFinite(next)) return;
+    const timer = setTimeout(
+      () => {
+        setClock(Date.now());
+        if (Date.now() >= next) bumpPlanLimits();
+      },
+      Math.min(2147483647, Math.max(1, next - Date.now())),
+    );
+    return () => clearTimeout(timer);
+  }, [next, clock]);
   if (!meters.length) return null;
   return (
     <div className="ok-meters no-drag" role="group" aria-label="What your plan has left" data-testid="plan-meters">

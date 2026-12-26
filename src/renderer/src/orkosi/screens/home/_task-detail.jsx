@@ -202,11 +202,16 @@ function Depends({ body, onOpen }) {
 function ModelCalls({ id }) {
   const [expanded, setExpanded] = useState(false);
   const state = useLoad(() => api.get('/tasks/' + Number(id) + '/everything'), [id], { skip: !expanded });
+  const calls = Array.isArray(state.data?.calls) ? state.data.calls : [];
+  const coverage = state.data?.totals?.attribution?.coverage;
+  const unread = state.error || state.data?.unread?.includes('calls') || coverage === 'unread';
   const pairs = new Map();
-  for (const row of state.data?.calls || []) {
+  let reported = 0;
+  for (const row of calls) {
     const actual = row.execution?.actual;
     const requested = row.execution?.requested;
     const receipt = providerReceipt(row.receipt);
+    if (receipt) reported++;
     if (!actual && !requested && !receipt) continue;
     const words = [
       row.execution?.fallback ? 'Fallback' : null,
@@ -225,15 +230,32 @@ function ModelCalls({ id }) {
       </button>
       {expanded && (
         <div role="status">
-          {state.loading
-            ? 'Loading…'
-            : pairs.size
-              ? [...pairs].map(([words, n]) => (
-                  <p key={words}>
-                    {words} · {n} {n === 1 ? 'call' : 'calls'}
-                  </p>
-                ))
-              : 'No model reports available.'}
+          {state.loading ? (
+            'Loading…'
+          ) : unread ? (
+            <>
+              <p>Model reports unavailable. Try again.</p>
+              <button type="button" className="link" onClick={() => state.reload()}>
+                Retry model reports
+              </button>
+            </>
+          ) : (
+            <>
+              {coverage === 'truncated' && <p>Showing only the first {calls.length} calls.</p>}
+              {coverage === 'partial' && (
+                <p>
+                  Partial provider costs · {reported} of {calls.length} calls reported
+                </p>
+              )}
+              {pairs.size
+                ? [...pairs].map(([words, n]) => (
+                    <p key={words}>
+                      {words} · {n} {n === 1 ? 'call' : 'calls'}
+                    </p>
+                  ))
+                : 'No model reports available.'}
+            </>
+          )}
         </div>
       )}
     </div>
