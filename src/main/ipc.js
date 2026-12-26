@@ -137,6 +137,9 @@ function registerIpc(ctx) {
     keepAwakeTasks: store.get('keepAwakeTasks') !== false, // and while a task is being built here (on unless turned off)
     ownFixRounds: store.get('ownFixRounds') !== false, // a task's checks run when its tool is done, what fails goes to it (own-checks.js)
     updates: store.get('updates') !== false, // the app says when a newer version of itself is out (updates.js)
+    // Anthropic's own usage address is asked with the sign-in Claude Code keeps here: off unless turned on (limits.js)
+    claudeUsageFromAnthropic: store.get('claudeUsageFromAnthropic') === true,
+    cursorUsageFromCursor: store.get('cursorUsageFromCursor') === true, // the same for Cursor's own site and Cursor Agent's sign-in
     menuBar: store.get('menuBar') !== false, // Orkosi in the menu bar or the notification area (tray.js)
     keychain: store.encrypts(), // whether keys and tokens are encrypted by the system here (said in Settings)
     notices: store.get('notices') !== false, // the system says when a tool waits or finishes and when a task moves
@@ -321,6 +324,8 @@ function registerIpc(ctx) {
     if (typeof patch?.keepAwakeTasks === 'boolean') next.keepAwakeTasks = patch.keepAwakeTasks;
     if (typeof patch?.ownFixRounds === 'boolean') next.ownFixRounds = patch.ownFixRounds;
     if (typeof patch?.updates === 'boolean') next.updates = patch.updates;
+    if (typeof patch?.claudeUsageFromAnthropic === 'boolean') next.claudeUsageFromAnthropic = patch.claudeUsageFromAnthropic;
+    if (typeof patch?.cursorUsageFromCursor === 'boolean') next.cursorUsageFromCursor = patch.cursorUsageFromCursor;
     if (typeof patch?.menuBar === 'boolean') next.menuBar = patch.menuBar;
     if (typeof patch?.notices === 'boolean') next.notices = patch.notices;
     if (typeof patch?.noticeSound === 'boolean') next.noticeSound = patch.noticeSound;
@@ -1784,6 +1789,8 @@ function registerIpc(ctx) {
   // ── how much the coding tools were used on this computer, from their own files (usage.js) ────────────────────
   const usage = createUsage({ env: () => childEnv() });
   handle('usage:read', (input) => usage.read({ days: Number(input?.days) || 30 }));
+  // how much of each tool's plan is used, as the tools report it (limits.js): the status bar and its panel
+  handle('limits:read', (input) => ctx.limits.read({ fresh: input?.fresh === true }));
   // terminals that went on while the app was closed are in the list from the first time it is asked for
   handle('term:list', async (workspaceId) => {
     await ctx.ptyReady;

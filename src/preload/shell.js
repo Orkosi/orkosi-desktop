@@ -151,6 +151,7 @@ const INVOKE = [
   'cmd:remove',
   'term:run',
   'usage:read',
+  'limits:read',
   'ws:sessions',
   'preview:point',
   'preview:tell',

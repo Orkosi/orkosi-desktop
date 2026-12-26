@@ -96,7 +96,25 @@ const assistant = (content) =>
   });
 const delta = (text) =>
   say({ type: 'stream_event', session_id: session, parent_tool_use_id: null, event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } } });
-const result = (more = {}) =>
+// like the real tool, before the result of a turn it says how much of the plan's windows is used (a share of 1)
+const limits = () =>
+  say({
+    type: 'rate_limit_event',
+    session_id: session,
+    rate_limit_info: {
+      status: 'allowed',
+      resetsAt: Math.floor(Date.now() / 1000) + 4 * 3600 + 7 * 60,
+      rateLimitType: 'five_hour',
+      overageStatus: 'rejected',
+      isUsingOverage: false,
+      unifiedWindows: {
+        five_hour: { utilization: 0.31, resetsAt: Math.floor(Date.now() / 1000) + 4 * 3600 + 7 * 60, status: 'allowed' },
+        seven_day: { utilization: 0.09, resetsAt: Math.floor(Date.now() / 1000) + 2 * 86400 + 5 * 3600, status: 'allowed' },
+      },
+    },
+  });
+const result = (more = {}) => (
+  limits(),
   say({
     type: 'result',
     subtype: 'success',
@@ -107,7 +125,8 @@ const result = (more = {}) =>
     modelUsage: { 'stand-in-1': { inputTokens: 1200 * turns, outputTokens: 300 * turns, costUSD: Math.round(turns * 123) / 10000, contextWindow: 200000 } },
     session_id: session,
     ...more,
-  });
+  })
+);
 const waiting = new Map();
 let asked = 0;
 const leave = (tool_name, input, more = {}) =>
