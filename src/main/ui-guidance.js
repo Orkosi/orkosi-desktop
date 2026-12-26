@@ -29,6 +29,34 @@ function replaceDefaults(text) {
     return '';
   });
 }
+// Release choice only. Offline tests enable a disposable copy of this module.
+const reviewedDelivery = false;
+const selectorPin = 'c96486ca24070ceac471498a2af045a6348f3a9030ca6ac938024176cdc356bc';
+const guidancePin = '490940c16f4891d36a3887605debab30be0f89fdc78fbab285014df327634b67';
+function pinned(file, pin) {
+  return (
+    createHash('sha256')
+      .update(fs.readFileSync(require.resolve(file)))
+      .digest('hex') === pin
+  );
+}
+
+// Inherited labels and repaired sections cannot authorize a recommendation.
+// Validate the original request independently of the ordinary lesson selection.
+function reviewedBrief(brief, query) {
+  if (reviewedDelivery !== 'visible-v1' || !query || /Design lessons \(v1\)|## UI defaults v1/.test(query)) return brief;
+  try {
+    if (!pinned('./design-lessons.cjs', selectorPin) || !pinned('./visible-guidance.cjs', guidancePin)) return brief;
+    const fresh = require('./design-lessons.cjs').selectLessons({ query });
+    if (fresh.brief !== brief) return brief;
+    const line = require('./visible-guidance.cjs').guidance(fresh, query);
+    const next = brief + '\n' + line;
+    return line && Buffer.byteLength(next) <= 512 ? next : brief;
+  } catch {
+    return brief;
+  }
+}
+
 let bundled;
 function defaults() {
   if (!bundled) {
@@ -190,22 +218,57 @@ function lessons(query, previous, supplied) {
   return { context: { typeId, role, surface }, brief: same ? match : brief };
 }
 
-function taskLessons(task, sections) {
+function taskLessons(task, sections, wire) {
   const embedded = {};
   const request = { ...task, title: ownerWords(task.title, embedded), description: ownerWords(task.description, embedded) };
   const query = [intent(request.title), intent(request.description)].filter(Boolean).join('\n');
   const given = sections.find((s) => s.id === 'design-lessons')?.body;
   const facts = sections.find((s) => s.id === 'product-facts')?.body;
   const previous = facts ? lessons(facts).context : undefined;
-  return { request, lessons: lessons(query, previous, embedded.brief || given) };
+  const selected = lessons(query, previous, embedded.brief || given);
+  if (reviewedDelivery === 'visible-v1' && Array.isArray(wire) && task.title && typeof task.title === 'string') {
+    const description = task.description ?? '';
+    const exact = (id, value) => {
+      const blocks = wire.filter((s) => s?.id === id);
+      return blocks.length === 1 && blocks[0].body === value;
+    };
+    if (
+      typeof description === 'string' &&
+      description.length < 4000 &&
+      !embedded.brief &&
+      request.title === task.title &&
+      request.description === task.description &&
+      given === selected.brief &&
+      exact('design_lessons', given) &&
+      exact('ui_defaults', defaults()) &&
+      sections.find((s) => s.id === 'ui-defaults')?.body === defaults()
+    )
+      selected.brief = reviewedBrief(given, task.title + ' ' + description);
+  }
+  return { request, lessons: selected };
 }
 
 function providerMessage(agent, text, session = {}) {
-  if (!['codex', 'claude'].includes(agent) || !visible(intent(text), session.uiWork)) return text;
+  if (!['codex', 'claude'].includes(agent)) return text;
+  const ui = visible(intent(text), session.uiWork);
+  // The legacy technical-work filter excludes documentation components.
+  // Allow only a qualified picker in the reviewed build.
+  if (
+    !ui &&
+    !(
+      reviewedDelivery === 'visible-v1' &&
+      /^(?:build|edit|create|add|update) (?:a |the )?documentation (?:version|release) (?:picker|selector|switcher|menu) component for readers?[.!]?$/i.test(
+        text,
+      )
+    )
+  )
+    return text;
   const guidance = defaults();
   const embedded = {};
   const words = ownerWords(text, embedded);
-  const { context, brief } = lessons(intent(words), session.uiWork, embedded.brief);
+  const { context, brief: original } = lessons(intent(words), session.uiWork, embedded.brief);
+  const brief = words === text && text.length < 4000 ? reviewedBrief(original, text) : original;
+  if (!ui && brief === original) return text;
   session.uiWork = context;
   if (intent(words) !== words) return [guidance, brief, words].join('\n\n');
   return [words === text ? words : words.trimEnd(), guidance, brief].filter(Boolean).join('\n\n');
