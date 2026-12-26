@@ -52,7 +52,7 @@ for (const [index, title] of cases.entries())
     const selected = selectLessons({ query: title });
     const line = automaticGuidance(title, selected);
     assert.ok(line.includes(evidence[index]));
-    const block = selected.brief + '\n' + line;
+    const block = selected.brief + '\n\n' + line;
     assert.ok(Buffer.byteLength(block) <= 512);
     const inputs = [task(title, sections(title)), task(title, [])];
     for (const tool of ['claude', 'codex']) {
@@ -133,5 +133,5 @@ test('a linked reception dashboard gets the host action within the byte limit', 
   const selected = selectLessons({ ...state.uiWork, query: edit });
   const line = automaticGuidance(edit, selected);
   assert.ok(line);
-  assert.ok(providerMessage('claude', edit, state).endsWith(selected.brief + '\n' + line));
+  assert.ok(providerMessage('claude', edit, state).endsWith(selected.brief + '\n\n' + line));
 });

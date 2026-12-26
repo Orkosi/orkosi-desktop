@@ -12,7 +12,7 @@ const { selectLessons, parseContext } = require('../src/main/design-lessons.cjs'
 function expected(query, context) {
   const selected = selectLessons({ ...context, query });
   const extra = require('../src/main/automatic-guidance.cjs').automaticGuidance(query, selected);
-  return [query, current, selected.brief + (extra ? '\n' + extra : '')].join('\n\n');
+  return [query, current, selected.brief + (extra ? '\n\n' + extra : '')].join('\n\n');
 }
 const surfaceTasks = [
   'Build a website for a dog walker',

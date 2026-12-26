@@ -74,7 +74,7 @@ function projectBrief(brief, query, context) {
     const fresh = require('./design-lessons.cjs').selectLessons({ ...linked, query });
     if (fresh.brief !== brief) return brief;
     const line = require('./automatic-guidance.cjs').automaticGuidance(query.trim(), fresh);
-    const next = brief + '\n' + line;
+    const next = brief + '\n\n' + line;
     return line && !query.includes(line) && Buffer.byteLength(next) <= 512 ? next : brief;
   } catch {
     return brief;
