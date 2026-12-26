@@ -34,14 +34,9 @@ async function standInWindowsRelease(t, { version = '9.9.9', arch = 'x64' } = {}
   fs.mkdirSync(release);
   fs.writeFileSync(path.join(inner, 'Orkosi.exe'), 'stand-in orkosi');
   fs.writeFileSync(path.join(inner, 'resources', 'app.asar'), 'not a real archive');
-  execFileSync('tar', [
-    '-a',
-    '-cf',
-    path.join(release, `Orkosi-${version}-win-${arch}.zip`),
-    '-C',
-    path.join(dir, 'build'),
-    path.basename(inner),
-  ]);
+  execFileSync('tar', ['-a', '-cf', path.join('release', `Orkosi-${version}-win-${arch}.zip`), '-C', 'build', path.basename(inner)], {
+    cwd: dir,
+  });
   prepare({ release, version, scripts: path.join(root, 'scripts'), icon: path.join(root, 'build', 'icon.png'), allowMissing: true });
   fs.writeFileSync(path.join(release, 'VERSION'), `${version}\n`);
   return { dir, release, version };
@@ -77,13 +72,10 @@ async function standInRelease(t, { version = '9.9.9', arch = 'x64' } = {}) {
   for (const name of ['resources.pak', 'icudtl.dat', 'resources/pty-host/pty-host.js']) fs.writeFileSync(path.join(inner, name), 'sample');
   fs.writeFileSync(path.join(inner, 'orkosi'), '#!/bin/sh\necho "stand-in orkosi"\n', { mode: 0o755 });
   fs.writeFileSync(path.join(inner, 'resources', 'app.asar'), 'not a real archive');
-  execFileSync('tar', [
-    '-czf',
-    path.join(release, `Orkosi-${version}-linux-${arch}.tar.gz`),
-    '-C',
-    path.join(dir, 'build'),
-    path.basename(inner),
-  ]);
+  // (paths relative to the folder: a Windows path with its drive letter reads as a remote host to GNU tar)
+  execFileSync('tar', ['-czf', path.join('release', `Orkosi-${version}-linux-${arch}.tar.gz`), '-C', 'build', path.basename(inner)], {
+    cwd: dir,
+  });
   const names = prepare({
     release,
     version,

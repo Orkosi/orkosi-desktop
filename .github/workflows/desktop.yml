@@ -31,6 +31,99 @@ jobs:
       - name: Electron smoke tests with stand-in services
         run: xvfb-run -a node --test --test-concurrency=1 test/e2e/{files,onboarding,paired-computer,brief}.e2e.mjs
 
+  # The Linux run docs/RELEASE.md owes since 0.13.7, on GitHub's Ubuntu: the published release installed with its one
+  # command as an ordinary person (the app under ~/.local/share, the command in ~/.local/bin, the menu entry, the
+  # version GitHub calls latest, the checksum step), the whole real-app suite on the source and again against the
+  # installed app, each under a virtual screen with its TAP log kept, and at the end the uninstall, which must take
+  # only the app's own files and leave a stranger's file beside it alone.
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, system: linux }
+    name: linux (${{ matrix.system }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: The newest release, as GitHub names it
+        id: latest
+        run: |
+          address=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/Orkosi/orkosi-desktop/releases/latest)
+          version="${address##*/v}"
+          echo "The newest release is $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: The one command of the README, as an ordinary person
+        run: |
+          curl -fsSL https://github.com/Orkosi/orkosi-desktop/releases/latest/download/install.sh | sh -s -- --no-open | tee install.log
+          grep -q "Orkosi ${{ steps.latest.outputs.version }} is in " install.log
+          app="$HOME/.local/share/orkosi-desktop"
+          test -x "$app/orkosi" && test -f "$app/resources/app.asar" && test -f "$app/.orkosi-install"
+          test "$(readlink "$HOME/.local/bin/orkosi")" = "$app/orkosi"
+          grep -Fxq "Exec=\"$app/orkosi\" %U" "$HOME/.local/share/applications/orkosi.desktop"
+          grep -q "^Name=Orkosi$" "$HOME/.local/share/applications/orkosi.desktop"
+          # the version the app itself carries: package.json of its own archive
+          got=$(node -e "const a=require('fs').readFileSync('$app/resources/app.asar');const m=/\"version\":\"(\\d+\\.\\d+\\.\\d+)\"/.exec(a.toString('latin1',0,1<<20));console.log(m?m[1]:'')")
+          echo "Installed: $got ($(uname -m) Linux)"
+          test "$got" = "${{ steps.latest.outputs.version }}"
+          echo "ORKOSI_INSTALLED_APP=$app/orkosi" >> "$GITHUB_ENV"
+      - name: This checkout's install.sh against the published release
+        run: |
+          sh scripts/install.sh --dry-run --dir "$RUNNER_TEMP/orkosi-again"
+          sh scripts/install.sh --no-open --dir "$RUNNER_TEMP/orkosi-again" | tee install-again.log
+          grep -q "Checked Orkosi-linux-x64.tar.gz against SHA256SUMS.txt" install-again.log
+          sh scripts/install.sh --uninstall --dir "$RUNNER_TEMP/orkosi-again"
+          test ! -e "$RUNNER_TEMP/orkosi-again"
+      - run: npm run build:ui
+      - name: The whole real-app suite on the source, one run at a time
+        run: >
+          xvfb-run -a node --test --test-concurrency=1
+          --test-reporter=spec --test-reporter-destination=stdout
+          --test-reporter=tap --test-reporter-destination=e2e-linux-source.tap
+          test/e2e/*.e2e.mjs
+      - name: The whole real-app suite against the installed app, one run at a time
+        if: always()
+        env:
+          ORKOSI_DESKTOP_APP: ${{ env.ORKOSI_INSTALLED_APP }}
+        run: >
+          test -n "$ORKOSI_DESKTOP_APP" &&
+          xvfb-run -a node --test --test-concurrency=1
+          --test-reporter=spec --test-reporter-destination=stdout
+          --test-reporter=tap --test-reporter-destination=e2e-linux-installed.tap
+          test/e2e/*.e2e.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-linux
+          path: e2e-linux-*.tap
+          if-no-files-found: ignore
+      - name: The uninstall takes only the app's own files
+        if: always()
+        run: |
+          app="$HOME/.local/share/orkosi-desktop"
+          test -d "$app"
+          echo 'years of work' > "$HOME/.local/share/thesis.txt"
+          echo 'mine' > "$app/../notes-beside-the-app.txt"
+          sh scripts/install.sh --uninstall
+          test ! -e "$app"
+          test ! -e "$HOME/.local/bin/orkosi"
+          test ! -e "$HOME/.local/share/applications/orkosi.desktop"
+          test "$(cat "$HOME/.local/share/thesis.txt")" = 'years of work'
+          test "$(cat "$HOME/.local/share/notes-beside-the-app.txt")" = 'mine'
+          # and a file a stranger put inside the app's folder stops the uninstall, as test/install.test.js shows
+          sh scripts/install.sh --no-open --dir "$RUNNER_TEMP/orkosi-kept" >/dev/null
+          echo 'mine' > "$RUNNER_TEMP/orkosi-kept/notes"
+          if sh scripts/install.sh --uninstall --dir "$RUNNER_TEMP/orkosi-kept"; then echo 'the uninstall must refuse a folder with a stranger''s file'; exit 1; fi
+          test "$(cat "$RUNNER_TEMP/orkosi-kept/notes")" = 'mine'
+
   # The source on Windows and on an Intel Mac: the unit tests, the interface built, then the whole real-app suite
   # one run at a time, its TAP log kept as an artifact. (macos-15-intel is GitHub's free Intel Mac for a public
   # repository; macos-latest is Apple silicon. windows-latest is Windows Server 2025 on x64.)
@@ -58,7 +151,10 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build:ui
+        if: ${{ !cancelled() }}
+      # (run even after a failed unit step: a system's whole picture in one run, not one step at a time)
       - name: The whole real-app suite, one run at a time
+        if: ${{ !cancelled() }}
         run: >
           node --test --test-concurrency=1
           --test-reporter=spec --test-reporter-destination=stdout

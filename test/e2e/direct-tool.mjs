@@ -301,12 +301,17 @@ process.stdin.on('end', () => process.exit(0));
 `;
 
 /**
- * Writes the stand-in as `<bin>/claude`, run by the node that runs the tests.
+ * Writes the stand-in as `<bin>/claude`, run by the node that runs the tests (on Windows as `<bin>/claude.cmd`, the
+ * form of an npm-installed tool there, which the app runs through the command interpreter).
  * @param {string} bin @param {string} [name]
  */
 export function writeDirectTool(bin, name = 'claude') {
   fs.mkdirSync(bin, { recursive: true });
   fs.writeFileSync(path.join(bin, `${name}.cjs`), SOURCE);
+  if (process.platform === 'win32') {
+    fs.writeFileSync(path.join(bin, `${name}.cmd`), `@echo off\r\n"${process.execPath}" "%~dp0${name}.cjs" %*\r\n`);
+    return;
+  }
   fs.writeFileSync(path.join(bin, name), `#!/bin/sh\nexec "${process.execPath}" "$(dirname "$0")/${name}.cjs" "$@"\n`, { mode: 0o755 });
 }
 

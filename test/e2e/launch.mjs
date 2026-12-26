@@ -2,8 +2,11 @@
 import { _electron as electron } from 'playwright-core';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { watchContrast } from './contrast.mjs';
 import { sandboxArgs } from '../../scripts/linux-sandbox.mjs';
+
+const { GIT_ISOLATION } = createRequire(import.meta.url)('../git-isolation.cjs');
 
 export const root = path.resolve(import.meta.dirname, '..', '..');
 
@@ -31,6 +34,8 @@ export async function launch({ userData, stage = 'dev', env = {}, opens = 'termi
     args: packaged ? ['--lang=en-GB'] : [...sandboxArgs(), '--lang=en-GB', root],
     env: {
       ...process.env,
+      // (the git the app runs for the person holds the run's own settings, not this computer's: git-isolation.cjs)
+      ...GIT_ISOLATION,
       LANGUAGE: 'en_GB',
       ORKOSI_DESKTOP_USER_DATA: userData,
       ORKOSI_DESKTOP_ENV: stage,

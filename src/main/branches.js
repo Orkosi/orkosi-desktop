@@ -8,6 +8,7 @@
  */
 
 const fs = require('node:fs');
+const { systemPath } = require('./git');
 
 const MOST = 400;
 
@@ -53,7 +54,7 @@ function createBranches({ git }) {
    *   remotes: { name: string, short: string }[] }>}
    */
   async function list(dir) {
-    const top = (await tryRun(dir, ['rev-parse', '--show-toplevel'])).trim();
+    const top = systemPath(await tryRun(dir, ['rev-parse', '--show-toplevel']));
     if (!top) throw new BranchError('This folder is not a git repository.', 'NOT_A_REPO');
     const current = (await tryRun(dir, ['branch', '--show-current'])).trim() || null;
     const head = (await tryRun(dir, ['rev-parse', '--short', '--verify', '--quiet', 'HEAD'])).trim() || null;
@@ -73,7 +74,8 @@ function createBranches({ git }) {
       .filter(Boolean)
       .slice(0, MOST)
       .map((line) => {
-        const [name, short, at, worktree, upstream] = line.split('\0');
+        const [name, short, at, printed, upstream] = line.split('\0');
+        const worktree = systemPath(printed);
         return {
           name,
           short,

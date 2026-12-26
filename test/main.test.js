@@ -25,7 +25,11 @@ const { createHookServer, installHookFiles, statusOf, CLAUDE_EVENTS } = require(
 const { execFileSync } = require('node:child_process');
 const { mergePaths, which } = require('../src/main/shell-env');
 
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-desktop-test-'));
+// (the native real path: on Windows the temporary folder is named in the short 8.3 form, which git never writes)
+const tmp = () => fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-desktop-test-')));
+const windows = process.platform === 'win32';
+// a name with spaces and an arrow in it: the arrow Windows allows in a file name is not the one of the other systems
+const ARROW_NAME = windows ? 'opening hours → new.md' : 'opening hours -> new.md';
 const answer = (status, body, headers = {}) => ({
   ok: status >= 200 && status < 300,
   status,
@@ -75,7 +79,8 @@ test('store: settings survive a restart and a key is never written in the clear 
   assert.equal(again.get('environment'), 'production');
   assert.equal(again.secret('apiKey:dev'), 'ak_secret');
   assert.ok(!fs.readFileSync(path.join(dir, 'secrets.json'), 'utf8').includes('ak_secret'));
-  assert.equal(fs.statSync(path.join(dir, 'secrets.json')).mode & 0o777, 0o600);
+  // (a file's mode is a POSIX thing; on Windows the person's own folders are theirs by the system's rights)
+  if (!windows) assert.equal(fs.statSync(path.join(dir, 'secrets.json')).mode & 0o777, 0o600);
   again.setSecret('apiKey:dev', null);
   assert.equal(again.secret('apiKey:dev'), null);
   // a key encrypted by a keychain this computer no longer has reads as "not connected", never as a crash
@@ -87,7 +92,7 @@ test('store: settings survive a restart and a key is never written in the clear 
   assert.deepEqual([store.encrypts(), plain.encrypts(), createStore({ dir: bare }).encrypts()], [true, false, false]);
   plain.setSecret('gitea', 'token-of-a-gitea');
   assert.equal(plain.secret('gitea'), 'token-of-a-gitea');
-  assert.equal(fs.statSync(path.join(bare, 'secrets.json')).mode & 0o777, 0o600);
+  if (!windows) assert.equal(fs.statSync(path.join(bare, 'secrets.json')).mode & 0o777, 0o600);
   assert.ok(fs.readFileSync(path.join(bare, 'secrets.json'), 'utf8').includes('token-of-a-gitea'));
   // the day that computer has a keychain, the key is encrypted at its first read: what Settings then says is true
   const later = createStore({ dir: bare, cipher });
@@ -574,9 +579,16 @@ test('the listener for those reports: this computer only, the run’s own token,
   const files = installHookFiles(path.join(dir, 'hooks'));
   const settings = JSON.parse(fs.readFileSync(files.claudeSettings, 'utf8'));
   assert.deepEqual(Object.keys(settings.hooks), [...CLAUDE_EVENTS]);
-  assert.equal(settings.hooks.Stop[0].hooks[0].command, `sh ${JSON.stringify(files.script)}`);
+  // (on Windows the tool is told to run the Node script with PowerShell, which every Windows has; sh is never assumed)
+  const quoted = (s) => `'${String(s).replace(/'/g, "''")}'`;
+  assert.equal(
+    settings.hooks.Stop[0].hooks[0].command,
+    windows
+      ? `$env:ELECTRON_RUN_AS_NODE='1'; & ${quoted(process.execPath)} ${quoted(files.nodeScript)}`
+      : `sh ${JSON.stringify(files.script)}`,
+  );
   assert.equal(settings.hooks.PreToolUse[0].matcher, '*');
-  assert.equal(fs.statSync(files.script).mode & 0o777, 0o700);
+  if (!windows) assert.equal(fs.statSync(files.script).mode & 0o777, 0o700);
 
   const got = [];
   const server = await createHookServer({ onEvent: (terminalId, payload) => got.push([terminalId, payload.hook_event_name]) });
@@ -589,8 +601,8 @@ test('the listener for those reports: this computer only, the run’s own token,
   assert.equal(await post({ Authorization: `Bearer ${server.token}`, 'X-Orkosi-Terminal': terminal }), 200);
   assert.deepEqual(got, [[terminal, 'Stop']]);
 
-  // the script itself, as a tool runs it: the event on its standard input
-  execFileSync('sh', [files.script], {
+  // the script itself, as a tool runs it: the event on its standard input (the shell one here, the Node one on Windows)
+  execFileSync(windows ? process.execPath : 'sh', [windows ? files.nodeScript : files.script], {
     input: '{"hook_event_name":"PermissionRequest"}',
     env: { ...process.env, ORKOSI_HOOK_PORT: String(server.port), ORKOSI_HOOK_TOKEN: server.token, ORKOSI_TERMINAL_ID: terminal },
   });
@@ -691,14 +703,14 @@ test('a commit of the chosen files only, names as they are, and a branch brought
   const uncommitted = async () => (await workspaces.status(folder.id)).files.filter((f) => !f.committed);
 
   // three changes: a name with spaces and an arrow in it, a changed file, a renamed one
-  fs.writeFileSync(path.join(repo, 'opening hours -> new.md'), 'Monday to Friday\n');
+  fs.writeFileSync(path.join(repo, ARROW_NAME), 'Monday to Friday\n');
   fs.writeFileSync(path.join(repo, 'README.md'), '# My site\n\nWith opening hours.\n');
   sh(repo, 'mv', 'old name.md', 'new name.md');
   assert.deepEqual(
     (await uncommitted()).map((f) => [f.status, f.path, f.from || null]).sort((a, b) => a[1].localeCompare(b[1])),
     [
       ['R', 'new name.md', 'old name.md'],
-      ['??', 'opening hours -> new.md', null],
+      ['??', ARROW_NAME, null],
       ['M', 'README.md', null],
     ].sort((a, b) => a[1].localeCompare(b[1])),
   );
@@ -706,7 +718,7 @@ test('a commit of the chosen files only, names as they are, and a branch brought
   // only the chosen ones are saved; the other stays changed and unsaved, its text untouched
   await assert.rejects(workspaces.commit({ id: folder.id, message: 'Nothing', files: [] }), /at least one file/);
   await assert.rejects(workspaces.commit({ id: folder.id, message: 'Nothing', files: ['not-changed.md'] }), /at least one file/);
-  let now = await workspaces.commit({ id: folder.id, message: 'Opening hours page', files: ['opening hours -> new.md', 'new name.md'] });
+  let now = await workspaces.commit({ id: folder.id, message: 'Opening hours page', files: [ARROW_NAME, 'new name.md'] });
   assert.equal(now.uncommitted, 1);
   assert.deepEqual(
     (await uncommitted()).map((f) => [f.status, f.path]),
@@ -716,7 +728,7 @@ test('a commit of the chosen files only, names as they are, and a branch brought
   assert.deepEqual(sh(repo, 'show', '--name-status', '--format=%s', '-M', 'HEAD').split('\n').filter(Boolean), [
     'Opening hours page',
     'R100\told name.md\tnew name.md',
-    'A\topening hours -> new.md',
+    `A\t${ARROW_NAME}`,
   ]);
   // all of them named: the same as naming none
   now = await workspaces.commit({ id: folder.id, message: 'Say so', files: ['README.md'] });

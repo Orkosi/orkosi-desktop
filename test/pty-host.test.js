@@ -53,7 +53,8 @@ test('a terminal goes on when the app leaves, and is found again with its screen
   assert.ok(first, 'the host starts and answers');
   hostPid = first.pid;
   assert.equal(readState(dir).pid, hostPid);
-  assert.equal(fs.statSync(path.join(dir, 'pty-host.json')).mode & 0o077, 0, 'only this user reads where the host is');
+  // (a file's mode is a POSIX thing; on Windows the person's own folders are theirs by the system's rights)
+  if (!isWindows) assert.equal(fs.statSync(path.join(dir, 'pty-host.json')).mode & 0o077, 0, 'only this user reads where the host is');
   assert.deepEqual(first.sessions, []);
 
   // the app's terminals, living in the host

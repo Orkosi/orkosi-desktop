@@ -86,88 +86,95 @@ test('what the other computer is asked: names and folders that cannot be read as
   assert.equal(forSh("cd '/srv/site' && pwd"), `sh -c 'cd '\\''/srv/site'\\'' && pwd'`);
 });
 
-test('the same for real, through a stand-in ssh: the folder is found, the tools there, and what a terminal would run', async () => {
-  const dir = tmp();
-  const home = path.join(dir, 'their-home');
-  const log = path.join(dir, 'ssh.log');
-  const site = path.join(home, 'code', "ana's site");
-  fs.mkdirSync(path.join(home, 'bin'), { recursive: true });
-  fs.mkdirSync(site, { recursive: true });
-  execFileSync('git', ['init', '-q', '-b', 'trunk'], { cwd: site });
-  fs.writeFileSync(path.join(home, 'bin', 'claude'), '#!/bin/sh\necho "REMOTE TOOL in $(pwd) got $# arguments: $*"\n', { mode: 0o755 });
-  const ssh = path.join(dir, 'ssh');
-  fs.writeFileSync(ssh, FAKE_SSH(home, log), { mode: 0o755 });
-  fs.writeFileSync(path.join(dir, 'config'), 'Host dev\n  HostName 10.0.0.4\n');
-  const remote = createRemote({
-    find: async () => ssh,
-    env: async () => ({ PATH: '/usr/bin:/bin' }),
-    config: () => path.join(dir, 'config'),
-  });
+// (the stand-in ssh is a POSIX shell script that plays the other computer: on Windows there is no sh to run it)
+const needsSh = { skip: process.platform === 'win32' && 'the stand-in ssh is a POSIX shell script, which Windows cannot run' };
 
-  assert.deepEqual(remote.hosts(), ['dev']);
-  // found from the home there, named from the top; what the login prints first is not taken for the answer
-  assert.deepEqual(await remote.check('dev', "~/code/ana's site/"), { host: 'dev', dir: site, branch: 'trunk' });
-  assert.deepEqual(await remote.check('me@dev', '~'), { host: 'me@dev', dir: home, branch: null });
-  await assert.rejects(remote.check('dev', '~/nowhere'), /That folder is not on dev/);
-  await assert.rejects(
-    remote.check('locked', '~'),
-    /ssh could not reach locked without asking for something \(locked: Permission denied \(publickey\)\.\)/,
-  );
-  await assert.rejects(remote.check('-oProxyCommand=touch /tmp/x', '~'), /Name the other computer/);
-  await assert.rejects(remote.check('dev', 'relative/folder'), /Name the folder/);
-  // which tools the person's shell there finds; a name that is no program name is never asked about
-  assert.deepEqual(await remote.tools('dev', ['codex', 'claude', 'x; touch /tmp/never', 'gemini']), ['claude']);
-  assert.deepEqual(await remote.tools('locked', ['claude']), []);
+test(
+  'the same for real, through a stand-in ssh: the folder is found, the tools there, and what a terminal would run',
+  needsSh,
+  async () => {
+    const dir = tmp();
+    const home = path.join(dir, 'their-home');
+    const log = path.join(dir, 'ssh.log');
+    const site = path.join(home, 'code', "ana's site");
+    fs.mkdirSync(path.join(home, 'bin'), { recursive: true });
+    fs.mkdirSync(site, { recursive: true });
+    execFileSync('git', ['init', '-q', '-b', 'trunk'], { cwd: site });
+    fs.writeFileSync(path.join(home, 'bin', 'claude'), '#!/bin/sh\necho "REMOTE TOOL in $(pwd) got $# arguments: $*"\n', { mode: 0o755 });
+    const ssh = path.join(dir, 'ssh');
+    fs.writeFileSync(ssh, FAKE_SSH(home, log), { mode: 0o755 });
+    fs.writeFileSync(path.join(dir, 'config'), 'Host dev\n  HostName 10.0.0.4\n');
+    const remote = createRemote({
+      find: async () => ssh,
+      env: async () => ({ PATH: '/usr/bin:/bin' }),
+      config: () => path.join(dir, 'config'),
+    });
 
-  // what a terminal runs: started here without a terminal, the tool still starts in the folder with its arguments whole
-  const tool = await remote.tool('dev', site, 'claude', ['--', "Don't `stop`; $HOME"]);
-  assert.deepEqual(tool.args.slice(0, 2), ['-t', 'dev']);
-  const said = execFileSync(tool.file, tool.args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-  assert.match(
-    said,
-    new RegExp(`REMOTE TOOL in ${site.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} got 2 arguments: -- Don't \`stop\`; \\$HOME`),
-  );
-  assert.equal((await remote.shell('dev', '~')).args[2], `sh -c 'cd && exec "\${SHELL:-/bin/sh}" -l'`);
-  // a command the person kept is read by their own shell there, in the folder (the shell that stays open after it
-  // ends at once here: nothing is typed into it)
-  const kept = await remote.command('dev', site, `echo "KEPT in $(pwd) with it's \\ whole"`);
-  assert.match(
-    execFileSync(kept.file, kept.args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }),
-    new RegExp(`KEPT in ${site.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} with it's \\\\ whole`),
-  );
-  await assert.rejects(remote.command('dev', site, 'one\ntwo'), /not a command of one line/);
-  // a port of that computer brought here: ssh carries it and runs nothing there; it is reached on this computer only
-  assert.deepEqual((await remote.forward('me@dev', 3000, 53211)).args, [
-    '-N',
-    '-o',
-    'ExitOnForwardFailure=yes',
-    '-L',
-    '127.0.0.1:53211:127.0.0.1:3000',
-    'me@dev',
-  ]);
-  await assert.rejects(remote.forward('-oProxyCommand=x', 3000, 53211), /Name the other computer/);
-  for (const bad of [0, 70000, 3000.5, Number.NaN, '3000; rm'])
-    await assert.rejects(remote.forward('dev', bad, 53211), /A port is a number/);
-  await assert.rejects(remote.forward('dev', 3000, 0), /No free port/);
-  await assert.rejects(remote.tool('dev', site, 'rm -rf'), /not the name of a program/);
-  assert.deepEqual([...new Set(fs.readFileSync(log, 'utf8').trim().split('\n'))], ['dev', 'me@dev', 'locked']);
-  const none = createRemote({ find: async () => null, env: async () => ({}) });
-  await assert.rejects(none.check('dev', '~'), /ssh is not installed/);
+    assert.deepEqual(remote.hosts(), ['dev']);
+    // found from the home there, named from the top; what the login prints first is not taken for the answer
+    assert.deepEqual(await remote.check('dev', "~/code/ana's site/"), { host: 'dev', dir: site, branch: 'trunk' });
+    assert.deepEqual(await remote.check('me@dev', '~'), { host: 'me@dev', dir: home, branch: null });
+    await assert.rejects(remote.check('dev', '~/nowhere'), /That folder is not on dev/);
+    await assert.rejects(
+      remote.check('locked', '~'),
+      /ssh could not reach locked without asking for something \(locked: Permission denied \(publickey\)\.\)/,
+    );
+    await assert.rejects(remote.check('-oProxyCommand=touch /tmp/x', '~'), /Name the other computer/);
+    await assert.rejects(remote.check('dev', 'relative/folder'), /Name the folder/);
+    // which tools the person's shell there finds; a name that is no program name is never asked about
+    assert.deepEqual(await remote.tools('dev', ['codex', 'claude', 'x; touch /tmp/never', 'gemini']), ['claude']);
+    assert.deepEqual(await remote.tools('locked', ['claude']), []);
 
-  // kept among the folders of the app: named by its computer, with a place of its own here that holds nothing
-  const store = createStore({ dir: path.join(dir, 'profile') });
-  store.set({ workspaceRoot: path.join(dir, 'workspaces') });
-  const workspaces = createWorkspaces({ api: {}, git: createGit({ env: async () => process.env }), store, envId: () => 'dev' });
-  const made = workspaces.addRemote({ host: 'dev', dir: site, branch: 'trunk', tools: ['claude'] });
-  assert.equal(made.title, "ana's site on dev");
-  assert.deepEqual(made.remote, { host: 'dev', dir: site, branch: 'trunk', tools: ['claude'] });
-  assert.deepEqual([made.kind, made.repoDir, fs.readdirSync(made.dir)], ['folder', null, []]);
-  assert.equal(workspaces.addRemote({ host: 'dev', dir: site, branch: 'main', tools: [] }).id, made.id, 'the same folder is one entry');
-  assert.equal(workspaces.list().length, 1);
-  await workspaces.remove(made.id);
-  assert.deepEqual([workspaces.list().length, fs.existsSync(made.dir)], [0, false]);
-  assert.equal(fs.existsSync(site), true, 'nothing on the other computer is touched');
-});
+    // what a terminal runs: started here without a terminal, the tool still starts in the folder with its arguments whole
+    const tool = await remote.tool('dev', site, 'claude', ['--', "Don't `stop`; $HOME"]);
+    assert.deepEqual(tool.args.slice(0, 2), ['-t', 'dev']);
+    const said = execFileSync(tool.file, tool.args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    assert.match(
+      said,
+      new RegExp(`REMOTE TOOL in ${site.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} got 2 arguments: -- Don't \`stop\`; \\$HOME`),
+    );
+    assert.equal((await remote.shell('dev', '~')).args[2], `sh -c 'cd && exec "\${SHELL:-/bin/sh}" -l'`);
+    // a command the person kept is read by their own shell there, in the folder (the shell that stays open after it
+    // ends at once here: nothing is typed into it)
+    const kept = await remote.command('dev', site, `echo "KEPT in $(pwd) with it's \\ whole"`);
+    assert.match(
+      execFileSync(kept.file, kept.args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }),
+      new RegExp(`KEPT in ${site.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} with it's \\\\ whole`),
+    );
+    await assert.rejects(remote.command('dev', site, 'one\ntwo'), /not a command of one line/);
+    // a port of that computer brought here: ssh carries it and runs nothing there; it is reached on this computer only
+    assert.deepEqual((await remote.forward('me@dev', 3000, 53211)).args, [
+      '-N',
+      '-o',
+      'ExitOnForwardFailure=yes',
+      '-L',
+      '127.0.0.1:53211:127.0.0.1:3000',
+      'me@dev',
+    ]);
+    await assert.rejects(remote.forward('-oProxyCommand=x', 3000, 53211), /Name the other computer/);
+    for (const bad of [0, 70000, 3000.5, Number.NaN, '3000; rm'])
+      await assert.rejects(remote.forward('dev', bad, 53211), /A port is a number/);
+    await assert.rejects(remote.forward('dev', 3000, 0), /No free port/);
+    await assert.rejects(remote.tool('dev', site, 'rm -rf'), /not the name of a program/);
+    assert.deepEqual([...new Set(fs.readFileSync(log, 'utf8').trim().split('\n'))], ['dev', 'me@dev', 'locked']);
+    const none = createRemote({ find: async () => null, env: async () => ({}) });
+    await assert.rejects(none.check('dev', '~'), /ssh is not installed/);
+
+    // kept among the folders of the app: named by its computer, with a place of its own here that holds nothing
+    const store = createStore({ dir: path.join(dir, 'profile') });
+    store.set({ workspaceRoot: path.join(dir, 'workspaces') });
+    const workspaces = createWorkspaces({ api: {}, git: createGit({ env: async () => process.env }), store, envId: () => 'dev' });
+    const made = workspaces.addRemote({ host: 'dev', dir: site, branch: 'trunk', tools: ['claude'] });
+    assert.equal(made.title, "ana's site on dev");
+    assert.deepEqual(made.remote, { host: 'dev', dir: site, branch: 'trunk', tools: ['claude'] });
+    assert.deepEqual([made.kind, made.repoDir, fs.readdirSync(made.dir)], ['folder', null, []]);
+    assert.equal(workspaces.addRemote({ host: 'dev', dir: site, branch: 'main', tools: [] }).id, made.id, 'the same folder is one entry');
+    assert.equal(workspaces.list().length, 1);
+    await workspaces.remove(made.id);
+    assert.deepEqual([workspaces.list().length, fs.existsSync(made.dir)], [0, false]);
+    assert.equal(fs.existsSync(site), true, 'nothing on the other computer is touched');
+  },
+);
 
 test('what changed there: git’s short words read into a list, and only a file of the folder can be asked for', () => {
   assert.equal(changesOf('Welcome\n'), null, 'no answer is not an empty answer');
@@ -215,7 +222,7 @@ test('what changed there: git’s short words read into a list, and only a file 
   for (const bad of ['/etc/passwd', '../other/x', 'a/../../x', '', 'a\nb', 'x'.repeat(401)]) assert.equal(cleanFile(bad), null, bad);
 });
 
-test('the same for real: what changed in a repository there, and the change of one file, new or known', async () => {
+test('the same for real: what changed in a repository there, and the change of one file, new or known', needsSh, async () => {
   const dir = tmp();
   const home = path.join(dir, 'their-home');
   const site = path.join(home, 'code', "ana's site");
@@ -578,7 +585,7 @@ test(
   },
 );
 
-test('a login shell there that is not a POSIX one still only has to start sh; fish starts a tool in its own words', async () => {
+test('a login shell there that is not a POSIX one still only has to start sh; fish starts a tool in its own words', needsSh, async () => {
   const dir = tmp();
   const home = path.join(dir, 'their-home');
   const site = path.join(home, 'code', "ana's site");
