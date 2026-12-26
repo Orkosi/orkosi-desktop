@@ -56,6 +56,7 @@ const { readiness } = require('./ready');
 const { createCheckRuns, createFixRounds, notesWithChecks } = require('./own-checks');
 const { openOutside, openPreview, openPreviewWindow, pointInPreview, pointingInPreview, setPane, setFileInFront } = require('./window');
 const { registerBrowserIpc } = require('./browser-ipc');
+const { registerVisualEditorIpc } = require('./visual-editor-ipc');
 const { messageOf: pointMessageOf } = require('./point');
 const { writeSetupRunner, issueCommandOf } = require('./setup');
 const { findCodexSession } = require('./transcript-codex');
@@ -1830,6 +1831,8 @@ function registerIpc(ctx) {
     setFileInFront,
     point: () => ctx.point(),
   });
+  // the page editor of a product: its page in the pane, a text changed in place (visual-editor.js)
+  registerVisualEditorIpc({ handle, pane: browserPane, main });
   handle('preview:tell', ({ terminal, note }) => {
     if (!pointed) throw new Error('Nothing of the page is chosen any more. Point at it again.');
     if (!terminals.startOf(terminal)) throw new Error('This session has ended.');

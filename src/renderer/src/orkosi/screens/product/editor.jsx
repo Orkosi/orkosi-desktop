@@ -1,15 +1,26 @@
-/** The shared editor uses the product's hosted repository. Every edit carries the exact blob revision read on this device. */
+/**
+ * Product › Editor: two tabs. "Page" is the product's own site in the app's browser pane, where a text is clicked
+ * and changed in place and the assistant is asked for the rest (_visual.jsx). "Files" is the shared repository: a
+ * file opened and committed, every edit carrying the exact blob revision read on this device.
+ */
 import { useRef, useState } from 'react';
 import { api, itemOf, seg } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Empty, Field, Icon, Load, Modal, Out, Page, Panel, useAct, useLoad } from '../../kit.jsx';
+import { Badge, Empty, Field, Icon, Load, Modal, Out, Page, Panel, Tabs, useAct, useLoad, useTab } from '../../kit.jsx';
 import { webPathOf } from '../../nav.js';
 import { CodePane } from './_parts.jsx';
 import { BranchChoice } from './_branch-choice.jsx';
+import { VisualEditor } from './_visual.jsx';
 import { editChoice, locallyChosen, rememberChoice, validWorkingName } from './editor-choice.js';
+
+const TABS = [
+  { id: 'page', label: 'Page' },
+  { id: 'files', label: 'Files' },
+];
 
 export default function Editor() {
   const { product, go } = useOrkosi();
+  const [tab, setTab] = useTab(TABS, 'page');
   if (!product.appId)
     return (
       <Page>
@@ -19,8 +30,19 @@ export default function Editor() {
       </Page>
     );
   return (
-    <Page hint="This editor works on your product’s shared repository. Each saved change creates a commit.">
-      <Repository key={product.appId} base={'/customer-apps/' + seg(product.appId) + '/editor'} go={go} />
+    <Page
+      hint={
+        tab === 'page'
+          ? 'Your site as it is on Development. Click a text to change it in place, or ask the assistant for the rest.'
+          : 'The files of your product’s shared repository. Each saved change creates a commit.'
+      }
+      actions={<Tabs label="Edit" items={TABS} value={tab} onChange={setTab} />}
+    >
+      {tab === 'page' ? (
+        <VisualEditor key={product.appId} app={{ id: product.appId }} />
+      ) : (
+        <Repository key={product.appId} base={'/customer-apps/' + seg(product.appId) + '/editor'} go={go} />
+      )}
     </Page>
   );
 }

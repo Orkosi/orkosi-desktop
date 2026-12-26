@@ -366,6 +366,8 @@ function createBrowserPane({ win, origins, openOutside, emit, downloadsDir, onPo
     close,
     answer,
     describe: (id) => describe(must(id)),
+    /** The web contents of a page, for the page editor (visual-editor.js) that puts its bridge into it. */
+    contentsOf: (id) => must(id).contents,
     /** The person typed an address: loaded, or refused with the reason in the pane. */
     go(id, typed) {
       const p = must(id);

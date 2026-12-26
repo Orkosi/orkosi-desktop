@@ -228,6 +228,11 @@ folder is connected to those tools by itself once the computer is connected.
 
 - **Orkosi, natively.** Every page of Orkosi is a screen of the app (17 groups, 90 pages), drawn from Orkosi's own
   API. The browser pane in Build is separate from Orkosi’s own screens.
+- **Your site, edited in place.** Product › Editor › Page shows your own site (its Development environment) in the
+  app's browser pane. Turn on Edit text, click a text, type, press Enter: it lands on Development as one commit,
+  listed beside the page with Undo. Words that come from code are refused there and go as one task instead.
+  Beside it, "Ask for a change" is the editor's assistant, told which element you clicked; its change is accepted
+  or rejected in place. The same routes of Orkosi the website's editor uses, never a page of the website.
 - **A task built here.** "Build here" on a task clones the product, makes the task's own folder and branch and
   starts your coding tool on the brief. "Hand back" gives the branch to Orkosi's checks and review. The first time
   on a product, the app asks for what Orkosi needs (your GitHub account, connected on GitHub's own page, then your
@@ -613,6 +618,10 @@ how a release is published.
 - Dictation by voice is not built.
 - A chat of the app (without a terminal) exists for Claude Code; the other tools are a chat read from their
   terminal, or the terminal itself.
+- The page editor changes text in place and asks the assistant. What the website's editor does beyond that is not
+  in the app yet: moving, resizing, deleting or duplicating a block, drawn notes and pins on the page, a style
+  change routed to the code, the hot preview workspace (edits here show on Development after its next build),
+  a draft typed into a file with live reload, the branch chooser for edits, and the design canvas board.
 
 ## Learn more
 

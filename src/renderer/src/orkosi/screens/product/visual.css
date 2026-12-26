@@ -1,0 +1,168 @@
+/* visual.css — Product › Editor › Page: the product's page in the pane, its changes and the assistant beside it */
+
+/* the editor wants the width of the window, not the reading width of the other pages */
+.ok-page[data-screen='editor'] .ok-page-in {
+  max-width: none;
+}
+
+.ve {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.ve-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+}
+.ve-bar > * {
+  flex: none;
+}
+.ve-address {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.ve-line {
+  margin: 0;
+  min-height: 18px;
+  font-size: 12.5px;
+}
+.ve-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  gap: 12px;
+  height: calc(100vh - 262px);
+  min-height: 420px;
+}
+.ve-page {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--card);
+}
+.ve-page .page-host {
+  flex: 1;
+  min-height: 0;
+}
+.ve-wait {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+/* the side: the changes and the assistant, each a block, the whole scrolling when it is long */
+.ve-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.ve-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+.ve-block h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ve-block > p {
+  margin: 0;
+  font-size: 12.5px;
+}
+.ve-changes,
+.ve-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ve-change,
+.ve-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 12.5px;
+}
+.ve-change p,
+.ve-card p {
+  margin: 0;
+}
+.ve-what,
+.ve-prompt {
+  overflow-wrap: anywhere;
+}
+.ve-prompt {
+  font-weight: 500;
+  white-space: pre-wrap;
+}
+.ve-said {
+  color: var(--muted);
+}
+.ve-said.is-ok {
+  color: var(--ok);
+}
+.ve-said.is-warn {
+  color: var(--warn);
+}
+.ve-said.is-bad {
+  color: var(--danger);
+}
+.ve-change .row,
+.ve-card .row {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ve-change .row:empty {
+  display: none;
+}
+.ve-about {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.ve-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ve-ask textarea.input {
+  resize: vertical;
+  min-height: 64px;
+  font: inherit;
+  font-size: 12.5px;
+}
+.ve-ask .btn {
+  align-self: flex-end;
+}
