@@ -28,6 +28,14 @@
   border-color: var(--primary);
   background: var(--active);
 }
+/* in the dark look the chosen chip keeps the card's ground under its network mark: the mark's colour is lightened
+   for that ground (network-marks.js darkFillOf), and on the blue tint of --active Facebook's blue falls under 3:1 */
+@media (prefers-color-scheme: dark) {
+  .sc-chip.is-on {
+    background: var(--card);
+    box-shadow: inset 0 0 0 1px var(--primary);
+  }
+}
 .sc-chip:disabled {
   cursor: default;
   color: var(--muted);
@@ -55,7 +63,8 @@
 /* ── the live counter of each network ───────────────────────────────────────────────────────────────────────────── */
 .sc-counters {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  /* (wide enough for "Facebook Page  0 of 63,206" on one line: a name is never cut to make room for its count) */
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: 8px;
 }
 .sc-counter {

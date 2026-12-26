@@ -109,7 +109,7 @@ export function tilesOf(data, money) {
       id: 'customers',
       label: 'New customers',
       value: revenue ? countText(revenue.new_customers) : 'Not read',
-      sub: known(cost) ? `${money(cost, c)} of ads for each` : revenue ? 'First payment on record' : '',
+      sub: known(cost) ? `${money(cost, c)} of ads each` : revenue ? 'First payment on record' : '',
       delta: revenue ? changePct(revenue.new_customers, revenue.previous?.new_customers) : null,
     },
   ];
