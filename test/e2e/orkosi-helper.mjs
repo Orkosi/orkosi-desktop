@@ -33,11 +33,13 @@ export async function signInFixture(shell) {
 }
 
 /**
- * @param {{ name: string, role?: 'owner'|'admin'|'member'|'viewer', before?: (standIn: Awaited<ReturnType<typeof startStandIn>>) => void, args?: string[] }} opts
+ * @param {{ name: string, role?: 'owner'|'admin'|'member'|'viewer', before?: (standIn: Awaited<ReturnType<typeof startStandIn>>) => void, args?: string[], env?: (dir: string) => Record<string, string>, opens?: 'chat'|'terminal' }} opts
  * `before`: what the stand-in's state is before the app starts (a workspace on the free plan: `s.api.state.fp.on = true`).
  * `args`: more for the app's command line (a link that opens the app).
+ * `env`: more of the app's surroundings, from the run's folder (a stand-in coding tool: `ORKOSI_DESKTOP_TOOL_PATH`);
+ * `opens`: how that tool opens, as `launch` takes it (a terminal unless the run is about a chat of the app).
  */
-export async function signedIn({ name, role = 'owner', before, args = [] }) {
+export async function signedIn({ name, role = 'owner', before, args = [], env, opens }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `orkosi-desktop-${name}-`));
   const shots = process.env.SHOTS || null;
   if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -47,10 +49,12 @@ export async function signedIn({ name, role = 'owner', before, args = [] }) {
     userData: path.join(dir, 'profile'),
     account: true,
     args,
+    ...(opens ? { opens } : {}),
     env: {
       ORKOSI_DESKTOP_ORIGIN: standIn.origin,
       ORKOSI_DESKTOP_WORKSPACES: path.join(dir, 'workspaces'),
       ...(role === 'owner' || role === 'admin' ? {} : { ORKOSI_DESKTOP_NO_CONNECT: '1' }),
+      ...(env ? env(dir) : {}),
     },
   });
   const errors = [];
