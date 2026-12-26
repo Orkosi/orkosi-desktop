@@ -261,7 +261,7 @@ function Plans({ sub, live, pay, onChanged }) {
         return (
           <Panel
             title="Available plans"
-            hint="Prices are per product. Upgrades apply now, downgrades at period end."
+            hint="Starter and Pro are priced per product. Upgrades apply now, downgrades at period end."
             actions={
               yearly && (
                 <Tabs

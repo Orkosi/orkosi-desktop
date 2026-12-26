@@ -19,15 +19,20 @@ const reads = new Map([
 ]);
 
 function excerpt(text) {
-  return stripVTControlCharacters(String(text))
+  const clean = stripVTControlCharacters(String(text))
     .replace(/[\p{Cf}]/gu, '')
     .replace(/(https?:\/\/)[^\s/]+@/gi, '$1[hidden]@')
     .replace(/-----BEGIN [^-\n]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-\n]*PRIVATE KEY-----|$)/gi, '[hidden]')
     .replace(/^[\s\S]*?-----END [^-\n]*PRIVATE KEY-----/i, '[hidden]')
     .replace(/\bBearer\s+\S+/gi, '[hidden]')
     .replace(/(?:password|authorization|api[_-]?key|secret|token)\s*[:=].*/gi, '[hidden]')
-    .replace(/(?:gh[pousr]_|github_pat_|sk-|AKIA)[A-Za-z0-9_-]{12,}/g, '[hidden]')
-    .slice(-7900);
+    .replace(/(?:gh[pousr]_|github_pat_|sk-|AKIA)[A-Za-z0-9_-]{12,}/g, '[hidden]');
+  const limit = 7900;
+  if (clean.length <= limit) return clean;
+  const notice = '[Earlier output omitted]\n';
+  const tail = clean.slice(notice.length - limit);
+  const nextLine = tail.indexOf('\n') + 1;
+  return notice + (nextLine && nextLine < tail.length ? tail.slice(nextLine) : tail);
 }
 
 function createPairHost({ workspaces, session, git, now = Date.now, launch = startTest }) {

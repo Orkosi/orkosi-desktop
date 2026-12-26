@@ -139,6 +139,9 @@ test('excerpts bound and clean output before transfer', () => {
     'a'.repeat(10000) + '\n\x1b[31mred\x1b[0m\nBearer hidden-value\nhttps://me:pass@example.org\n-----BEGIN PRIVATE KEY-----\nsensitive',
   );
   assert(text.length <= 7900);
+  assert.match(text, /^\[Earlier output omitted\]\nred/);
+  assert.equal(excerpt('x'.repeat(7900)), 'x'.repeat(7900));
+  assert.equal(excerpt('x'.repeat(7901)).length, 7900);
   assert.match(text, /red/);
   assert.doesNotMatch(text, /hidden-value|me:pass|sensitive|31m/);
 });

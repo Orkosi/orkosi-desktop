@@ -8,6 +8,7 @@ test('the three monthly offers and annual quotes follow the catalog, with Agency
     await run.open('g-billing', 'plan');
     const page = run.shell.locator('.ok-place');
     await page.getByText('Book a call', { exact: true }).waitFor({ timeout: 8000 });
+    assert.match(await page.innerText(), /Starter and Pro are priced per product/);
     const offers = page.locator('.bl-plans');
     assert.deepEqual(await offers.locator('h3').allTextContents(), ['Starter', 'Pro', 'Agency']);
     assert.deepEqual(await offers.locator('.bl-price').allTextContents(), [
