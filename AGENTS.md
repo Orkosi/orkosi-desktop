@@ -124,6 +124,7 @@ Node.js 22 or later. A stage of Orkosi other than production: Settings in the ap
 | `test/`           | the logic of the main process, without Electron (`npm test`)                                 |
 | `test/e2e/`       | the real app against a stand-in of Orkosi and a stand-in coding tool (`npm run test:e2e`)    |
 | `scripts/`        | the dev server, the installers (`dist.mjs`), a release's files, the install scripts          |
+| `native/`         | the dictation helper for a Mac (Swift, the system's own recogniser; `npm run speech:mac`)    |
 | `build/`, `docs/` | the icons of the app; the release notes, the pictures of the README                          |
 
 ### Rules
@@ -161,6 +162,10 @@ Node.js 22 or later. A stage of Orkosi other than production: Settings in the ap
   API) and adds no second path. What the server refuses, the app shows in the server's words.
 - A folder the person added is never deleted by the app, only forgotten. A folder the app made is removed only
   when it holds no unsaved work, or after the person says yes.
+- Dictation keeps the sound on the computer: the recogniser is the system's own, reached through
+  `native/speech-mac` (held to on-device recognition) and `src/main/speech.js`; the app never sends sound to a
+  service and never records it. Where no such recogniser exists the interface draws no microphone
+  (`speech:available`). The tests use a stand-in helper (`test/e2e/speech-stand-in.mjs`) and ask the system nothing.
 - Orkosi's brand: the tokens in `src/renderer/src/styles.css`, the pixel icons of `glyphs.json` (copied from the
   monorepo's `frontend/src/icons/glyphs`; a missing one is drawn there first), no icon package, no emoji.
 - Words on screen are plain: no internal identifiers, no jargon.

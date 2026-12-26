@@ -27,6 +27,11 @@ extraResources:
     to: pty-host/node_modules/@xterm/headless
   - from: node_modules/@xterm/addon-serialize
     to: pty-host/node_modules/@xterm/addon-serialize
+  # dictation: the small helper that is the system's own speech recogniser (native/speech-mac, built by
+  # scripts/speech-mac.mjs on a Mac; the folder is empty on the other systems and the app then shows no microphone)
+  - from: native/speech-mac/out
+    to: speech
+    filter: ['orkosi-speech']
 # node-pty ships prebuilt binaries for every system: nothing is compiled at packaging time
 npmRebuild: false
 artifactName: Orkosi-${version}-${os}-${arch}.${ext}
@@ -42,6 +47,10 @@ mac:
   # docs/RELEASE.md: with a certificate, remove these two lines and notarize.
   identity: '-'
   hardenedRuntime: false
+  # the system's own words when it asks, the first time a message is dictated (src/main/speech.js)
+  extendInfo:
+    NSMicrophoneUsageDescription: Orkosi listens while you dictate a message. The sound is turned into words on this computer and is not kept.
+    NSSpeechRecognitionUsageDescription: Orkosi turns what you say into words on this computer. Nothing is sent anywhere.
 dmg:
   title: Orkosi ${version}
 linux:

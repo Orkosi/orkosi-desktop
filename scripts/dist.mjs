@@ -97,6 +97,10 @@ const signEnv = signing.notary ? { ...process.env, APPLE_KEYCHAIN_PROFILE: signi
 if (system === 'mac') console.log(says(signing));
 
 run('npx', ['vite', 'build']);
+// the dictation helper goes beside the app on a Mac (electron-builder.yml copies native/speech-mac/out; the folder
+// has to be there on every system, empty where no helper is built)
+fs.mkdirSync(path.join(root, 'native', 'speech-mac', 'out'), { recursive: true });
+if (system === 'mac') run('node', ['scripts/speech-mac.mjs']);
 for (const arch of archs) {
   onlyPty(SYSTEMS[system], arch);
   // 1. the unpacked app (on a Mac: not signed by electron-builder, see 2)

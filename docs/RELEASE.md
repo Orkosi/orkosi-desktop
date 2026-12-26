@@ -16,6 +16,12 @@ are Intel programs: an Apple silicon Mac runs them only with Rosetta installed. 
 The Windows program gets its icon and name from `scripts/after-pack.cjs` (plain JavaScript), not from
 electron-builder's Windows tool, so it is the same on every build computer.
 
+The Mac build carries `orkosi-speech`, the dictation helper (`native/speech-mac/main.swift`: Apple's own recogniser,
+held to recognition on the computer), built by `scripts/speech-mac.mjs` with the command-line `swiftc` for Apple
+silicon and Intel in one program and copied beside the app (`extraResources` in `electron-builder.yml`;
+`npm run dist -- mac` builds it first). The Linux and Windows builds carry none and show no microphone. The app's
+Info.plist says in words why the system asks for the microphone and for speech recognition (`mac.extendInfo`).
+
 ## 0.1.0 and 0.2.0 as released
 
 Built on an Apple silicon Mac. The Mac build for Apple silicon passed both end-to-end tests as a packaged app, on a
