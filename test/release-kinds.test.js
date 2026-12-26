@@ -143,13 +143,18 @@ test('a release built on a Mac may lack the installers; one built by the runners
 
 test('a complete release holds every file twice, the scripts, the icon and one checksum line each', async (t) => {
   const { release, names } = await completeRelease(t);
-  assert.equal(names.length, 12 * 2 + 3 + 1);
+  // the twelve files twice, the two scripts and the icon, the three update feeds the installers allow (no Mac .zip
+  // among the twelve, so no latest-mac.yml), and the checksums
+  const feeds = ['latest.yml', 'latest-linux.yml', 'latest-linux-arm64.yml'];
+  assert.equal(names.length, 12 * 2 + 3 + feeds.length + 1);
+  for (const feed of feeds) assert.ok(names.includes(feed), `${feed} is written for the installers it names`);
+  assert.ok(!names.includes('latest-mac.yml'), 'no Mac archive among the twelve: no Mac feed');
   assert.deepEqual(names.slice(0, 2), ['Orkosi-9.9.9-mac-arm64.dmg', 'Orkosi-mac-arm64.dmg'], 'the archives first');
   assert.ok(
     names.includes('Orkosi-win-x64.exe') && names.includes('Orkosi-linux-arm64.deb') && names.includes('Orkosi-linux-x64.AppImage'),
   );
   const sums = fs.readFileSync(path.join(release, 'SHA256SUMS.txt'), 'utf8').trim().split('\n');
-  assert.equal(sums.length, 27);
+  assert.equal(sums.length, 12 * 2 + 3 + feeds.length);
   for (const line of sums) assert.match(line, /^[0-9a-f]{64} {2}\S+$/);
   const of = (name) => sums.find((l) => l.endsWith(`  ${name}`)).slice(0, 64);
   assert.equal(of('Orkosi-9.9.9-win-x64.exe'), of('Orkosi-win-x64.exe'), 'the fixed name is the same file');
