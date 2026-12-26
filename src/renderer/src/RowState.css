@@ -36,7 +36,7 @@
     border-color: var(--primary);
   }
 }
-/* the folder's own name beside the name the conversation goes by, small and quiet */
+/* the folder's own name under the name the conversation goes by, small and quiet (a second line of the row) */
 .ws-sub {
   margin-left: 6px;
   color: var(--muted);
@@ -45,10 +45,22 @@
   font-weight: 400;
 }
 .ws-row .ws-sub {
-  flex: none;
-  max-width: 34%;
-  margin-left: 0;
+  display: block;
+  max-width: 100%;
+  margin: 1px 0 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  line-height: 1.3;
+}
+.rail .ws-row .ws-text {
+  flex: 1;
+  min-width: 0;
+}
+.rail .ws-row .task-title {
+  max-width: 100%;
+}
+.rail .ws-row .ws-tool {
+  flex: none;
+  margin-right: 0;
 }

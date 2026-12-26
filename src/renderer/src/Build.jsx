@@ -689,35 +689,36 @@ export default function BuildTab({
           <span className="ws-state">
             <RowState state={rowState} />
           </span>
-          {toolsOf(w).map((tool) => (
-            <ToolIcon key={tool} tool={tool} size={13} plain={doing === 'idle'} className="ws-tool" />
-          ))}
+          {/* the name first and whole; the folder's own name under it, quiet, when the conversation named the row */}
           <span className="ws-text">
             <span className="task-title">{shown}</span>
             <span className="task-meta">{metaOf(w)}</span>
+            {shown !== w.title && w.kind !== 'task' && <span className="ws-sub">{w.title}</span>}
             {w.note && <span className="task-meta ws-note">{w.note}</span>}
           </span>
-          {/* (the folder's own name stays in sight beside the name its conversation gave the row) */}
-          {shown !== w.title && w.kind !== 'task' && <span className="ws-sub">{w.title}</span>}
+          {toolsOf(w).map((tool) => (
+            <ToolIcon key={tool} tool={tool} size={13} plain={doing === 'idle'} className="ws-tool" />
+          ))}
           <RowMarks workspace={w} unread={unread} />
           {marks.pins.includes(key) && <PinMark />}
-          <Icon
-            className="ws-kind"
-            size={12}
-            name={
-              w.remote
-                ? 'plug'
-                : w.kind === 'folder'
-                  ? w.worktree
+          {/* (a plain folder of this computer needs no mark of its kind: its name says it) */}
+          {(w.remote || w.kind !== 'folder' || w.worktree) && (
+            <Icon
+              className="ws-kind"
+              size={12}
+              name={
+                w.remote
+                  ? 'plug'
+                  : w.kind === 'folder'
                     ? 'git-branch'
-                    : 'folder-open'
-                  : w.state === 'handed_back' && w.orkosiStatus === 'fix_needed'
-                    ? 'circle-alert'
-                    : w.state === 'building'
-                      ? 'hammer'
-                      : 'circle-check'
-            }
-          />
+                    : w.state === 'handed_back' && w.orkosiStatus === 'fix_needed'
+                      ? 'circle-alert'
+                      : w.state === 'building'
+                        ? 'hammer'
+                        : 'circle-check'
+              }
+            />
+          )}
           <span className="ws-age">{ageOf(w.usedAt || w.openedAt)}</span>
         </button>
       </>,
