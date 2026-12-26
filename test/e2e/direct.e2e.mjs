@@ -115,14 +115,15 @@ test('Claude Code as a chat of the app: no terminal, answered in the chat, kept 
     await shell.click(`${chat} .chat-ask button:has-text("Refuse")`);
     await shell.waitForSelector(`${chat} .chat-msg.is-assistant:has-text("I did not run them.")`);
 
-    // a question with choices: answered in the chat
+    // a question with choices: answered in the chat with one press (the card itself is question-card.e2e.mjs)
     await write(shell, 'Ask me which colour');
-    await shell.waitForSelector(`${chat} .chat-ask-box:has-text("Which colour should the button have?")`);
-    assert.equal(await shell.isDisabled(`${chat} .chat-ask-box button:has-text("Answer")`), true);
+    await shell.waitForSelector(`${chat} .chat-card:has-text("Which colour should the button have?")`);
+    assert.equal(await shell.isDisabled(`${chat} .chat-card button:has-text("Send")`), true);
     await shot('d3-question');
-    await shell.click(`${chat} .chat-choice:has-text("Green")`);
-    await shell.click(`${chat} .chat-ask-box button:has-text("Answer")`);
+    await shell.click(`${chat} .chat-option:has-text("Green")`);
+    await shell.waitForSelector(`${chat} .chat-chosen:has-text("You chose: Green")`);
     await shell.waitForSelector(`${chat} .chat-msg.is-assistant:has-text("You chose: Green")`);
+    assert.equal(await shell.locator(`${chat} .chat-card`).count(), 0);
 
     // a plan: shown, sent back with what to change, then agreed
     await write(shell, 'Make a plan');

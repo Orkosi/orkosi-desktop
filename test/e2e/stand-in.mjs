@@ -132,9 +132,11 @@ export async function startStandIn({ dir, role = 'owner', product = {} }) {
       type: 'feature',
       own: null,
       waiting_for_user_question: 'Which photo goes at the top?\nThe harbor at dawn, or the counter with the pastries.',
+      // the shape the service sends: one recommended, one that asks for the person's words
       waiting_for_user_options: JSON.stringify([
-        { id: 'harbor', label: 'The harbor at dawn' },
-        { id: 'counter', label: 'The counter' },
+        { id: 'harbor', label: 'The harbor at dawn', recommended: true, description: 'Wide, warm light, the boats in it' },
+        { id: 'counter', label: 'The counter', description: 'The pastries up close' },
+        { id: 'other', label: 'Another photo', free_text: true },
       ]),
     },
     {

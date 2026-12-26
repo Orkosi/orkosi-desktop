@@ -637,6 +637,20 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       const ask = s && typeof more.requestId === 'string' ? s.asks.get(more.requestId) : null;
       if (!ask) return false;
       if (!respond(s, ask, allow, more)) return false;
+      // a question with choices, answered: the conversation keeps a quiet line of what was chosen (the labels as
+      // the tool wrote them; the window takes the "(Recommended)" tail off when it draws the line)
+      if (ask.questions) {
+        const given = allow ? answersOf(ask, more.answers || {}) : {};
+        push(s, [
+          {
+            kind: 'chosen',
+            id: `chosen-${ask.requestId}`,
+            at: now(),
+            skipped: !allow,
+            answers: ask.questions.map((q) => ({ question: q.question, answer: given[q.question] || '' })),
+          },
+        ]);
+      }
       afterAsk(s);
       return true;
     },

@@ -9,6 +9,7 @@ import { Icon } from './icons.jsx';
 import { call, desktop } from './desktop.js';
 import { Dialog } from './Dialogs.jsx';
 import { showPage } from './bus.js';
+import { optionOf } from './chat-ask.js';
 
 const KIND = {
   question: 'Asks you something',
@@ -112,6 +113,8 @@ export function NeedDialog({ need, onClose, toast }) {
   };
   const asks = need.kind === 'question';
   const yesNo = need.kind === 'approval';
+  // a choice that asks for the person's words (free_text) is not sent without them
+  const wantsWords = Boolean(option && need.options.find((o) => o.id === option)?.free_text);
   return (
     <Dialog
       label="A task waits for you"
@@ -146,19 +149,28 @@ export function NeedDialog({ need, onClose, toast }) {
       )}
       {asks && need.options.length > 0 && (
         <div className="need-options" role="radiogroup" aria-label="The choices">
-          {need.options.map((o) => (
-            <button
-              key={o.id}
-              type="button"
-              role="radio"
-              aria-checked={option === o.id}
-              className={`btn btn-sm ${option === o.id ? 'is-on' : ''}`}
-              onClick={() => setOption(option === o.id ? null : o.id)}
-              disabled={busy}
-            >
-              {o.label}
-            </button>
-          ))}
+          {need.options.map((o) => {
+            const { shown, recommended } = optionOf(o);
+            const rec = recommended || o.recommended === true;
+            // the choice Orkosi would take is the one filled button, and says so in words; the others are quiet
+            return (
+              <button
+                key={o.id}
+                type="button"
+                role="radio"
+                aria-checked={option === o.id}
+                className={`btn btn-sm need-option ${rec ? 'btn-primary is-recommended' : ''} ${option === o.id ? 'is-on' : ''}`}
+                onClick={() => setOption(option === o.id ? null : o.id)}
+                disabled={busy}
+              >
+                <span className="need-option-label">
+                  {shown}
+                  {rec && <span className="need-option-rec">Recommended</span>}
+                </span>
+                {o.description && <span className="need-option-more">{o.description}</span>}
+              </button>
+            );
+          })}
         </div>
       )}
       {(asks || yesNo) && (
@@ -167,7 +179,15 @@ export function NeedDialog({ need, onClose, toast }) {
           rows={3}
           value={answer}
           onChange={(e) => setAnswer(e.target.value)}
-          placeholder={asks ? (need.options.length ? 'Add your own words, if you like' : 'Your answer') : 'A note, if you like'}
+          placeholder={
+            asks
+              ? wantsWords
+                ? 'This choice asks for your words: say what you mean'
+                : need.options.length
+                  ? 'Add your own words, if you like'
+                  : 'Your answer'
+              : 'A note, if you like'
+          }
           aria-label={asks ? 'Your answer' : 'A note'}
           maxLength={asks ? 4000 : 1000}
           disabled={busy}
@@ -192,7 +212,11 @@ export function NeedDialog({ need, onClose, toast }) {
           </>
         )}
         {asks && (
-          <button type="submit" className="btn btn-primary" disabled={busy || (!option && !answer.trim())}>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={busy || (!option && !answer.trim()) || (wantsWords && !answer.trim())}
+          >
             <Icon name={busy ? 'loader-circle' : 'send'} className={busy ? 'spin' : ''} /> Send the answer
           </button>
         )}
