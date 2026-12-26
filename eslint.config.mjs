@@ -6,7 +6,7 @@ export default [
   { ignores: ['dist/', 'release/', 'vendor/', 'node_modules/'] },
   js.configs.recommended,
   {
-    files: ['src/main/**/*.js', 'src/daemon/**/*.js', 'src/preload/**/*.js', 'test/*.js', 'scripts/**/*.cjs'],
+    files: ['src/main/**/*.js', 'src/daemon/**/*.js', 'src/preload/**/*.js', 'test/*.js', 'test/transcripts/*.js', 'scripts/**/*.cjs'],
     languageOptions: { sourceType: 'commonjs', globals: globals.node },
     rules: { 'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrors: 'none' }] },
   },

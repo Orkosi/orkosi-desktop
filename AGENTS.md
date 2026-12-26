@@ -154,9 +154,12 @@ Node.js 22 or later. A stage of Orkosi other than production: Settings in the ap
   (`src/main/term-signals.js`). The app writes nothing into a tool's own settings to get it.
 - A chat is the person's own tool in one of two ways. Claude Code is driven without a terminal, by the lines it
   speaks itself when run that way (`src/main/direct-chat.js`); the other tools keep their terminal, the messages are
-  read from the file the tool itself writes (`src/main/transcript.js`) and a message is typed into the terminal.
-  The app never talks to the tool's maker. Full access is the person's choice for one conversation, behind a second
-  yes, and never a default.
+  read from the record the tool itself writes (`src/main/transcript*.js`: Claude Code's and Codex's and Gemini
+  CLI's files of lines, Cursor Agent's store, opencode's database; on another computer a file of lines is read
+  through the person's own ssh into a mirror here, `src/main/remote-chat.js`) and a message is typed into the
+  terminal. A tool with no record the app can read keeps its terminal and the Chat choice says so. The app never
+  talks to the tool's maker. Full access is the person's choice for one conversation, behind a second yes, and
+  never a default.
 - The app follows Orkosi's own path for a task its owner builds (`take`, `hand-back`, `give-back` of the public
   API) and adds no second path. What the server refuses, the app shows in the server's words.
 - A folder the person added is never deleted by the app, only forgotten. A folder the app made is removed only

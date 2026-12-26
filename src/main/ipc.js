@@ -58,7 +58,8 @@ const { openOutside, openPreview, openPreviewWindow, pointInPreview, pointingInP
 const { registerBrowserIpc } = require('./browser-ipc');
 const { messageOf: pointMessageOf } = require('./point');
 const { writeSetupRunner, issueCommandOf } = require('./setup');
-const { findCodexSession } = require('./transcript-codex');
+const { findSession, formatOf } = require('./sessions');
+const { createRemoteChats } = require('./remote-chat');
 const { spawn, execFile } = require('node:child_process');
 
 /** @param {any} ctx the wiring of index.js */
@@ -655,6 +656,16 @@ function registerIpc(ctx) {
     env: () => childEnv(),
     // a test run reads a config of its own, never the person's
     ...(process.env.ORKOSI_DESKTOP_SSH_CONFIG ? { config: () => String(process.env.ORKOSI_DESKTOP_SSH_CONFIG) } : {}),
+  });
+  // the conversation of a tool there, mirrored here read-only while a window shows it (remote-chat.js)
+  const remoteChats = createRemoteChats({
+    remote,
+    transcripts,
+    terminals,
+    workspaces,
+    formatOf,
+    dir: path.join(app.getPath('userData'), 'remote-chats'),
+    log: (words) => console.warn(words),
   });
   /** The coding tools the person's shell on that computer finds, by the names this app knows them under. */
   const remoteTools = async (host) => {
@@ -1683,21 +1694,27 @@ function registerIpc(ctx) {
       return true;
     }
     transcripts.forget(id);
+    remoteChats.forget(id);
     return terminals.close(id);
   });
   // the chat of a terminal: the tool's own conversation file read as messages; what is written there is typed
   // into the terminal, and the tool is stopped or answered with the keys of its own screen
-  /** The conversation file of a terminal: the one its tool named, else (Codex) the one found for its folder. */
+  /**
+   * The conversation file of a terminal: the one its tool named (Claude Code), else the one found where the tool
+   * keeps its files (Codex, Gemini CLI, Cursor Agent, opencode: sessions.js), else (another computer) the mirror
+   * of the file there (remote-chat.js).
+   */
   const chatFile = (id) => {
     const t = terminals.startOf(id);
     if (!t) return null;
-    const format = t.agent === 'codex' ? 'codex' : 'claude';
+    if (remoteChats.has(id)) return remoteChats.open(id) && remoteChats.fileOf(id);
+    const format = formatOf(t.agent);
     let file = terminals.transcriptOf(id);
-    if (!file && format === 'codex') {
+    if (!file && format !== 'claude') {
       const ws = workspaces.byId(t.workspaceId);
       // (looked for where that terminal's tool keeps its files: its account's folder, when it started with one)
-      const home = (t.account && accounts.byId(t.account)?.dir) || process.env.ORKOSI_DESKTOP_CODEX_HOME || undefined;
-      file = ws ? findCodexSession({ cwd: ws.dir, since: t.startedAt, home }) : null;
+      const home = (t.account && accounts.byId(t.account)?.dir) || undefined;
+      file = ws ? findSession(format, { cwd: ws.dir, since: t.startedAt, home }) : null;
       if (file) terminals.setTranscript(id, file);
     }
     if (file) transcripts.follow(id, file, format); // also a terminal that outlived the app: its file is named again
@@ -1705,12 +1722,17 @@ function registerIpc(ctx) {
   };
   handle('chat:open', (id) => {
     if (direct.has(id)) return direct.open(id);
-    chatFile(id);
+    if (remoteChats.has(id)) remoteChats.open(id);
+    else chatFile(id);
     return transcripts.open(id);
   });
   // asked again while a chat has nothing to show yet: a tool that does not name its file writes it a moment later
-  handle('chat:find', (id) => direct.has(id) || Boolean(chatFile(id)));
-  on('chat:close', (id) => (direct.has(id) ? undefined : transcripts.close(id)));
+  handle('chat:find', (id) => direct.has(id) || Boolean(remoteChats.has(id) ? remoteChats.fileOf(id) : chatFile(id)));
+  on('chat:close', (id) => {
+    if (direct.has(id)) return;
+    transcripts.close(id);
+    remoteChats.close(id);
+  });
   // the earlier conversations of a folder, read from the tools' own files (sessions.js): the list, one of them
   // read again, and (term:start with `session`) one continued by the tool itself
   const past = new Map(); // `${workspace}:${tool}:${conversation}` → its file, as the last list of the folder showed it
@@ -1750,7 +1772,7 @@ function registerIpc(ctx) {
     const file = pastFile(workspaceId, agent, id);
     if (!file) throw new Error('That conversation is no longer on this computer.');
     const key = `past:${workspaceId}:${agent}:${id}`;
-    transcripts.follow(key, file, agent === 'codex' ? 'codex' : 'claude');
+    transcripts.follow(key, file, formatOf(String(agent)));
     return { key, ...transcripts.open(key) };
   });
   on('past:close', (key) => {

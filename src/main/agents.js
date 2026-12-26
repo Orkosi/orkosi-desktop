@@ -180,6 +180,8 @@ const AGENTS = Object.freeze([
     canFork: true,
     // its conversation can be shown as a chat: it names the file it writes it to (transcript.js)
     canChat: true,
+    // on another computer too: its file there is read through the person's own ssh (remote-chat.js)
+    remoteChat: true,
     // it can also be talked to without a terminal: its own stream of JSON lines (direct-chat.js)
     direct: true,
     draft: CLAUDE_DRAFT,
@@ -205,6 +207,7 @@ const AGENTS = Object.freeze([
     canResume: true,
     // its conversation can be shown as a chat: the session file it writes is found (transcript-codex.js)
     canChat: true,
+    remoteChat: true,
     draft: CODEX_DRAFT,
   },
   {
@@ -221,6 +224,9 @@ const AGENTS = Object.freeze([
     // --resume with no value: the latest conversation of this project
     args: ({ message, resume }) => (resume ? ['--resume'] : message ? ['--prompt-interactive', message] : []),
     canResume: true,
+    // its conversation can be shown as a chat: the session file it writes is found (transcript-gemini.js)
+    canChat: true,
+    remoteChat: true,
   },
   {
     id: 'cursor',
@@ -232,6 +238,9 @@ const AGENTS = Object.freeze([
     // --continue: the previous conversation (cursor-agent --help)
     args: ({ message, resume }) => (resume ? ['--continue'] : message ? ['--', message] : []),
     canResume: true,
+    // its conversation can be shown as a chat: the store it writes is found (transcript-cursor.js); on another
+    // computer that store stays there (a database, not a file of lines), so only its terminal is shown
+    canChat: true,
   },
   {
     id: 'opencode',
@@ -247,6 +256,9 @@ const AGENTS = Object.freeze([
     // --continue: the last conversation (opencode.ai/docs/cli)
     args: ({ message, resume }) => (resume ? ['--continue'] : message ? ['--prompt', message] : []),
     canResume: true,
+    // its conversation can be shown as a chat: its session is found in its database (transcript-opencode.js);
+    // on another computer that database stays there, so only its terminal is shown
+    canChat: true,
   },
   ...MORE,
 ]);
@@ -297,6 +309,7 @@ async function detectAgents({ searchPath, env, platform = process.platform }) {
         canResume: Boolean(agent.canResume),
         canFork: Boolean(agent.canFork), // its conversation can go on as a new one (chats-ipc.js)
         canChat: Boolean(agent.canChat),
+        remoteChat: Boolean(agent.remoteChat), // its conversation is read as a chat on another computer too
         direct: Boolean(agent.direct),
         canDraft: Boolean(agent.draft), // it can write a commit message or a pull request (draft-text.js)
         more: Boolean(agent.more),

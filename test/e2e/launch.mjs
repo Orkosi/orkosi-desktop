@@ -38,6 +38,9 @@ export async function launch({ userData, stage = 'dev', env = {}, opens = 'termi
       // folders of its own, the tools' records are looked for in two folders that do not exist
       ORKOSI_DESKTOP_CLAUDE_HOME: path.join(userData, 'no-claude-records'),
       ORKOSI_DESKTOP_CODEX_HOME: path.join(userData, 'no-codex-records'),
+      ORKOSI_DESKTOP_GEMINI_HOME: path.join(userData, 'no-gemini-records'),
+      ORKOSI_DESKTOP_CURSOR_HOME: path.join(userData, 'no-cursor-records'),
+      ORKOSI_DESKTOP_OPENCODE_HOME: path.join(userData, 'no-opencode-records'),
       ...env,
     },
   });

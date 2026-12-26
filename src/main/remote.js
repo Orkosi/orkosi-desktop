@@ -20,6 +20,7 @@ const os = require('node:os');
 const { remoteOf, REMOTE_LINE } = require('./machine');
 const path = require('node:path');
 const { listenersOfLsof, foldersOfLsof, listenersOfSs, nameOf } = require('./ports');
+const { remoteChatLine, remoteChatOf } = require('./remote-chat');
 
 // a host as ssh takes it: a name of the person's config, a machine, or user@machine. Never starts with a dash,
 // so it can never be read as an option of ssh.
@@ -424,7 +425,7 @@ function createRemote({ find, env, run = execFile, config = () => path.join(os.h
   };
 
   /** Asks the other computer something that must not stop to ask for a password. */
-  async function ask(host, line, timeout = 25000, { input = null, most = 1 << 20 } = {}) {
+  async function ask(host, line, timeout = 25000, { input = null, most = 1 << 20, encoding = 'utf8' } = {}) {
     const ssh = await find();
     if (!ssh) throw new Error('ssh is not installed on this computer.');
     const childEnv = await env();
@@ -432,9 +433,11 @@ function createRemote({ find, env, run = execFile, config = () => path.join(os.h
       const child = run(
         ssh,
         ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', host, forSh(line)],
-        { env: childEnv, timeout, encoding: 'utf8', maxBuffer: most },
+        { env: childEnv, timeout, encoding, maxBuffer: most },
         (err, stdout, stderr) => {
-          if (!err) return resolve(String(stdout));
+          // (asked for bytes, a conversation file is handed over as it is: a character cut by the piece's end
+          // is finished by the next piece, which the reader of the mirror knows to do)
+          if (!err) return resolve(encoding === 'buffer' ? stdout : String(stdout));
           const said = String(stderr || '')
             .split('\n')
             .map((l) => l.trim())
@@ -699,6 +702,22 @@ function createRemote({ find, env, run = execFile, config = () => path.join(os.h
       const read = portsOf(out);
       if (!read) throw new Error(`${at.host} did not say which programs listen there.`);
       return read;
+    },
+    /**
+     * A piece of the conversation file a coding tool writes in that folder there, read only (remote-chat.js
+     * says which file and how): the file, its size, and its bytes from `offset` on.
+     * @param {string} host @param {string} dir @param {string} agent
+     * @param {{ since: number, file?: string|null, offset?: number }} at
+     * @returns {Promise<{ file: string|null, size: number, bytes: Buffer }>}
+     */
+    async chatPiece(host, dir, agent, { since, file = null, offset = 0 }) {
+      const at = must(host, dir);
+      const line = remoteChatLine({ dir: at.dir, agent: String(agent), since: Number(since) || 0, file, offset });
+      try {
+        return remoteChatOf(await ask(at.host, line, 20000, { most: 4 << 20, encoding: 'buffer' }));
+      } catch (err) {
+        throw why(at, err, `${at.host} did not hand over the conversation`);
+      }
     },
     /** What a terminal runs for the person's shell in that folder. */
     async shell(host, dir) {

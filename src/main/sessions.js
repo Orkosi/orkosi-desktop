@@ -6,15 +6,22 @@
  * Nothing here is the app's own record: the list is read from the files the tools themselves keep on the computer.
  *   - Claude Code: `<its home>/projects/<the folder's path with every other character made a dash>/<id>.jsonl`
  *   - Codex: `<its home>/sessions/YYYY/MM/DD/rollout-*.jsonl`, each naming the folder it ran in on its first line
+ *   - Gemini CLI: `<its home>/tmp/<project>/chats/session-*.jsonl` (transcript-gemini.js says how the project is named)
+ *   - Cursor Agent: `<its home>/chats/<md5 of the folder's path>/<chat id>/store.db` (transcript-cursor.js)
+ *   - opencode: the sessions of the folder in its database (transcript-opencode.js)
  * Only the beginning and the end of a file are read for the list (the first words of the person, the title the
- * tool gave it). Continuing one is the tool's own `--resume <id>` / `resume <id>`, started in a terminal as ever.
+ * tool gave it); a store is asked for its conversation. Continuing one is the tool's own `--resume <id>` /
+ * `resume <id>`, started in a terminal as ever.
  */
 
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { itemsOf, parseChunk } = require('./transcript');
-const { createCodexDecoder, sessionMeta } = require('./transcript-codex');
+const { itemsOf, parseChunk, decoderOf, STORES } = require('./transcript');
+const { sessionMeta, findCodexSession } = require('./transcript-codex');
+const { geminiSessionFiles, geminiHome, findGeminiSession } = require('./transcript-gemini');
+const { cursorSessions, cursorHome, readCursorStore, findCursorSession } = require('./transcript-cursor');
+const { opencodeSessions, opencodeHome, readOpencodeSession, findOpencodeSession } = require('./transcript-opencode');
 
 const HEAD_BYTES = 256 * 1024;
 const TAIL_BYTES = 96 * 1024;
@@ -173,7 +180,7 @@ function codexSessions({ cwd, env, limit, now = Date.now() }) {
       const meta = sessionMeta(f.file);
       if (!meta?.id || !meta.cwd || real(meta.cwd) !== want || seen.has(meta.id) || !SESSION_ID.test(meta.id)) continue;
       seen.add(meta.id);
-      const about = describe(f.file, f.size, createCodexDecoder());
+      const about = describe(f.file, f.size, decoderOf('codex'));
       if (about) out.push({ agent: 'codex', id: meta.id, file: f.file, at: f.at, ...about });
     }
     if (out.length >= limit) break;
@@ -212,25 +219,95 @@ function sessionFiles({ folders, env = process.env, now = Date.now() }) {
   return out.sort((a, b) => b.at - a.at);
 }
 
-/** What one conversation file is about (its first words, its title); null when nobody said anything in it. */
+/** Gemini CLI's conversations of a folder. */
+function geminiSessions({ cwd, env, limit }) {
+  const out = [];
+  for (const f of geminiSessionFiles({ cwd, home: geminiHome(env) })) {
+    if (!SESSION_ID.test(f.id)) continue;
+    const about = describe(f.file, f.size, decoderOf('gemini'));
+    if (about) out.push({ agent: 'gemini', id: f.id, file: f.file, at: f.at, ...about });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/** What a conversation kept in a store is about: the person's first words, the tool's title for it. */
+function aboutStore(agent, file) {
+  const read = agent === 'cursor' ? readCursorStore(file) : agent === 'opencode' ? readOpencodeSession(file) : null;
+  if (!read) return null;
+  const first = read.items.find((i) => i.kind === 'user');
+  return first ? { first: oneLine(first.text), title: read.title ? oneLine(read.title) : null } : null;
+}
+
+/** Cursor Agent's and opencode's conversations of a folder: each a store, asked for its first words. */
+function storeSessions(agent, { cwd, env, limit }) {
+  const list =
+    agent === 'cursor' ? cursorSessions({ cwd, home: cursorHome(env) }) : opencodeSessions({ cwd, home: opencodeHome(env), env });
+  const out = [];
+  for (const s of list) {
+    if (!SESSION_ID.test(s.id)) continue;
+    const about = aboutStore(agent, s.file);
+    if (about) out.push({ agent, id: s.id, file: s.file, at: s.at, ...about });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/** What one conversation is about (its first words, its title); null when nobody said anything in it. */
 const aboutSession = (file, agent) => {
+  if (STORES[agent]) return aboutStore(agent, file);
   try {
-    return describe(file, fs.statSync(file).size, agent === 'codex' ? createCodexDecoder() : itemsOf);
+    return describe(file, fs.statSync(file).size, decoderOf(agent));
   } catch {
     return null;
   }
 };
 
 /**
+ * The conversation of the tool that runs in `cwd` since `since`, for a tool that names its file to nobody: found
+ * where that tool keeps its files (`home`: another place, for an account of the tool or a test). Null for Claude
+ * Code (it names its file itself) and when nothing was written yet.
+ * @param {string} agent @param {{ cwd: string, since: number, home?: string, env?: NodeJS.ProcessEnv }} a
+ * @returns {string|null}
+ */
+function findSession(agent, { cwd, since, home, env = process.env }) {
+  if (agent === 'codex') return findCodexSession({ cwd, since, home: home || codexHome(env) });
+  if (agent === 'gemini') return findGeminiSession({ cwd, since, home: home || geminiHome(env) });
+  if (agent === 'cursor') return findCursorSession({ cwd, since, home: home || cursorHome(env) });
+  if (agent === 'opencode') return findOpencodeSession({ cwd, since, home: home || opencodeHome(env), env });
+  return null;
+}
+
+/** The tools whose earlier conversations can be read, and whose file is followed the same way (transcript.js). */
+const CHAT_AGENTS = Object.freeze(['claude', 'codex', 'gemini', 'cursor', 'opencode']);
+/** How a tool's conversation is followed: its own id, for the tools that have a reader; 'claude' for the rest. */
+const formatOf = (agent) => (CHAT_AGENTS.includes(agent) ? agent : 'claude');
+
+/**
  * The earlier conversations of a folder, newest first.
  * @param {{ cwd: string, agents?: string[], env?: NodeJS.ProcessEnv, known?: string[], limit?: number, now?: number }} input
  * @returns {{ agent: string, id: string, file: string, at: number, first: string, title: string|null }[]}
  */
-function listSessions({ cwd, agents = ['claude', 'codex'], env = process.env, known = [], limit = 40, now }) {
+function listSessions({ cwd, agents = CHAT_AGENTS, env = process.env, known = [], limit = 40, now }) {
   const out = [];
   if (agents.includes('claude')) out.push(...claudeSessions({ cwd, env, known, limit }));
   if (agents.includes('codex')) out.push(...codexSessions({ cwd, env, limit, now }));
+  if (agents.includes('gemini')) out.push(...geminiSessions({ cwd, env, limit }));
+  for (const agent of ['cursor', 'opencode']) if (agents.includes(agent)) out.push(...storeSessions(agent, { cwd, env, limit }));
   return out.sort((a, b) => b.at - a.at).slice(0, limit);
 }
 
-module.exports = { listSessions, sessionFiles, aboutSession, claudeFolder, claudeHome, codexHome, codexDays, jsonlOf, SESSION_ID };
+module.exports = {
+  listSessions,
+  sessionFiles,
+  aboutSession,
+  findSession,
+  formatOf,
+  CHAT_AGENTS,
+  claudeFolder,
+  claudeHome,
+  codexHome,
+  codexDays,
+  jsonlOf,
+  SESSION_ID,
+};
