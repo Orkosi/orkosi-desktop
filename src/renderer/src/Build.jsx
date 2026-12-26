@@ -1020,24 +1020,15 @@ export default function BuildTab({
   /** The steps still open, at the foot of the bar until they are done or put away. */
   const startCard = state.signedIn && !startHidden && stepsDone < steps.length && steps.every((s) => s.known) && (
     <div className="start-card">
-      <button
-        type="button"
-        className="start-card-main"
-        aria-label={`Getting started: ${stepsDone} of ${steps.length} done`}
-        aria-labelledby="start-progress start-next"
-        aria-current={active && !ws ? 'page' : undefined}
-        onClick={welcome}
-      >
-        <span className="start-card-title" id="start-progress">
-          Getting started
+      <button type="button" className="start-card-main" aria-current={active && !ws ? 'page' : undefined} onClick={welcome}>
+        <span className="start-card-title">
+          Getting started{' '}
           <span className="muted">
             {stepsDone}/{steps.length}
           </span>
         </span>
-        <progress aria-label="Getting started" value={stepsDone} max={steps.length} />
-        <span className="muted start-card-next" id="start-next">
-          Next: {steps.find((s) => !s.done).words}
-        </span>
+        <progress aria-hidden="true" value={stepsDone} max={steps.length} />{' '}
+        <span className="muted start-card-next">Next: {steps.find((s) => !s.done).words}</span>
       </button>
       <button
         type="button"
