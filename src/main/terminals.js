@@ -259,7 +259,15 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
     session.activity = activity;
     session.why = activity === 'waiting' ? why : null;
     if (session.why !== 'asks') session.ask = null;
-    emit('terminal:activity', { id: session.id, workspaceId: session.workspaceId, activity, why: session.why, ask: session.ask || null });
+    // (the tool's name travels with it: a row drawn before the list of terminals was asked again still shows its mark)
+    emit('terminal:activity', {
+      id: session.id,
+      workspaceId: session.workspaceId,
+      activity,
+      why: session.why,
+      ask: session.ask || null,
+      agent: session.agent || null,
+    });
     if (was === 'waiting' && activity === 'waiting') return; // the reason changed: the person was already told
     if (activity === 'waiting') onWaiting(describe(session));
   }

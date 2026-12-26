@@ -14,7 +14,8 @@ const MOST_LETTERS = 48;
 /** The openings a request often starts with, which say nothing about what it is. */
 const OPENINGS = [
   /^(?:hi|hello|hey|ok|okay|so|now|also|again|yes|no|thanks|thank you)[,.!:\s]+/i,
-  /^(?:please|kindly|just|simply|quickly|first|next|then)\s+/i,
+  /^(?:please|kindly|just|simply|quickly)\s+/i,
+  /^(?:first|next|then)(?:,|\s+of\s+all,?)\s+/i,
   /^(?:can|could|would|will|may)\s+(?:you|u)\s+(?:please\s+)?/i,
   /^(?:i|we)\s+(?:want|need|would like|'d like|wish)\s+(?:you\s+)?(?:to\s+)?/i,
   /^(?:i|we)\s+(?:want|need)\s+/i,
@@ -29,6 +30,10 @@ const WEAK_END = /^(?:the|a|an|of|to|in|on|for|and|or|with|at|by|from|into|that|
 /** The words of the first real sentence of a message, without what a tool or Markdown put around them. */
 function plainOf(text) {
   let s = String(text || '');
+  // a note in square brackets another program put before the request ("[Orca: …]"): the request comes after it
+  const noted = s.replace(/^\s*\[[^\]]{0,600}\]\s*/, '');
+  if (noted.trim()) s = noted;
+  else s = s.replace(/^\s*\[\s*(?:[A-Za-z][\w -]{0,24}:\s*)?/, '').replace(/\]\s*$/, '');
   s = s.replace(/<[a-z][\w-]*(?:\s[^>]*)?>[\s\S]*?<\/[a-z][\w-]*>/gi, ' '); // a wrapper of the tool's own
   s = s.replace(/<\/?[a-z][\w-]*(?:\s[^>]*)?>/gi, ' ');
   s = s.replace(/```[\s\S]*?```/g, ' '); // code
@@ -43,6 +48,9 @@ function plainOf(text) {
       .pop() || '';
   s = s.replace(/(?:^|(?<=\s))@([^\s@]+)/g, (_, p) => nameOf(p));
   s = s.replace(/(?:^|(?<=\s))(?:~|\.{1,2})?\/[\w./-]+/g, (p) => nameOf(p));
+  // a line that ends without a mark and is followed by a heading, a point or a new sentence ends there
+  s = s.replace(/([^\n.!?:;])[ \t]*\n+\s*(?:#{1,6}\s+|[-*•]\s+|\d+[.)]\s+)(?=\S)/g, '$1. ');
+  s = s.replace(/([^\n.!?:;])[ \t]*\n+(?=\s*[A-Z0-9"'(])/g, '$1. ');
   s = s.replace(/^\s*(?:#{1,6}\s+|[-*•]\s+|\d+[.)]\s+|>\s*)/gm, ''); // Markdown marks at a line's start
   s = s.replace(/[*_~]{1,3}([^*_~\n]+)[*_~]{1,3}/g, '$1');
   s = s.replace(/\s+/g, ' ').trim();

@@ -19,8 +19,8 @@ import { ModeMenu, ModelMenu } from './ChatControls.jsx';
 
 import { ForkControl } from './ChatFork.jsx'; // the conversation continued in a new chat (its own file)
 import { cutClass, useCutEdges } from './cut-edges.js';
-import { ChatRows, ChatRowsContext, Rich, pairedRows } from './ChatRows.jsx';
-import { doingWords, durationWords, insideFolder, turnEndOf } from './chat-steps.js';
+import { ChatRows, ChatRowsContext, ICONS, Rich, pairedRows } from './ChatRows.jsx';
+import { doingWords, durationWords, insideFolder, kindOf, liveSteps, stepWords, turnEndOf } from './chat-steps.js';
 import DirectAsk from './ChatAsk.jsx';
 import ChatQueue, { useChatQueue } from './ChatQueue.jsx';
 import ChatFind, { useChatFinder } from './ChatFind.jsx';
@@ -77,6 +77,35 @@ function WorkingRow({ since, now }) {
       <span className="chat-work-ring" aria-hidden="true" />
       <span className="chat-work-words">{ms >= 1000 ? `Working for ${durationWords(ms)}` : 'Working'}</span>
       {now && <span className="chat-work-now">{now}</span>}
+    </div>
+  );
+}
+
+/**
+ * What is still going, as a pill over the end of the conversation ("2 sub-agents · 1 command"), the way the coding
+ * apps show it; a press opens it to each one's line (the sub-agent's task, the command).
+ * @param {{ live: { steps: any[], words: string } }} props
+ */
+function LivePill({ live }) {
+  const [open, setOpen] = useState(false);
+  if (!live.steps.length) return null;
+  return (
+    <div className="chat-live">
+      {open && (
+        <div className="chat-live-list" role="list" aria-label="Still going">
+          {live.steps.map((step) => (
+            <div key={step.id} className="chat-live-item" role="listitem">
+              <Icon name={ICONS[kindOf(step)]} size={13} />
+              <span className="chat-live-words">{stepWords(step, 'now')}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <button type="button" className="chat-live-pill" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <span className="chat-live-mark" aria-hidden="true" />
+        {live.words}
+        <Icon name={open ? 'chevron-down' : 'chevron-up'} size={11} />
+      </button>
     </div>
   );
 }
@@ -259,6 +288,8 @@ export default function ChatView({
   const rows = useMemo(() => pairedRows(chat.items), [chat.items]);
   const doing = working ? doingWords(rows) : '';
   const end = useMemo(() => turnEndOf(rows, working), [rows, working]);
+  // the calls still going (a command without its answer, a sub-agent at work in the background): the pill
+  const going = useMemo(() => (open ? liveSteps(rows) : { steps: [], words: '' }), [rows, open]);
   // when the turn began: the moment the tool started working, else the person's last message
   const workSince = useRef(null);
   useEffect(() => {
@@ -280,8 +311,8 @@ export default function ChatView({
     [onOpenFile, dir, toast],
   );
   const rowsContext = useMemo(
-    () => ({ open: openSteps, toast, openFile: onOpenFile ? openFile : null }),
-    [openSteps, toast, openFile, onOpenFile],
+    () => ({ open: openSteps, toast, openFile: onOpenFile ? openFile : null, dir }),
+    [openSteps, toast, openFile, onOpenFile, dir],
   );
 
   /** Enter: the message goes to the tool; while the tool works it joins the queue instead. `now`: sent at once (asked first). */
@@ -484,6 +515,8 @@ export default function ChatView({
           </div>
         )}
       </div>
+
+      <LivePill live={going} />
 
       {asks && direct && term.ask && (
         <DirectAsk key={term.ask.requestId || term.ask.summary + term.ask.tool} ask={term.ask} toolName={toolName} onAnswer={answer} />

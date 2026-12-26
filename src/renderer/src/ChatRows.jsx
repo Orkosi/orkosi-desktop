@@ -11,7 +11,7 @@ import { Icon } from './icons.jsx';
 import { CodeBlock, CopyButton } from './ChatCopy.jsx';
 import { ChatRowsContext } from './chat-rows-context.js';
 import { Rich } from './ChatRich.jsx';
-import { changedFiles, foldRows, groupWords, kindOf, stepWords, thoughtWords, whatOf, KINDS } from './chat-steps.js';
+import { changedFiles, foldRows, groupWords, insideFolder, isLive, kindOf, stepWords, thoughtWords, whatOf, KINDS } from './chat-steps.js';
 import './chat-view.css';
 
 export { ChatRowsContext, Rich };
@@ -19,24 +19,43 @@ export { ChatRowsContext, Rich };
 export const stepsLine = groupWords;
 
 /** The pixel icon of each kind of step. */
-const ICONS = {
+export const ICONS = {
   read: 'file-text',
   search: 'search',
   edit: 'file-pen',
   run: 'square-terminal',
   web: 'globe',
+  agent: 'bot',
+  wait: 'clock',
+  ask: 'message-square',
   other: 'wrench',
   think: 'brain',
 };
 
-/** What a tool call answered is put on the call itself. */
+/**
+ * What a tool call answered is put on the call itself; a sub-agent left in the background is marked finished
+ * when the tool hears from it (a `done` item naming the agent).
+ */
 function rowsOf(items) {
   const out = [];
   const calls = new Map();
+  const agents = new Map(); // agent id → the call that started it
   for (const item of items) {
     if (item.kind === 'result') {
       const made = calls.get(item.toolId);
-      if (made) made.result = item;
+      if (made) {
+        made.result = item;
+        if (item.agentId) agents.set(item.agentId, made);
+      }
+      continue;
+    }
+    if (item.kind === 'done') {
+      const made = agents.get(item.taskId);
+      if (made) {
+        made.finished = true;
+        made.finishedAt = item.at || null;
+        if (item.status && !/^(?:completed|done|ok|success)$/i.test(item.status)) made.result = { ...made.result, error: true };
+      }
       continue;
     }
     if (item.kind === 'usage' || item.kind === 'title') continue;
@@ -59,7 +78,7 @@ function Step({ item, alone = false }) {
   const has = Boolean(d || item.result || item.todos);
   // (the find bar opens a step whose folded words match; the person's own press still closes it again)
   const shown = open || (forced.has(item.id) && open !== null);
-  const running = !item.result;
+  const running = isLive(item);
   return (
     <div className={`chat-tool is-${kind} ${item.result?.error ? 'is-error' : ''}`} data-step={item.id}>
       <button
@@ -103,8 +122,11 @@ function Step({ item, alone = false }) {
 
 /** A file the tool wrote or changed: its name, where it is, the lines added and taken away; a press opens it. */
 function FileCard({ file }) {
-  const { openFile } = useContext(ChatRowsContext);
-  const dir = file.path.slice(0, file.path.length - file.name.length).replace(/[/\\]$/, '');
+  const { openFile, dir: root } = useContext(ChatRowsContext);
+  // where the file is, from the folder of the conversation (the whole path only for a file outside it)
+  const inside = insideFolder(file.path, root);
+  const where = inside ?? file.path;
+  const dir = where.slice(0, Math.max(0, where.length - file.name.length)).replace(/[/\\]$/, '');
   return (
     <button
       type="button"
@@ -125,17 +147,28 @@ function FileCard({ file }) {
   );
 }
 
-/** A thought of the tool: how long it took; the thought itself one press away. */
+/**
+ * A thought of the tool: how long it took; the thought itself one press away (a tool that keeps its thoughts to
+ * itself, as Codex does, still says it thought and for how long: nothing to open).
+ */
 function Thought({ item }) {
   const { open: forced } = useContext(ChatRowsContext);
   const [open, setOpen] = useState(false);
-  const shown = open || (forced.has(item.id) && open !== null);
+  const has = Boolean(item.text && item.text.trim());
+  const shown = has && (open || (forced.has(item.id) && open !== null));
   return (
     <div className="chat-thought" data-step={item.id}>
-      <button type="button" className="chat-steps-line" aria-expanded={shown} onClick={() => setOpen(shown ? null : true)}>
+      <button
+        type="button"
+        className="chat-steps-line"
+        aria-expanded={has ? shown : undefined}
+        disabled={!has}
+        title={has ? '' : 'The tool keeps this thought to itself'}
+        onClick={() => setOpen(shown ? null : true)}
+      >
         <Icon name="brain" size={13} className="chat-steps-icon" />
         <span className="chat-steps-words">{thoughtWords(item.ms)}</span>
-        <Icon name={shown ? 'chevron-down' : 'chevron-right'} size={11} className="chat-tool-chevron" />
+        {has && <Icon name={shown ? 'chevron-down' : 'chevron-right'} size={11} className="chat-tool-chevron" />}
       </button>
       {shown && (
         <div className="chat-thought-body">
@@ -150,12 +183,14 @@ function Thought({ item }) {
 function Steps({ steps }) {
   const { open: forced } = useContext(ChatRowsContext);
   const [open, setOpen] = useState(false);
-  const failed = steps.filter((s) => s.result?.error).length;
-  const running = steps.some((s) => !s.result);
+  // (a brief thought between two calls travels inside their run: it is read when the run is opened)
+  const calls = steps.filter((s) => s.kind === 'tool');
+  const failed = calls.filter((s) => s.result?.error).length;
+  const running = calls.some(isLive);
   const shown = open || (open !== null && steps.some((s) => forced.has(s.id)));
-  const kinds = [...new Set(steps.map(kindOf))];
+  const kinds = [...new Set(calls.map(kindOf))];
   const icon = kinds.length === 1 ? ICONS[kinds[0]] : 'wrench';
-  const files = changedFiles(steps);
+  const files = changedFiles(calls);
   const cards = files.length > 0 && (
     <div className="chat-files">
       {files.map((file) => (
@@ -175,17 +210,15 @@ function Steps({ steps }) {
     <div className={`chat-steps ${running ? 'is-running' : ''}`}>
       <button type="button" className="chat-steps-line" aria-expanded={shown} onClick={() => setOpen(shown ? null : true)}>
         <Icon name={icon} size={13} className="chat-steps-icon" />
-        <span className="chat-steps-words">{groupWords(steps)}</span>
+        <span className="chat-steps-words">{groupWords(calls)}</span>
         {running && <span className="pulse" title="Running" />}
         {failed > 0 && <span className="chat-tool-failed">{failed === 1 ? 'one failed' : `${failed} failed`}</span>}
-        {!running && !failed && steps.length > 1 && <Icon name="check" size={11} className="chat-steps-ok" label="Done" />}
+        {!running && !failed && calls.length > 1 && <Icon name="check" size={11} className="chat-steps-ok" label="Done" />}
         <Icon name={shown ? 'chevron-down' : 'chevron-right'} size={11} className="chat-tool-chevron" />
       </button>
       {shown && (
         <div className="chat-steps-list">
-          {steps.map((item) => (
-            <Step key={item.id} item={item} />
-          ))}
+          {steps.map((item) => (item.kind === 'thought' ? <Thought key={item.id} item={item} /> : <Step key={item.id} item={item} />))}
         </div>
       )}
       {cards}

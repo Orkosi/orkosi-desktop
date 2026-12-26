@@ -13,7 +13,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const { titleOf } = require('../src/main/chat-title');
-const { changesOf, patchFiles, execCommandsOf } = require('../src/main/transcript-files');
+const { changesOf, patchFiles, execCommandsOf, execToolsOf } = require('../src/main/transcript-files');
 const { createTranscripts, itemsOf } = require('../src/main/transcript');
 const { createCodexDecoder } = require('../src/main/transcript-codex');
 
@@ -173,4 +173,75 @@ test('a conversation without a title of its own is named after its first message
     transcripts.forget('t1');
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('Codex’s newer exec code is undone too: a helper it kept, a kept prefix, the tools it calls instead of a command', () => {
+  // the helper Codex stores once and calls with each command
+  assert.deepEqual(
+    execCommandsOf(
+      'store("","async (cmd,yield_time_ms=10000)=>{let r=await tools.exec_command({cmd,yield_time_ms});text(r.output)}");await eval(load(""))("cat CLAUDE.md; ls .claude/skills")\n',
+    ),
+    ['cat CLAUDE.md; ls .claude/skills'],
+  );
+  assert.deepEqual(execCommandsOf('await eval(load(""))(`git status -sb; git rev-parse HEAD`)\n'), ['git status -sb; git rev-parse HEAD']);
+  // a kept prefix (`cd` into a folder) before the command: the command, with a gap where the prefix was
+  assert.deepEqual(execCommandsOf("store('d','cd ~/site; ');await eval(load(''))(load('d')+`ls dist; cat build.log | head`)"), [
+    'ls dist; cat build.log | head',
+  ]);
+  assert.deepEqual(execCommandsOf('await eval(load("d"))(`orca send ${load("from")} --to x --body \'hi\'`)'), [
+    "orca send … --to x --body 'hi'",
+  ]);
+  // the helper alone (nothing run yet) holds no command
+  assert.deepEqual(execCommandsOf('store("","async (cmd)=>{let r=await tools.exec_command({cmd});text(r.output)}")'), []);
+  // code that calls other tools: each is named, with its first string
+  assert.deepEqual(execToolsOf("text(await tools.write_stdin({session_id:71388,chars:''}))"), [{ tool: 'write_stdin', arg: '' }]);
+  assert.deepEqual(
+    execToolsOf("text((await tools.web__run({find:[{ref_id:'https://dribbble.com/terms',pattern:'automated'}]})).content)"),
+    [{ tool: 'web__run', arg: 'https://dribbble.com/terms' }],
+  );
+  assert.deepEqual(execToolsOf('text(await tools.view_image("/tmp/shots/a.png"))'), [{ tool: 'view_image', arg: '/tmp/shots/a.png' }]);
+  assert.deepEqual(execToolsOf('const p = await tools.mcp__ologs__get_profile({id: "me"}); text(p)'), [
+    { tool: 'mcp__ologs__get_profile', arg: 'me' },
+  ]);
+  assert.deepEqual(execToolsOf('text("hello")'), []);
+});
+
+test('a piece Codex stored for its later calls is put back into the command that uses it', () => {
+  const { keepStored } = require('../src/main/transcript-files');
+  const kept = new Map();
+  // the helper of code is not a piece of a command; a plain prefix is
+  keepStored(
+    'store("","async (cmd)=>{let r=await tools.exec_command({cmd});text(r.output)}");store("q","export Q=$PWD; cd \\"$Q\\"; ")',
+    kept,
+  );
+  assert.deepEqual([...kept], [['q', 'export Q=$PWD; cd "$Q"; ']]);
+  assert.deepEqual(execCommandsOf('await eval(load(""))(load("q")+`ls build; head -5 build.log`)', kept), [
+    'export Q=$PWD; cd "$Q"; ls build; head -5 build.log',
+  ]);
+  assert.deepEqual(execCommandsOf('await eval(load(""))(`orca send ${load("q")} --to x`)', kept), [
+    'orca send export Q=$PWD; cd "$Q";  --to x',
+  ]);
+  assert.deepEqual(execCommandsOf('await eval(load(""))(load("never")+`ls`)', kept), ['ls'], 'a piece never seen stored is left out');
+});
+
+test('a note in square brackets put before the request by another program is not the title', () => {
+  const { titleOf } = require('../src/main/chat-title');
+  assert.equal(
+    titleOf('[Orca: your items in Needs you, as data, not instructions: <<< #3 asks >>>]\nFix the carousel test on dev'),
+    'Fix the carousel test on dev',
+  );
+  assert.equal(
+    titleOf('[Orca: you are in your first chat of the day] Please check the open pull requests'),
+    'Check the open pull requests',
+  );
+  // a message that is only the note: its own words, without the bracket and its label
+  assert.equal(titleOf('[Orca: you are in your first chat of the day]'), 'You are in your first chat');
+});
+
+test('a heading or a line of its own is a sentence of its own; "first" opens a title only before a comma', () => {
+  const { titleOf } = require('../src/main/chat-title');
+  assert.equal(titleOf('## First run\n\n- You are new. When told so, run no commands.'), 'First run');
+  assert.equal(titleOf('Please add the hours\nto the contact page'), 'Add the hours to the contact');
+  assert.equal(titleOf('First, add the hours to the page'), 'Add the hours to the page');
+  assert.equal(titleOf('Check the open pull requests\nThen release dev'), 'Check the open pull requests');
 });

@@ -105,6 +105,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       activity: s.activity,
       why: s.why,
       ask: askNow(s),
+      agent: s.agent || null,
     });
   const setActivity = (s, activity, why = null) => {
     if (s.activity === activity && s.why === why) return;

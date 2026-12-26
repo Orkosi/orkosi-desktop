@@ -46,7 +46,19 @@ test('a call in words, and a run of calls in one line', async () => {
     'Edited server.mjs',
   );
   assert.equal(stepWords(call('WebFetch', 'https://example.com/docs/a')), 'Looked up example.com');
-  assert.equal(stepWords(call('TodoWrite', '')), 'Used TodoWrite');
+  assert.equal(stepWords(call('TodoWrite', '')), 'Updated the to-do list');
+  assert.equal(stepWords(call('ToolSearch', 'select:Read')), 'Looked up a tool');
+  assert.equal(stepWords(call('mcp__orkosi__create_task', '')), 'Used create task (Orkosi)');
+  assert.equal(stepWords(call('Unheard', '')), 'Used Unheard', 'a tool nobody named is still said by its name');
+  // a sub-agent, a wait on a command started before, a question for the person: never the tool's own names
+  assert.equal(stepWords(call('Agent', 'Fix the carousel test')), 'Started a sub-agent: Fix the carousel test');
+  assert.equal(stepWords(call('Task', 'Audit the pages'), 'now'), 'Running a sub-agent: Audit the pages');
+  assert.equal(stepWords(call('wait', '')), 'Waited for a command');
+  assert.equal(stepWords(call('request_user_input_async', 'Which library?')), 'Asked you a question: Which library?');
+  assert.equal(stepWords(call('AskUserQuestion', '')), 'Asked you a question');
+  assert.equal(stepWords(call('script', '')), 'Ran a script', 'Codex code that runs no command');
+  assert.equal(stepWords(call('view_image', '/tmp/shot.png')), 'Read shot.png');
+  assert.equal(stepWords(call('web_search', 'dashboards on grafana')), 'Looked up dashboards on grafana');
   assert.equal(whatOf(call('exec', 'ls -la; cat BRIEF.md', { commands: ['ls -la; cat BRIEF.md'] })), 'BRIEF.md');
   assert.equal(stepWords(call('exec', 'cat a.js; cat b.js', { commands: ['cat a.js; cat b.js'] })), 'Read 2 files');
   // Codex's wrapper is never shown: the words come from the command it runs
@@ -70,7 +82,34 @@ test('a call in words, and a run of calls in one line', async () => {
   );
   assert.equal(groupWords([done(call('Bash', 'npm test'))]), 'Ran npm test', 'one call says itself');
   assert.equal(groupWords([done(call('Read', '/s/a.js')), done(call('Read', '/s/a.js'))]), 'Read a.js', 'the same file twice is one file');
-  assert.equal(groupWords([done(call('TodoWrite', '')), done(call('Task', 'x'))]), 'Used 2 tools');
+  assert.equal(groupWords([done(call('TodoWrite', '')), done(call('Task', 'x'))]), 'Started 1 sub-agent and used 1 tool');
+  assert.equal(
+    groupWords([done(call('Agent', 'a')), done(call('Agent', 'b')), done(call('Bash', 'npm test')), done(call('wait', ''))]),
+    'Ran 1 command, started 2 sub-agents and waited for a command',
+  );
+});
+
+test('what is still going: a call without its answer, a sub-agent left in the background until the tool hears from it', async () => {
+  const { isLive, liveSteps } = await load();
+  const agent = (id, more = {}) => ({ ...call('Agent', `task ${id}`), id, result: { text: 'launched', background: true }, ...more });
+  assert.equal(isLive(call('Bash', 'npm test')), true);
+  assert.equal(isLive(done(call('Bash', 'npm test'))), false);
+  assert.equal(isLive(agent('a1')), true, 'started in the background: still at work');
+  assert.equal(isLive(agent('a1', { finished: true })), false);
+  const live = liveSteps([
+    done(call('Read', 'x')),
+    agent('a1'),
+    agent('a2', { finished: true }),
+    call('Bash', 'npm test'),
+    call('TodoWrite', ''),
+  ]);
+  assert.equal(live.words, '1 sub-agent · 1 command · 1 tool');
+  assert.deepEqual(
+    live.steps.map((s) => s.id),
+    ['a1', 'Bash-npm test', 'TodoWrite-'],
+    'the sub-agents first, then the commands, then the rest',
+  );
+  assert.deepEqual(liveSteps([done(call('Read', 'x'))]), { steps: [], words: '' });
 });
 
 test('a thought says how long it took; a span of time in words', async () => {
@@ -108,10 +147,14 @@ test('the rows of a conversation are folded for reading: messages, thoughts with
   assert.equal(folded[1].ms, 3000, 'a thought lasts until the next thing the tool did');
   assert.equal(folded[2].steps.length, 3);
   assert.deepEqual(changedFiles(folded[2].steps), [{ path: '/s/contact.html', name: 'contact.html', added: 5, removed: 1 }]);
-  // a thought between two calls cuts the run in two
+  // a brief thought between two calls rides inside their run (the run still reads as one line)
   assert.deepEqual(
     foldRows([rows[2], rows[1], rows[3]]).map((r) => r.kind),
-    ['steps', 'thought', 'steps'],
+    ['steps'],
+  );
+  assert.deepEqual(
+    foldRows([rows[2], rows[1], rows[3]])[0].steps.map((s) => s.kind),
+    ['tool', 'thought', 'tool'],
   );
 
   // while it works: the call that has no answer yet, else the last thought
@@ -146,4 +189,32 @@ test('a link to a file is told from a link to the web; a path a tool wrote is re
   assert.equal(insideFolder('README.md', null), 'README.md');
   assert.equal(insideFolder('../secret', '/Users/me/site'), null);
   assert.equal(insideFolder('C:\\work\\site\\app.js', 'C:\\work\\site'), 'app.js');
+});
+
+test('a brief thought between two calls travels inside their run; a long one, or one that opens a run, is a row', async () => {
+  const { foldRows } = await load();
+  const at = (s) => `2026-12-26T10:00:${String(s).padStart(2, '0')}.000Z`;
+  const think = (id, s, text = '') => ({ kind: 'thinking', id, at: at(s), text });
+  const rows = [
+    { kind: 'user', id: 'u1', at: at(0), text: 'Go' },
+    think('t0', 1, 'first I read'), // opens the run: a row of its own, however brief
+    { ...done(call('Read', '/s/a.js')), at: at(2) },
+    think('t1', 3), // 2s, sealed: inside the run
+    { ...done(call('Bash', 'npm test')), at: at(5) },
+    think('t2', 6, 'this needs thought'), // 20s: a row of its own, and the run ends before it
+    { ...done(call('Bash', 'npm run lint')), at: at(26) },
+    think('t3', 27), // the last thing before the answer: a row
+    { kind: 'assistant', id: 'a1', at: at(30), text: 'Done.' },
+  ];
+  const folded = foldRows(rows);
+  assert.deepEqual(
+    folded.map((r) => (r.kind === 'steps' ? `steps(${r.steps.map((s) => s.kind[0]).join('')})` : r.kind)),
+    ['user', 'thought', 'steps(ttt)', 'thought', 'steps(t)', 'thought', 'assistant'],
+  );
+  assert.deepEqual(
+    folded[2].steps.map((s) => s.id),
+    ['Read-/s/a.js', 't1', 'Bash-npm test'],
+  );
+  assert.equal(folded[2].steps[1].ms, 2000);
+  assert.equal(folded[3].ms, 20000);
 });

@@ -7,6 +7,7 @@ import { createContext } from 'react';
 
 /**
  * @type {import('react').Context<{ open: Set<string>, toast: ((words: string, tone?: string) => void)|null,
- *   openFile: ((path: string) => void)|null }>}
+ *   openFile: ((path: string) => void)|null, dir?: string|null }>}
+ *   `dir`: the folder of the conversation, so a file's place is said from it rather than from the root of the disk
  */
-export const ChatRowsContext = createContext({ open: new Set(), toast: null, openFile: null });
+export const ChatRowsContext = createContext({ open: new Set(), toast: null, openFile: null, dir: null });
