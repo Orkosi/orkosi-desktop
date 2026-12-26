@@ -180,7 +180,7 @@ function briefOf(taken, declared = [], { tracked = () => false } = {}) {
           ].join('\n')
         : '',
     ),
-    part('What to build', task.description),
+    task.description ? '## What to build\n\n' + task.description + '\n' : '',
     part('Done when', typeof task.acceptance === 'string' ? task.acceptance : lines(task.acceptance)),
     part('Checklist', lines(task.checklist)),
     part('Sent back because', typeof task.sent_back_because === 'string' ? task.sent_back_because : lines(task.sent_back_because)),

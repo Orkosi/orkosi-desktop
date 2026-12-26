@@ -119,7 +119,7 @@ test('role changes preserve the trade and surface without copying a previous que
 });
 
 test('trusted replay upgrades only whole defaults across connected and folder inputs', () => {
-  const old = defaults().replace(/ Retain keyboard focus across rerenders\..+?document body\./, '');
+  const old = require('node:fs').readFileSync(require.resolve('../src/main/ui-defaults-previous.md'), 'utf8').trim();
   assert.notEqual(old, defaults());
   const title = 'Build a seller dashboard for a used cars marketplace';
   const lesson = selectLessons({ query: title }).brief;
@@ -274,5 +274,42 @@ test('edited canonical wording remains owner prose even when it contains other p
     const trusted = matchedBrief(prompt);
     assert.ok(trusted);
     assert.equal(matchedBrief(prompt.replace(trusted, '')), '');
+  }
+});
+
+test('quoted, clipped and edited examples never override current intent or lose owner bytes', () => {
+  const { splitLessons } = require('../src/main/design-lessons.cjs');
+  const shoe = selectLessons({ typeId: 'shoes', role: 'shopper', surface: 'landing' }, { reviewedVersion: 2 }).brief;
+  const title = 'Switch to a hotel reception dashboard instead.';
+  const expected = selectLessons({ query: title }).brief;
+  for (const block of [shoe, shoe.slice(0, -24), shoe.replace('Respect', 'Keep'), defaults()]) {
+    const literal = ['~~~~md', '```text', block, '```', '~~~~'].join('\n').replaceAll('\n', '\r\n');
+    const owner = literal + '\r\n' + title;
+    for (const output of [
+      briefFiles({ task: { title: 'Keep this example', description: owner } })[0].text,
+      ...['codex', 'claude'].map((agent) => providerMessage(agent, owner)),
+    ]) {
+      assert.ok(output.includes(owner));
+      assert.deepEqual(splitLessons(output).blocks, [expected]);
+    }
+  }
+});
+test('mixed complete defaults and clipped mobile copy preserve hotel intent in both orders', () => {
+  const old = require('node:fs').readFileSync(require.resolve('../src/main/ui-defaults-previous.md'), 'utf8').trim();
+  const clipped = defaults().slice(0, -24);
+  const title = 'Build me a website for my hotel';
+  for (const description of [
+    [old, clipped],
+    [clipped, old],
+  ].map((parts) => parts.join('\n'))) {
+    for (const output of [
+      briefFiles({ task: { title, description } })[0].text,
+      providerMessage('codex', title + '\n' + description),
+      providerMessage('claude', title + '\n' + description),
+    ]) {
+      assert.ok(output.includes('[hotel / guest / landing]'));
+      assert.ok(output.replace(defaults(), '').includes(clipped));
+      assert.equal(output.split(defaults()).length, 2);
+    }
   }
 });

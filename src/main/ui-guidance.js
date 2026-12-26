@@ -6,9 +6,11 @@ const path = require('node:path');
 
 // Packaged by src/main/**. Keep the offline copy byte-identical to Orkosi infra/config/ui-defaults.md.
 // A missing package resource must never stop unrelated work or silently drop UI guidance.
-const digest = 'ecdd5ab9f5c94e03207d971c263c2cda364f3bfe09cb4c703033b4c3c4cb3ad5';
+const digest = '24276f6e71eb4709bb2f3f793402af7919aebcd495ff9e1db646f73b30a4d8d7';
+const previousDigest = 'ecdd5ab9f5c94e03207d971c263c2cda364f3bfe09cb4c703033b4c3c4cb3ad5';
 const replayDigests = new Set([
   digest,
+  previousDigest,
   'bca28cf7e7cd8c2a717ac90f958a2490851ede0409f80b0f7bb11ab05aad65a5',
   '021e936ef6419ce1b96618afd99848f44c6e1ec1bc3ae967625ddc25762a458d',
 ]);
@@ -103,34 +105,40 @@ function taskGuidance(task, sections) {
   if (
     !given &&
     !sections.some((s) => s.id === 'design-procedure' || s.id === 'design-lessons') &&
-    !visible([task.title, task.description].join('\n'))
+    !visible([intent(task.title), intent(task.description)].join('\n'))
   )
     return '';
   return given && verified(given.body) ? given.body : defaults();
 }
 
-// Only a complete canonical block can provide context. Keep all other words,
-// including clipped blocks and instructions following them, in the owner request.
-// Scan each heading once so an earlier fragment cannot hide a valid replay.
+// Project for inference only. Never let a quotation, including an unclosed
+// fence, select a role or swallow the active instructions that follow it.
+function intent(text) {
+  if (!text || !/[`~>“‘]|## UI defaults v1|Design lessons \(v1\)/.test(text)) return text || '';
+  const { outsideLiterals } = require('./design-lessons.cjs');
+  const parts = [];
+  outsideLiterals(text, (part) => {
+    if (part.includes('## UI defaults v1')) {
+      const known = [defaults(), fs.readFileSync(path.join(__dirname, 'ui-defaults-previous.md'), 'utf8').trim()].flatMap((body) =>
+        body.split(/\r?\n/),
+      );
+      part = part
+        .split(/\r?\n/)
+        .filter((line) => !known.some((rule) => rule === line || (line.length >= 12 && rule.startsWith(line))))
+        .join('\n');
+    }
+    parts.push(part);
+    return part;
+  });
+  return parts.join('\n');
+}
+
 function ownerWords(text, embedded) {
   if (typeof text !== 'string') return text;
-  const words = replaceDefaults(text);
-  if (!words.includes('Design lessons (v1)')) return words;
-  const { matchedBrief } = require('./design-lessons.cjs');
-  return words
-    .split(/(?=Design lessons \(v1\))/)
-    .map((part) => {
-      const brief = matchedBrief(part);
-      if (!brief) return part;
-      embedded.brief ||= brief;
-      // matchedBrief normalizes line endings. Count actual newlines in the
-      // source rather than normalizing unrelated owner prose.
-      const lines = brief.split('\n');
-      let offset = 0;
-      for (let i = 1; i < lines.length; i++) offset = part.indexOf('\n', offset) + 1;
-      return part.slice(offset + lines.at(-1).length);
-    })
-    .join('');
+  const { outsideLiterals, splitLessons } = require('./design-lessons.cjs');
+  const { words, blocks } = splitLessons(outsideLiterals(text, replaceDefaults));
+  embedded.brief ||= blocks[0];
+  return words;
 }
 
 // Carry only labels between turns. Preserve the supplied wording when it still
@@ -147,7 +155,7 @@ function lessons(query, previous, supplied) {
 function taskLessons(task, sections) {
   const embedded = {};
   const request = { ...task, title: ownerWords(task.title, embedded), description: ownerWords(task.description, embedded) };
-  const query = [request.title, request.description].filter(Boolean).join('\n');
+  const query = [intent(request.title), intent(request.description)].filter(Boolean).join('\n');
   const given = sections.find((s) => s.id === 'design-lessons')?.body;
   const facts = sections.find((s) => s.id === 'product-facts')?.body;
   const previous = facts ? lessons(facts).context : undefined;
@@ -155,12 +163,13 @@ function taskLessons(task, sections) {
 }
 
 function providerMessage(agent, text, session = {}) {
-  if (!['codex', 'claude'].includes(agent) || !visible(text, session.uiWork)) return text;
+  if (!['codex', 'claude'].includes(agent) || !visible(intent(text), session.uiWork)) return text;
   const guidance = defaults();
   const embedded = {};
   const words = ownerWords(text, embedded);
-  const { context, brief } = lessons(words, session.uiWork, embedded.brief);
+  const { context, brief } = lessons(intent(words), session.uiWork, embedded.brief);
   session.uiWork = context;
+  if (intent(words) !== words) return [guidance, brief, words].join('\n\n');
   return [words === text ? words : words.trimEnd(), guidance, brief].filter(Boolean).join('\n\n');
 }
 
