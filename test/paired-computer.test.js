@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createPairHost, excerpt } = require('../src/main/paired-computer');
 
-async function fixture(t, launch, revoke) {
+async function fixture(t, launch, revoke, runGit) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pair-'));
   fs.mkdirSync(path.join(dir, '.git'));
   const ws = { kind: 'folder', dir, repoDir: dir, id: 'local' };
@@ -40,7 +40,7 @@ async function fixture(t, launch, revoke) {
         assert.equal(opts.cwd, dir);
         if (args[0] === 'rev-parse') return dir;
         commands.push(args);
-        return 'one change';
+        return runGit ? runGit(args, opts) : 'one change';
       },
     },
     launch:
@@ -144,7 +144,7 @@ test('excerpts bound and clean output before transfer', () => {
 });
 
 const { startTest, stopTest } = require('../src/main/paired-run');
-const { spawn } = require('node:child_process');
+const { execFileSync, spawn } = require('node:child_process');
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function makeProject(dir) {
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'paired', scripts: { test: 'node watch.js' } }));
@@ -306,4 +306,80 @@ test('a hanging disconnect never delays stopping the project or waits forever', 
   const closing = go('close');
   assert.equal(await Promise.race([ended.promise.then(() => true), wait(1000).then(() => false)]), true);
   assert.match(await closing, /Could not confirm disconnection/);
+});
+
+test('changed files agrees with status before and after the first commit and reveals only paths', async (t) => {
+  const { createGit } = require('../src/main/git');
+  const { dir, snapshot, go, calls } = await fixture(t, null, null, createGit({ env: async () => process.env }).run);
+  const git = (...args) => execFileSync('git', args, { cwd: dir });
+  git('init', '-q');
+  await go('approve');
+  let sequence = 0;
+  async function check(expected) {
+    for (const action of ['status', 'changes']) {
+      snapshot.request = { action, id: String(++sequence) };
+      await go('poll');
+      const { text } = calls.at(-1);
+      const paths = action === 'status' ? text.split('\n').slice(1) : text === 'No changes.' ? [] : text.split('\n');
+      assert.deepEqual(paths.sort(), [...expected].sort());
+    }
+  }
+  const write = (file) => fs.writeFileSync(path.join(dir, file), 'sample content');
+  write('first.md');
+  await check(['?? first.md']);
+  git('add', 'first.md');
+  await check(['A  first.md']);
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.test', '-c', 'commit.gpgSign=false', 'commit', '-qm', 'initial');
+  await check([]);
+  fs.mkdirSync(path.join(dir, 'docs'));
+  write('docs/new.md');
+  await check(['?? docs/new.md']);
+  fs.appendFileSync(path.join(dir, '.git', 'info', 'exclude'), '\nignored.md\n');
+  write('ignored.md');
+  fs.appendFileSync(path.join(dir, 'first.md'), ' more');
+  write('added.md');
+  git('add', 'added.md');
+  await check(['A  added.md', ' M first.md', '?? docs/new.md']);
+});
+
+test('Stop can overtake a claimed Git read and stale output cannot overwrite it', async (t) => {
+  const read = Promise.withResolvers();
+  let stopped = 0;
+  const { go, snapshot, calls } = await fixture(
+    t,
+    async (pair) => {
+      pair.child = {
+        worker: {
+          connected: true,
+          send() {
+            stopped++;
+            const child = pair.child;
+            pair.child = null;
+            child.stopped(true);
+          },
+        },
+      };
+      return 'started';
+    },
+    null,
+    () => read.promise,
+  );
+  await go('approve');
+  snapshot.request = { id: 'run', action: 'test' };
+  await go('poll');
+  await go('accept', 'run');
+  snapshot.request = { id: 'second', action: 'test' };
+  assert.equal((await go('poll')).approval, null);
+  assert.match(calls.at(-1).text, /already running/);
+  snapshot.request = { id: 'read', action: 'status' };
+  assert.equal((await go('poll')).running, true);
+  assert.equal(calls.at(-1).op, 'claim');
+  snapshot.request = { id: 'halt', action: 'stop' };
+  assert.equal((await go('poll')).running, false);
+  assert.equal(stopped, 1);
+  read.resolve('stale status');
+  await wait(0);
+  assert.equal(calls.at(-1).id, 'halt');
+  assert.equal(calls.at(-1).text, 'Tests stopped.');
+  assert(!calls.some((c) => c.id === 'read' && c.op === 'finish'));
 });

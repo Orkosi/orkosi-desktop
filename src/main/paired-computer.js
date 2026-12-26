@@ -8,11 +8,14 @@ const path = require('node:path');
 const { stripVTControlCharacters } = require('node:util');
 const { startTest, stopTest, stopWarning } = require('./paired-run');
 
+// Porcelain includes staged, unstaged and untracked paths, even before the
+// first commit. Neither view depends on HEAD or sends any file content.
+const changedFiles = ['status', '--porcelain=v1', '--untracked-files=all'];
 const reads = new Map([
-  ['status', ['status', '--short', '--branch', '--untracked-files=normal']],
+  ['status', [...changedFiles, '--branch']],
   ['branches', ['branch', '--no-color', '--list']],
   ['history', ['log', '-20', '--no-color', '--format=%h %s']],
-  ['changes', ['diff', '--no-ext-diff', '--no-textconv', '--stat', 'HEAD', '--']],
+  ['changes', changedFiles],
 ]);
 
 function excerpt(text) {
@@ -180,7 +183,8 @@ function createPairHost({ workspaces, session, git, now = Date.now, launch = sta
     if (pair.state === 'connected' && !pair.approved) throw new Error('Connection was not approved here.');
     if (pair.state !== 'connected' || !snapshot.request) return;
     const { id, action } = snapshot.request;
-    if (action === 'test' && (pair.prompt !== id || !(op === 'accept' || op === 'decline') || decisionId !== id)) {
+    const alreadyRunning = action === 'test' && !!pair.child;
+    if (action === 'test' && !alreadyRunning && (pair.prompt !== id || !(op === 'accept' || op === 'decline') || decisionId !== id)) {
       pair.approval = id;
       pair.prompt = id;
       return;
@@ -188,15 +192,27 @@ function createPairHost({ workspaces, session, git, now = Date.now, launch = sta
     pair.prompt = null;
     const claim = await send(pair, 'claim', { id });
     if (!valid(pair) || claim.action !== action) return;
-    let text;
-    try {
-      text = await execute(pair, action, op === 'accept');
-    } catch {
-      text = 'This action could not be completed. Check the folder on your computer.';
+    pair.commandId = id;
+    async function complete() {
+      let text;
+      try {
+        text = alreadyRunning ? 'Tests are already running.' : await execute(pair, action, op === 'accept');
+      } catch {
+        text = 'This action could not be completed. Check the folder on your computer.';
+      }
+      if (!valid(pair) || pair.commandId !== id) return;
+      const result = await send(pair, 'finish', { id, text: excerpt(text) });
+      if (pair.commandId === id && !result.interrupted) pair.last = action;
     }
-    if (!valid(pair)) return;
-    await send(pair, 'finish', { id, text: excerpt(text) });
-    pair.last = action;
+    // Leave the next poll free to receive Stop during a slow Git read.
+    // The relay serializes claims. A replaced read may never publish over Stop.
+    if (pair.child && reads.has(action)) {
+      void complete().catch(() => {
+        if (current === pair && pair.commandId === id) return close();
+      });
+      return;
+    }
+    await complete();
   }
   const view = (p) => ({
     state: p.state,
