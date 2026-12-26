@@ -20,13 +20,24 @@ $dir = if ($env:ORKOSI_DIR) { $env:ORKOSI_DIR } else { Join-Path $env:LOCALAPPDA
 $exe = Join-Path $dir 'Orkosi.exe'
 
 # One release for both files: the newest one is looked up once, so the app and its checksums are of one version.
+# (The tests hand in a folder that stands for one release, $env:ORKOSI_INSTALL_FROM, as test/install.test.js does
+# with install.sh: nothing is downloaded, the version is the folder's VERSION file.)
+$from = "$env:ORKOSI_INSTALL_FROM"
 $version = "$env:ORKOSI_VERSION".TrimStart('v')
+if (-not $version -and $from) {
+  $version = (Get-Content (Join-Path $from 'VERSION') -ErrorAction SilentlyContinue | Select-Object -First 1)
+}
 if (-not $version) {
   $latest = (Invoke-WebRequest -UseBasicParsing -Method Head -Uri "$repo/releases/latest").BaseResponse
   $address = if ($latest.ResponseUri) { $latest.ResponseUri.AbsoluteUri } else { $latest.RequestMessage.RequestUri.AbsoluteUri }
   $version = ($address -split '/v')[-1]
 }
+$version = "$version".Trim()
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Could not read the newest version from $repo/releases/latest." }
+function Get-ReleaseFile($name, $to) {
+  if ($from) { Copy-Item (Join-Path $from $name) $to }
+  else { Invoke-WebRequest -UseBasicParsing -Uri "$repo/releases/download/v$version/$name" -OutFile $to }
+}
 
 if (Test-Path $dir) {
   if ((Get-ChildItem -Force $dir | Select-Object -First 1) -and -not (Test-Path $exe)) {
@@ -43,14 +54,15 @@ try {
   Write-Host "Downloading Orkosi $version for Windows ($arch)"
   $zip = Join-Path $work $file
   $sums = Join-Path $work 'SHA256SUMS.txt'
-  Invoke-WebRequest -UseBasicParsing -Uri "$repo/releases/download/v$version/$file" -OutFile $zip
-  Invoke-WebRequest -UseBasicParsing -Uri "$repo/releases/download/v$version/SHA256SUMS.txt" -OutFile $sums
+  Get-ReleaseFile $file $zip
+  Get-ReleaseFile 'SHA256SUMS.txt' $sums
 
   $line = Get-Content $sums | Where-Object { ($_ -split '\s+', 2)[1] -in @($file, "*$file") } | Select-Object -First 1
   if (-not $line) { throw "SHA256SUMS.txt of version $version does not name $file, so the download cannot be checked." }
   $want = ($line -split '\s+')[0].ToLower()
   $got = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower()
   if ($want -ne $got) { throw "The download does not match its checksum (wanted $want, got $got). Nothing was installed." }
+  Write-Host "Checked $file against SHA256SUMS.txt of $version"
 
   # the new app is complete beside the old one before the old one goes
   $unpacked = Join-Path $work 'unpacked'

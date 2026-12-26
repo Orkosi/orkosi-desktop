@@ -139,7 +139,11 @@ function runsOver(root) {
   });
 }
 
-test('each check runs with the three settings of the builder and its own words; an install keeps this computer’s', async () => {
+// (the stand-in npm below is a POSIX shell script: on Windows, where npm is a .cmd run by the command interpreter,
+// these two runs cannot happen; the real npm there is checked by the Windows runner's real-app suites)
+const needsSh = { skip: process.platform === 'win32' && 'the stand-in npm is a POSIX shell script, which Windows cannot run' };
+
+test('each check runs with the three settings of the builder and its own words; an install keeps this computer’s', needsSh, async () => {
   const root = template({ client: { test: says, build: says } });
   json(path.join(root, 'package.json'), {
     name: 'p',
@@ -163,33 +167,37 @@ test('each check runs with the three settings of the builder and its own words; 
   assert.deepEqual({ ...GATE_ENV }, { CI: 'true', NODE_ENV: 'test', ORKOSI_CI_MIRROR: '1' });
 });
 
-test('a client that does not build: the browser check is not run on an older build, and the tool is told the real commands', async () => {
-  const root = template({
-    client: { test: 'true', build: `"${process.execPath}" -e 'console.error("Module not found: ./Search"); process.exit(1)'` },
-  });
-  const runs = runsOver(root);
-  const run = await (runs.start('w1'), runs.finished('w1'));
-  assert.deepEqual(
-    run.items.map((i) => [i.key, i.state]),
-    [
-      ['check:.:lint', 'passed'],
-      ['check:client:test', 'passed'],
-      ['check:client:build', 'failed'],
-      ['check:.:test:e2e', 'could_not_run'],
-    ],
-  );
-  assert.equal(run.items[3].words, 'the client did not build.');
-  const message = runs.message('w1');
-  assert.match(message, /this one failed: `npm run build` in client\./);
-  assert.match(message, /with CI=true, NODE_ENV=test and ORKOSI_CI_MIRROR=1 set: set the same three when you run them again\./);
-  assert.match(message, /--- npm run build \(client\) ---\nModule not found: \.\/Search/);
-  // a failed browser check is named with the words it ran with, so the tool runs the same thing again
-  const browser = failuresMessage({
-    items: [{ kind: 'check', dir: '.', script: 'test:e2e', more: SHAPE, state: 'failed', code: 1, tail: ['1 failed'] }],
-  });
-  assert.match(browser, /`npm run test:e2e -- --project=chromium --retries=0 --reporter=line` at the root/);
-  assert.match(browser, /--- npm run test:e2e -- --project=chromium --retries=0 --reporter=line \(the root\) ---/);
-});
+test(
+  'a client that does not build: the browser check is not run on an older build, and the tool is told the real commands',
+  needsSh,
+  async () => {
+    const root = template({
+      client: { test: 'true', build: `"${process.execPath}" -e 'console.error("Module not found: ./Search"); process.exit(1)'` },
+    });
+    const runs = runsOver(root);
+    const run = await (runs.start('w1'), runs.finished('w1'));
+    assert.deepEqual(
+      run.items.map((i) => [i.key, i.state]),
+      [
+        ['check:.:lint', 'passed'],
+        ['check:client:test', 'passed'],
+        ['check:client:build', 'failed'],
+        ['check:.:test:e2e', 'could_not_run'],
+      ],
+    );
+    assert.equal(run.items[3].words, 'the client did not build.');
+    const message = runs.message('w1');
+    assert.match(message, /this one failed: `npm run build` in client\./);
+    assert.match(message, /with CI=true, NODE_ENV=test and ORKOSI_CI_MIRROR=1 set: set the same three when you run them again\./);
+    assert.match(message, /--- npm run build \(client\) ---\nModule not found: \.\/Search/);
+    // a failed browser check is named with the words it ran with, so the tool runs the same thing again
+    const browser = failuresMessage({
+      items: [{ kind: 'check', dir: '.', script: 'test:e2e', more: SHAPE, state: 'failed', code: 1, tail: ['1 failed'] }],
+    });
+    assert.match(browser, /`npm run test:e2e -- --project=chromium --retries=0 --reporter=line` at the root/);
+    assert.match(browser, /--- npm run test:e2e -- --project=chromium --retries=0 --reporter=line \(the root\) ---/);
+  },
+);
 
 test('the brief names each check as the builder runs it, and the three settings', () => {
   const root = template();

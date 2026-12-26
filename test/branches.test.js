@@ -22,7 +22,8 @@ const write = (dir, name, text) => fs.writeFileSync(path.join(dir, name), text);
 const read = (dir, name) => (fs.existsSync(path.join(dir, name)) ? fs.readFileSync(path.join(dir, name), 'utf8') : null);
 
 function repo(t) {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-branches-')));
+  // (the native real path: on Windows the temporary folder is named in the short 8.3 form, which git never writes)
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-branches-')));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const root = path.join(dir, 'site');
   const bare = path.join(dir, 'site.git');

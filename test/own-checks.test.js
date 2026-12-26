@@ -45,6 +45,10 @@ esac
 echo "stand-in npm: unknown $1" >&2; exit 2
 `;
 
+// The runs that need that stand-in cannot happen on Windows, where the app runs npm as a .cmd through the command
+// interpreter and a shell script is no program (the real npm there is checked by the Windows runner's real-app suites).
+const needsSh = { skip: process.platform === 'win32' && 'the stand-in npm is a POSIX shell script, which Windows cannot run' };
+
 /** A product folder with a package.json that declares checks, a stand-in npm on the PATH, and the runs over it. */
 function product({ ciMirror, scripts = {}, sub = null, timeLimit = 60_000, withNpm = true } = {}) {
   const dir = tmp();
@@ -75,7 +79,7 @@ function product({ ciMirror, scripts = {}, sub = null, timeLimit = 60_000, withN
 const node = (code) => `"${process.execPath}" -e '${code}'`;
 const states = (run) => run.items.map((i) => [i.key, i.state]);
 
-test('passing, failing and a missing script: each with its own result and plain words', async () => {
+test('passing, failing and a missing script: each with its own result and plain words', needsSh, async () => {
   const { runs, told, root } = product({
     ciMirror: ['.:lint', '.:test', '.:nope'],
     scripts: { lint: node('console.log("all fine")'), test: node('console.error("expected 2 got 3"); process.exitCode = 1') },
@@ -117,7 +121,7 @@ test('passing, failing and a missing script: each with its own result and plain 
   await runs.finished('w1');
 });
 
-test('a directory with packages and no node_modules gets an install step first, as its own line', async () => {
+test('a directory with packages and no node_modules gets an install step first, as its own line', needsSh, async () => {
   const { runs, root } = product({
     ciMirror: ['backend:check', 'backend:other', '.:lint'],
     scripts: { lint: node('process.exit(0)') },
@@ -145,7 +149,7 @@ test('a directory with packages and no node_modules gets an install step first, 
   );
 });
 
-test('an install that fails is red itself, and the checks of that directory could not run', async () => {
+test('an install that fails is red itself, and the checks of that directory could not run', needsSh, async () => {
   const { runs } = product({
     ciMirror: ['backend:check', '.:lint'],
     scripts: { lint: node('process.exit(0)') },
@@ -193,7 +197,7 @@ test('no packages named, or node_modules there already: no install step', () => 
   );
 });
 
-test('the time limit ends a check that runs on, and the next one still runs', async () => {
+test('the time limit ends a check that runs on, and the next one still runs', needsSh, async () => {
   const { runs } = product({
     ciMirror: ['.:slow', '.:quick'],
     scripts: { slow: node('console.log("working"); setTimeout(() => {}, 60000)'), quick: node('process.exit(0)') },
@@ -228,7 +232,7 @@ test('Stop ends what runs and leaves what waits unrun', async () => {
   assert.equal(runs.stop('w1'), false, 'nothing runs any more');
 });
 
-test('only the last lines of the output are kept', async () => {
+test('only the last lines of the output are kept', needsSh, async () => {
   const { runs } = product({
     ciMirror: ['.:talk'],
     // (exitCode, not exit(): a program that exits at once after writing to a pipe can lose its last lines on Linux,
