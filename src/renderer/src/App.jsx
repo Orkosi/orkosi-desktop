@@ -24,6 +24,7 @@ import { canBack, canForward, moved, seen, settled, startPlaces } from './places
 import { createNoticeBox } from './toasts.js';
 import { cutClass, useCutEdges } from './cut-edges.js';
 import './orkosi/orkosi.css';
+import { useTaskRail } from './task-rail';
 
 const kept = (name, fallback) => {
   try {
@@ -412,8 +413,8 @@ export default function App() {
   const [footSlot, setFootSlot] = useState(null); // where the steps still open are told, at the foot of the bar
 
   // the left bar can be put away; the icons over it stay
-  const [railHidden, setRailHidden] = useState(() => kept('orkosi:rail-hidden', false));
-  const toggleRail = useCallback(
+  const [preferredHidden, setRailHidden] = useState(() => kept('orkosi:rail-hidden', false));
+  const togglePreference = useCallback(
     () =>
       setRailHidden((hidden) => {
         keep('orkosi:rail-hidden', !hidden);
@@ -421,6 +422,12 @@ export default function App() {
       }),
     [],
   );
+  const {
+    compact,
+    button,
+    toggle: toggleRail,
+    hidden: railHidden,
+  } = useTaskRail(signedIn && state?.tab === 'orkosi' && at.page === 'tasks' ? at : null, preferredHidden, togglePreference);
   // (its shortcut is the View menu's, the person's own when they chose one: keys.js)
   useEffect(() => desktop.on('menu:action', (action) => action === 'toggle-rail' && toggleRail()), [toggleRail]);
 
@@ -560,7 +567,7 @@ export default function App() {
   };
 
   return (
-    <div className={`app has-status is-${state.platform} ${railHidden ? 'no-rail' : ''}`}>
+    <div className={`app has-status is-${state.platform} ${compact ? 'task-compact' : ''} ${railHidden ? 'no-rail' : ''}`}>
       <div className="rail-icons" role="toolbar" aria-label="The window">
         <button
           type="button"
@@ -568,6 +575,7 @@ export default function App() {
           aria-label={railHidden ? 'Show the left bar' : 'Hide the left bar'}
           aria-pressed={!railHidden}
           title={railHidden ? 'Show the left bar' : 'Hide the left bar'}
+          ref={button}
           onClick={toggleRail}
         >
           <Icon name="panel-left" />
