@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { call } from '../../../desktop.js';
-import { Panel, Field, fmt, useLoad, Load } from '../../kit.jsx';
+import { Panel, Field, Toggle, fmt, useLoad, Load } from '../../kit.jsx';
 
 const actionNames = {
   status: 'Git status',
@@ -10,7 +10,34 @@ const actionNames = {
   terminal: 'Test output',
   test: 'Test request',
   stop: 'Stop tests',
+  'chats.list': 'Waiting conversations',
+  'chat.read': 'Conversation read',
+  'chat.reply': 'Answer',
 };
+
+/**
+ * The one switch of what a paired device may write: an answer into a conversation of the coding tool that waits
+ * for one, shown there as sent from the phone or browser. Off unless the person turns it on; kept across runs.
+ */
+function AllowAnswers() {
+  const app = useLoad(() => call('app:state'), []);
+  const [on, setOn] = useState(null);
+  const checked = on ?? app.data?.pairedAnswers === true;
+  return (
+    <Toggle
+      label="Allow answers from paired devices"
+      hint="A paired phone or browser can answer a conversation of your coding tool that waits for you. The answer is typed into that conversation and marked as sent from there. Nothing else can be typed."
+      checked={checked}
+      disabled={app.loading}
+      onChange={(next) => {
+        setOn(next);
+        call('settings:set', { pairedAnswers: next })
+          .then((state) => setOn(state?.pairedAnswers === true))
+          .catch(() => setOn(null));
+      }}
+    />
+  );
+}
 
 export function PairComputer() {
   const owner = useRef(crypto.randomUUID());
@@ -87,9 +114,10 @@ export function PairComputer() {
   return (
     <Panel
       title="Paired computer"
-      hint="Use Orkosi on the web or your phone to check this computer’s Git folder and request tests. Leaving this page ends sharing."
+      hint="Use Orkosi on the web or your phone to check this computer’s Git folder, request tests and see which conversations of your coding tool wait for you. Leaving this page ends sharing."
     >
       <div className="ok-stack">
+        <AllowAnswers />
         {(error || pair?.warning) && <p role="alert">{error || pair.warning}</p>}
         {!pair ? (
           <Load state={folders}>

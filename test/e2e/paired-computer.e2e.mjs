@@ -51,9 +51,13 @@ test('Security shares only the chosen local folder and requires approval before 
     if (body.op === 'disconnect' && seen.filter((op) => op === 'disconnect').length === 1) return [503, { error: { message: 'Offline' } }];
     if (body.op === 'approve') peer.state = 'connected';
     if (body.op === 'poll') return { data: peer };
-    if (body.op === 'claim') return { data: { action: peer.request.action } };
+    if (body.op === 'claim') {
+      const { action, chat, text } = peer.request;
+      return { data: { action, ...(chat ? { chat } : {}), ...(text !== undefined ? { text } : {}) } };
+    }
     if (body.op === 'finish') {
       peer.text = body.text;
+      peer.chats = body.chats;
       peer.request = null;
     }
     return { data: { ok: true } };
@@ -76,9 +80,30 @@ test('Security shares only the chosen local folder and requires approval before 
     await duringPoll('Approve connection');
     await shell.waitForSelector('text=Last request');
     assert.match(peer.text, /fruit/);
+    // the conversations of the folder: none is open here, so none waits; an answer is refused while the switch is
+    // off (as it is by default), and once the person turns it on only a conversation of the folder could take one
+    const answered = async (words) => {
+      for (let i = 0; i < 100 && !(peer.text || '').includes(words); i++) await new Promise((r) => setTimeout(r, 100));
+      assert.match(peer.text, new RegExp(words));
+    };
+    const allow = shell.getByRole('switch', { name: 'Allow answers from paired devices' });
+    assert.equal(await allow.isChecked(), false);
+    peer.request = { id: 'list', action: 'chats.list' };
+    await answered('No conversation waits for you');
+    assert.deepEqual(peer.chats, []);
+    await shell.waitForSelector('text=Waiting conversations');
+    peer.request = { id: 'off', action: 'chat.reply', chat: 'chat-1', text: 'Blue, please.' };
+    await answered('off on the computer');
+    // (the switch is drawn by its track; the person taps its words)
+    await shell.getByText('Allow answers from paired devices', { exact: true }).click();
+    await shell.waitForFunction(() => document.querySelector('[role="switch"]')?.checked === true, null, { timeout: 5000 });
+    assert.equal(await allow.isChecked(), true);
+    peer.request = { id: 'on', action: 'chat.reply', chat: 'chat-1', text: 'Blue, please.' };
+    await answered('not on the shared folder');
+    await run.shot('pair-answers');
     peer.request = { id: 'two', action: 'test' };
     await shell.waitForSelector('text=Run tests and share output');
-    assert.equal(seen.filter((op) => op === 'claim').length, 1);
+    assert.equal(seen.filter((op) => op === 'claim').length, 4);
     await run.shot('pair-test');
     await duringPoll('Decline');
     await shell.waitForSelector('text=Test request');
@@ -107,7 +132,7 @@ test('Security shares only the chosen local folder and requires approval before 
       assert.equal(await shell.locator('.pair-path').count(), 1);
     });
     assert.equal(seen.filter((op) => op === 'approve').length, 1);
-    assert.equal(seen.filter((op) => op === 'claim').length, 3);
+    assert.equal(seen.filter((op) => op === 'claim').length, 6);
     await shell.locator('.ok-place button:text-is("Disconnect")').click();
     await shell.waitForSelector('text=Create pairing code');
     for (let i = 0; i < 30 && !seen.includes('disconnect'); i++) await new Promise((r) => setTimeout(r, 50));

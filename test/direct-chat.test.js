@@ -621,3 +621,24 @@ test('what the tool holds of the conversation is the tool’s own count, asked a
   await tick();
   assert.equal(chats.open(id).usage.tokens, 27000);
 });
+
+test('an answer from a paired device is given like any message, and the conversation says where it came from', () => {
+  const { chats, started, of } = standIn();
+  const { id } = chats.start(START);
+  const { child } = started[0];
+  chats.say(id, 'Blue, please.', 'Answered from your phone.');
+  assert.deepEqual(child.written[1].message, { role: 'user', content: [{ type: 'text', text: 'Blue, please.' }] });
+  const shown = of('chat:items').flatMap((m) => m.items);
+  assert.deepEqual(
+    shown.map((i) => [i.kind, i.text]),
+    [['note', 'Answered from your phone.']],
+  );
+  assert.deepEqual(
+    chats.open(id).items.map((i) => i.kind),
+    ['note'],
+  );
+  // a message of this window carries no such note
+  chats.say(id, 'And green for the footer.');
+  assert.equal(of('chat:items').flatMap((m) => m.items).length, 1);
+  assert.equal(child.written[2].message.content[0].text, 'And green for the footer.');
+});

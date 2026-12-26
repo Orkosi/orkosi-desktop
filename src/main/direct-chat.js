@@ -601,8 +601,12 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
         live: { ...s.live },
       };
     },
-    /** A message of the person. A conversation whose program ended is started again where it was. */
-    say(id, text) {
+    /**
+     * A message of the person. A conversation whose program ended is started again where it was. `mark`: where
+     * the message came from when not from this window (a paired phone or browser), shown in the conversation
+     * before it.
+     */
+    say(id, text, mark = null) {
       const s = sessions.get(id);
       const said = String(text ?? '').trim();
       if (!s) throw new Error('This conversation is no longer open.');
@@ -616,6 +620,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
         emit('terminal:topic', { id: s.id, workspaceId: s.workspaceId, topic: s.topic });
       }
       if (!write(s, userLine(said))) throw new Error('The message could not be given to Claude Code.');
+      if (mark) note(s, short(String(mark), 200));
       s.resumable = true;
       if (!s.asks.size) setActivity(s, 'working');
     },

@@ -134,10 +134,23 @@ function registerIpc(ctx) {
     keychain: store.encrypts(), // whether keys and tokens are encrypted by the system here (said in Settings)
     notices: store.get('notices') !== false, // the system says when a tool waits or finishes and when a task moves
     noticeSound: store.get('noticeSound') !== false, // with a sound, or silently
+    pairedAnswers: store.get('pairedAnswers') === true, // a paired phone or browser may answer a waiting conversation (off unless turned on)
     terminalSize: sizeOf(store.get('terminalSize')), // the size of the text in the terminals
     home: os.homedir(),
   });
-  const pairing = require('./paired-computer').createPairHost({ workspaces, session: ctx.session, git });
+  const pairing = require('./paired-computer').createPairHost({
+    workspaces,
+    session: ctx.session,
+    git,
+    // the conversations of the shared folder, for a paired phone or browser (paired-chats.js): the same list and
+    // the same way of giving a message as the chat screen (ctx.pairedChats, made beside chat:send below)
+    chats: {
+      list: (workspaceId) => ctx.pairedChats.list(workspaceId),
+      open: (id) => ctx.pairedChats.open(id),
+      say: (id, text, note) => ctx.pairedChats.say(id, text, note),
+      allowed: () => store.get('pairedAnswers') === true,
+    },
+  });
   handle('pair:control', pairing.control);
   app.on('before-quit', pairing.close);
   main.win?.webContents?.on?.('did-start-loading', pairing.close);
@@ -287,6 +300,7 @@ function registerIpc(ctx) {
     if (typeof patch?.menuBar === 'boolean') next.menuBar = patch.menuBar;
     if (typeof patch?.notices === 'boolean') next.notices = patch.notices;
     if (typeof patch?.noticeSound === 'boolean') next.noticeSound = patch.noticeSound;
+    if (typeof patch?.pairedAnswers === 'boolean') next.pairedAnswers = patch.pairedAnswers;
     if (['chat', 'terminal'].includes(patch?.toolOpens)) next.toolOpens = patch.toolOpens;
     if (patch?.terminalSize !== undefined) next.terminalSize = sizeOf(patch.terminalSize);
     if (['system', 'light', 'dark'].includes(patch?.appearance)) {
@@ -1768,6 +1782,33 @@ function registerIpc(ctx) {
     keepDirect();
     return true;
   });
+  // what a paired phone or browser may do with the conversations of the shared folder (paired-computer.js,
+  // paired-chats.js): the tools of the folder as the window lists them, one read as the chat screen opens it, and
+  // an answer given the way chat:send gives it, with the note the conversation shows of where it came from
+  ctx.pairedChats = {
+    list: (workspaceId) => [...terminals.list(workspaceId), ...direct.list(workspaceId)],
+    open: (id) => {
+      if (direct.has(id)) return direct.open(id);
+      if (!chatFile(id)) return null;
+      const now = transcripts.open(id);
+      transcripts.close(id); // (one look, not a window that keeps watching)
+      return now;
+    },
+    say: async (id, text, note) => {
+      await ctx.beforeMessage(id);
+      if (direct.has(id)) {
+        direct.say(id, text, note);
+        keepDirect();
+        return true;
+      }
+      if (!terminals.say(id, text)) return false;
+      main.send('chat:items', {
+        id,
+        items: [{ kind: 'note', id: `from-${Date.now().toString(36)}`, at: new Date().toISOString(), text: note }],
+      });
+      return true;
+    },
+  };
   // a picture pasted into the chat: kept as a file of this app, its path written into the message (attachments.js)
   const attachments = createAttachments({ dir: path.join(app.getPath('userData'), 'attachments') });
   attachments.sweep();

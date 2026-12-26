@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createPairHost, excerpt } = require('../src/main/paired-computer');
 
-async function fixture(t, launch, revoke, runGit) {
+async function fixture(t, launch, revoke, runGit, chats = null) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pair-'));
   fs.mkdirSync(path.join(dir, '.git'));
   const ws = { kind: 'folder', dir, repoDir: dir, id: 'local' };
@@ -30,8 +30,14 @@ async function fixture(t, launch, revoke, runGit) {
         if (body.op === 'disconnect' && revoke) return revoke(body);
         if (body.op === 'approve') snapshot.state = 'connected';
         if (body.op === 'poll') return { data: snapshot };
-        if (body.op === 'claim') return { data: { action: snapshot.request.action } };
-        if (body.op === 'finish') snapshot.request = null;
+        if (body.op === 'claim') {
+          const { action, chat, text } = snapshot.request;
+          return { data: { action, ...(chat ? { chat } : {}), ...(text !== undefined ? { text } : {}) } };
+        }
+        if (body.op === 'finish') {
+          snapshot.finished = body;
+          snapshot.request = null;
+        }
         return { data: { ok: true } };
       },
     },
@@ -50,6 +56,7 @@ async function fixture(t, launch, revoke, runGit) {
         runs.push(pair.id);
         return 'started';
       }),
+    ...(chats ? { chats } : {}),
   });
   t.after(() => {
     host.close();
@@ -385,4 +392,66 @@ test('Stop can overtake a claimed Git read and stale output cannot overwrite it'
   assert.equal(calls.at(-1).id, 'halt');
   assert.equal(calls.at(-1).text, 'Tests stopped.');
   assert(!calls.some((c) => c.id === 'read' && c.op === 'finish'));
+});
+
+test('a paired device sees the waiting conversations of the shared folder and answers one, as the claim named it', async (t) => {
+  const says = [];
+  let allowed = false;
+  const chats = {
+    list: (workspaceId) =>
+      workspaceId === 'local'
+        ? [
+            { id: 'chat-1', kind: 'agent', workspaceId, title: 'Claude Code', topic: 'Opening hours', activity: 'waiting', why: 'done' },
+            { id: 'chat-2', kind: 'agent', workspaceId, title: 'Claude Code', activity: 'working', why: null },
+          ]
+        : [],
+    open: (id) => ({
+      items: id === 'chat-1' ? [{ kind: 'assistant', id: 'a1', at: '2026-12-26T10:00:03.000Z', text: 'Which colour?' }] : [],
+    }),
+    say: (id, text, note) => {
+      says.push({ id, text, note });
+      return true;
+    },
+    allowed: () => allowed,
+  };
+  const { go, snapshot, calls } = await fixture(t, null, null, null, chats);
+  await go('approve');
+  snapshot.request = { id: 'list', action: 'chats.list' };
+  assert.equal((await go('poll')).last, 'chats.list');
+  assert.deepEqual(snapshot.finished, {
+    op: 'finish',
+    token: 'host secret',
+    id: 'list',
+    text: '1 conversation waits for you.',
+    chats: [{ id: 'chat-1', title: 'Opening hours', question: 'Which colour?', waits: 'answer', since: '2026-12-26T10:00:03.000Z' }],
+  });
+  snapshot.request = { id: 'read', action: 'chat.read', chat: 'chat-1' };
+  await go('poll');
+  assert.equal(snapshot.finished.text, 'Tool: Which colour?');
+  assert.equal(snapshot.finished.chats, undefined);
+  // the switch is off: nothing reaches the tool, the device is told in words
+  snapshot.request = { id: 'no', action: 'chat.reply', chat: 'chat-1', text: 'Blue' };
+  await go('poll');
+  assert.match(snapshot.finished.text, /off on the computer/);
+  assert.deepEqual(says, []);
+  allowed = true;
+  snapshot.request = { id: 'yes', action: 'chat.reply', chat: 'chat-1', text: 'Blue, please.' };
+  // (a poll that said more than the claim does is not believed: the claim names the conversation and the words)
+  assert.equal((await go('poll')).last, 'chat.reply');
+  assert.deepEqual(says, [{ id: 'chat-1', text: 'Blue, please.', note: 'Answered from your phone.' }]);
+  assert.equal(snapshot.finished.text, 'Answer sent.');
+  assert.equal(snapshot.finished.chats.length, 1);
+  snapshot.request = { id: 'busy', action: 'chat.reply', chat: 'chat-2', text: 'Now' };
+  await go('poll');
+  assert.equal(snapshot.finished.text, 'This conversation is not waiting for an answer.');
+  assert.equal(says.length, 1);
+  assert.equal(calls.filter((c) => c.op === 'claim').length, 5);
+});
+
+test('without the conversations of the app, a chat request is answered as unknown and nothing is typed', async (t) => {
+  const { go, snapshot } = await fixture(t);
+  await go('approve');
+  snapshot.request = { id: 'r', action: 'chat.reply', chat: 'chat-1', text: 'Blue' };
+  await go('poll');
+  assert.match(snapshot.finished.text, /could not be completed/);
 });
