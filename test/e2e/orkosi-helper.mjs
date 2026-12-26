@@ -50,8 +50,12 @@ export async function signedIn({ name, role = 'owner', before }) {
     await shell.waitForSelector('.signin');
     await shell.fill('.signin input[name="email"]', PERSON.email);
     await shell.fill('.signin input[name="password"]', PERSON.password);
-    await shell.click('.signin button[type="submit"]');
-    await shell.waitForSelector('.rail [data-nav-id="g-home"]');
+    // Submit from the field before a native focus change can modify the fixture.
+    // orkosi.e2e.mjs separately exercises clicking the button and a refused password.
+    await shell.press('.signin input[name="password"]', 'Enter');
+    const home = '.rail [data-nav-id="g-home"]';
+    await shell.waitForSelector(`${home}, .signin-error`);
+    assert.equal(await shell.isVisible(home), true, 'The fixture account must reach Home after signing in');
   } catch (err) {
     await done();
     throw err;
