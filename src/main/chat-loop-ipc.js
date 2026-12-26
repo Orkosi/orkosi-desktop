@@ -25,14 +25,15 @@ const MOST_FILE = 20 * 1024 * 1024;
  */
 function registerChatLoopIpc({ ctx, handle, direct, terminals, workspaces, store, app, dialog, main }) {
   const emit = (channel, payload) => main?.send(channel, payload);
-  /** Whether the tool of a chat is at work right now. */
+  const toolOf = (id) => (direct.has(id) ? direct.get(id) : terminals.list().find((t) => t.id === id));
+  // A pending question may have arrived while preparing the checkpoint. Never
+  // let a queued instruction become an answer to a tool's permission request.
   const working = (id) => {
-    if (direct.has(id)) return direct.get(id)?.activity === 'working';
-    return terminals.list().find((t) => t.id === id)?.activity === 'working';
+    const tool = toolOf(id);
+    return tool?.activity === 'working' || (tool?.activity === 'waiting' && tool.why === 'asks');
   };
   /** One message given to the tool of a chat, the way chat:send does it. */
-  const send = async (id, text) => {
-    await ctx.beforeMessage(id);
+  const send = (id, text) => {
     if (direct.has(id)) {
       direct.say(id, text);
       const at = direct.get(id);
@@ -42,7 +43,7 @@ function registerChatLoopIpc({ ctx, handle, direct, terminals, workspaces, store
     }
     return terminals.say(id, text);
   };
-  const queue = createChatQueue({ store, send, working, emit });
+  const queue = createChatQueue({ store, beforeSend: (id) => ctx.beforeMessage(id), send, working, emit });
   ctx.chatQueue = queue;
   // queues of chats that are no longer there (a closed chat, a terminal that ended) are dropped once everything of
   // the last time has been brought back
@@ -63,11 +64,17 @@ function registerChatLoopIpc({ ctx, handle, direct, terminals, workspaces, store
     if (op === 'send-now') {
       const got = await queue.sendNow(id, String(input.messageId || ''));
       // the tool is at work: stopped only because the person chose so; the message goes the moment it has stopped
-      if (!got.sent && input.interrupt === true) {
+      if (
+        !got.sent &&
+        input.interrupt === true &&
+        !got.queue.held &&
+        got.queue.list[0]?.id === input.messageId &&
+        toolOf(id)?.activity === 'working'
+      ) {
         if (direct.has(id)) await direct.interrupt(id);
         else terminals.interrupt(id);
       }
-      return got.queue;
+      return queue.list(id);
     }
     throw new Error('Not a thing the queue does.');
   });

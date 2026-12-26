@@ -17,12 +17,17 @@ export function useChatQueue(id, toast) {
   const [queue, setQueue] = useState(NONE);
   useEffect(() => {
     let alive = true;
+    let received = false;
     setQueue(NONE);
+    // These notifications are ordered. A delayed IPC reply can describe a queue
+    // that has already changed, or even a chat the person has left.
     const off = desktop.on('chat:queue', (msg) => {
-      if (msg.id === id) setQueue({ list: msg.list || [], held: msg.held || null });
+      if (msg.id !== id) return;
+      received = true;
+      setQueue(msg);
     });
     call('chat:queue', { id, op: 'list' })
-      .then((now) => alive && setQueue({ list: now.list || [], held: now.held || null }))
+      .then((now) => alive && !received && setQueue(now))
       .catch(() => {});
     return () => {
       alive = false;
@@ -31,18 +36,13 @@ export function useChatQueue(id, toast) {
   }, [id]);
   const ask = useCallback(
     (op, more = {}) =>
-      call('chat:queue', { id, op, ...more })
-        .then((now) => {
-          if (now?.list) setQueue({ list: now.list, held: now.held || null });
-          return now;
-        })
-        .catch((err) => {
-          toast?.(err.message);
-          return null;
-        }),
+      call('chat:queue', { id, op, ...more }).catch((err) => {
+        toast?.(err.message);
+        return null;
+      }),
     [id, toast],
   );
-  return { queue, ask };
+  return { queue: queue.id === id ? queue : NONE, ask };
 }
 
 /** One message waiting its turn. */
@@ -176,7 +176,7 @@ export default function ChatQueue({ queue, working, toolName, ask, sendNow = nul
           />
         ))}
       </ol>
-      {sending && (
+      {sending && queue.list.some((message) => message.id === sending.id) && (
         <Dialog
           label="Send now"
           onClose={() => setSending(null)}

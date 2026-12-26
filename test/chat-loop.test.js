@@ -14,6 +14,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { EventEmitter } = require('node:events');
 
+const { registerChatLoopIpc } = require('../src/main/chat-loop-ipc');
 const { createChatQueue, MOST_MESSAGES } = require('../src/main/chat-queue');
 const { listCommands, frontMatter, firstWords } = require('../src/main/slash-commands');
 const { commandsOf, windowOf } = require('../src/main/direct-chat-lines');
@@ -205,6 +206,86 @@ test('a tool that waits for an answer is still in its turn; queues of chats that
   assert.deepEqual(queue.list('c9').list, []);
   queue.forget('c1');
   assert.deepEqual(queue.list('c1').list, []);
+});
+
+test('a pending checkpoint respects edits, cancellation and repeated send requests through chat IPC', async () => {
+  for (const op of ['edit', 'remove', 'send-now', 'hold', 'release', 'forget', 'busy', 'asks', 'move']) {
+    const commands = new Map();
+    const sent = [];
+    const gate = Promise.withResolvers();
+    let working = true;
+    let asks = false;
+    let checkpoints = 0;
+    const ctx = {
+      beforeMessage: () => {
+        checkpoints += 1;
+        return gate.promise;
+      },
+    };
+    registerChatLoopIpc({
+      ctx,
+      handle: (name, fn) => commands.set(name, fn),
+      store: memoryStore(),
+      direct: { has: () => false, list: () => [] },
+      terminals: {
+        list: () => [{ id: 'c', activity: working ? 'working' : asks ? 'waiting' : 'idle', why: asks ? 'asks' : null }],
+        say: (id, text) => {
+          sent.push(text);
+          return true;
+        },
+      },
+    });
+    const invoke = (op, more = {}) => commands.get('chat:queue')({ id: 'c', op, ...more });
+    const {
+      list: [entry],
+    } = await invoke('add', { text: 'first' });
+    if (op === 'move') await invoke('add', { text: 'second' });
+    working = false;
+    ctx.chatQueue.heard({ id: 'c', activity: 'idle' });
+    await tick();
+    assert.equal(checkpoints, 1);
+    let response;
+    if (op === 'forget') ctx.chatQueue.forget('c');
+    else if (op === 'busy') working = true;
+    else if (op === 'asks') asks = true;
+    else response = invoke(op, { messageId: entry.id, text: 'edited', by: 1 });
+    gate.resolve();
+    await response;
+    await tick();
+    assert.equal(checkpoints, 1, op);
+    const expected = { edit: ['edited'], 'send-now': ['first'], release: ['first'], move: ['second'] };
+    assert.deepEqual(sent, expected[op] || [], op);
+    assert.deepEqual(
+      (await invoke('list')).list.map((m) => m.text),
+      ['move', 'hold', 'busy', 'asks'].includes(op) ? ['first'] : [],
+      op,
+    );
+  }
+});
+
+test('a message handed to a slow tool cannot be recalled or duplicated before acknowledgment', async () => {
+  const gate = Promise.withResolvers();
+  let calls = 0;
+  const queue = createChatQueue({
+    store: memoryStore(),
+    working: () => false,
+    emit: () => {},
+    send: () => {
+      calls += 1;
+      return gate.promise;
+    },
+  });
+  const first = queue.add('c', 'message').list[0];
+  const next = queue.add('c', 'next').list[1];
+  await tick();
+  const again = queue.sendNow('c', first.id);
+  assert.throws(() => queue.remove('c', first.id), /already being sent/);
+  assert.throws(() => queue.edit('c', first.id, 'late'), /already being sent/);
+  assert.throws(() => queue.move('c', next.id, -1), /already being sent/);
+  gate.resolve(true);
+  assert.equal((await again).sent, true);
+  assert.equal(calls, 1);
+  assert.deepEqual(queue.list('c').list, [next]);
 });
 
 test('the front matter of a command or skill file: name, description and argument hint, quoted or folded', () => {

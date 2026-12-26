@@ -19,6 +19,7 @@ const SENDING_MS = 2000;
 /**
  * @param {{
  *   store: { get(key: string): any, set(patch: object): any },
+ *   beforeSend?: (id: string) => Promise<void>,
  *   send: (id: string, text: string) => boolean|Promise<boolean>,
  *   working: (id: string) => boolean,
  *   emit: (channel: string, payload: any) => void,
@@ -27,10 +28,10 @@ const SENDING_MS = 2000;
  * }} deps `send`: gives one message to the tool of a chat (false when it could not); `working`: whether that tool
  *   is at work right now.
  */
-function createChatQueue({ store, send, working, emit, now = () => new Date().toISOString(), newId = null }) {
+function createChatQueue({ store, beforeSend, send, working, emit, now = () => new Date().toISOString(), newId = null }) {
   let n = 0;
   const idOf = newId || (() => `q-${Date.now().toString(36)}-${(n += 1)}`);
-  /** @type {Map<string, { list: { id: string, text: string, at: string }[], held: string|null, sending: number }>} */
+  /** @type {Map<string, { list: { id: string, text: string, at: string }[], held: string|null, sending: number, pending?: Promise<boolean>, dispatching?: string }>} */
   const queues = new Map();
 
   // what was kept: every queue with messages waits for the person's word, so nothing is sent as the app opens
@@ -67,25 +68,49 @@ function createChatQueue({ store, send, working, emit, now = () => new Date().to
   };
   const clean = (text) => String(text ?? '').trim();
 
-  /** Gives the first message to the tool, when the tool is at rest and nothing holds the queue. */
-  async function kick(id) {
+  // Checkpoints can take seconds. Share one preparation per chat and select the message only
+  // when the checkpoint finishes, so edits, removals, reordering and stops all take effect.
+  function kick(id) {
     const q = queues.get(id);
-    if (!q || !q.list.length || q.held || working(id)) return false;
-    if (q.sending && Date.now() - q.sending < SENDING_MS) return false;
-    q.sending = Date.now();
-    const first = q.list[0];
-    const ok = await Promise.resolve()
-      .then(() => send(id, first.text))
-      .then(Boolean, () => false);
-    if (!ok) {
+    if (q?.pending) return q.pending;
+    if (!q || !q.list.length || q.held || working(id)) return Promise.resolve(false);
+    if (q.sending && Date.now() - q.sending < SENDING_MS) return Promise.resolve(false);
+    q.pending = Promise.resolve()
+      .then(() => beforeSend?.(id))
+      .then(async () => {
+        if (queues.get(id) !== q || !q.list.length || q.held || working(id)) return false;
+        const first = q.list[0];
+        q.sending = Date.now();
+        q.dispatching = first.id;
+        const sent = await send(id, first.text);
+        if (!sent) return failed();
+        if (queues.get(id) === q) {
+          q.list.shift();
+          if (!q.list.length) q.held = null;
+          changed(id);
+        }
+        return true;
+      })
+      .catch(failed)
+      .finally(() => {
+        delete q.dispatching;
+        delete q.pending;
+      });
+    return q.pending;
+
+    function failed() {
       q.sending = 0;
-      q.held = 'failed';
-      changed(id);
+      if (queues.get(id) === q && q.list.length && !q.held) {
+        q.held = 'failed';
+        changed(id);
+      }
       return false;
     }
-    q.list = q.list.filter((m) => m !== first);
-    changed(id);
-    return true;
+  }
+
+  // Once handed to the tool a message can no longer be changed or recalled.
+  function editable(q, messageId) {
+    if (q.dispatching === messageId) throw new Error('That message is already being sent.');
   }
 
   const api = {
@@ -108,12 +133,14 @@ function createChatQueue({ store, send, working, emit, now = () => new Date().to
       const q = queues.get(id);
       const m = q?.list.find((x) => x.id === messageId);
       if (!m) throw new Error('That message was already sent.');
+      editable(q, messageId);
       m.text = words.slice(0, MOST_TEXT);
       return changed(id);
     },
     remove(id, messageId) {
       const q = queues.get(id);
       if (!q) return publicOf(id);
+      editable(q, messageId);
       q.list = q.list.filter((x) => x.id !== messageId);
       if (!q.list.length) q.held = null;
       return changed(id);
@@ -124,6 +151,8 @@ function createChatQueue({ store, send, working, emit, now = () => new Date().to
       const at = q ? q.list.findIndex((x) => x.id === messageId) : -1;
       const to = at + (by < 0 ? -1 : 1);
       if (at === -1 || to < 0 || to >= q.list.length) return publicOf(id);
+      editable(q, messageId);
+      editable(q, q.list[to].id);
       const [m] = q.list.splice(at, 1);
       q.list.splice(to, 0, m);
       return changed(id);
@@ -137,11 +166,16 @@ function createChatQueue({ store, send, working, emit, now = () => new Date().to
       const q = queues.get(id);
       const at = q ? q.list.findIndex((x) => x.id === messageId) : -1;
       if (at === -1) throw new Error('That message was already sent.');
+      if (q.dispatching) {
+        if (q.dispatching === messageId) return { sent: await q.pending, queue: publicOf(id) };
+        throw new Error('Another message is already being sent.');
+      }
       const [m] = q.list.splice(at, 1);
       q.list.unshift(m);
       q.held = null;
       q.sending = 0;
-      if (working(id)) return { sent: false, queue: changed(id) };
+      changed(id);
+      if (working(id)) return { sent: false, queue: publicOf(id) };
       const sent = await kick(id);
       return { sent, queue: publicOf(id) };
     },
@@ -155,7 +189,8 @@ function createChatQueue({ store, send, working, emit, now = () => new Date().to
     async release(id) {
       const q = entry(id);
       q.held = null;
-      q.sending = 0;
+      if (!q.dispatching) q.sending = 0;
+      changed(id);
       await kick(id);
       return publicOf(id);
     },
