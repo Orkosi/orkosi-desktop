@@ -48,6 +48,15 @@
  *   ipc.js               what the window may ask of all the above
  */
 
+// This must precede normal startup, including protocol registration and the
+// single-instance handoff. No IPC surface or provider environment is created.
+const { isolatedLaunch, refusal } = require('./local-isolation');
+if (isolatedLaunch(process.env)) {
+  require('node:fs').writeSync(2, refusal + '\n');
+  require('electron').app.exit(78);
+  return;
+}
+
 const path = require('node:path');
 const { app, Menu, Notification, Tray, nativeImage, safeStorage, shell, dialog, nativeTheme, powerSaveBlocker } = require('electron');
 const { APP_SCHEME, environment, apiBase } = require('./config');
