@@ -189,13 +189,14 @@ test('the model picker: the tools of this computer, their own models, one messag
     // the first message starts that tool with that model, in this folder
     await shell.fill(`${box} .chat-input`, 'Add the opening hours');
     await shell.press(`${box} .chat-input`, 'Enter');
-    await shell.waitForSelector('.term-stack .xterm');
+    // (Cursor Agent's conversation is read from its store, so it opens as a chat: its terminal is there, behind it)
+    await shell.waitForSelector('.term-stack .xterm', { state: 'attached' });
     let starts = modelToolStarts(bin);
     for (let i = 0; i < 40 && !starts.cursor.length; i += 1) {
       await new Promise((r) => setTimeout(r, 250));
       starts = modelToolStarts(bin);
     }
-    assert.equal(starts.cursor.length, 1);
+    assert.equal(starts.cursor.length, 1, `one start of Cursor Agent: ${JSON.stringify(starts.cursor)}`);
     assert.equal(starts.cursor[0].args[starts.cursor[0].args.indexOf('--model') + 1], 'gpt-5.3-codex-high-fast');
     assert.equal(starts.cursor[0].cwd, repo);
     // the choice is the folder's now: the next new conversation here starts with it

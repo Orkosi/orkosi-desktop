@@ -5,8 +5,8 @@
  *
  *   codex          `--version`; `app-server` speaks JSON lines: `initialize`, then `model/list` with the shape Codex
  *                  0.180.0 answers; anything else is a session: its arguments go to codex-starts.jsonl
- *   cursor-agent   `--version`; `--list-models` prints the lines Cursor Agent 2026.12.23 prints; anything else is a
- *                  session: its arguments go to cursor-starts.jsonl
+ *   cursor-agent   `--version`; `about` names its plan (the usage meter asks); `--list-models` prints the lines Cursor
+ *                  Agent 2026.12.23 prints; anything else is a session: its arguments go to cursor-starts.jsonl
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -66,6 +66,7 @@ process.stdin.on('end', () => process.exit(0));
 
 const CURSOR = `#!/bin/sh
 if [ "$1" = "--version" ]; then echo "2026.12.23 (stand-in)"; exit 0; fi
+if [ "$1" = "about" ]; then printf 'About Cursor CLI\\n\\nCLI Version         2026.12.23\\nModel               Auto\\nSubscription Tier   Pro\\nOS                  darwin\\n'; exit 0; fi
 if [ "$1" = "--help" ]; then echo "Usage: agent [options] [command] [prompt...]"; echo "  --model <model>  Model to use"; echo "  --list-models    List available models and exit"; exit 0; fi
 if [ "$1" = "--list-models" ]; then
 cat <<'EOF'

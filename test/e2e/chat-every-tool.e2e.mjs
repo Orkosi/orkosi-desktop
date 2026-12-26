@@ -262,7 +262,9 @@ test(
       await shell.click(`${chat} .chat-tool.is-read .chat-tool-line`);
       assert.equal(await shell.textContent(`${chat} .chat-tool.is-read .chat-result`), '<h1>Contact</h1>');
       await shell.waitForSelector(row('Add the opening hours'), { timeout: 15000 });
-      assert.equal((await shell.textContent(`${chat} .chat-meta`)).trim(), 'gemini-2.5-pro · 2k tokens in the conversation');
+      // the model is the message box's button now (the picker), the count stays in the meta line
+      assert.equal((await shell.textContent(`${chat} .chat-meta`)).trim(), '2k tokens in the conversation');
+      assert.equal(await shell.getAttribute(`${chat} button.chat-model`, 'data-model'), 'gemini-2.5-pro');
       await t.readable('Gemini CLI as a chat');
       await t.shot('et1-gemini-chat');
 
@@ -376,7 +378,8 @@ test(
       assert.doesNotMatch(words, /filePath|oldString|todowrite|session_part/, 'nothing of opencode’s own names is printed');
       await shell.click(`${chat} .chat-steps .chat-steps-line`);
       assert.equal(await shell.locator(`${chat} .chat-tool .chat-tool-failed`).count(), 1, 'the command that failed is marked');
-      assert.equal((await shell.textContent(`${chat} .chat-meta`)).trim(), 'claude-sonnet-4-5 · 3k tokens in the conversation');
+      assert.equal((await shell.textContent(`${chat} .chat-meta`)).trim(), '3k tokens in the conversation');
+      assert.equal(await shell.getAttribute(`${chat} button.chat-model`, 'data-model'), 'claude-sonnet-4-5');
       await shell.waitForSelector('.tab .tab-words:has-text("Opening hours")', { timeout: 15000 });
       await t.readable('opencode as a chat');
       await t.shot('et3-opencode-chat');
