@@ -206,6 +206,7 @@ export function PullRequests({ app }) {
       flush
       actions={
         <Tabs
+          label="Pull request status"
           value={which}
           onChange={setWhich}
           items={[

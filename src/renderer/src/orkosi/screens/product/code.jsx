@@ -105,6 +105,7 @@ function Code({ app }) {
                 </span>
               </div>
               <Tabs
+                label="Repository sections"
                 value={tab}
                 onChange={setTab}
                 items={[

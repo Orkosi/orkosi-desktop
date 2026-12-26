@@ -20,3 +20,20 @@ export function tabOf(tabs, wanted, fallback) {
   if (typeof fallback === 'string' && ids.includes(fallback)) return fallback;
   return ids[0];
 }
+
+/** In a horizontal tab list, arrows move focus. Enter or Space activates the focused choice. */
+export function tabFocusIndex(event, index, length) {
+  if (!length || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return null;
+  switch (event.key) {
+    case 'Home':
+      return 0;
+    case 'End':
+      return length - 1;
+    case 'ArrowLeft':
+      return (index + length - 1) % length;
+    case 'ArrowRight':
+      return (index + 1) % length;
+    default:
+      return null;
+  }
+}

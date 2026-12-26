@@ -214,6 +214,7 @@ function Leads({ app }) {
     >
       <div className="cm-filters">
         <Tabs
+          label="Read status of leads"
           value={unread}
           onChange={setUnread}
           items={[

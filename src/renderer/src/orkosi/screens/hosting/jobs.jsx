@@ -218,6 +218,7 @@ function Background({ app, env }) {
       flush
       actions={
         <Tabs
+          label="Background work status"
           items={WAITS}
           value={status}
           onChange={(v) => {

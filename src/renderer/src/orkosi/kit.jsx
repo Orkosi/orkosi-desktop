@@ -21,7 +21,7 @@ import { fmt } from './format.js';
 import { hrefOf, wallOf } from './plan-limits.js';
 import { skeletonPlan } from './skeleton-shape.js';
 import { statusLabel, statusTone } from './status-tones.js';
-import { tabOf } from './tabs.js';
+import { tabFocusIndex, tabOf } from './tabs.js';
 
 // ── reading and changing ──────────────────────────────────────────────────────────────────────────────────────────
 
@@ -440,14 +440,26 @@ export function Rows({ items, onOpen, empty = 'Nothing here yet.', current }) {
 
 /** A strip of choices above a list: `[{ id, label, count? }]`. */
 export function Tabs({ items, value, onChange, label = 'Show' }) {
+  const [focus, setFocus] = useState(null);
+  const selected = items.findIndex((item) => item.id === value);
+  const stop = focus !== null && focus < items.length ? focus : Math.max(0, selected);
   return (
     <div className="ok-tabs" role="tablist" aria-label={label}>
-      {items.map((item) => (
+      {items.map((item, index) => (
         <button
           key={item.id}
           type="button"
           role="tab"
           aria-selected={value === item.id}
+          tabIndex={index === stop ? 0 : -1}
+          onFocus={() => setFocus(index)}
+          onBlur={() => setFocus(null)}
+          onKeyDown={(event) => {
+            const next = tabFocusIndex(event, index, items.length);
+            if (next === null) return;
+            event.preventDefault();
+            event.currentTarget.parentElement.children[next]?.focus();
+          }}
           className={value === item.id ? 'is-on' : ''}
           onClick={() => onChange(item.id)}
         >

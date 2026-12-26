@@ -176,6 +176,7 @@ function Report({ data, onFix, busy, running, created }) {
       <SectionScores rules={rules} selected={section} onSelect={setSection} />
       <div className="pd-bar">
         <Tabs
+          label="Launch readiness status"
           value={show}
           onChange={setShow}
           items={[

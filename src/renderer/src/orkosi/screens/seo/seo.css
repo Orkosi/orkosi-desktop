@@ -179,6 +179,9 @@
   border-radius: 0;
   font-size: 12px;
 }
+.se-views .ok-tabs button:focus-visible {
+  outline-offset: -2px;
+}
 .se-views .ok-tabs button + button {
   border-left: 1px solid var(--border);
 }

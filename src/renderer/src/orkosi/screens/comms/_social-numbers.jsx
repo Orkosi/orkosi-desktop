@@ -103,6 +103,7 @@ export function Mentions() {
       {asking}
       <div className="cm-more">
         <Tabs
+          label="Filter mentions"
           value={show}
           onChange={setShow}
           items={[

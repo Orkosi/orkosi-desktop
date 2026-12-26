@@ -19,6 +19,18 @@ test('the three monthly offers and annual quotes follow the catalog, with Agency
     assert.equal(await offers.locator('[aria-label="Agency"] button').getAttribute('title'), run.standIn.origin + '/agency');
     await run.shot('current-pricing');
     if (process.env.SHOTS) await offers.screenshot({ path: process.env.SHOTS + '/offers.png' });
+    const period = page.getByRole('tablist', { name: 'Billing period' });
+    const monthly = period.getByRole('tab', { name: 'Monthly' });
+    const yearly = period.getByRole('tab', { name: 'Yearly' });
+    await monthly.focus();
+    await run.shell.keyboard.press('ArrowLeft');
+    assert.equal(await yearly.evaluate((tab) => tab === document.activeElement), true);
+    assert.equal(await monthly.getAttribute('aria-selected'), 'true');
+    await run.shell.keyboard.press('Enter');
+    assert.equal(await yearly.getAttribute('aria-selected'), 'true');
+    await run.shell.keyboard.press('Home');
+    await run.shell.keyboard.press('Enter');
+    assert.equal(await monthly.getAttribute('aria-selected'), 'true');
     await page.getByText('Yearly', { exact: true }).first().click();
     assert.deepEqual(
       (await offers.locator('.bl-price').allTextContents()).map((s) => s.replace(/[,]/g, '')),

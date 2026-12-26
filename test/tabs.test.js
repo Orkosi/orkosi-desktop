@@ -37,3 +37,14 @@ test('the tab comes from the params when they name one, else the default, else t
   assert.equal(tabOf([], 'x', 'y'), undefined);
   assert.equal(tabOf(null, 'x', 'y'), undefined);
 });
+
+test('tab focus wraps at both ends and leaves activation, navigation shortcuts and Tab to the browser', async () => {
+  const { tabFocusIndex } = await import('../src/renderer/src/orkosi/tabs.js');
+  assert.equal(tabFocusIndex({ key: 'Home' }, 1, 3), 0);
+  assert.equal(tabFocusIndex({ key: 'End' }, 0, 3), 2);
+  assert.equal(tabFocusIndex({ key: 'ArrowLeft' }, 0, 3), 2);
+  assert.equal(tabFocusIndex({ key: 'ArrowRight' }, 2, 3), 0);
+  assert.equal(tabFocusIndex({ key: 'ArrowRight' }, 0, 1), 0);
+  assert.equal(tabFocusIndex({ key: 'ArrowRight', metaKey: true }, 0, 2), null);
+  for (const key of ['Enter', ' ', 'Tab', 'ArrowDown']) assert.equal(tabFocusIndex({ key }, 0, 2), null);
+});

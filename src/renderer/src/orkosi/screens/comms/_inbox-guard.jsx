@@ -62,6 +62,7 @@ function Log({ query }) {
       hint="Newest first. A comment you show again is never hidden by the guard a second time."
       actions={
         <Tabs
+          label="Comment visibility"
           value={view}
           onChange={setView}
           items={[
