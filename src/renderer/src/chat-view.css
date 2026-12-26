@@ -64,6 +64,21 @@
   padding-left: 12px;
   border-left: 1px solid var(--border);
 }
+/* a thought between the steps of an opened run: kept, quieter and smaller than a step, so the steps read first */
+.chat-steps-list .chat-thought .chat-steps-line {
+  padding: 1px 6px 1px 3px;
+  font-size: 12px;
+}
+.chat-steps-list .chat-thought .chat-steps-icon {
+  width: 11px;
+  height: 11px;
+}
+/* the conversation keeps room under its last line: nothing touches the row of buttons or hides under the pill,
+   and the text goes out softly at the bottom edge */
+.chat-scroll {
+  padding-bottom: 44px;
+  mask-image: linear-gradient(to bottom, currentColor calc(100% - 24px), transparent);
+}
 .chat-thought-body {
   margin: 0 0 4px 7px;
   padding: 2px 0 2px 12px;
