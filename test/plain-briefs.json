@@ -1,0 +1,32 @@
+{
+  "visible": [
+    "Build an invoicing app for freelancers.",
+    "Create a scheduling app for contractors.",
+    "Make a booking app for my salon.",
+    "Build an app for invoicing.",
+    "Create an app for scheduling appointments.",
+    "Build an online shop where people can buy shoes.",
+    "Make me an online store for shoes.",
+    "Create a city guide for visitors.",
+    "Build a local city guide for tourists.",
+    "Build a used cars marketplace where buyers can compare listings.",
+    "Create a marketplace for used cars.",
+    "Add a merchant dashboard for orders.",
+    "Add a seller dashboard to manage listings.",
+    "Add a dashboard for the editor."
+  ],
+  "other": [
+    "Create an API for a city guide.",
+    "Build an online shop backend only.",
+    "Build an invoicing app API for freelancers.",
+    "Create an app for API testing.",
+    "Build the marketplace database.",
+    "Create a webhook for invoices.",
+    "Build an app version checker.",
+    "Make a CLI for an online shop.",
+    "Build a marketplace schema.",
+    "Create a migration for a city guide.",
+    "Change the app config.",
+    "Run git checkout main."
+  ]
+}

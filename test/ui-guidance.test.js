@@ -122,3 +122,11 @@ test('a missing or altered local copy is caught on UI work, without blocking bac
   fs.writeFileSync(path.join(dir, 'ui-defaults.md'), current.slice(0, -10));
   assert.throws(() => isolated.providerMessage('claude', 'Add a form'), /out of date/);
 });
+
+test('plain product requests and technical operations match the worker corpus', () => {
+  const cases = require('./plain-briefs.json');
+  for (const agent of ['codex', 'claude']) {
+    for (const message of cases.visible) assert.equal(providerMessage(agent, message), expected(message), message);
+    for (const message of cases.other) assert.equal(providerMessage(agent, message), message, message);
+  }
+});
