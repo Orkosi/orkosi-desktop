@@ -20,3 +20,10 @@ export function exactCredits(value) {
   const n = creditCount(value);
   return n === null ? null : n.toLocaleString() + (n === 1 ? ' credit' : ' credits');
 }
+
+// A provider receipt belongs to a single call, independently of the customer's credit ledger.
+export function providerReceipt(receipt) {
+  const usd = receipt?.usd;
+  if (receipt?.kind !== 'reported' || !Number.isFinite(usd) || usd < 0 || usd >= 1e6 || Number(usd.toFixed(8)) !== usd) return null;
+  return 'Provider reported USD ' + usd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 8 }) + ' per call';
+}

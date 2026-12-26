@@ -30,3 +30,11 @@ test('a reset expires the old figure without inventing a zero or hiding a separa
   assert.equal(currentWindow({ at, windows: [{ percent: 0 }] }, at + 900000), undefined);
   assert.equal(currentWindow({ windows: [{ percent: 20 }] }, at), undefined);
 });
+
+test('only explicit per-call provider receipts show amounts at full precision', async () => {
+  const { providerReceipt } = await import('../src/renderer/src/usage-evidence.mjs');
+  for (const kind of ['estimated', 'list_price', 'missing', null]) assert.equal(providerReceipt({ kind, usd: 0 }), null);
+  for (const usd of [undefined, null, '', '0', NaN, Infinity, -1, 1e-9]) assert.equal(providerReceipt({ kind: 'reported', usd }), null);
+  assert.match(providerReceipt({ kind: 'reported', usd: 0 }), /USD 0[.,]00 per call/);
+  assert.match(providerReceipt({ kind: 'reported', usd: 1e-8 }), /USD 0[.,]00000001 per call/);
+});

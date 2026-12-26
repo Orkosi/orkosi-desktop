@@ -244,7 +244,8 @@ test('Claude Code as a chat of the app: no terminal, answered in the chat, kept 
     assert.equal(notes.starts[1].args[notes.starts[1].args.indexOf('--permission-mode') + 1], 'plan');
     assert.equal(notes.starts[1].args[notes.starts[1].args.indexOf('--model') + 1], 'stand-in-small');
     const report = second.shell.locator('.rail .ws-row.is-active .ws-execution');
-    await report.filter({ hasText: 'Used stand-in-1' }).waitFor({ timeout: 5000 });
+    // The stand-in streams the whole UI guidance word by word before sending the model report.
+    await report.filter({ hasText: 'Used stand-in-1' }).waitFor({ timeout: 45000 });
     assert.match(await report.innerText(), /Local · Used stand-in-1 · Requested stand-in-small · Billing unavailable/);
     await second.shell.getByText(/Served stand-in-1 · Requested stand-in-small · Billing unavailable/).waitFor({ timeout: 5000 });
     await second.shell.keyboard.press('Tab');

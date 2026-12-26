@@ -407,7 +407,12 @@ const taskRoutes = {
   },
   'POST /tasks/:id/activity': ({ params, body, state }) => [201, { data: say(state, params.id, body.message) }],
   'GET /tasks/:id/everything': () => ({
-    calls: [{ execution: { actual: 'Reported model', requested: 'Original model', fallback: true } }],
+    calls: [
+      {
+        receipt: { kind: 'reported', usd: 0.00000001 },
+        execution: { actual: 'Reported model', requested: 'Original model', fallback: true },
+      },
+    ],
   }),
   'GET /tasks/:id/credits': ({ params, state }) => {
     const t = find(state, params.id);

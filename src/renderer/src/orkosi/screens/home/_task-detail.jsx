@@ -11,6 +11,7 @@
  *   be done with it: _task-actions.jsx; its result and what comes next: _task-result.jsx)
  */
 import { useState } from 'react';
+import { providerReceipt } from '../../../usage-evidence.mjs';
 import { TaskMark, taskRun } from '../../../TaskExecution.jsx';
 import { api, itemOf, listOf } from '../../api.js';
 import { Badge, Columns, Facts, Icon, Load, Meter, Page, Panel, Prose, fmt, useLoad } from '../../kit.jsx';
@@ -203,13 +204,15 @@ function ModelCalls({ id }) {
   const state = useLoad(() => api.get('/tasks/' + Number(id) + '/everything'), [id], { skip: !expanded });
   const pairs = new Map();
   for (const row of state.data?.calls || []) {
-    const actual = row.model_served || row.execution?.actual;
-    const requested = row.fallback_model || row.model_requested || row.execution?.requested;
-    if (!actual && !requested) continue;
+    const actual = row.execution?.actual;
+    const requested = row.execution?.requested;
+    const receipt = providerReceipt(row.receipt);
+    if (!actual && !requested && !receipt) continue;
     const words = [
       row.execution?.fallback ? 'Fallback' : null,
       actual ? 'Served · ' + actual : 'Served model unavailable',
       requested ? 'Requested · ' + requested : null,
+      receipt,
     ]
       .filter(Boolean)
       .join(' · ');
