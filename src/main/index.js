@@ -251,7 +251,9 @@ function start() {
     let tray = null;
     // the terminals' own process: found or started while the window opens, never waited for longer than a moment
     let host = null;
+    const verifyChat = (session) => require('./chat-input').verifyRevision(session, workspaces, session.revision);
     const terminals = createTerminals({
+      verifyChat,
       host: () => host,
       emit: (channel, payload) => {
         main?.send(channel, payload);
@@ -283,6 +285,7 @@ function start() {
     }
     // a conversation with Claude Code without a terminal (direct-chat.js): counted and said like a terminal's tool
     const direct = createDirectChats({
+      verifyChat,
       spawn,
       emit: (channel, payload) => {
         main?.send(channel, payload);

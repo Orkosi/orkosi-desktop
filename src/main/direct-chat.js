@@ -52,7 +52,7 @@ const {
  *   now?: () => string,
  * }} deps
  */
-function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now = () => new Date().toISOString() }) {
+function createDirectChats({ verifyChat, emit, spawn, newId = () => crypto.randomUUID(), now = () => new Date().toISOString() }) {
   /** @type {Map<string, any>} */
   const sessions = new Map();
 
@@ -596,6 +596,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
      *   as a new one of the tool's own (argsOf), the first left as it was
      */
     start(o) {
+      verifyChat?.(o);
       const s = make(o);
       launch(s, s.resumable);
       return publicOf(s);
@@ -649,6 +650,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       const said = require('./chat-input').messageText(text);
       if (!s) throw new Error('This conversation is no longer open.');
       if (!said.trim()) return;
+      verifyChat?.(s);
       if (!s.running) {
         s.closing = false;
         launch(s, s.started || s.resumable);

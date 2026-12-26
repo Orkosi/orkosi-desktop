@@ -435,3 +435,42 @@ test('how much of the conversation the tool holds is read from what the tool its
   assert.deepEqual(counted, [{ kind: 'usage', id: 'usage', at: '2026-12-22T10:00:00.000Z', tokens: 9500, model: null, window: 272000 }]);
   assert.deepEqual(read({ type: 'event_msg', payload: { type: 'token_count', info: null } }), []);
 });
+
+test('chat sessions cannot send after a retake or account switch, including delayed Enter', async () => {
+  const { verifyRevision } = require('../src/main/chat-input');
+  const { createDirectChats } = require('../src/main/direct-chat');
+  const options = { workspaceId: 'task', revision: 'a', kind: 'agent', file: 'fake', agent: 'claude', cwd: process.cwd(), title: 'fake' };
+  let active = [{ id: 'task', revision: 'a' }];
+  const verifyChat = (s) => verifyRevision(s, { list: () => active }, s.revision);
+  const writes = [];
+  const terminals = createTerminals({
+    verifyChat,
+    emit() {},
+    sayDelayMs: 10,
+    pty: () => ({ spawn: () => ({ onData() {}, onExit() {}, write: (text) => writes.push(text) }) }),
+  });
+  const direct = createDirectChats({
+    verifyChat,
+    emit() {},
+    spawn() {
+      assert.fail('provider started');
+    },
+  });
+  const t = terminals.start(options);
+  const d = direct.restore({ ...options, id: 'saved' });
+  terminals.say(t.id, 'one');
+  active = [];
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.deepEqual(writes, ['one']);
+  for (const list of [[], [{ id: 'task', revision: 'b' }]]) {
+    active = list;
+    for (const op of [
+      () => terminals.start(options),
+      () => direct.start(options),
+      () => terminals.say(t.id, 'stale'),
+      () => direct.say(d.id, 'stale'),
+    ])
+      assert.throws(op, { code: 'STALE_TASK' });
+  }
+  assert.deepEqual(writes, ['one']);
+});

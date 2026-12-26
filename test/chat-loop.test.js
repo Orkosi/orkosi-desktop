@@ -224,12 +224,12 @@ test('a pending checkpoint respects edits, cancellation and repeated send reques
     };
     registerChatLoopIpc({
       ctx,
-      workspaces: { byId: () => ({}) },
+      workspaces: { list: () => [{ id: 'w' }] },
       handle: (name, fn) => commands.set(name, fn),
       store: memoryStore(),
       direct: { has: () => false, list: () => [] },
       terminals: {
-        list: () => [{ id: 'c', activity: working ? 'working' : asks ? 'waiting' : 'idle', why: asks ? 'asks' : null }],
+        list: () => [{ id: 'c', workspaceId: 'w', activity: working ? 'working' : asks ? 'waiting' : 'idle', why: asks ? 'asks' : null }],
         say: (id, text) => {
           sent.push(text);
           return true;
@@ -519,7 +519,7 @@ test('revision is required at admission and rechecked after preparation and rest
     registerChatLoopIpc({
       ctx,
       store,
-      workspaces: { byId: () => ({ revision }) },
+      workspaces: { list: () => [{ id: 'w', revision }] },
       direct: { has: () => false, list: () => [] },
       terminals: { list: () => [{ id: 't', workspaceId: 'w', revision: 'first', activity: 'idle' }], say: (id, text) => sent.push(text) },
       handle: (name, fn) => {

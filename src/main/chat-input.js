@@ -13,7 +13,7 @@ function messageText(input) {
 // The main process assigns each take a fresh identity, including retries of
 // the same task. Neither the old chat nor a new renderer may rebind a draft.
 function verifyRevision(tool, workspaces, revision) {
-  const workspace = tool && workspaces.byId(tool.workspaceId);
+  const workspace = tool && workspaces.list().find((w) => w.id === tool.workspaceId);
   const current = workspace?.revision;
   if (!workspace || current !== tool.revision || current !== revision)
     throw Object.assign(new Error('Message not sent. The task changed. Review it and open a new chat.'), { code: 'STALE_TASK' });
