@@ -1,14 +1,16 @@
 'use strict';
 
+const { taskGuidance } = require('./ui-guidance');
+
 /**
- * brief.js — what the coding tool is told about a task, as files of the task's folder. Pure: the answer of
+ * brief.js — what the coding tool is told about a task, as files of the task's folder. The answer of
  * POST /tasks/:id/take in, the files to write out; workspaces.js writes them (through the repository's exclude
  * file, so none of them is ever committed).
  *
  * Orkosi's own build container is told the task, the product's facts, the brand rule, the design procedure, a
  * completion checklist, how to finish, what review looks at, the protected files and the pipeline skills. The
  * take answer carries the same under `brief` (`sections` and `skills`); a server that does not have it yet
- * sends none, and the one file of before (`.orkosi/TASK.md`) is written exactly as it was.
+ * sends none. UI tasks still get Desktop’s pinned defaults inside `.orkosi/TASK.md`.
  *
  *   .orkosi/TASK.md                           the task, with "Read these before you start" naming every other file;
  *                                             a short section stands inline here under its title
@@ -96,7 +98,7 @@ function briefParts(taken) {
       id,
       title: oneLine(one.title, 120) || titleOf(id),
       body: text,
-      inline: text.split('\n').length <= INLINE_LINES && text.length <= INLINE_CHARS,
+      inline: id === 'ui-defaults' || (text.split('\n').length <= INLINE_LINES && text.length <= INLINE_CHARS),
     });
   }
   const skills = [];
@@ -110,7 +112,7 @@ function briefParts(taken) {
     // (a body that carries a frontmatter of its own is given ours, so the skill is named orkosi-<name> for the tool)
     skills.push({ name, description: oneLine(one.description, 300) || titleOf(name), body: text.replace(/^---\n[\s\S]*?\n---\n+/, '') });
   }
-  return { sections, skills };
+  return { sections, skills, guidance: taskGuidance(taken.task || {}, sections) };
 }
 
 const sectionPath = (id) => `.orkosi/${id}.md`;
@@ -148,7 +150,7 @@ function briefOf(taken, declared = [], { tracked = () => false } = {}) {
   const part = (title, body) => (body && String(body).trim() ? `## ${title}\n\n${String(body).trim()}\n` : '');
   const checks = taken.checks && typeof taken.checks === 'object' ? taken.checks : null;
   const never = list(b.never_push_to).join(', ');
-  const { sections, skills } = briefParts(taken);
+  const { sections, skills, guidance } = briefParts(taken);
   const toRead = [
     ...sections.filter((s) => !s.inline).map((s) => ({ path: sectionPath(s.id), what: `${s.title}.` })),
     ...skills.map((s) => ({
@@ -161,6 +163,7 @@ function briefOf(taken, declared = [], { tracked = () => false } = {}) {
     '',
     "You are building this task of an Orkosi product on its owner's computer. This folder is the product's repository, on the branch the work goes back on.",
     '',
+    guidance,
     part(
       'Read these before you start',
       toRead.length
@@ -179,7 +182,7 @@ function briefOf(taken, declared = [], { tracked = () => false } = {}) {
     part('Done when', typeof task.acceptance === 'string' ? task.acceptance : lines(task.acceptance)),
     part('Checklist', lines(task.checklist)),
     part('Sent back because', typeof task.sent_back_because === 'string' ? task.sent_back_because : lines(task.sent_back_because)),
-    ...sections.filter((s) => s.inline).map((s) => part(s.title, s.body)),
+    ...sections.filter((s) => s.inline && s.id !== 'ui-defaults').map((s) => part(s.title, s.body)),
     part(
       'Branches',
       [

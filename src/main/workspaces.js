@@ -19,7 +19,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { BRIEF_FILE, MANIFEST_FILE, briefFiles, toldOf, declaredChecks, isBriefPath, briefOf } = require('./brief');
+const { BRIEF_FILE, MANIFEST_FILE, briefParts, briefFiles, toldOf, declaredChecks, isBriefPath, briefOf } = require('./brief');
 const { repositoryId, repositoryFolder, checkOrigin } = require('./task-repository');
 const { pullRequestUrl } = require('./config');
 const { mergeRequestUrl } = require('./gitlab');
@@ -233,6 +233,7 @@ function createWorkspaces({ api, git, store, envId, scope = () => null }) {
       ...(previous || {}),
       id,
       kind: 'task',
+      uiWork: Boolean(briefParts(taken).guidance),
       env: envId(),
       scope: owner,
       taskId: Number(taken.task_id ?? taskId),

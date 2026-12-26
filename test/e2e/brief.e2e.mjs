@@ -72,6 +72,9 @@ test(
       const read = (file) => fs.readFileSync(path.join(folder, file), 'utf8');
       const task = read('.orkosi/TASK.md');
       assert.match(task, /# Task 501: Add opening hours to the home page/);
+      const defaults = fs.readFileSync(new URL('../../src/main/ui-defaults.md', import.meta.url), 'utf8').trim();
+      assert.equal(task.split(defaults).length, 2);
+      assert.ok(task.indexOf(defaults) < task.indexOf('Read these before you start'));
       // the short sections stand in TASK.md itself; the long one and the skills are files it names first
       assert.match(task, /## The product's facts\n\n- Harbor Cafe, a cafe by the harbor/);
       assert.match(task, /## The brand rule\n\nThe colours, the type and the logo/);
@@ -167,6 +170,7 @@ test(
       assert.deepEqual(fs.readdirSync(path.join(plain, '.orkosi')).sort(), ['TASK.md', 'brief.json']);
       assert.equal(fs.existsSync(path.join(plain, '.claude')), false);
       assert.ok(!fs.readFileSync(path.join(plain, '.orkosi', 'TASK.md'), 'utf8').includes('Read these before you start'));
+      assert.ok(fs.readFileSync(path.join(plain, '.orkosi', 'TASK.md'), 'utf8').includes(defaults));
       await shot('04-told-only-the-task');
       await shell.waitForFunction(() => window.orkosiScreens().some((text) => text.includes('WORK COMMITTED')), null, { timeout: 30000 });
       assert.doesNotMatch(git(plain, 'status', '--porcelain', '--untracked-files=all'), OURS);

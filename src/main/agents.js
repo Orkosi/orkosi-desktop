@@ -1,5 +1,7 @@
 'use strict';
 
+const { providerMessage } = require('./ui-guidance');
+
 /**
  * agents.js — the coding tools a person may already have on this computer, and how each is started in a workspace.
  *
@@ -332,6 +334,7 @@ function launchOf(id, ctx) {
     resume,
     fork: Boolean(resume && ctx.fork && agent.canFork),
   };
+  if (!resume && full.message && full.message !== FIRST_MESSAGE) full.message = providerMessage(id, full.message);
   return {
     file: ctx.file,
     args: [...(agent.pre || []), ...agent.args(full)],

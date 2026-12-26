@@ -621,3 +621,27 @@ test('what the tool holds of the conversation is the tool’s own count, asked a
   await tick();
   assert.equal(chats.open(id).usage.tokens, 27000);
 });
+
+test('Claude receives UI defaults once in each relevant stream-json turn without rewriting the topic', () => {
+  const { defaults } = require('../src/main/ui-guidance');
+  const { chats, started, of } = standIn();
+  const { id } = chats.start(START);
+  const first = 'Let customers book a lesson';
+  chats.say(id, first);
+  chats.say(id, 'Move it below the total');
+  chats.say(id, 'Add a database index');
+  const inputs = started[0].child.written.slice(1).map((l) => l.message.content[0].text);
+  assert.deepEqual(inputs, [first + '\n\n' + defaults(), 'Move it below the total\n\n' + defaults(), 'Add a database index']);
+  assert.equal(of('terminal:topic')[0].topic, first);
+});
+
+test('Claude receives the connected task pointer once and retains the UI context for an edit', () => {
+  const { FIRST_MESSAGE } = require('../src/main/agents');
+  const { defaults } = require('../src/main/ui-guidance');
+  const { chats, started } = standIn();
+  const { id } = chats.start({ ...START, uiWork: true });
+  chats.say(id, FIRST_MESSAGE);
+  chats.say(id, 'Move it after the price');
+  const inputs = started[0].child.written.slice(1).map((l) => l.message.content[0].text);
+  assert.deepEqual(inputs, [FIRST_MESSAGE, 'Move it after the price\n\n' + defaults()]);
+});

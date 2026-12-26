@@ -1284,6 +1284,7 @@ function registerIpc(ctx) {
     });
     const made = terminals.start({
       workspaceId,
+      uiWork: ws.uiWork,
       cwd: ws.dir,
       title: account ? `${tool.name} · ${account.name}` : tool.name,
       kind: 'agent',
@@ -1389,6 +1390,7 @@ function registerIpc(ctx) {
       toRestore.delete(c.id);
       if (!found?.installed || direct.has(c.id)) continue;
       direct.restore({
+        uiWork: ws.uiWork,
         id: String(c.id),
         workspaceId: ws.id,
         cwd: ws.dir,
@@ -1440,6 +1442,7 @@ function registerIpc(ctx) {
     const startModel = typeof model === 'string' && model ? model : keptModel(tool.id);
     const made = direct.start({
       workspaceId,
+      uiWork: ws.uiWork,
       cwd: ws.dir,
       file: found.path,
       env: await childEnv(await commandEnv()),

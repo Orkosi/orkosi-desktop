@@ -1,5 +1,7 @@
 'use strict';
 
+const { providerMessage } = require('./ui-guidance');
+
 /**
  * terminals.js — the terminals of the Build tab. Each is a real pseudo-terminal (node-pty) running either a coding
  * tool or the person's shell in a workspace folder. The window only draws it (xterm.js): bytes go both ways over
@@ -65,6 +67,7 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
     agent,
     file,
     args = [],
+    uiWork = false,
     env,
     cols = 100,
     rows = 30,
@@ -104,6 +107,7 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
       env: { ...env, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'OrkosiDesktop', ORKOSI_TERMINAL_ID: id },
     });
     const session = {
+      uiWork: uiWork || args.some((arg) => typeof arg === 'string' && arg.includes('## UI defaults v1')),
       id,
       workspaceId,
       title,
@@ -345,11 +349,12 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
      */
     say(id, text) {
       const s = sessions.get(id);
-      const words = [...String(text || '').replace(/\r\n?/g, '\n')]
+      const input = [...String(text || '').replace(/\r\n?/g, '\n')]
         .filter((ch) => ch === '\n' || ch === '\t' || (ch >= ' ' && ch !== '\u007f'))
         .join('')
         .slice(0, 100000);
-      if (!s?.running || !words.trim()) return false;
+      if (!s?.running || !input.trim()) return false;
+      const words = providerMessage(s.agent, input, s);
       // a short line is typed as it is; anything longer, or with line breaks, goes in as one paste. Enter is a
       // write of its own a moment later: in the same write a tool may take it for part of the paste.
       const paste = words.includes('\n') || Buffer.byteLength(words) > 512;

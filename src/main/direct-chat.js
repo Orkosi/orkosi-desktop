@@ -1,5 +1,7 @@
 'use strict';
 
+const { providerMessage } = require('./ui-guidance');
+
 /**
  * direct-chat.js — a conversation with Claude Code without a terminal.
  *
@@ -509,6 +511,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
   /** A conversation as this file keeps it; nothing is started yet. */
   function make(o) {
     const s = {
+      uiWork: Boolean(o.uiWork),
       id: o.id || `chat-${newId()}`,
       workspaceId: o.workspaceId,
       cwd: o.cwd,
@@ -615,7 +618,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
         s.topic = topicOf(said);
         emit('terminal:topic', { id: s.id, workspaceId: s.workspaceId, topic: s.topic });
       }
-      if (!write(s, userLine(said))) throw new Error('The message could not be given to Claude Code.');
+      if (!write(s, userLine(providerMessage(s.agent, said, s)))) throw new Error('The message could not be given to Claude Code.');
       s.resumable = true;
       if (!s.asks.size) setActivity(s, 'working');
     },
