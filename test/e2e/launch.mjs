@@ -2,6 +2,7 @@
 import { _electron as electron } from 'playwright-core';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fixtureEnv } from './fixture-env.mjs';
 import { watchContrast } from './contrast.mjs';
 import { sandboxArgs } from '../../scripts/linux-sandbox.mjs';
 
@@ -30,15 +31,14 @@ export async function launch({ userData, stage = 'dev', env = {}, opens = 'termi
     // English, whatever the computer it runs on is set to: --lang where the system honours it, LANGUAGE on Linux)
     args: packaged ? ['--lang=en-GB'] : [...sandboxArgs(), '--lang=en-GB', root],
     env: {
-      ...process.env,
+      ...fixtureEnv(userData, env),
       LANGUAGE: 'en_GB',
       ORKOSI_DESKTOP_USER_DATA: userData,
       ORKOSI_DESKTOP_ENV: stage,
       // a test never reads the records the coding tools keep of the person at this computer: unless it names
       // folders of its own, the tools' records are looked for in two folders that do not exist
-      ORKOSI_DESKTOP_CLAUDE_HOME: path.join(userData, 'no-claude-records'),
-      ORKOSI_DESKTOP_CODEX_HOME: path.join(userData, 'no-codex-records'),
-      ...env,
+      ORKOSI_DESKTOP_CLAUDE_HOME: env.ORKOSI_DESKTOP_CLAUDE_HOME || path.join(userData, 'no-claude-records'),
+      ORKOSI_DESKTOP_CODEX_HOME: env.ORKOSI_DESKTOP_CODEX_HOME || path.join(userData, 'no-codex-records'),
     },
   });
   // the app's own window, by its address
