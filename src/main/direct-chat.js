@@ -75,6 +75,8 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
     // how hard the tool thinks, among the levels its own answer names for the model in use (none: no choice shown)
     effort: s.wantEffort || null,
     efforts: effortsOf(s),
+    // whether the tool's fast mode can be turned on from here (its own answer; today it says it cannot over this channel)
+    fast: s.fast,
     session: s.sessionId,
     fork: s.fork,
     exitCode: s.exitCode ?? null,
@@ -468,6 +470,9 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       if (s.wantEffort && s.models.length && !effortsOf(s).includes(s.wantEffort)) s.wantEffort = null;
       // the tool's commands with their words (the init line only has the names)
       if (Array.isArray(value?.commands)) s.commands = commandsOf(value.commands, s.commands);
+      // its fast mode: offered only when the tool names no reason it is shut over this channel
+      const reason = typeof value?.fast_mode_disabled_reason === 'string' ? value.fast_mode_disabled_reason : null;
+      s.fast = { available: s.models.some((m) => m.fast) && !reason && value?.fast_mode_state !== 'disabled', reason };
       // a tool whose own settings refuse full access starts in another mode and says so: the window shows what holds
       const held = typeof value?.current_permission_mode === 'string' ? value.current_permission_mode : null;
       if (s.mode === 'full' && held && held !== MODES.full) {
@@ -483,6 +488,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
         wanted: s.wantModel || null,
         effort: s.wantEffort || null,
         efforts: effortsOf(s),
+        fast: s.fast,
       });
       askContext(s);
     });
@@ -531,6 +537,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       model: null,
       // what the tool said it offers the last time it ran here, so the choice can be seen before it runs again
       models: modelsOf(o.models),
+      fast: { available: false, reason: null },
       mcpConfig: o.mcpConfig || null,
       sessionId: o.sessionId || newId(),
       resumable: Boolean(o.sessionId && o.resume),

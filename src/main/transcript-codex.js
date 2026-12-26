@@ -268,6 +268,12 @@ function createCodexDecoder() {
       }
       return [];
     }
+    if (r.type === 'turn_context') {
+      // what Codex answers this turn with: the model, and how hard it thinks when it says so (its own record)
+      const model = typeof p.model === 'string' && /^[\w.[\]:/-]{1,80}$/.test(p.model) ? p.model : null;
+      const effort = typeof p.effort === 'string' && /^[a-z]{2,12}$/.test(p.effort) ? p.effort : null;
+      return model ? [{ kind: 'usage', id: 'usage', at, tokens: null, model, effort, window: null }] : [];
+    }
     if (r.type === 'event_msg') {
       if (p.type === 'turn_aborted') return [{ kind: 'note', id: `c-${(n += 1)}`, at, text: 'Stopped by you.' }];
       if (p.type === 'context_compacted') {

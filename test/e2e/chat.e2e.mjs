@@ -191,8 +191,9 @@ test(
       assert.equal((await said('user')).length, 4, 'choosing a file sent nothing');
       await shell.press('.chat:not([hidden]) .chat-input', 'Enter');
       await shell.waitForSelector('.chat-msg.is-assistant:has-text("You said: Look at @README.md")', { timeout: 20000 });
-      // what the tool says it holds of the conversation
-      assert.equal((await shell.textContent('.chat:not([hidden]) .chat-meta')).trim(), 'stand-in-1 · 2k tokens in the conversation');
+      // what the tool says it holds of the conversation; the model it named is on the model button of the box
+      assert.equal((await shell.textContent('.chat:not([hidden]) .chat-meta')).trim(), '2k tokens in the conversation');
+      assert.equal(await shell.getAttribute('.chat:not([hidden]) button.chat-model', 'data-model'), 'stand-in-1');
 
       // a pasted picture is kept as a file of the app and its path is written into the message
       await shell.evaluate(() => {

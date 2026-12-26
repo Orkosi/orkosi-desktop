@@ -321,7 +321,13 @@ function createTranscripts({ emit, everyMs = 400, files = fs, onTitle = () => {}
       for (const item of parsed.items) {
         if (item.kind === 'title') f.title = item.text;
         else if (item.kind === 'usage')
-          f.usage = { tokens: item.tokens, model: item.model || f.usage?.model || null, window: item.window || null };
+          // (a record that only names the model, as Codex's turn context does, keeps the last figures)
+          f.usage = {
+            tokens: item.tokens ?? f.usage?.tokens ?? null,
+            model: item.model || f.usage?.model || null,
+            window: item.window || (item.tokens == null ? f.usage?.window : null) || null,
+            effort: item.effort || (item.tokens == null ? f.usage?.effort : null) || null,
+          };
         else {
           if (item.kind === 'user' && !f.autoTitle) f.autoTitle = titleOf(item.text) || null;
           added.push(item);

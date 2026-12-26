@@ -401,7 +401,7 @@ test('how much of the conversation the tool holds is read from what the tool its
   );
   transcripts.follow('t1', file);
   const first = transcripts.open('t1');
-  assert.deepEqual(first.usage, { tokens: 45200, model: 'claude-test-1', window: null });
+  assert.deepEqual(first.usage, { tokens: 45200, model: 'claude-test-1', window: null, effort: null });
   assert.deepEqual(
     first.items.map((i) => i.kind),
     ['user', 'assistant'],

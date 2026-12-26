@@ -72,7 +72,8 @@ test('Claude Code as a chat of the app: no terminal, answered in the chat, kept 
     // a chat of the app: no terminal is drawn for it, and nothing offers to switch to one
     assert.equal(await shell.locator('.term-stack .xterm').count(), 0);
     assert.equal(await shell.locator('.tabs .seg').count(), 0);
-    assert.match(await shell.innerText(`${chat} .chat-under`), /Claude Code/);
+    // (the tool is named by the model button of the box; under it the folder and its branch)
+    assert.equal(await shell.getAttribute(`${chat} button.chat-model`, 'data-tool'), 'claude');
     assert.match(await shell.innerText(`${chat} .chat-under`), /main/);
     await shot('d1-new');
 
@@ -167,25 +168,22 @@ test('Claude Code as a chat of the app: no terminal, answered in the chat, kept 
     );
     assert.equal(notes.asked[1].mode, 'plan');
 
-    // how hard it thinks: the levels are the tool's own for the model in use; the choice is told to the tool at once
+    // how hard it thinks: a slider with one stop per level the tool's own list gives the model in use; the choice is
+    // told to the tool at once
+    const panel = `${chat} .model-panel`;
     await shell.click(`${chat} button.chat-model`);
-    assert.deepEqual(
-      await shell.$$eval(`${chat} .chat-model-menu [data-effort]`, (els) =>
-        els.map((el) => [el.dataset.effort, el.querySelector('span > span').textContent]),
-      ),
-      [
-        ['', 'Default'],
-        ['low', 'Low'],
-        ['medium', 'Medium'],
-        ['high', 'High'],
-      ],
-    );
-    await shell.click(`${chat} .chat-model-menu [data-effort="high"]`);
+    await shell.waitForSelector(`${panel} .model-range`);
+    assert.equal(await shell.getAttribute(`${panel} .model-range`, 'aria-valuetext'), 'Auto');
+    assert.equal(await shell.locator(`${panel} .model-dots i`).count(), 4, 'Auto, low, medium, high');
+    await shell.focus(`${panel} .model-range`);
+    await shell.fill(`${panel} .model-range`, '3');
     // (the button says the model and the level, as one)
     await shell.waitForSelector(`${chat} button.chat-model[data-effort="high"]`);
-    assert.equal((await shell.innerText(`${chat} button.chat-model`)).replace(/\s+/g, ' '), 'Default (recommended) High');
+    assert.equal((await shell.innerText(`${chat} button.chat-model`)).replace(/\s+/g, ' ').trim(), 'Default (recommended) High');
     notes = directNotes(bin);
     assert.deepEqual(notes.asked.at(-1), { subtype: 'apply_flag_settings', settings: { effortLevel: 'high' } });
+    await shell.keyboard.press('Escape');
+    await shell.waitForSelector(panel, { state: 'detached' });
     // how full the conversation is: the tool's own figures, as a ring beside the arrow
     assert.match(
       await shell.getAttribute(`${chat} .chat-ring`, 'aria-label'),
@@ -195,29 +193,32 @@ test('Claude Code as a chat of the app: no terminal, answered in the chat, kept 
     // the model: the list is the tool's own (what it said as it started), with the tool's mark beside it; the
     // choice is told to the tool at once
     await shell.click(`${chat} button.chat-model`);
+    await shell.waitForSelector(`${panel} .model-row[data-model="stand-in-small"]`);
     await shot('d5a-model');
     assert.deepEqual(
-      await shell.$$eval(`${chat} .chat-model-menu [data-model]`, (els) =>
-        els.map((el) => [el.dataset.model, el.querySelector('span > span').textContent]),
+      await shell.$$eval(`${panel} .model-row[data-model]`, (els) =>
+        els.map((el) => [el.dataset.model, el.querySelector('.model-row-name').textContent]),
       ),
       [
         ['default', 'Default (recommended)'],
         ['stand-in-small', 'Stand-in Small'],
       ],
     );
-    assert.equal(await shell.locator(`${chat} .chat-tool-label .tool-icon`).count(), 1);
-    await shell.click(`${chat} .chat-model-menu [data-model="stand-in-small"]`);
+    assert.equal(await shell.locator(`${panel} .model-rail-tool.is-chosen[data-tool="claude"] .tool-icon`).count(), 1);
+    assert.equal(await shell.locator(`${panel} .model-row[data-model="default"] .model-row-tick`).count(), 1, 'the one in use is ticked');
+    await shell.click(`${panel} .model-row[data-model="stand-in-small"]`);
     await shell.waitForFunction((sel) => document.querySelector(`${sel} button.chat-model`).title.includes('Quick'), chat);
     notes = directNotes(bin);
-    // (the smaller model takes no level of effort: the one chosen for the other is taken back, and no choice is shown)
+    // (the smaller model takes no level of effort: the one chosen for the other is taken back, and no slider is shown)
     assert.deepEqual(notes.asked.slice(-2), [
       { subtype: 'set_model', model: 'stand-in-small' },
       { subtype: 'apply_flag_settings', settings: { effortLevel: null } },
     ]);
     await shell.click(`${chat} button.chat-model`);
-    assert.equal(await shell.locator(`${chat} .chat-model-menu [data-effort]`).count(), 0);
+    await shell.waitForSelector(`${panel} .model-row[data-model="stand-in-small"] .model-row-tick`);
+    assert.equal(await shell.locator(`${panel} .model-range`).count(), 0);
     await shell.keyboard.press('Escape');
-    await shell.waitForSelector(`${chat} .chat-model-menu`, { state: 'detached' });
+    await shell.waitForSelector(panel, { state: 'detached' });
     assert.deepEqual(errors, []);
     await close(app);
     first = null;
