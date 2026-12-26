@@ -63,15 +63,24 @@ function Inline({ parts, k = '' }) {
   });
 }
 
-/** Words with their line breaks kept. */
+/** A line that asks for a break after it: two spaces or a backslash at its end (Markdown's hard break). */
+const HARD_BREAK = /(?:\\| {2,})$/;
+
+/**
+ * Words over their lines: a line that simply goes on on the next one reads as one line (Markdown's soft break is a
+ * space, as the coding apps paint it); a hard break keeps the break.
+ */
 function Words({ text }) {
   const lines = text.split('\n');
-  return lines.map((line, i) => (
-    <Fragment key={i}>
-      {i > 0 && <br />}
-      <Inline parts={inlineOf(line)} k={`${i}-`} />
-    </Fragment>
-  ));
+  return lines.map((line, i) => {
+    const more = i < lines.length - 1;
+    return (
+      <Fragment key={i}>
+        {i > 0 && (HARD_BREAK.test(lines[i - 1]) ? <br /> : ' ')}
+        <Inline parts={inlineOf(more ? line.replace(HARD_BREAK, '') : line)} k={`${i}-`} />
+      </Fragment>
+    );
+  });
 }
 
 function List({ list }) {
