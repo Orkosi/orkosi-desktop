@@ -222,6 +222,21 @@ is the one a page or an e-mail uses when it cannot know whether the app is insta
 a page that tries the `orkosi://` link and, when nothing opens, shows the same place on the web. The app reads
 that shape too when it is handed one.
 
+## New in 0.16.0
+
+- The conversation with your coding tool reads like the coding apps show it: each row of the left bar carries a real name (the task's title or a short title made from your first message, renamed in place) with the folder's name under it and a mark that says whether the tool works, asks you something or finished; the tool's work is one plain line ("Read 2 files, searched the code, edited server.mjs and ran 1 command") that opens to each step and what came back; a changed file is a card with its lines added and taken away that opens the file; the answer is full Markdown with tables, lists, code with a copy button and links; while the tool works a line says what it does now and for how long.
+- The same chat for more tools: Gemini CLI, Cursor Agent and opencode are read from the records they keep, and Claude Code, Codex and Gemini CLI on an SSH folder too. A tool with no record the app can read keeps its terminal and says so in one line.
+- Live updates: a task that moves, a notice, a change of credits or a reply in a conversation with Orkosi shows the moment it happens, without waiting for the next read. A word in the bar says "Live" or "Reconnecting".
+- Paid Ads, Social and Tasks: one menu of actions everywhere, a wide table says it scrolls, one filled button per head, whole network names in the compose counters.
+- Links into the app: `orkosi://task/<id>`, `orkosi://product/<slug>/<page>`, `orkosi://conversation/<id>` and `orkosi://page/<id>` open the app on that place, also from a cold start; "Copy link" on every task and page writes one.
+- Diagnostics: a redacted log kept on this computer, a card when the window stopped, "Export diagnostics" in Settings as one zip to send to support. Crash reports to Orkosi stay a switch that is off until the service has a route for them.
+- The app updates itself where the system lets it: "Download and install", a progress bar, "Restart to update". A copy that cannot (an unsigned Mac, an unpacked archive) says why and keeps the download.
+- Installers: a tagged version makes every file on GitHub's runners (the Windows installer, the Linux AppImage and .deb, the Mac installers) under fixed names; Homebrew and winget manifests are prepared under `packaging/`; Settings offers the one right file for this computer.
+- On a schedule, "On an event": a pull request opened or updated, a failing check, a new task in Orkosi or a file changed in the folder starts your coding tool with the reason in its message. Polling only, while the app is open.
+- Dictation by voice on a Mac: a microphone in the message box and in the New task dialog, the system's own recogniser on the computer, nothing sent anywhere.
+- Product, Editor, Page: your own site in the app's browser pane; turn on Edit text, click a text, type, Enter, and it lands on Development as one commit with Undo. "Ask for a change" is the editor's assistant, told which element you clicked.
+- Answer your coding tool from your phone or your browser: with "Allow answers from paired devices" on (Settings, Security, off by default), a paired device lists the conversations that wait for you and types one answer into one of them, marked here as answered from your phone or browser.
+
 ## New in 0.15.3
 
 - Billing shows the plans of the service: Starter and Pro from its catalog, Agency from its own offer, monthly and yearly. A plan bought in the App Store or on Google Play is shown as active and is managed in that store.

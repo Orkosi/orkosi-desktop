@@ -111,6 +111,15 @@ where:
   (GitHub's Ubuntu runner ran lint, format, the unit tests and four real-app suites on the release commit), so the
   Linux run owed since 0.13.7 is still owed.
 - Linux on Intel or AMD: by `test/install.test.js` acting as that system only.
+- 0.16.0, on an Apple silicon Mac, on the source (no installer was built on this disk): 943 unit tests, then the
+  whole suite (82 suites, 148 tests) in the light and the dark look with the contrast read, every screen readable in
+  both looks. In the run with the machine shared, 143 of 148 passed in each look; every one that failed was run
+  alone afterwards and passed, after four repairs the run found: the files page read a Markdown soft line break as
+  a line break (a space now, a hard break stays one); the blog and messaging suites met the new "Copy link to this
+  page" button with loose names (exact now); the workspace-pages suite opened the editor on its new Page tab
+  (it chooses Files now); the chat-view suite raced the row's renaming and once read the copy button mid-fade (the
+  fade is gone). Not run: a packaged app, Windows, Linux and an Intel Mac; the twelve features' own unproven
+  points are listed in the pull request that brought them.
 - `install.ps1` was not run at all: no Windows computer and no PowerShell were at hand. `docs/ci/ci.yml` runs it on
   GitHub's Windows runner once it is switched on.
 
