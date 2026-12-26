@@ -9,6 +9,7 @@ import { call } from './desktop.js';
 import Shortcuts from './Shortcuts.jsx';
 import Accounts from './Accounts.jsx';
 import Updates from './Updates.jsx';
+import Diagnostics from './Diagnostics.jsx';
 import Customize from './Customize.jsx';
 import { onCustomizeAsk, takeCustomizeAsk } from './customize-open.js';
 import { systemName } from './system-words.js';
@@ -744,6 +745,7 @@ export default function Settings({ state, onState, toast, folder = null }) {
 
         <Accounts toast={toast} />
         <Updates state={state} onState={onState} toast={toast} />
+        <Diagnostics state={state} onState={onState} toast={toast} />
         <Shortcuts toast={toast} />
 
         <p className="muted center">

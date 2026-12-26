@@ -1,0 +1,32 @@
+/* diagnostics.css — the Diagnostics card of Settings (Diagnostics.jsx) and the quiet card after a crash (CrashNotice.jsx) */
+
+.diag-words {
+  overflow-wrap: anywhere;
+}
+
+/* the card stands over the status line, as the card of a newer version does, and takes nothing else of the window */
+.crash-card {
+  position: fixed;
+  right: 8px;
+  bottom: 34px;
+  z-index: 31;
+  width: 340px;
+  padding: 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+  color: var(--text);
+  font-size: 13px;
+}
+.crash-card header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.crash-card p {
+  margin: 6px 0;
+}
+.crash-card .row.end {
+  margin-top: 8px;
+}
