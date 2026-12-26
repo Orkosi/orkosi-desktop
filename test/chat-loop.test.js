@@ -74,7 +74,7 @@ test('messages written while the tool works wait in order and go one by one as e
   queue.add('c1', '  third thing  ');
   assert.deepEqual(
     queue.list('c1').list.map((m) => m.text),
-    ['second thing', 'third thing'],
+    ['second thing', '  third thing  '],
   );
   assert.deepEqual(sent, [], 'nothing goes while the tool works');
   assert.equal(told.at(-1)[0], 'chat:queue');
@@ -83,7 +83,7 @@ test('messages written while the tool works wait in order and go one by one as e
   assert.deepEqual(sent, [['c1', 'second thing']]);
   assert.deepEqual(
     queue.list('c1').list.map((m) => m.text),
-    ['third thing'],
+    ['  third thing  '],
   );
   // the tool is at work again: the second waits for the next end of turn
   queue.heard({ id: 'c1', activity: 'waiting', why: 'done' });
@@ -91,7 +91,7 @@ test('messages written while the tool works wait in order and go one by one as e
   assert.equal(sent.length, 1, 'the tool is busy with the first: nothing more goes');
   done('c1');
   await tick();
-  assert.deepEqual(sent.at(-1), ['c1', 'third thing']);
+  assert.deepEqual(sent.at(-1), ['c1', '  third thing  ']);
   assert.deepEqual(queue.list('c1').list, []);
 });
 
@@ -224,6 +224,7 @@ test('a pending checkpoint respects edits, cancellation and repeated send reques
     };
     registerChatLoopIpc({
       ctx,
+      workspaces: { byId: () => ({}) },
       handle: (name, fn) => commands.set(name, fn),
       store: memoryStore(),
       direct: { has: () => false, list: () => [] },
@@ -502,4 +503,40 @@ test('a turn of Claude Code ends with its cost and its window, told to the windo
   assert.equal(other.open(o.id).usage, null);
   assert.deepEqual(other.commandsOf(o.id), []);
   assert.deepEqual(other.commandsOf('nobody'), []);
+});
+
+test('revision is required at admission and rechecked after preparation and restart', async () => {
+  const store = memoryStore(),
+    sent = [];
+  let revision = 'first';
+  const register = () => {
+    const ctx = {
+      beforeMessage: async () => {
+        revision = 'second';
+      },
+    };
+    let invoke;
+    registerChatLoopIpc({
+      ctx,
+      store,
+      workspaces: { byId: () => ({ revision }) },
+      direct: { has: () => false, list: () => [] },
+      terminals: { list: () => [{ id: 't', workspaceId: 'w', revision: 'first', activity: 'idle' }], say: (id, text) => sent.push(text) },
+      handle: (name, fn) => {
+        if (name === 'chat:queue') invoke = fn;
+      },
+    });
+    return { queue: ctx.chatQueue, invoke };
+  };
+  const { queue, invoke } = register();
+  const item = { id: 't', op: 'add', text: '  👩🏽‍💻  ' };
+  await assert.rejects(invoke(item), /task changed/);
+  await assert.rejects(invoke({ ...item, revision, text: 'a'.repeat(99999) + '👩🏽‍💻' }), /Message not sent/);
+  await invoke({ ...item, revision });
+  await queue.kick('t');
+  assert.equal(queue.list('t').held, 'stale');
+  const restored = register().queue;
+  assert.equal(restored.list('t').list[0].text, item.text);
+  assert.equal((await restored.release('t')).held, 'stale');
+  assert.deepEqual(sent, []);
 });

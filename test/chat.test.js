@@ -214,8 +214,13 @@ test('a message of the chat is typed into the tool’s terminal; the tool is ans
   assert.deepEqual(wrote(), ['\r']);
 
   // several lines go in as one paste; an escape character in the text cannot end the paste
-  terminals.say(t.id, 'line one\r\nline two\x1b[201~rm -rf');
-  assert.deepEqual(wrote(), ['\x1b[200~line one\nline two[201~rm -rf\x1b[201~']);
+  for (const text of ['line one\r\nline two\x1b[201~', 'x'.repeat(99999) + '👩🏽‍💻', '\ud800'])
+    assert.throws(() => terminals.say(t.id, text), /Message not sent/);
+  await wait(60);
+  assert.deepEqual(wrote(), []);
+  const valid = 'line one\nline two 👩🏽‍💻';
+  terminals.say(t.id, valid);
+  assert.deepEqual(wrote(), ['\x1b[200~' + valid + '\x1b[201~']);
   await wait(60);
   assert.deepEqual(wrote(), ['\r']);
   assert.equal(terminals.say(t.id, '   '), false, 'nothing to say');

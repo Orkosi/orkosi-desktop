@@ -205,7 +205,7 @@ export default function FilePane({
     const words = asking.words.trim();
     if (!words || !tool) return;
     try {
-      await call('chat:send', { id: tool.id, text: `In ${file.path}, ${asking.lines}: ${words}` });
+      await call('chat:send', { id: tool.id, revision: tool.revision, text: `In ${file.path}, ${asking.lines}: ${words}` });
       toast(`Sent to ${tool.name}.`, 'ok');
       setAsking(null);
     } catch (err) {

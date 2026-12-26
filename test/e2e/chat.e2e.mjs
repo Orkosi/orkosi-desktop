@@ -129,6 +129,15 @@ test(
       await shell.waitForSelector('.chat:not([hidden]) .chat-hello:has-text("What should Claude Code do here?")');
       assert.equal(await shell.isVisible('.term-pane:not(.chat)'), false, 'the terminal is not drawn while the chat is');
       await shot('40-chat-empty');
+      const composer = shell.locator('.chat:not([hidden]) .chat-input');
+      const oversized = '  ~~~~md\n```\nexample\n```\n~~~~\n'.padEnd(99999, 'x') + '👩🏽‍💻';
+      await composer.fill(oversized);
+      await composer.evaluate((el) => el.setSelectionRange(3, 12, 'backward'));
+      await composer.press('Enter');
+      await shell.waitForSelector('.toast-error:has-text("Message not sent")');
+      assert.equal(await composer.inputValue(), oversized);
+      assert.deepEqual(await composer.evaluate((el) => [el.selectionStart, el.selectionEnd, el.selectionDirection]), [3, 12, 'backward']);
+      await shell.click('.toast-error .toast-close');
 
       // a message is typed into the terminal; the tool's answer comes back out of its file
       await write('Add the opening hours');

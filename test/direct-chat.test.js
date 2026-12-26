@@ -117,7 +117,7 @@ test('a message goes in as one line; what the tool says comes out as the chat’
   assert.deepEqual(child.written[1], {
     type: 'user',
     session_id: '',
-    message: { role: 'user', content: [{ type: 'text', text: 'Add the opening hours' }] },
+    message: { role: 'user', content: [{ type: 'text', text: '  Add the opening hours  ' }] },
     parent_tool_use_id: null,
   });
   assert.equal(of('terminal:topic')[0].topic, 'Add the opening hours');

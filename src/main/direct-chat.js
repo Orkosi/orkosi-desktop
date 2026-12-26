@@ -61,6 +61,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
     workspaceId: s.workspaceId,
     kind: 'agent',
     agent: s.agent,
+    revision: s.revision,
     ...(s.uiWork ? { uiWork: s.uiWork } : {}),
     title: s.title,
     topic: s.topic || null,
@@ -536,6 +537,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
   /** A conversation as this file keeps it; nothing is started yet. */
   function make(o) {
     const s = {
+      revision: o.revision,
       uiWork: o.uiWork || false,
       id: o.id || `chat-${newId()}`,
       workspaceId: o.workspaceId,
@@ -644,9 +646,9 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
     /** A message of the person. A conversation whose program ended is started again where it was. */
     say(id, text) {
       const s = sessions.get(id);
-      const said = String(text ?? '').trim();
+      const said = require('./chat-input').messageText(text);
       if (!s) throw new Error('This conversation is no longer open.');
-      if (!said) return;
+      if (!said.trim()) return;
       if (!s.running) {
         s.closing = false;
         launch(s, s.started || s.resumable);

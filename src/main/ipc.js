@@ -1228,6 +1228,7 @@ function registerIpc(ctx) {
     const made = terminals.start({
       ...common,
       ...(await remote.tool(host, dir, tool.bin, launch.args)),
+      revision: ws.revision,
       uiWork: launch.uiWork,
       title: tool.name,
       kind: 'agent',
@@ -1286,6 +1287,7 @@ function registerIpc(ctx) {
     });
     const made = terminals.start({
       workspaceId,
+      revision: ws.revision,
       uiWork: launch.uiWork,
       cwd: ws.dir,
       title: account ? `${tool.name} · ${account.name}` : tool.name,
@@ -1324,6 +1326,7 @@ function registerIpc(ctx) {
     const open = direct.list().map((c) => ({
       id: c.id,
       workspaceId: c.workspaceId,
+      revision: c.revision,
       ...(c.uiWork ? { uiWork: c.uiWork } : {}),
       agent: c.agent,
       title: c.title,
@@ -1393,6 +1396,7 @@ function registerIpc(ctx) {
       toRestore.delete(c.id);
       if (!found?.installed || direct.has(c.id)) continue;
       direct.restore({
+        revision: c.revision,
         uiWork: c.uiWork || ws.uiWork,
         id: String(c.id),
         workspaceId: ws.id,
@@ -1445,6 +1449,7 @@ function registerIpc(ctx) {
     const startModel = typeof model === 'string' && model ? model : keptModel(tool.id);
     const made = direct.start({
       workspaceId,
+      revision: ws.revision,
       uiWork: ws.uiWork,
       cwd: ws.dir,
       file: found.path,
@@ -1776,8 +1781,13 @@ function registerIpc(ctx) {
     transcripts.forget(key);
   });
   ctx.beforeMessage = require('./git-review-ipc').registerGitReview({ handle, git, workspaces, files, store, direct, terminals });
-  handle('chat:send', async ({ id, text }) => {
+  handle('chat:send', async ({ id, text, revision }) => {
+    const { messageText, verifyRevision } = require('./chat-input');
+    const verify = () => verifyRevision(direct.get(id) || terminals.list().find((t) => t.id === id), workspaces, revision);
+    messageText(text);
+    verify();
     await ctx.beforeMessage(id);
+    verify();
     if (!direct.has(id)) return terminals.say(id, text);
     direct.say(id, text);
     const at = direct.get(id);

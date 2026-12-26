@@ -4,7 +4,7 @@
  * of the tool ends (main/chat-queue.js keeps them, also across a switch of chat and a restart of the app). After
  * the person stopped the tool, or after a restart, the queue waits for their word.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useRef, useCallback, useEffect, useState } from 'react';
 import { Icon } from './icons.jsx';
 import { Dialog } from './Dialogs.jsx';
 import { call, desktop } from './desktop.js';
@@ -46,13 +46,25 @@ export function useChatQueue(id, toast) {
 }
 
 /** One message waiting its turn. */
-function Row({ m, n, total, working, onEdit, onRemove, onMove, onSendNow }) {
+function Row({ pause, m, n, total, working, onEdit, onRemove, onMove, onSendNow }) {
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(m.text);
-  const save = () => {
-    setEditing(false);
-    if (text.trim() && text.trim() !== m.text) onEdit(m.id, text.trim());
-    else setText(m.text);
+  const saving = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (saving.current) return;
+    if (text === m.text) {
+      setEditing(false);
+      return;
+    }
+    saving.current = true;
+    setBusy(true);
+    try {
+      if (await onEdit(m.id, text)) setEditing(false);
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
   };
   return (
     <li className="chat-queue-row" data-queued={m.id}>
@@ -66,8 +78,9 @@ function Row({ m, n, total, working, onEdit, onRemove, onMove, onSendNow }) {
           value={text}
           rows={Math.min(6, text.split('\n').length + 1)}
           autoFocus
+          readOnly={busy}
           onChange={(event) => setText(event.target.value)}
-          onBlur={save}
+          aria-description="Press Enter to save or Escape to cancel."
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
               event.preventDefault();
@@ -85,7 +98,34 @@ function Row({ m, n, total, working, onEdit, onRemove, onMove, onSendNow }) {
         </span>
       )}
       <span className="chat-queue-actions">
-        <button type="button" className="icon-btn" aria-label="Change this message" title="Change" onClick={() => setEditing(true)}>
+        {editing && (
+          <>
+            <button type="button" onClick={save}>
+              Save
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setText(m.text);
+                setEditing(false);
+              }}
+            >
+              Cancel
+            </button>
+          </>
+        )}
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="Change this message"
+          title="Change"
+          onClick={async () => {
+            if (await pause()) {
+              setText(m.text);
+              setEditing(true);
+            }
+          }}
+        >
           <Icon name="pencil" size={13} />
         </button>
         <button type="button" className="icon-btn" aria-label="Move up" title="Move up" disabled={n === 0} onClick={() => onMove(m.id, -1)}>
@@ -105,6 +145,7 @@ function Row({ m, n, total, working, onEdit, onRemove, onMove, onSendNow }) {
           type="button"
           className="btn btn-sm chat-queue-send"
           title={working ? 'Send this one now: the tool is stopped first, with your yes' : 'Send this one now'}
+          disabled={editing}
           onClick={() => onSendNow(m)}
         >
           <Icon name="send" size={13} /> Send now
@@ -126,6 +167,8 @@ function Row({ m, n, total, working, onEdit, onRemove, onMove, onSendNow }) {
 const heldWords = {
   stopped: 'Held since you stopped it: the next message waits for your word.',
   restart: 'Kept from last time: the next message waits for your word.',
+  stale: 'The task changed. Review it and open a new chat.',
+  invalid: 'Message not sent. Edit the queued text before retrying.',
   failed: 'The last message could not be given to the tool. Try again when it runs.',
 };
 
@@ -164,6 +207,7 @@ export default function ChatQueue({ queue, working, toolName, ask, sendNow = nul
       <ol className="chat-queue-list">
         {queue.list.map((m, i) => (
           <Row
+            pause={() => ask('hold')}
             key={m.id}
             m={m}
             n={i}

@@ -179,7 +179,7 @@ export default function ChatView({
       const left = list.filter((p) => !said.some((i) => after(i, p) && same(i.text, p.text)));
       return left.length === list.length ? list : left;
     });
-  }, [chat.items]);
+  }, [chat.items, pending.length]);
 
   // the newest message stays in view, unless the person scrolled up to read
   useLayoutEffect(() => {
@@ -215,25 +215,36 @@ export default function ChatView({
   const asks = (direct || running) && term?.activity === 'waiting' && term?.why === 'asks';
 
   /** Enter: the message goes to the tool; while the tool works it joins the queue instead. `now`: sent at once (asked first). */
+  const sending = useRef(false);
+  const edits = useRef(0);
   const send = async (now = false) => {
-    const text = draft.trim();
-    if (!text || !open) return;
-    setDraft('');
+    const text = draft;
+    const version = edits.current;
+    if (!text.trim() || !open || sending.current) return;
+    const el = input.current;
+    const selection = [el.selectionStart, el.selectionEnd, el.selectionDirection];
+    sending.current = true;
     slash.close();
-    if (working) {
-      const got = await askQueue('add', { text });
-      if (!got) setDraft((was) => was || text);
-      if (now && got?.list?.length) setSendNow(got.list[got.list.length - 1]);
-      return;
-    }
-    stick.current = true;
-    setPending((list) => [...list, { text, at: new Date().toISOString() }]);
     try {
-      await call('chat:send', { id, text });
+      if (working) {
+        const got = await askQueue('add', { text, revision: term?.revision });
+        if (!got) return;
+        if (now && got.list.length) setSendNow(got.list.at(-1));
+      } else {
+        const sent = await call('chat:send', { id, text, revision: term?.revision });
+        if (sent !== true) throw Error('Message not sent. Review this session and retry.');
+        stick.current = true;
+        setPending((list) => [...list, { text, at: new Date().toISOString() }]);
+      }
+      if (version === edits.current) setDraft((was) => (was === text ? '' : was));
     } catch (err) {
-      setDraft((was) => was || text);
-      setPending((list) => list.filter((p) => p.text !== text));
       toast(err.message);
+    } finally {
+      sending.current = false;
+      if (el.isConnected && el.value === text && document.activeElement?.matches('.chat-form button[type=submit]')) {
+        el.focus();
+        el.setSelectionRange(...selection);
+      }
     }
   };
   const [sendNow, setSendNow] = useState(null); // a message just queued with Cmd/Ctrl+Enter: ChatQueue asks before it interrupts
@@ -482,7 +493,14 @@ export default function ChatView({
       <SlashPicker slash={slash} />
       {above && <div className="chat-above">{above}</div>}
       <ChatTodos list={todos} toolName={toolName} />
-      <ChatQueue queue={queue} working={working} toolName={toolName} ask={askQueue} sendNow={sendNow} onAsked={() => setSendNow(null)} />
+      <ChatQueue
+        queue={queue}
+        working={working}
+        toolName={toolName}
+        ask={(op, data) => askQueue(op, { ...data, revision: term?.revision })}
+        sendNow={sendNow}
+        onAsked={() => setSendNow(null)}
+      />
       <form
         className={`chat-form ${tall ? 'is-tall' : ''}`}
         onSubmit={(event) => {
@@ -519,6 +537,7 @@ export default function ChatView({
           value={draft}
           disabled={!open}
           onChange={(event) => {
+            edits.current++;
             setDraft(event.target.value);
             lookUp(event.target.value, event.target.selectionStart);
             slash.look(event.target.value, event.target.selectionStart);

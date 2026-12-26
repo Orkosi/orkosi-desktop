@@ -38,6 +38,7 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
   const describe = (s) => ({
     id: s.id,
     workspaceId: s.workspaceId,
+    revision: s.revision,
     title: s.title,
     kind: s.kind,
     agent: s.agent,
@@ -67,6 +68,7 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
     agent,
     file,
     args = [],
+    revision,
     uiWork = false,
     env,
     cols = 100,
@@ -89,6 +91,7 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
     const proc = (home ? home.pty : pty()).spawn(command, argv, {
       // what the terminals' own process remembers of a terminal, for the app that opens again
       meta: {
+        revision,
         ...(uiWork ? { uiWork } : {}),
         workspaceId,
         title,
@@ -108,6 +111,7 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
       env: { ...env, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'OrkosiDesktop', ORKOSI_TERMINAL_ID: id },
     });
     const session = {
+      revision,
       uiWork,
       id,
       workspaceId,
@@ -203,6 +207,7 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
       }
       const session = {
         id: k.id,
+        revision: meta.revision,
         uiWork: meta.uiWork || false,
         workspaceId: meta.workspaceId,
         title: meta.title || 'Terminal',
@@ -351,10 +356,7 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
      */
     say(id, text) {
       const s = sessions.get(id);
-      const input = [...String(text || '').replace(/\r\n?/g, '\n')]
-        .filter((ch) => ch === '\n' || ch === '\t' || (ch >= ' ' && ch !== '\u007f'))
-        .join('')
-        .slice(0, 100000);
+      const input = require('./chat-input').messageText(text);
       if (!s?.running || !input.trim()) return false;
       const previous = s.uiWork;
       const words = providerMessage(s.agent, input, s);
@@ -363,7 +365,7 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
       // write of its own a moment later: in the same write a tool may take it for part of the paste.
       const paste = words.includes('\n') || Buffer.byteLength(words) > 512;
       this.write(id, paste ? `\x1b[200~${words}\x1b[201~` : words);
-      const enter = setTimeout(() => this.write(id, '\r'), sayDelayMs);
+      const enter = setTimeout(() => sessions.get(id) === s && this.write(id, '\r'), sayDelayMs);
       enter.unref?.();
       return true;
     },
