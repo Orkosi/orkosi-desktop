@@ -150,7 +150,11 @@ test('the Inbox: the channel bar, the counts, a conversation in the website word
     const joana = place.getByRole('row', { name: /Joana Pires/ });
     assert.equal(await joana.locator('.ok-badge').count(), 0, 'a new lead wears no badge');
     await look('leads');
-    await place.getByLabel('Status').selectOption('archived');
+    const readFilter = place.getByRole('tablist', { name: 'Read status of leads', exact: true });
+    const allLeads = readFilter.getByRole('tab', { name: 'All', exact: true });
+    assert.equal(await allLeads.getAttribute('aria-selected'), 'true');
+    await place.getByRole('combobox', { name: 'Status', exact: true }).selectOption('archived');
+    assert.equal(await allLeads.getAttribute('aria-selected'), 'true');
     await says('No leads match this filter');
     await press('Show all leads');
     await joana.waitFor();
