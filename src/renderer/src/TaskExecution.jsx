@@ -1,3 +1,4 @@
+import { chargedCredits, exactCredits } from './usage-evidence.mjs';
 import { ToolIcon } from './ToolIcon.jsx';
 import { Icon } from './icons.jsx';
 
@@ -29,16 +30,23 @@ export function TaskMark({ task }) {
     <Icon name="cloud" size={13} label={task.built_by?.builder === 'own_tool' ? 'Own tool' : 'Remote task'} />
   );
 }
-export function taskRun(task) {
+export function taskRun(task, credits) {
+  const charge = chargedCredits(credits);
   const own = task.built_by?.builder === 'own_tool';
   const run = task.execution;
   return [
     own ? toolNames[ownMark(task.built_by.tool)] || 'Own tool' : 'Remote',
     own ? 'Tool billing unavailable' : null,
-    run?.actual ? (own ? 'Orkosi used ' : 'Used ') + run.actual : task.model ? 'Model · ' + task.model : null,
+    run?.actual ? (own ? 'Orkosi served ' : 'Served ') + run.actual : task.model ? 'Model · ' + task.model : null,
     run?.requested ? 'Requested ' + run.requested : null,
     run?.fallback ? 'Fallback' : null,
-    Number(task.credits_cost) > 0 ? 'Orkosi credits' : own ? null : 'Billing unavailable',
+    credits?.counting
+      ? 'Orkosi ledger · Charge pending'
+      : charge !== null
+        ? 'Orkosi ledger · Charged ' + exactCredits(charge)
+        : own
+          ? null
+          : 'Billing unavailable',
   ]
     .filter(Boolean)
     .join(' · ');

@@ -623,10 +623,11 @@ export default function ChatView({
         )}
         <span className="chat-billing">
           {chat.execution?.actual
-            ? 'Used ' + chat.execution.actual + ' · '
+            ? 'Served ' + chat.execution.actual + ' · '
             : term?.agent === 'codex' && chat.usage?.model
               ? 'Context ' + chat.usage.model + ' · '
               : ''}
+          {chat.execution?.requested && 'Requested ' + chat.execution.requested + ' · '}
           {chat.execution?.apiKey && 'API key · '}
           Billing unavailable
         </span>

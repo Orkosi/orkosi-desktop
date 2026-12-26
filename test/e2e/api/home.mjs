@@ -69,6 +69,7 @@ export const seed = () => ({
       description: 'Show the opening hours under the picture on the home page. Weekdays 8 to 18, Saturday 9 to 16, closed on Sunday.',
       labels: 'home,content',
       execution: { actual: 'Reported model', vendor: 'OpenAI' },
+      credits_cost: 12.3,
     }),
     task(507, 'Correct the price of the flat white', 'waiting_for_user', 3, {
       description: 'The price on the site does not match the board in the cafe.',

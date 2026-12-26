@@ -246,6 +246,7 @@ test('Claude Code as a chat of the app: no terminal, answered in the chat, kept 
     const report = second.shell.locator('.rail .ws-row.is-active .ws-execution');
     await report.waitFor({ timeout: 5000 });
     assert.match(await report.innerText(), /Local · Used stand-in-1 · Requested stand-in-small · Billing unavailable/);
+    await second.shell.getByText(/Served stand-in-1 · Requested stand-in-small · Billing unavailable/).waitFor({ timeout: 5000 });
     await second.shell.keyboard.press('Tab');
     await second.shell.locator('.rail .ws-row.is-active').focus();
     assert.ok(await report.evaluate((el) => el.scrollWidth <= el.clientWidth));

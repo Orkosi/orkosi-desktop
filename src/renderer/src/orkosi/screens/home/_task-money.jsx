@@ -1,3 +1,4 @@
+import { creditCount, chargedCredits, exactCredits } from '../../../usage-evidence.mjs';
 /**
  * _task-money.jsx — what a task costs: the estimate, what it used, what was charged, and the most it may spend,
  * which the person can change.
@@ -29,26 +30,22 @@ export function TaskMoney({ task, credits, canEdit, onChanged }) {
         {(body) => {
           const c = itemOf(body) || {};
           const budget = c.budget || {};
-          const spent = budget.spent_credits ?? c.live?.credits;
-          const known = (v) => (v === null || v === undefined ? null : creditsFigure(v));
+          const spent = creditCount(budget.spent_credits ?? c.live?.credits);
+          const ceiling = creditCount(budget.max_credits);
+          const known = exactCredits;
           return (
             <>
               <Facts
                 items={[
                   ['Estimate', quoteWords(c.estimated)],
                   ['Used so far', known(spent)],
-                  ['Charged', known(c.charged?.total)],
-                  ['Given back', c.charged?.refunded > 0 ? creditsFigure(c.charged.refunded) : null],
+                  ['Charged', c.counting ? 'Pending' : (known(chargedCredits(c)) ?? 'Unavailable')],
+                  ['Given back', c.charged?.refunded > 0 ? known(c.charged.refunded) : null],
                   ['It may spend up to', known(budget.max_credits)],
                 ]}
               />
-              {budget.max_credits > 0 && spent != null && Number.isFinite(Number(spent)) && (
-                <Meter
-                  label="Task credits used"
-                  valueText={known(spent) + ' of ' + known(budget.max_credits)}
-                  value={spent}
-                  of={budget.max_credits}
-                />
+              {ceiling > 0 && spent !== null && (
+                <Meter label="Task credits used" valueText={known(spent) + ' of ' + known(budget.max_credits)} value={spent} of={ceiling} />
               )}
               {budget.paused_at_budget && <p className="is-warn">It stopped at its limit. Raise the limit to let it go on.</p>}
               {c.charging_words && <p className="muted">{c.charging_words}</p>}

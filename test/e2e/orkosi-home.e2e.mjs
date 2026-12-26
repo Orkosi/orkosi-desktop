@@ -51,6 +51,7 @@ test('Home: tasks, the overview, the mission, the journey and the widgets', { ti
     assert.match(await meter.getAttribute('aria-valuetext', { timeout: 5000 }), /credits of .*credits/);
     await tasks.getByRole('button', { name: 'Models used by Orkosi' }).press('Enter');
     await tasks.getByText('Fallback · Served · Reported model · Requested · Original model · 1 call').waitFor({ timeout: 5000 });
+    await tasks.getByText(/Orkosi ledger · Charged 12[.,]3 credits/).waitFor({ timeout: 5000 });
     await run.shot('task-501');
     await tasks.getByRole('button', { name: 'Models used by Orkosi' }).press('Space');
     await press('Change the limit');

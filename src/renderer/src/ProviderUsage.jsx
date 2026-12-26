@@ -1,3 +1,4 @@
+import { currentWindow as summary, stale } from './usage-evidence.mjs';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { call, desktop } from './desktop.js';
@@ -10,12 +11,16 @@ import { showPage } from './bus.js';
 import Accounts from './Accounts.jsx';
 import './provider-usage.css';
 
+const sources = {
+  remote: 'Orkosi workspace limits and credits',
+  codex: 'Local Codex session records',
+  claude: 'Local Claude records and live chat limits',
+  cursor: 'Cursor · No connected quota source',
+};
 const names = { cursor: 'Cursor', codex: 'Codex', claude: 'Claude', remote: 'Orkosi' };
 const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
 const stamp = (n) => new Date(n).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-const pct = (row) => (row ? Number(row.percent.toFixed(2)) + '%' : '—');
-const stale = (row, now) => !row?.at || now - row.at > 15 * 60000 || row.at > now || Boolean(row.reset && row.reset <= now);
-const summary = (report, now) => report?.windows?.find((row) => !stale({ ...row, at: row.at ?? report.at }, now));
+const pct = (row) => (row ? (row.percent > 0 && row.percent < 0.01 ? '<0.01%' : Number(row.percent.toFixed(2)) + '%') : '—');
 function Mark({ id }) {
   return id === 'remote' ? <Icon name="cloud" size={15} /> : <ToolIcon tool={id} size={15} />;
 }
@@ -60,7 +65,7 @@ function Details({ id, data, report, now, signedIn }) {
         {id === 'codex' ? 'Codex · ChatGPT' : names[id]} · {report?.plan || 'Plan unavailable'}
       </strong>
       <p className="muted">
-        {remote ? 'Workspace · Orkosi credits' : 'Local · Selected tool account'}
+        {sources[id]}
         <br />
         {report?.at ? (remote ? 'Checked ' : 'Reported ') + stamp(report.at) : 'No quota report'}
       </p>
@@ -76,6 +81,7 @@ function Details({ id, data, report, now, signedIn }) {
                   {pct(w)} used
                 </span>
               </div>
+              {w.at && w.at !== report.at && <small>Reported {stamp(w.at)}</small>}
               <progress aria-label={w.label + ' used'} max="100" value={w.percent} />
               <small>{w.reset ? (w.reset <= now ? 'Reset time passed · ' : 'Resets ') + stamp(w.reset) : 'Reset time unavailable'}</small>
             </div>
@@ -84,7 +90,7 @@ function Details({ id, data, report, now, signedIn }) {
       ) : (
         <p>
           {id === 'cursor'
-            ? 'Check usage in Cursor. Its local tool does not report quotas here.'
+            ? 'Check usage in Cursor Settings → Usage. No individual quota report is available here.'
             : remote && !signedIn
               ? 'Sign in to see workspace usage.'
               : 'No verified quota windows available.'}
@@ -168,6 +174,18 @@ export default function ProviderUsage({ signedIn, onHistory, toast, working }) {
   useEffect(() => {
     if (open) box.current.showModal();
   }, [open]);
+  // Expire the old meter at the provider boundary. Never guess the next window starts at zero.
+  useEffect(() => {
+    const resets = Object.keys(names)
+      .flatMap((key) => data?.[key]?.windows || [])
+      .map((w) => w.reset)
+      .filter((t) => t > now);
+    if (!resets.length) return undefined;
+    const soonest = Math.min(...resets);
+    if (soonest - now > 30000) return undefined;
+    const timer = setTimeout(() => setNow(Date.now()), Math.max(1, soonest - Date.now()));
+    return () => clearTimeout(timer);
+  }, [data, now]);
   const counts = usedOf(data, dayOf(now));
   const quotas = Object.keys(names).filter((id) => summary(data?.[id], now));
   const entries = quotas.length ? quotas : counts.map((t) => t.tool);

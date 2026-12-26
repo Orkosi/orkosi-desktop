@@ -73,7 +73,7 @@ export default function TaskDetail({ id, onBack, onOpen }) {
           )}
           <div className="row muted">
             <TaskMark task={t} />
-            {taskRun(t)}
+            {taskRun(t, itemOf(credits.data))}
           </div>
           <ModelCalls key={id} id={id} />
           <Where task={t} state={now} status={status.data} control={held} />

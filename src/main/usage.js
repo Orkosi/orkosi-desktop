@@ -57,6 +57,12 @@ async function claudeUse(file, opts = {}) {
       const u = r?.message?.usage;
       const day = dayOf(r?.timestamp);
       if (r?.type !== 'assistant' || !u || typeof u !== 'object' || !day) return;
+      if (
+        ![u.input_tokens, u.output_tokens, u.cache_creation_input_tokens, u.cache_read_input_tokens].some(
+          (v) => Number.isSafeInteger(v) && v >= 0,
+        )
+      )
+        return;
       const named = typeof r.message.id === 'string' && r.message.id ? r.message.id : null;
       const id = named || `unnamed-${(unnamed += 1)}`;
       const model = safeModel(r.message.model) || 'unknown';
