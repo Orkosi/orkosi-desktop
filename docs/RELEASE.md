@@ -70,6 +70,16 @@ where:
   commit with dependencies of its own (`git worktree add`, `npm ci`), because `npm run dist` swaps the terminal
   module and another copy that shares `node_modules` may be running its tests. The published one-liner then put
   0.13.7 into an empty folder with its seal whole.
+- 0.15.3, on an Apple silicon Mac: 831 unit tests, then the whole suite (79 suites, 127 tests) against the packaged
+  app taken from the installer, in the light and the dark look with the contrast read: 127 of 127 in each, one run
+  at a time, and every screen could be read. The installers were built in a second copy with dependencies of its
+  own, one commit before three that change test files only; the app unpacked from the published installer was then
+  compared with the release commit (the main process file by file, the interface against a fresh build: the
+  same). The published one-liner put 0.15.3 into an empty folder with its seal whole, and the website's own
+  address answered the same file as the release (by its checksum). 0.14.0 to 0.15.2 were review builds and were
+  never published. Not run: Windows, a Mac with an Intel processor, and the whole suite on a Linux desktop
+  (GitHub's Ubuntu runner ran lint, format, the unit tests and four real-app suites on the release commit), so the
+  Linux run owed since 0.13.7 is still owed.
 - Linux on Intel or AMD: by `test/install.test.js` acting as that system only.
 - `install.ps1` was not run at all: no Windows computer and no PowerShell were at hand. `docs/ci/ci.yml` runs it on
   GitHub's Windows runner once it is switched on.

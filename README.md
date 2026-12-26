@@ -171,6 +171,16 @@ folder is connected to those tools by itself once the computer is connected.
   day it reads this repository's public release page to say when a newer version is out (one anonymous request; a
   switch in Settings turns it off). It then offers the download and installs nothing by itself.
 
+## New in 0.15.3
+
+- Billing shows the plans of the service: Starter and Pro from its catalog, Agency from its own offer, monthly and yearly. A plan bought in the App Store or on Google Play is shown as active and is managed in that store.
+- The editor compares the file on disk before it saves, locally and over SSH. If something else changed the file, your draft is kept and you review the difference first.
+- A queued message you removed or edited while a checkpoint was being made is not sent in its old form, and "Send now" sends once.
+- A figure from a previous question is hidden as soon as you change the question. A notice opens its page in the current workspace, also when that page is already open.
+- A task brief written by the platform keeps its text; your note is saved beside it.
+- Stop works while a paired read is pending, new files are included before the first commit, and a notice says when a long answer was cut.
+- Arrow keys move across every row of tabs, Home and End reach the first and the last, Enter or Space chooses.
+
 ## New in 0.15.2
 
 - Build connects separately for each account and workspace. After upgrading, reconnect once if asked. A custom server may ask you to sign in again.
