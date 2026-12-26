@@ -158,3 +158,32 @@ test('duplicate status keys and unrecognized launch switches fail closed', async
   for (const patch of [{ envNames: ['PATH', 'NEW_PROVIDER_SWITCH'] }, { model: 'auto' }, { model: 'default' }])
     reject(await subscriptionPreflight({ ...request('codex'), ...patch }, { run, verify }));
 });
+
+test('isolated starts and resumes require fresh proof before exposing only synthetic project capabilities', async () => {
+  const { isolatedPreflight } = require('../src/main/local-isolation');
+  const entries = [{ path: 'app.js', kind: 'file', text: 'demo' }];
+  let probes = 0;
+  const boundary = {
+    request: request('codex'),
+    entries,
+    run: () => {
+      probes++;
+      return run();
+    },
+    verify,
+  };
+  reject(isolatedPreflight());
+  reject(isolatedPreflight({ ...boundary, verify: undefined }));
+  reject(await isolatedPreflight({ ...boundary, entries: [{ ...entries[0], kind: 'link' }] }));
+  reject(await isolatedPreflight({ ...boundary, request: { ...boundary.request, envNames: ['MCP_CONFIG'] } }));
+  assert.equal(probes, 0);
+  const snapshot = await isolatedPreflight(boundary);
+  assert.equal(snapshot.allowed, true);
+  const read = { op: 'read', path: 'app.js' };
+  assert.equal(snapshot.access(read).text, 'demo');
+  assert.throws(() => snapshot.access({ ...read, op: 'mcp' }));
+  snapshot.close();
+  assert.throws(() => snapshot.access(read));
+  reject(await isolatedPreflight({ ...boundary, verify: () => null }));
+  assert.equal(probes, 2);
+});

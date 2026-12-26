@@ -50,9 +50,12 @@
 
 // This must precede normal startup, including protocol registration and the
 // single-instance handoff. No IPC surface or provider environment is created.
-const { isolatedLaunch, refusal } = require('./local-isolation');
+const { isolatedLaunch, isolatedPreflight, refusal } = require('./local-isolation');
 if (isolatedLaunch(process.env)) {
-  require('node:fs').writeSync(2, refusal + '\n');
+  // No host adapter is available. Even an unexpected positive result must
+  // never fall through to ordinary Desktop initialization.
+  const decision = isolatedPreflight();
+  require('node:fs').writeSync(2, refusal + (decision.allowed === false ? ' Subscription usage is unverified.' : '') + '\n');
   require('electron').app.exit(78);
   return;
 }
