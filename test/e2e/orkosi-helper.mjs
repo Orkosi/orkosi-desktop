@@ -33,10 +33,11 @@ export async function signInFixture(shell) {
 }
 
 /**
- * @param {{ name: string, role?: 'owner'|'admin'|'member'|'viewer', before?: (standIn: Awaited<ReturnType<typeof startStandIn>>) => void }} opts
+ * @param {{ name: string, role?: 'owner'|'admin'|'member'|'viewer', before?: (standIn: Awaited<ReturnType<typeof startStandIn>>) => void, args?: string[] }} opts
  * `before`: what the stand-in's state is before the app starts (a workspace on the free plan: `s.api.state.fp.on = true`).
+ * `args`: more for the app's command line (a link that opens the app).
  */
-export async function signedIn({ name, role = 'owner', before }) {
+export async function signedIn({ name, role = 'owner', before, args = [] }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `orkosi-desktop-${name}-`));
   const shots = process.env.SHOTS || null;
   if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -45,6 +46,7 @@ export async function signedIn({ name, role = 'owner', before }) {
   const { app, shell } = await launch({
     userData: path.join(dir, 'profile'),
     account: true,
+    args,
     env: {
       ORKOSI_DESKTOP_ORIGIN: standIn.origin,
       ORKOSI_DESKTOP_WORKSPACES: path.join(dir, 'workspaces'),

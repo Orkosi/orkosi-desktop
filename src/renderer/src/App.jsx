@@ -23,6 +23,7 @@ import { resetPlanLimits } from './orkosi/use-plan-limits.js';
 import { canBack, canForward, moved, seen, settled, startPlaces } from './places.js';
 import { createNoticeBox } from './toasts.js';
 import { cutClass, useCutEdges } from './cut-edges.js';
+import { useAppLinks } from './AppLink.jsx';
 import './orkosi/orkosi.css';
 
 const kept = (name, fallback) => {
@@ -325,6 +326,7 @@ export default function App() {
   const me = who?.user || null;
   const workspaceId = me?.active_tenant_id || null;
   const [products, setProducts] = useState([]);
+  const [productsOf, setProductsOf] = useState(null); // the stage and workspace the products were read for
   const [slug, setSlug] = useState(null);
   const [at, setAt] = useState(() => kept('orkosi:page', { page: HOME, params: {} }));
   const reloadProducts = useCallback(async () => {
@@ -356,8 +358,11 @@ export default function App() {
       return;
     }
     setProducts([]);
+    setProductsOf(null);
     setSlug(kept(`orkosi:product:${stageKey}:${workspaceId || ''}`, null));
-    reloadProducts().catch((err) => toast(err.message));
+    reloadProducts()
+      .catch((err) => toast(err.message))
+      .finally(() => setProductsOf(`${stageKey}:${workspaceId || ''}`));
   }, [signedIn, stageKey, workspaceId, reloadProducts, toast]);
   const product = useMemo(() => products.find((p) => p.slug === slug) || products[0] || null, [products, slug]);
 
@@ -468,6 +473,22 @@ export default function App() {
     () => ({ me, role, origin, products, product, setProduct, reloadProducts, reloadMe, go, toast, buildHere }),
     [me, role, origin, products, product, setProduct, reloadProducts, reloadMe, go, toast, buildHere],
   );
+  // a link that opens the app on a task, a product, a conversation or a page (AppLink.jsx): followed once the
+  // person is signed in and the products of their workspace are known
+  const links = useAppLinks({
+    signedIn,
+    withoutAccount: Boolean(who?.withoutAccount),
+    ready: signedIn && productsOf === `${stageKey}:${workspaceId || ''}`,
+    me,
+    products,
+    role,
+    go,
+    setProduct,
+    toast,
+    onWho: setWho,
+    refresh,
+    showSignIn: () => call('session:without-account', false).then(setWho),
+  });
 
   if (!state || !who) return <div className="boot" />;
   const draft = drafts[0];
@@ -690,6 +711,7 @@ export default function App() {
       </main>
       {toastsBox}
       {recover}
+      {links.asking}
       <StatusBar
         state={state}
         folder={state.tab === 'build' || (!signedIn && state.tab === 'orkosi') ? folder : null}

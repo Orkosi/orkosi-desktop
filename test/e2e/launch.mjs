@@ -12,9 +12,10 @@ export const root = path.resolve(import.meta.dirname, '..', '..');
  * terminal programs, so the terminal is the usual choice here; a run about the chat itself asks for 'chat'.
  * `account`: most runs are about the work on this computer and start as a person who chose to work without an
  * account; a run about Orkosi's own screens asks for the sign-in screen with `account: true`.
- * @param {{ userData: string, stage?: string, env?: Record<string, string>, opens?: 'chat'|'terminal', account?: boolean }} opts
+ * `args`: more for the app's command line (an `orkosi://…` link the system hands it when a link opens the app).
+ * @param {{ userData: string, stage?: string, env?: Record<string, string>, opens?: 'chat'|'terminal', account?: boolean, args?: string[] }} opts
  */
-export async function launch({ userData, stage = 'dev', env = {}, opens = 'terminal', account = false }) {
+export async function launch({ userData, stage = 'dev', env = {}, opens = 'terminal', account = false, args = [] }) {
   // a first start of this data folder: the choices are written where the app keeps its settings
   const settings = path.join(userData, 'settings.json');
   if (!fs.existsSync(settings)) {
@@ -28,7 +29,7 @@ export async function launch({ userData, stage = 'dev', env = {}, opens = 'termi
     // (a packaged app starts through its own launcher; a checkout starts Electron the way this system allows)
     // (the app writes dates and numbers the way the computer does; a run reads them as one written in British
     // English, whatever the computer it runs on is set to: --lang where the system honours it, LANGUAGE on Linux)
-    args: packaged ? ['--lang=en-GB'] : [...sandboxArgs(), '--lang=en-GB', root],
+    args: packaged ? ['--lang=en-GB', ...args] : [...sandboxArgs(), '--lang=en-GB', root, ...args],
     env: {
       ...process.env,
       LANGUAGE: 'en_GB',
