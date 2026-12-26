@@ -457,8 +457,18 @@ What the Build place does today:
   Codex's own records of every folder in the list; a find opens that conversation, to read or continue
 - how much the coding tools were used: answers and tokens by day and by model, counted from those same records
   on this computer. Tokens only: what they cost is between the person and the tool's maker. What was used today
-  stands at the foot of the left bar, per tool. It is a count and not a share of a plan: the app reads no sign-in of
-  a tool, so it cannot know a plan's limits and does not guess them
+  stands at the foot of the left bar, per tool
+- how much of each tool's plan is used, in the status bar: the tool's mark and the percent of the window nearest
+  its limit, as the tool itself reports it (Codex writes it into its own session record at the end of each turn;
+  Claude Code says it at the end of each turn of a chat or a terminal started in the app). A press opens the
+  panel: one row per tool with its plan and when the window resets, and the detail of one tool (the five hours
+  and the week, each reset in the person's own time zone and as "in 6d 16h", the credits when the tool has them,
+  when the figure was last read, where it came from), and the way to the Use screen. A tool whose limit cannot be
+  read is said so in words (Cursor Agent names its plan but not its use; Gemini CLI and opencode report none);
+  nothing is guessed, and a figure older than its window is unknown. The app reads no sign-in for this. One
+  switch in that panel, off unless the person turns it on, asks Anthropic's own usage address with the sign-in
+  Claude Code keeps on this computer: read at the moment of asking, kept in memory alone, sent to that one host
+  and never written down (on a Mac the system asks once whether the app may read it from the keychain)
 - commands of a project (Cmd/Ctrl+Shift+M): a command kept by name and run in a terminal of the folder with one
   press, and the project's own `package.json` scripts beside them
 - all the work at a glance (Cmd/Ctrl+Shift+B): every folder as a card under "Ask for you", "Have finished", "At
@@ -538,6 +548,7 @@ never reads, stores or forwards that sign-in.
 | Pointing    | one element of a previewed page chosen for the tool, with its picture              | `src/main/point.js`, `window.js`    |
 | Finding     | words looked for in the tools' own conversation records, a line at a time          | `session-search.js`, `lines.js`     |
 | Use         | answers and tokens by day and model, counted from those records                    | `src/main/usage.js`                 |
+| Plan use    | how much of each tool's plan is used, as the tool itself reports it                | `src/main/limits.js`                |
 | Commands    | commands kept per project, and its `package.json` scripts                          | `src/main/commands.js`              |
 | Linear      | the person's issues, read with their own key                                       | `src/main/linear.js`                |
 | Jira        | the person's issues, read with their own token                                     | `src/main/jira.js`                  |

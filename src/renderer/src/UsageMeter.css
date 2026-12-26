@@ -1,0 +1,251 @@
+/* UsageMeter.css — the plan meter of the status bar and its panel (UsageMeter.jsx). Tokens of styles.css only. */
+
+.usage-meter {
+  gap: 9px;
+}
+.usage-word,
+.usage-none,
+.usage-count {
+  color: var(--muted);
+}
+.usage-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text);
+}
+.usage-tool.is-near,
+.usage-row-pct.is-near,
+.usage-window-pct.is-near,
+.usage-level.is-near {
+  color: var(--warn);
+}
+.usage-tool.is-at,
+.usage-row-pct.is-at,
+.usage-window-pct.is-at,
+.usage-level.is-at {
+  color: var(--danger);
+}
+.usage-tool .tool-icon {
+  flex: none;
+}
+.usage-refresh.is-busy svg {
+  opacity: 0.5;
+}
+.status-item:focus-visible,
+.usage-panel .icon-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+/* (a row runs the whole width of the panel: its ring is drawn inside it, so no side is cut) */
+.usage-row:focus-visible,
+.usage-more:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+/* ── the panel ─────────────────────────────────────────────────────────────────────────────────────────────── */
+.usage-panel {
+  position: absolute;
+  right: 8px;
+  bottom: 30px;
+  width: 400px;
+  max-height: min(620px, calc(100vh - 80px));
+  overflow-y: auto;
+  padding: 10px 0 4px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+  color: var(--text);
+  font-size: 13px;
+}
+.usage-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 0 12px 8px;
+}
+.usage-head h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.usage-sub,
+.usage-muted,
+.usage-source,
+.usage-updated,
+.usage-row-until,
+.usage-row-none {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.usage-head .icon-btn {
+  align-self: center;
+}
+.usage-rows {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.usage-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.usage-row:hover,
+.usage-row.is-picked {
+  background: var(--hover);
+}
+.usage-row .tool-icon,
+.usage-detail header .tool-icon {
+  flex: none;
+}
+.usage-row-name {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.usage-plan {
+  color: var(--muted);
+  font-weight: 400;
+}
+.usage-row-until {
+}
+.usage-row-pct,
+.usage-window-pct {
+  min-width: 36px;
+  text-align: right;
+  font-weight: 600;
+}
+.usage-row-go {
+  color: var(--muted);
+}
+
+/* the bars: the share of a window, in the colour of its level */
+.usage-bar {
+  flex: none;
+  width: 56px;
+  height: 5px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--soft);
+  overflow: hidden;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.usage-detail .usage-bar {
+  width: 100%;
+  height: 6px;
+  margin: 6px 0 4px;
+}
+.usage-bar::-webkit-progress-bar {
+  background: var(--soft);
+  border-radius: 3px;
+}
+.usage-bar::-webkit-progress-value {
+  background: var(--ok);
+  border-radius: 3px;
+  transition: width 0.2s;
+}
+.usage-bar.is-near::-webkit-progress-value {
+  background: var(--warn);
+}
+.usage-bar.is-at::-webkit-progress-value {
+  background: var(--danger);
+}
+
+/* ── one tool in detail ────────────────────────────────────────────────────────────────────────────────────── */
+.usage-detail {
+  padding: 10px 12px 6px;
+}
+.usage-detail header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 6px;
+}
+.usage-detail header .usage-plan {
+  font-size: 12px;
+}
+.usage-window {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.usage-window + .usage-window {
+  margin-top: 6px;
+}
+.usage-window-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.usage-level {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ok);
+}
+.usage-credits,
+.usage-why,
+.usage-source {
+  margin: 8px 0 0;
+  line-height: 1.4;
+}
+.usage-label {
+  display: block;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.usage-why {
+  color: var(--muted);
+}
+.usage-ask {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.usage-ask-words {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  line-height: 1.35;
+}
+.usage-ask .switch {
+  flex: none;
+  margin-top: 2px;
+}
+.usage-more {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.usage-more:hover {
+  background: var(--hover);
+}

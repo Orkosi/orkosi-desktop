@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './icons.jsx';
+import UsageMeter from './UsageMeter.jsx';
 import { call, desktop } from './desktop.js';
 
 const percent = (share) => `${Math.round((share || 0) * 100)}%`;
@@ -155,7 +156,7 @@ export default function StatusBar({ state, folder, onState, onWork, toast }) {
   const [ports, setPorts] = useState([]);
   const [update, setUpdate] = useState(null);
   const [hidden, setHidden] = useState(''); // the version whose notice was put away (kept by the app: updates.js)
-  const [open, setOpen] = useState(null); // 'computers' | 'ports' | null
+  const [open, setOpen] = useState(null); // 'usage' | 'computers' | 'ports' | null
   const bar = useRef(null);
 
   // the coding tools: read again a moment after any of them says something
@@ -231,6 +232,15 @@ export default function StatusBar({ state, folder, onState, onWork, toast }) {
         </span>
       </button>
       <span className="grow" />
+      <UsageMeter
+        open={open === 'usage'}
+        onToggle={() => toggle('usage')}
+        onClose={() => setOpen(null)}
+        onDetails={() => window.dispatchEvent(new Event('orkosi:usage'))}
+        state={state}
+        onState={onState}
+        toast={toast}
+      />
       <button
         type="button"
         className={`status-item ${awake ? 'is-on' : ''}`}

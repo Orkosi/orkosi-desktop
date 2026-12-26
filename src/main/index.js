@@ -71,7 +71,8 @@ const { createNotices, createUnread } = require('./notices');
 const { createTerminals } = require('./terminals');
 const { connectPtyHost } = require('./pty-client');
 
-const { createHookServer, installHookFiles, statusOf } = require('./agent-hooks');
+const { createHookServer, installHookFiles, hasOwnStatusLine, statusOf } = require('./agent-hooks');
+const { createLimits } = require('./limits');
 const { installCommand } = require('./orchestrate');
 const { createTranscripts, transcriptFile, summaryOf } = require('./transcript');
 const { createMainWindow } = require('./window');
@@ -287,6 +288,8 @@ function start() {
         }
         // what the person's tool says it offers is kept, so the choice is there before the tool runs again
         if (channel === 'terminal:models') ctx?.keepModels?.(payload);
+        // how much of its plan the tool says is used (limits.js): the status bar reads it
+        if (channel === 'chat:limits') limits.heard(payload.info);
         // a conversation the tool no longer had got a new id as its program ended: the kept list follows
         if (channel === 'terminal:exit' && direct.has(payload.id)) ctx?.keepDirect?.();
         // a conversation started as a fork got its own id from the tool: kept under it, and recorded as a fork
@@ -360,9 +363,13 @@ function start() {
     // what a coding tool says about itself reaches its terminal; the listener is on this computer only. Its port
     // and word stay the same from run to run, so a terminal that outlived the app is still heard.
     let hooks = null;
+    // how much of each coding tool's plan is used, as the tools themselves report it (limits.js)
+    const { resolvePath: toolPath, which: whichTool, childEnv: toolEnv } = require('./shell-env');
+    const limits = createLimits({ env: () => toolEnv(), store, searchPath: () => toolPath(), which: whichTool });
     createHookServer({
       port: store.get('hookPort'),
       token: store.secret('hookToken') || undefined,
+      onStatusLine: (terminalId, payload) => limits.heardStatusLine(payload),
       // the command a coding tool runs in its terminal to start others (orchestrate.js); wired with the window
       onAsk: (terminalId, args) =>
         ctx?.orchestrate ? ctx.orchestrate(terminalId, args) : { ok: false, text: 'Orkosi for desktop is still starting. Ask again.' },
@@ -382,10 +389,12 @@ function start() {
         }
       },
     })
-      .then((server) => {
+      .then(async (server) => {
         store.set({ hookPort: server.port });
         store.setSecret('hookToken', server.token);
-        hooks = { ...server, ...installHookFiles(path.join(app.getPath('userData'), 'hooks')) };
+        // (a status line of the person's own is left in place: the app adds none then)
+        const ownStatusLine = hasOwnStatusLine(require('./sessions').claudeHome(await toolEnv().catch(() => process.env)));
+        hooks = { ...server, ...installHookFiles(path.join(app.getPath('userData'), 'hooks'), { ownStatusLine }) };
         // the command itself is a shell script: on Windows the tools run without it for now
         if (process.platform !== 'win32') hooks.command = installCommand(path.join(app.getPath('userData'), 'hooks', 'bin'));
       })
@@ -431,6 +440,7 @@ function start() {
       dialog,
       shell,
       hooks: () => hooks,
+      limits,
     };
     tray = createTray({
       make: () => {

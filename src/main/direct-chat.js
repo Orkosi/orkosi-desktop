@@ -229,6 +229,12 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       if (m.type === 'user' && s.activity !== 'working' && !s.asks.size) setActivity(s, 'working');
       return;
     }
+    if (m.type === 'rate_limit_event') {
+      // how much of the plan is used, as the tool itself says it after an answer (limits.js keeps the newest)
+      if (m.rate_limit_info && typeof m.rate_limit_info === 'object')
+        emit('chat:limits', { id: s.id, agent: s.agent, info: m.rate_limit_info });
+      return;
+    }
     if (m.type === 'result') {
       clearLive(s);
       s.asks.clear();

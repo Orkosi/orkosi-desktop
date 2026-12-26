@@ -433,9 +433,15 @@ export default function BuildTab({
     const show = () => setPalette(true);
     // (and the status bar's count of the coding tools: all the work on this computer)
     const board = () => (toWork(), setOver('board'));
+    const usage = () => (toWork(), setOver('usage')); // "Usage details and history" of the plan meter (UsageMeter.jsx)
     window.addEventListener('orkosi:go-to', show);
     window.addEventListener('orkosi:board', board);
-    return () => (window.removeEventListener('orkosi:go-to', show), window.removeEventListener('orkosi:board', board));
+    window.addEventListener('orkosi:usage', usage);
+    return () => (
+      window.removeEventListener('orkosi:go-to', show),
+      window.removeEventListener('orkosi:board', board),
+      window.removeEventListener('orkosi:usage', usage)
+    );
   }, []);
   useEffect(() => onFolder?.(current), [current, onFolder]);
   useEffect(() => {
