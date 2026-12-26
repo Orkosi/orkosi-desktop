@@ -124,8 +124,14 @@ test('Social: the accounts, one post and the autopilot', { timeout: 240000 }, as
       .click();
     await place.getByRole('heading', { name: /New beans this week/ }).waitFor();
     await settled();
-    for (const words of ['Publish now', 'Edit', 'Move', 'Cancel it', 'Make a review link', 'Duplicate', 'Delete'])
+    for (const words of ['Publish now', 'Edit', 'Move', 'Cancel it', 'Make a review link', 'More'])
       await place.getByRole('button', { name: words, exact: true }).waitFor();
+    // (what is done seldom sits under More; the head keeps one filled button, the next real action)
+    await press('More');
+    for (const words of ['Duplicate', 'Delete']) await place.getByRole('menuitem', { name: words }).waitFor();
+    await shell.keyboard.press('Escape');
+    await place.getByRole('menu').waitFor({ state: 'detached' });
+    assert.equal(await place.locator('.ok-head .btn-primary').count(), 1, 'one filled button in the head of a post');
     await press('Make a review link');
     await modal.getByText(/review\/\d+\/k9s2/).waitFor();
     asked('POST /marketing/social/posts/1/approval-links');

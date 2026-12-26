@@ -88,44 +88,6 @@
   overflow-wrap: anywhere;
 }
 
-/* ── a menu under a button ───────────────────────────────────────────────────────────────────────────────────── */
-.hm-menu {
-  position: relative;
-  display: inline-flex;
-}
-.hm-menu-list {
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + 4px);
-  right: 0;
-  min-width: 210px;
-  display: flex;
-  flex-direction: column;
-  padding: 5px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2);
-}
-.hm-menu-list button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 30px;
-  padding: 4px 9px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  text-align: left;
-  white-space: nowrap;
-}
-.hm-menu-list button:hover {
-  background: var(--hover);
-}
-.hm-menu-list .is-danger {
-  color: var(--danger);
-}
-
 /* ── rows with their own buttons ─────────────────────────────────────────────────────────────────────────────── */
 .hm-lines,
 .hm-points,

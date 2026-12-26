@@ -64,7 +64,7 @@ test('the four figures carry their change against the same days before', async (
   assert.equal(tiles[2].value, '16.20x');
   assert.equal(tiles[2].delta, -3);
   assert.equal(tiles[3].value, '20');
-  assert.equal(tiles[3].sub, '6.72 EUR of ads for each');
+  assert.equal(tiles[3].sub, '6.72 EUR of ads each');
   assert.equal(tiles[3].delta, -20);
   const unread = m.tilesOf({ ...month, revenue: null }, money);
   assert.equal(unread[0].value, 'Not read');

@@ -3,83 +3,16 @@
  * one button, the coloured tags of a post as dots, the filter by tag, and the two reads behind them.
  * Routes (`/marketing/social`): GET /tags?product=, GET /post-tags?post_ids=.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { api, itemOf, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Icon, useLoad } from '../../kit.jsx';
+import { Icon, Menu as KitMenu, useAway, useLoad } from '../../kit.jsx';
 import { SOCIAL } from './_social-compose.jsx';
 import { liveTagIds, postIdsOf, postMatchesTags, tagColorClass, tagsOfPost, toggleId } from './_social-cal-list.js';
 import './social-cal-list.css';
 
-/** Closes something when the pointer lands outside `box` or Escape is pressed. */
-function useAway(box, open, close) {
-  useEffect(() => {
-    if (!open) return undefined;
-    const away = (e) => !box.current?.contains(e.target) && close();
-    const key = (e) => e.key === 'Escape' && close();
-    document.addEventListener('mousedown', away);
-    document.addEventListener('keydown', key);
-    return () => {
-      document.removeEventListener('mousedown', away);
-      document.removeEventListener('keydown', key);
-    };
-  }, [box, open, close]);
-}
-
-/**
- * One small button that opens a short list of actions: `items` is `[{ id, label, icon, do, danger }]`, `null`
- * between two of them draws a line. `label` names the button for a screen reader (the icon stands alone).
- */
-export function Menu({ label, items, disabled = false, busy = false, icon = 'ellipsis', children }) {
-  const [open, setOpen] = useState(false);
-  const box = useRef(null);
-  useAway(box, open, () => setOpen(false));
-  const shown = items.filter((item, i) => item !== null || (i > 0 && i < items.length - 1));
-  if (!shown.some(Boolean)) return null;
-  return (
-    <span className="sc-menu" ref={box}>
-      <button
-        type="button"
-        className="icon-btn"
-        aria-label={label}
-        title={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        disabled={disabled || busy}
-        onClick={(e) => {
-          e.stopPropagation();
-          setOpen(!open);
-        }}
-      >
-        <Icon name={busy ? 'loader-circle' : icon} className={busy ? 'spin' : ''} />
-      </button>
-      {open && (
-        <span className="sc-menu-list" role="menu" aria-label={label}>
-          {children}
-          {shown.map((item, i) =>
-            item === null ? (
-              <span key={`sep-${i}`} className="is-sep" role="separator" />
-            ) : (
-              <button
-                key={item.id || item.label}
-                type="button"
-                role="menuitem"
-                className={item.danger ? 'is-danger' : ''}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setOpen(false);
-                  item.do();
-                }}
-              >
-                {item.icon && <Icon name={item.icon} size={14} />} {item.label}
-              </button>
-            ),
-          )}
-        </span>
-      )}
-    </span>
-  );
-}
+/** The kit's menu of actions (kit.jsx Menu) as a row's dots: the words of `label` are for a screen reader. */
+export const Menu = (props) => <KitMenu iconOnly {...props} />;
 
 /**
  * The tags of a post as small coloured dots, where there is no room for names (a calendar chip, a row of the list).
@@ -120,7 +53,7 @@ export function TagFilter({ tagging }) {
   const picked = liveTagIds(value, tags);
   const names = tags.filter((t) => picked.includes(Number(t.id))).map((t) => t.name);
   return (
-    <span className="sc-menu" ref={box}>
+    <span className="ok-more" ref={box}>
       <button
         type="button"
         className="btn btn-sm"
@@ -133,7 +66,7 @@ export function TagFilter({ tagging }) {
         {picked.length > 0 && <span className="ok-count">{picked.length}</span>}
       </button>
       {open && (
-        <span className="sc-menu-list" role="group" aria-label="Tags to show posts of">
+        <span className="ok-more-list" role="group" aria-label="Tags to show posts of">
           <span className="muted">Show the posts that carry any of the tags you tick.</span>
           {tags.map((tag) => (
             <label key={tag.id}>

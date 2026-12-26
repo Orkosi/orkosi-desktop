@@ -10,7 +10,7 @@
  *     </Load>
  *   </Page>
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from '../icons.jsx';
 import { Dialog } from '../Dialogs.jsx';
 import { Rich } from '../ChatView.jsx';
@@ -363,42 +363,69 @@ export function toneOf(status) {
 
 /**
  * A table. `cols`: `[{ key, label, render?: (row) => any, align?: 'right', width?, mono? }]`. `onRow` makes a row
- * something to press. Text in a cell can be selected and copied.
+ * something to press. Text in a cell can be selected and copied. A table wider than its place scrolls sideways and
+ * says so: the edge that hides more columns is shaded (`data-edge` on the wrap: left, right, both, none).
  */
 export function Table({ cols, rows, keyOf = (row, n) => row.id ?? n, onRow, label, empty = 'Nothing here yet.' }) {
+  const wrap = useRef(null);
+  const [edge, setEdge] = useState('none');
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return undefined;
+    const look = () => setEdge(scrollEdges(el));
+    look();
+    el.addEventListener('scroll', look, { passive: true });
+    const watch = new ResizeObserver(look);
+    watch.observe(el);
+    return () => {
+      el.removeEventListener('scroll', look);
+      watch.disconnect();
+    };
+  }, [rows, cols]);
   if (!rows?.length) return <p className="ok-none muted">{empty}</p>;
   return (
-    <div className="ok-table-wrap">
-      <table className="ok-table" aria-label={label}>
-        <thead>
-          <tr>
-            {cols.map((c) => (
-              <th key={c.key} className={c.align === 'right' ? 'num' : ''} style={c.width ? { width: c.width } : undefined}>
-                {c.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, n) => (
-            <tr
-              key={keyOf(row, n)}
-              className={onRow ? 'is-press' : ''}
-              tabIndex={onRow ? 0 : undefined}
-              onClick={onRow ? () => onRow(row) : undefined}
-              onKeyDown={onRow ? (e) => e.key === 'Enter' && onRow(row) : undefined}
-            >
+    <div className="ok-table-edge" data-edge={edge}>
+      <div className="ok-table-wrap" ref={wrap}>
+        <table className="ok-table" aria-label={label}>
+          <thead>
+            <tr>
               {cols.map((c) => (
-                <td key={c.key} className={`${c.align === 'right' ? 'num' : ''} ${c.mono ? 'mono' : ''}`}>
-                  {c.render ? c.render(row) : (row[c.key] ?? '')}
-                </td>
+                <th key={c.key} className={c.align === 'right' ? 'num' : ''} style={c.width ? { width: c.width } : undefined}>
+                  {c.label}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((row, n) => (
+              <tr
+                key={keyOf(row, n)}
+                className={onRow ? 'is-press' : ''}
+                tabIndex={onRow ? 0 : undefined}
+                onClick={onRow ? () => onRow(row) : undefined}
+                onKeyDown={onRow ? (e) => e.key === 'Enter' && onRow(row) : undefined}
+              >
+                {cols.map((c) => (
+                  <td key={c.key} className={`${c.align === 'right' ? 'num' : ''} ${c.mono ? 'mono' : ''}`}>
+                    {c.render ? c.render(row) : (row[c.key] ?? '')}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
+}
+
+/** Which edges of a box that scrolls sideways hide more of it: 'none', 'left', 'right' or 'both'. */
+export function scrollEdges(el) {
+  const more = el.scrollWidth - el.clientWidth;
+  if (more <= 1) return 'none';
+  const left = el.scrollLeft > 1;
+  const right = el.scrollLeft < more - 1;
+  return left && right ? 'both' : left ? 'left' : right ? 'right' : 'none';
 }
 
 /**
@@ -739,6 +766,106 @@ export function Copy({ text, label = 'Copy' }) {
     >
       <Icon name="copy" /> {label}
     </button>
+  );
+}
+
+/** Closes something when the pointer lands outside `box` or Escape is pressed. */
+export function useAway(box, open, close) {
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => !box.current?.contains(e.target) && close();
+    const key = (e) => e.key === 'Escape' && close();
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('mousedown', away);
+      document.removeEventListener('keydown', key);
+    };
+  }, [box, open, close]);
+}
+
+/**
+ * The one menu of actions under a button, the same on a page's head, a row and a card: `items` is
+ * `[{ id?, label, icon?, do, danger? }]`, `null` between two of them draws a line. The button shows `label` as its
+ * words (More); `iconOnly` keeps the words for a screen reader and shows the icon alone (a row's menu). `busy`
+ * turns the icon while something of it runs; `children` go above the items (a note, a filter).
+ */
+export function Menu({ label, items, disabled = false, busy = false, icon = 'ellipsis', iconOnly = false, children }) {
+  const [open, setOpen] = useState(false);
+  const [fit, setFit] = useState({ up: false, dx: 0 });
+  const box = useRef(null);
+  const list = useRef(null);
+  const close = useCallback(() => setOpen(false), []);
+  useAway(box, open, close);
+  // the list stays in the window: it opens upward when the room under the button is short (the last row of a
+  // table), and slides left when its right edge would leave the window (a cell past the edge of a wide table)
+  useLayoutEffect(() => {
+    if (!open || !list.current) return;
+    const r = list.current.getBoundingClientRect();
+    const up = r.bottom > window.innerHeight - 8 && r.top - r.height - box.current.offsetHeight > 8;
+    const dx = r.right > window.innerWidth - 8 ? window.innerWidth - 8 - r.right : r.left < 8 ? 8 - r.left : 0;
+    setFit({ up, dx });
+  }, [open]);
+  const shown = items.filter((item, i) => item !== null || (i > 0 && i < items.length - 1));
+  const why = shown.find((item) => item?.disabled && item.why)?.why; // (one greyed item says why, under the list)
+  if (!shown.some(Boolean)) return null;
+  return (
+    // (pressing the menu never presses the row it sits on; Escape still reaches the document, which closes it)
+    <span
+      className="ok-more"
+      ref={box}
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && e.stopPropagation()}
+    >
+      <button
+        type="button"
+        className={iconOnly ? 'icon-btn' : 'btn'}
+        aria-label={iconOnly ? label : undefined}
+        title={iconOnly ? label : undefined}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        disabled={disabled || busy}
+        onClick={() => {
+          setFit({ up: false, dx: 0 });
+          setOpen(!open);
+        }}
+      >
+        <Icon name={busy ? 'loader-circle' : icon} className={busy ? 'spin' : ''} />
+        {!iconOnly && ` ${label}`}
+      </button>
+      {open && (
+        <span
+          ref={list}
+          className={`ok-more-list ${fit.up ? 'is-up' : ''}`}
+          role="menu"
+          aria-label={label}
+          style={fit.dx ? { translate: `${fit.dx}px 0` } : undefined}
+        >
+          {children}
+          {shown.map((item, i) =>
+            item === null ? (
+              <span key={`sep-${i}`} className="is-sep" role="separator" />
+            ) : (
+              <button
+                key={item.id || item.label}
+                type="button"
+                role="menuitem"
+                className={item.danger ? 'is-danger' : ''}
+                disabled={item.disabled}
+                title={item.why}
+                onClick={() => {
+                  setOpen(false);
+                  item.do();
+                }}
+              >
+                {item.icon && <Icon name={item.icon} size={14} />} {item.label}
+              </button>
+            ),
+          )}
+          {why && <span className="muted">{why}</span>}
+        </span>
+      )}
+    </span>
   );
 }
 

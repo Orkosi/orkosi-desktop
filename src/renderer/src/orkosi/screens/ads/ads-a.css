@@ -59,36 +59,6 @@
   width: 100%;
 }
 
-/* a row's actions, in a small menu at its right */
-.ada-menu {
-  position: relative;
-  display: inline-flex;
-}
-.ada-menu .ok-menu {
-  left: auto;
-  right: 0;
-  min-width: 240px;
-  padding: 6px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--card);
-  text-align: left;
-  font-weight: 400;
-}
-.ada-menu .ok-menu-row {
-  font-size: 13px;
-}
-.ada-menu .ok-menu-row.is-danger {
-  color: var(--danger);
-}
-.ada-menu .ok-menu-row:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-.ada-menu .ok-menu-note {
-  white-space: normal;
-}
-
 /* the steps of a dry run */
 .ada-steps {
   display: flex;
@@ -354,14 +324,6 @@
 /* the network's reason under an ad's name */
 .ada-reason-words {
   color: var(--danger);
-}
-
-/* the menu of a row opens over the rows under it: the cell and the table stop clipping while it is open */
-.ok-table td:has(> .ada-menu) {
-  overflow: visible;
-}
-.ok-table-wrap:has(.ada-menu .ok-menu) {
-  overflow: visible;
 }
 
 /* the channels of an ideal customer, ticked */
