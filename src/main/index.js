@@ -27,6 +27,7 @@
  *   issues.js            the open issues of a GitHub repository, a place to start a branch from (the person's own gh)
  *   orchestrate.js       the command with which a coding tool at work starts others in folders of their own
  *   schedules.js         a message a coding tool is started on at set times
+ *   triggers.js          a message a coding tool is started on when something happens (a pull request, a check, a task, a file)
  *   point.js             one element of a previewed page chosen for the tool, with its picture
  *   lines.js             a big file read a line at a time, within a budget
  *   session-search.js    words looked for in the tools' own records of earlier conversations
@@ -246,6 +247,7 @@ function start() {
         if (channel === 'terminal:activity') badge();
         if (channel === 'terminal:activity') unread.heard(payload);
         if (channel === 'terminal:activity' || channel === 'terminal:exit') ctx?.schedules?.heard(payload);
+        if (channel === 'terminal:activity' || channel === 'terminal:exit') ctx?.triggers?.heard(payload);
         if (channel === 'terminal:activity') ctx?.fixRounds?.heard(payload); // a task's tool is done: its checks run (own-checks.js)
         if (channel === 'terminal:activity') ctx?.chatQueue?.heard(payload); // the next queued message goes (chat-queue.js)
         if (channel === 'terminal:activity' || channel === 'terminal:exit') awake.look();

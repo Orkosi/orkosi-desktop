@@ -112,6 +112,7 @@ function labMergesOf(list) {
       url: web(m.web_url),
       gitlab: true,
       head: `merge-requests/${m.iid}/head`,
+      sha: /^[0-9a-f]{40}$/i.test(String(m.sha || '')) ? String(m.sha).toLowerCase() : null, // the commit at its head: a trigger sees an update by it
     }));
 }
 

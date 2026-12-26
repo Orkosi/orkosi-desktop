@@ -359,6 +359,14 @@ What the Build place does today:
   time, every so many hours, or at the times of a cron expression (its next times are shown before it is kept), while
   the app is open; in the folder itself or in a new branch folder for each run; a time more than an hour late is
   skipped and said so, and the last runs of each schedule are listed with what became of them
+- on an event, in the same window: a message a coding tool is started on when a pull request is opened or updated
+  on the folder's repository, when a check of the branch's pull request fails, when a new task is assigned in
+  Orkosi, or when a file changes in the folder (or in a place inside it); read at a modest pace through what the
+  app already reads (`gh`, `glab`, the Bitbucket, Azure DevOps and Gitea connections, Orkosi's public API, the
+  disk: every 30 seconds for files, every minute for tasks, every 2 minutes for pull requests and checks), never a
+  webhook or an open port; what is there when the trigger is kept does not start it, each event starts it once,
+  nothing new starts while the tool it started is still at work, a trigger shows when it last looked and last
+  fired, can be paused, and asks the same questions a run started by hand asks; while the app is open only
 - a site a program of the folder serves on this computer is offered as "Preview"; in that window, "Point at
   something" frames what the mouse is over, a click chooses it, and the tool at work is told where the element
   is, what it reads, its HTML and a picture of it, with the person's own words about what should change
@@ -534,6 +542,7 @@ never reads, stores or forwards that sign-in.
 | Issues      | the open issues and pull requests of a GitHub repository, through `gh`             | `src/main/issues.js`                |
 | Others      | the command with which one tool starts others in their own folders                 | `src/main/orchestrate.js`           |
 | Schedules   | a message a tool is started on at set times                                        | `src/main/schedules.js`             |
+| Triggers    | a message a tool is started on when something happens; what each event reads       | `triggers.js`, `trigger-sources.js` |
 | Clean-up    | which folders are finished, and their removal together                             | `src/main/cleanup.js`               |
 | Pointing    | one element of a previewed page chosen for the tool, with its picture              | `src/main/point.js`, `window.js`    |
 | Finding     | words looked for in the tools' own conversation records, a line at a time          | `session-search.js`, `lines.js`     |

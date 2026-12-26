@@ -1,7 +1,8 @@
 /**
- * Schedules.jsx — the messages a coding tool is started on in this folder at set times (main/schedules.js): the
- * list, one more, on or off, run now, what became of the last runs, remove. A schedule starts the person's own tool in a terminal of the
- * folder, exactly as the button does; it runs while the app is open.
+ * Schedules.jsx — the messages a coding tool is started on in this folder at set times (main/schedules.js) or when
+ * something happens (main/triggers.js, drawn by Triggers.jsx): the list, one more, on or off, run now, what became
+ * of the last runs, remove. A schedule starts the person's own tool in a terminal of the folder, exactly as the
+ * button does; it runs while the app is open.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { Icon } from './icons.jsx';
@@ -10,6 +11,7 @@ import { Dialog } from './Dialogs.jsx';
 import { ago } from './Sessions.jsx';
 import ScheduleWhen, { ScheduleNext, WhenWords, momentOf, whenOf } from './ScheduleWhen.jsx';
 import ScheduleRuns, { CAME } from './ScheduleRuns.jsx';
+import { TriggerList, TriggerNote, TriggerWhen, eventOf } from './Triggers.jsx';
 
 /** What the last run came to, in words. */
 function lastWords(last) {
@@ -33,6 +35,11 @@ export default function Schedules({ workspace, agents, defaultAgent, onClose, on
   const [history, setHistory] = useState(null); // the schedule whose runs are listed
   const [agent, setAgent] = useState(defaultAgent || agents[0]?.id || '');
   const [busy, setBusy] = useState(false);
+  // one more is started at a time (a schedule) or on an event (a trigger, Triggers.jsx)
+  const [mode, setMode] = useState('time');
+  const [chosen, setChosen] = useState({ kind: 'pull', path: '' });
+  const [added, setAdded] = useState(0); // moves on when a trigger was added: its list is read again
+  const [triggers, setTriggers] = useState(0); // how many the folder has (the empty line is for both lists)
   const nameOf = (id) => agents.find((a) => a.id === id)?.name || id;
 
   const load = useCallback(
@@ -57,13 +64,18 @@ export default function Schedules({ workspace, agents, defaultAgent, onClose, on
     event.preventDefault();
     setBusy(true);
     try {
-      await call('sched:add', {
-        workspaceId: workspace.id,
-        message,
-        agent,
-        when: whenOf(when),
-        branch,
-      });
+      if (mode === 'event') {
+        await call('trig:add', { workspaceId: workspace.id, message, agent, event: eventOf(chosen), branch });
+        setAdded((n) => n + 1);
+      } else {
+        await call('sched:add', {
+          workspaceId: workspace.id,
+          message,
+          agent,
+          when: whenOf(when),
+          branch,
+        });
+      }
       setMessage('');
       await load();
     } catch (err) {
@@ -88,13 +100,15 @@ export default function Schedules({ workspace, agents, defaultAgent, onClose, on
     <Dialog label="On a schedule" onClose={onClose} onSubmit={add}>
       <h2>On a schedule in this folder</h2>
       <p className="muted">
-        At its time the coding tool is started in a terminal of this folder on the message you wrote, as when you start it yourself. It runs
-        while this app is open; a time that passed while it was closed is run on opening when it is less than an hour late.
+        At its time, or when something happens, the coding tool is started in a terminal of this folder on the message you wrote, as when
+        you start it yourself, and asks you the same questions it would then. This works only while the app is open (Orkosi in the menu bar
+        keeps it open when the window is closed): a time that passed while it was closed is run on opening when it is less than an hour
+        late, and what happened while it was closed does not start anything.
       </p>
       {list === null ? (
         <p className="muted">Reading…</p>
       ) : list.length === 0 ? (
-        <p className="muted sched-none">Nothing is scheduled in this folder yet.</p>
+        triggers === 0 && <p className="muted sched-none">Nothing is scheduled in this folder yet.</p>
       ) : (
         <ul className="list scheds">
           {list.map((s) => (
@@ -143,6 +157,7 @@ export default function Schedules({ workspace, agents, defaultAgent, onClose, on
           ))}
         </ul>
       )}
+      <TriggerList workspace={workspace} nameOf={nameOf} onShow={show} toast={toast} turn={added} onCount={setTriggers} />
       <h3 className="side-title sched-new">One more</h3>
       {agents.length === 0 ? (
         <p className="muted">No coding tool is installed on this computer yet (Settings shows how to install one).</p>
@@ -159,8 +174,21 @@ export default function Schedules({ workspace, agents, defaultAgent, onClose, on
               rows={3}
             />
           </label>
+          <div className="seg sched-mode" role="group" aria-label="Started">
+            <button type="button" className={mode === 'time' ? 'is-on' : ''} aria-pressed={mode === 'time'} onClick={() => setMode('time')}>
+              At a time
+            </button>
+            <button
+              type="button"
+              className={mode === 'event' ? 'is-on' : ''}
+              aria-pressed={mode === 'event'}
+              onClick={() => setMode('event')}
+            >
+              On an event
+            </button>
+          </div>
           <div className="row sched-when">
-            <ScheduleWhen value={when} onChange={setWhen} />
+            {mode === 'event' ? <TriggerWhen value={chosen} onChange={setChosen} /> : <ScheduleWhen value={when} onChange={setWhen} />}
             <span className="muted">with</span>
             <select className="input select select-sm" aria-label="Coding tool" value={agent} onChange={(e) => setAgent(e.target.value)}>
               {agents.map((a) => (
@@ -170,7 +198,7 @@ export default function Schedules({ workspace, agents, defaultAgent, onClose, on
               ))}
             </select>
           </div>
-          <ScheduleNext value={when} />
+          {mode === 'event' ? <TriggerNote workspaceId={workspace.id} value={chosen} /> : <ScheduleNext value={when} />}
           {workspace.repoDir && !workspace.remote && (
             <label className="commit-file sched-branch">
               <input type="checkbox" checked={branch} onChange={(e) => setBranch(e.target.checked)} />
@@ -183,8 +211,12 @@ export default function Schedules({ workspace, agents, defaultAgent, onClose, on
         <button type="button" className="btn btn-ghost" onClick={onClose}>
           Close
         </button>
-        <button type="submit" className="btn btn-primary" disabled={busy || !message.trim() || !agent || !whenOf(when)}>
-          <Icon name="calendar-clock" /> Schedule it
+        <button
+          type="submit"
+          className="btn btn-primary"
+          disabled={busy || !message.trim() || !agent || (mode === 'time' && !whenOf(when))}
+        >
+          <Icon name={mode === 'event' ? 'refresh-cw' : 'calendar-clock'} /> {mode === 'event' ? 'Watch for it' : 'Schedule it'}
         </button>
       </div>
     </Dialog>

@@ -687,7 +687,7 @@ export default function Workspace({
           type="button"
           className="icon-btn"
           aria-label="On a schedule"
-          title="Start a tool here at set times"
+          title="Start a tool here at set times, or when something happens"
           onClick={() => setDialog('schedules')}
         >
           <Icon name="calendar-clock" />

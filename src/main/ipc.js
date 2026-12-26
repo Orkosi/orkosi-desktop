@@ -32,6 +32,9 @@ const { createAzure } = require('./azure');
 const { createForges, forgeChecksMessage } = require('./forges');
 const { createSchedules } = require('./schedules');
 const { createScheduleRun } = require('./schedule-run');
+const { createTriggers } = require('./triggers');
+const { createTriggerSources } = require('./trigger-sources');
+const { filesOf: triggerFilesOf } = require('./trigger-files');
 const { createReviewNotes } = require('./review-notes');
 const { createAllChanges } = require('./all-changes');
 const { createCleanup } = require('./cleanup');
@@ -642,6 +645,7 @@ function registerIpc(ctx) {
     await workspaces.remove(id, { force: Boolean(force) });
     browserPane.closeAll(id);
     schedules.forget(id); // what was to run there on a schedule goes with it
+    triggers.forget(id); // and what was to run there on an event
     return workspaces.list();
   });
   handle('ws:add-folder', async () => {
@@ -971,9 +975,8 @@ function registerIpc(ctx) {
   });
   // the open pull requests of a GitHub repository: one can be opened in a folder of its own, to read or to work on
   const listed = new Map(); // `${workspace}:${number}` → the pull request, as the last list of the folder showed it
-  handle('ws:pulls', async (id) => {
-    const ws = workspaces.byId(id);
-    if (!ws || !fs.existsSync(ws.dir)) return { available: false, pulls: [] };
+  /** The open pull requests of a folder's repository, from whichever service it is on (also read by a trigger). */
+  const openPullsOf = async (ws) => {
     const hub = await onGitHub(ws.dir);
     const forge = hub ? null : await forgeOf(ws.dir);
     const lab = hub || forge ? null : await onGitLab(ws.dir);
@@ -981,10 +984,15 @@ function registerIpc(ctx) {
     // on GitLab they are merge requests: listed in the same shape, each with what the coding tool is told; on
     // Bitbucket, Azure DevOps or a Gitea (forges.js) the same shape, each told already
     const found = forge ? await forges.pulls(forge) : lab ? await gitlab.merges(ws.dir, lab) : await issues.pulls(ws.dir);
-    const told = found.pulls.map((p) => ({ ...p, message: p.message || (lab ? labMergeMessage(p) : pullMessageOf(p)) }));
+    return { ...found, pulls: found.pulls.map((p) => ({ ...p, message: p.message || (lab ? labMergeMessage(p) : pullMessageOf(p)) })) };
+  };
+  handle('ws:pulls', async (id) => {
+    const ws = workspaces.byId(id);
+    if (!ws || !fs.existsSync(ws.dir)) return { available: false, pulls: [] };
+    const found = await openPullsOf(ws);
     for (const key of [...listed.keys()]) if (key.startsWith(`${id}:`)) listed.delete(key);
-    for (const p of told) listed.set(`${id}:${p.number}`, p);
-    return { ...found, pulls: told };
+    for (const p of found.pulls) listed.set(`${id}:${p.number}`, p);
+    return found;
   });
   handle('ws:commit', (input) =>
     workspaces.commit({ id: input?.id, message: input?.message, files: Array.isArray(input?.files) ? input.files.map(String) : null }),
@@ -1514,18 +1522,23 @@ function registerIpc(ctx) {
   handle('accounts:remove', (id) => accounts.remove(String(id)));
 
   // ── schedules: a message a tool is started on, in a folder, at set times (schedules.js) ───────────────────────
+  // what a run does (schedule-run.js): the tool started in the folder, or in a new branch folder; a trigger's run too
+  const scheduleRun = createScheduleRun({
+    addWorktree: (a) => workspaces.addWorktree(a),
+    startTool: (at, message) => startTerminal({ ...at, kind: 'agent' }, message),
+    installed: async (id) => (await detectAgents({ searchPath: await resolvePath() })).some((a) => a.id === id && a.installed),
+    nameOf: (id) => agentById(id)?.name || 'The coding tool',
+    onFolder: () => main.send('workspace:task', {}), // the list of folders is read again
+  });
+  const folderExists = (id) => Boolean(workspaces.byId(id) && fs.existsSync(workspaces.byId(id).dir));
+  const folderCanBranch = (id) => Boolean(workspaces.byId(id)?.repoDir && !workspaces.byId(id).remote);
+  const terminalIsOpen = (id) => terminals.list().some((t) => t.id === id);
   const schedules = createSchedules({
     store,
-    exists: (id) => Boolean(workspaces.byId(id) && fs.existsSync(workspaces.byId(id).dir)),
-    canBranch: (id) => Boolean(workspaces.byId(id)?.repoDir && !workspaces.byId(id).remote),
-    isOpen: (id) => terminals.list().some((t) => t.id === id),
-    run: createScheduleRun({
-      addWorktree: (a) => workspaces.addWorktree(a),
-      startTool: (at, message) => startTerminal({ ...at, kind: 'agent' }, message),
-      installed: async (id) => (await detectAgents({ searchPath: await resolvePath() })).some((a) => a.id === id && a.installed),
-      nameOf: (id) => agentById(id)?.name || 'The coding tool',
-      onFolder: () => main.send('workspace:task', {}), // the list of folders is read again
-    }),
+    exists: folderExists,
+    canBranch: folderCanBranch,
+    isOpen: terminalIsOpen,
+    run: scheduleRun,
     onRun: (s, last) => {
       const ws = workspaces.byId(s.workspaceId);
       main.send('terminal:started', { workspaceId: s.workspaceId, id: last.terminal || null, schedule: s.id });
@@ -1544,6 +1557,43 @@ function registerIpc(ctx) {
     },
   });
   ctx.schedules = schedules; // (what a run's tool comes to is heard where the terminals speak: index.js)
+  // ── triggers: a message a tool is started on when something happens (triggers.js), read at a modest pace from
+  // what the app already reads (trigger-sources.js); nothing listens on the network ───────────────────────────────
+  const triggers = createTriggers({
+    store,
+    exists: folderExists,
+    canBranch: folderCanBranch,
+    isOpen: terminalIsOpen,
+    sources: createTriggerSources({
+      workspaces,
+      openPullsOf,
+      pullOf,
+      connected: () => Boolean(key()),
+      listTasks: (query) => api.listTasks(query),
+      place: (id, rel) => files.place(id, rel, { root: true }),
+      filesOf: triggerFilesOf,
+    }),
+    run: (t, message) => scheduleRun({ ...t, message }),
+    onLooked: (t) => main.send('trigger:changed', { workspaceId: t.workspaceId }),
+    onFire: (t, last) => {
+      const ws = workspaces.byId(t.workspaceId);
+      main.send('terminal:started', { workspaceId: t.workspaceId, id: last.terminal || null, trigger: t.id });
+      main.send('trigger:changed', { workspaceId: t.workspaceId });
+      const tool = agentById(t.agent)?.name || 'The coding tool';
+      const title = last.state === 'started' ? `${tool} started on an event` : `An event could not start ${tool}`;
+      ctx.notices.tell({
+        title,
+        body: `${ws?.title || 'Orkosi'}: ${last.why || last.about || t.message.split('\n')[0].slice(0, 120)}`,
+        workspaceId: t.workspaceId,
+        onClick: () => {
+          main.focus();
+          ctx.setTab('build');
+          main.send('workspace:show', { workspaceId: last.folder || t.workspaceId, terminalId: last.terminal || null });
+        },
+      });
+    },
+  });
+  ctx.triggers = triggers;
   // ── one tool starts others, each in a branch and folder of its own (orchestrate.js) ───────────────────────────
   const orchestrator = createOrchestrator({
     workspaces,
@@ -1570,6 +1620,18 @@ function registerIpc(ctx) {
     await ctx.ptyReady;
     return schedules.runNow(String(id));
   });
+  handle('trig:list', (workspaceId) => triggers.list(String(workspaceId)));
+  handle('trig:add', async (input) => {
+    await ctx.ptyReady; // its first look follows at once, and may start the tool
+    return triggers.add(String(input?.workspaceId), input);
+  });
+  handle('trig:preview', (input) => triggers.preview(String(input?.workspaceId), input?.event));
+  handle('trig:turn', (input) => triggers.turn(String(input?.id), Boolean(input?.on)));
+  handle('trig:remove', (id) => triggers.remove(String(id)));
+  handle('trig:look', async (id) => {
+    await ctx.ptyReady;
+    return triggers.lookNow(String(id));
+  });
   // ── the folders this app made whose work is finished, removed together (cleanup.js) ─────────────────────────
   const cleanup = createCleanup({
     workspaces,
@@ -1585,6 +1647,7 @@ function registerIpc(ctx) {
       terminals.closeWorkspace(id);
       browserPane.closeAll(id);
       schedules.forget(id);
+      triggers.forget(id);
     },
   });
   handle('cleanup:look', () => cleanup.look());
@@ -1592,6 +1655,10 @@ function registerIpc(ctx) {
   const clock = setInterval(() => schedules.tick().catch(() => {}), 30000);
   clock.unref?.();
   ctx.ptyReady.then(() => schedules.tick()).catch(() => {}); // what came due while the app was closed
+  // the triggers' own clock: each source at its own pace (triggers.js EVERY_MS), looked at while the app is open
+  const eventClock = setInterval(() => triggers.tick().catch(() => {}), 15000);
+  eventClock.unref?.();
+  ctx.ptyReady.then(() => triggers.tick()).catch(() => {}); // what is there now is learnt first; nothing fires for it
   // the project's own setup script: shown to the person first (ws:setup), run in a terminal when they say so
   handle('ws:setup', (id) => workspaces.setupOf(id)?.script || null);
   handle('term:setup', async ({ workspaceId, cols, rows }) => {
