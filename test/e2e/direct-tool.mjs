@@ -9,6 +9,7 @@
  *   "… which …"   asks a question with choices, then says what was chosen
  *   "… plan …"    proposes a plan and waits for the person's word
  *   "… slow …"    writes for a long time, until it is stopped
+ *   "… helpers …" starts a helper of its own (its Task tool) and a command, lets both run for a few seconds, then answers
  *   "… wait …"    writes for a few seconds, then answers (a turn long enough to queue messages behind)
  *   "… todo …"    keeps a to-do list with its own to-do tool over three steps, then answers
  *   anything else is answered "You said: …", written a few words at a time
@@ -177,6 +178,21 @@ async function turn(text) {
     assistant([{ type: 'text', text: answer.behavior === 'allow' ? 'The plan was agreed: I start.' : 'I keep planning: ' + (answer.message || '') }]);
     return result();
   }
+  if (/helpers/.test(text)) {
+    // a helper of its own and a command, both open for a while: what the pill over the message box counts
+    const helper = 'toolu_task_' + (n + 1);
+    const cmd = 'toolu_cmd_' + (n + 2);
+    assistant([
+      { type: 'text', text: 'I will look with a helper and run the checks meanwhile.' },
+      { type: 'tool_use', id: helper, name: 'Task', input: { description: 'Find the opening hours', prompt: 'Find where the opening hours are set', subagent_type: 'Explore' } },
+      { type: 'tool_use', id: cmd, name: 'Bash', input: { command: 'npm run lint', description: 'Run the lint' } },
+    ]);
+    await sleep(Number(process.env.STAND_IN_HELPERS_MS || 6000));
+    say({ type: 'user', uuid: id(), session_id: session, parent_tool_use_id: null, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: cmd, content: 'clean' }] } });
+    say({ type: 'user', uuid: id(), session_id: session, parent_tool_use_id: null, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: helper, content: 'In server.mjs.' }] } });
+    assistant([{ type: 'text', text: 'The hours are set in server.mjs; the lint is clean.' }]);
+    return result();
+  }
   if (/wait/.test(text)) {
     for (let i = 1; i <= 50; i += 1) {
       delta('moment ' + i + ' ');
@@ -256,6 +272,7 @@ process.stdin.on('data', (chunk) => {
           description: 'Stand-in Large, for most work',
           supportsEffort: true,
           supportedEffortLevels: ['low', 'medium', 'high'],
+          supportsFastMode: true,
         },
         { value: 'stand-in-small', displayName: 'Stand-in Small', description: 'Quick, for small things', supportsEffort: false },
       ];
@@ -277,6 +294,9 @@ process.stdin.on('data', (chunk) => {
             what === 'initialize'
               ? {
                   models,
+                  // like the real tool (2.1.358): its fast mode is shut over this channel, and it says why
+                  fast_mode_state: 'off',
+                  fast_mode_disabled_reason: 'sdk_opt_in_required',
                   current_permission_mode: mode,
                   commands: [
                     { name: 'compact', description: 'Clear conversation history but keep a summary in context', argumentHint: '<optional instructions>' },

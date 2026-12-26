@@ -49,6 +49,8 @@ const { registerSourceControlIpc } = require('./source-control-ipc');
 const { registerCustomizeIpc } = require('./customize-ipc');
 const { registerChatLoopIpc } = require('./chat-loop-ipc');
 const { registerChatsIpc } = require('./chats-ipc');
+const { registerToolModelsIpc } = require('./tool-models-ipc');
+const { cursorModelId, codexModelLine } = require('./tool-models');
 const { createIssues, messageOf, pullMessageOf } = require('./issues');
 const { defaultRoot, declaredChecks } = require('./workspaces');
 const { nextTerminalTitle } = require('./terminal-names');
@@ -1235,9 +1237,38 @@ function registerIpc(ctx) {
     if (launch.typed) terminals.sayAtRest(made.id, launch.typed, { restMs: 2500, mostMs: 40000 });
     return made;
   };
+  // the models each tool offers, asked of the tool, and the tool, model and level chosen per folder (tool-models-ipc.js)
+  const toolModels = registerToolModelsIpc({
+    handle,
+    store,
+    installed: async () => detectAgents({ searchPath: await resolvePath() }),
+    env: async () => childEnv(await commandEnv()),
+  });
+  /**
+   * The model and level a new conversation of a tool starts with: what the message box asked for, else the folder's
+   * last choice for that tool. Cursor Agent takes one id of its own list, which names the level and the fast mode.
+   */
+  const startWith = (workspaceId, toolId, { model, effort, fast } = {}) => {
+    const kept = toolModels.choiceOf(workspaceId);
+    const pick =
+      typeof model === 'string' || typeof effort === 'string' || typeof fast === 'boolean'
+        ? { model: model || null, effort: effort || null, fast: fast === true }
+        : kept && kept.agent === toolId
+          ? kept
+          : { model: null, effort: null, fast: false };
+    if (toolId === 'cursor' && pick.model) {
+      const listed = (toolModels.listOf('cursor')?.models || []).find((m) => m.value === pick.model);
+      return { ...pick, model: listed ? cursorModelId(listed, pick.effort, pick.fast) : pick.model };
+    }
+    return pick;
+  };
   // `fork`: the conversation `session` goes on as a new one of the tool's own (chats-ipc.js); `fromWorkspaceId`:
-  // the folder whose list showed it, when the new one is started in another
-  const startTerminal = async ({ workspaceId, kind, agent, first, resume, session, fork, fromWorkspaceId, cols, rows }, said = null) => {
+  // the folder whose list showed it, when the new one is started in another. `model`, `effort`, `fast`: what the
+  // message box chose for this conversation (else the folder's last choice for the tool)
+  const startTerminal = async (
+    { workspaceId, kind, agent, first, resume, session, fork, fromWorkspaceId, cols, rows, model, effort, fast },
+    said = null,
+  ) => {
     await ctx.ptyReady; // the terminals' own process, when there is one, is where this terminal starts
     const ws = workspaces.byId(workspaceId);
     if (!ws || !fs.existsSync(ws.dir)) throw new Error('The folder of this task is not on this computer.');
@@ -1266,8 +1297,13 @@ function registerIpc(ctx) {
     // the account of the tool that is chosen now (accounts.js); a conversation had in another one is not known to it
     const account = accounts.current(tool.id);
     const sameAccount = (ws.sessionAccounts?.[tool.id] || '') === (account?.id || '');
+    // a conversation that is continued keeps the model it had: the tool is given one only for a new one
+    const wanted = resume || chosen ? { model: null, effort: null, fast: false } : startWith(workspaceId, tool.id, { model, effort, fast });
     const launch = launchOf(tool.id, {
       file: found.path,
+      model: wanted.model,
+      effort: wanted.effort,
+      fast: wanted.fast === true,
       // a task starts on its brief; a branch that was started from an issue starts on that issue
       first: first !== false && (ws.kind !== 'folder' || Boolean(ws.firstMessage)),
       ...(ws.kind === 'folder' && ws.firstMessage ? { message: first !== false ? ws.firstMessage : null } : {}),
@@ -1303,7 +1339,7 @@ function registerIpc(ctx) {
     return made;
   };
   handle('term:start', async (input) => {
-    const made = await startTerminal(input || {});
+    const made = await startTerminal(input || {}, typeof input?.message === 'string' && input.message.trim() ? input.message : null);
     workspaces.used(String(input?.workspaceId || ''));
     return made;
   });
@@ -1424,7 +1460,7 @@ function registerIpc(ctx) {
     return typeof value === 'string' && now?.efforts?.includes(value) ? value : null;
   };
   // `fork`, `fromWorkspaceId`, `topic`: a conversation continued as a new one, named after the first (chats-ipc.js)
-  const startDirect = async ({ workspaceId, agent, session, first, mode, model, fork, fromWorkspaceId, topic }, said = null) => {
+  const startDirect = async ({ workspaceId, agent, session, first, mode, model, effort, fork, fromWorkspaceId, topic }, said = null) => {
     const ws = workspaces.byId(workspaceId);
     if (!ws || !fs.existsSync(ws.dir)) throw new Error('The folder of this task is not on this computer.');
     if (ws.remote) throw new Error('A folder on another computer has its tools in a terminal there.');
@@ -1437,7 +1473,11 @@ function registerIpc(ctx) {
     if (session && !chosen) throw new Error('That conversation is no longer on this computer.');
     const connected = Boolean(key());
     const account = accounts.current(tool.id);
-    const startModel = typeof model === 'string' && model ? model : keptModel(tool.id);
+    // the message box's choice for this conversation, else the folder's last choice for this tool, else the last
+    // choice for the tool anywhere (while the tool still offered it)
+    const asked = startWith(workspaceId, tool.id, { model, effort });
+    const startModel = asked.model || keptModel(tool.id);
+    const startEffort = asked.model ? asked.effort : keptEffort(tool.id, startModel);
     const made = direct.start({
       workspaceId,
       cwd: ws.dir,
@@ -1451,7 +1491,7 @@ function registerIpc(ctx) {
       mode: modeOf(mode) === 'full' ? 'ask' : modeOf(mode),
       // the model is the person's choice too: the one they last chose for this tool, while the tool still offers it
       model: startModel,
-      effort: keptEffort(tool.id, startModel),
+      effort: startEffort,
       models: knownModels(tool.id),
       mcpConfig: connected ? mcpConfigFile() : null,
       sessionId: chosen ? String(session) : null,
@@ -1467,7 +1507,10 @@ function registerIpc(ctx) {
     keepDirect();
     return direct.get(made.id);
   };
-  handle('chat:start', (input) => startDirect(input || {}));
+  // `message`: the first message, written in the box before the tool was started
+  handle('chat:start', (input) =>
+    startDirect(input || {}, typeof input?.message === 'string' && input.message.trim() ? input.message : null),
+  );
   // pinned and named chats, and a conversation continued as a new one (chats-ipc.js)
   registerChatsIpc({
     handle,
@@ -1493,8 +1536,19 @@ function registerIpc(ctx) {
     return now;
   });
   // the model of a conversation, chosen among those the person's own tool offers; kept as their choice for the
-  // next conversation with that tool
-  handle('chat:model', async ({ id, model }) => {
+  // next conversation with that tool. A conversation over a terminal: only Codex takes a change in a running one,
+  // by its own `/model` line typed into its terminal when it is at rest (tool-models.js codexModelLine)
+  handle('chat:model', async ({ id, model, effort, fast }) => {
+    if (!direct.has(String(id))) {
+      const t = terminals.list().find((s) => s.id === String(id) && s.kind === 'agent');
+      if (!t?.running) throw new Error('This session has ended.');
+      if (t.agent !== 'codex') throw new Error('This tool takes a model only when it starts.');
+      if (t.activity === 'working') throw new Error('Wait until Codex has finished, or stop it, then choose.');
+      const line = codexModelLine({ model, effort, fast: fast === true });
+      if (!line) throw new Error('Codex did not take that.');
+      terminals.say(String(id), line);
+      return { typed: line };
+    }
     const now = await direct.setModel(String(id), model);
     store.set({ chatModels: { ...(store.get('chatModels') || {}), [now.agent]: now.wanted } });
     keepDirect();

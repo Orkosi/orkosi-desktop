@@ -13,9 +13,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { onInsertInChat } from './browser-bus.js';
 import { Icon } from './icons.jsx';
-import { ToolIcon } from './ToolIcon.jsx';
 import { call, desktop } from './desktop.js';
-import { ModeMenu, ModelMenu } from './ChatControls.jsx';
+import Composer from './Composer.jsx'; // the one message box, the same whichever tool is behind it
 
 import { ForkControl } from './ChatFork.jsx'; // the conversation continued in a new chat (its own file)
 import { cutClass, useCutEdges } from './cut-edges.js';
@@ -28,10 +27,11 @@ import { isFindKeys } from './TerminalFind.jsx';
 import SlashPicker, { useSlash } from './SlashPicker.jsx';
 import ChatTodos from './ChatTodos.jsx';
 import { todoListOf } from './chat-todos.js';
-import { ChatCost, ContextRing } from './ChatMeter.jsx';
-import { MicButton } from './Dictation.jsx'; // dictation into the box, where this computer has a recogniser
+import { ChatCost } from './ChatMeter.jsx';
 import { short } from './chat-meter.js';
 import { ChatMore } from './ChatCopy.jsx';
+import { useToolModels } from './use-tool-models.js';
+import { choiceEffect, effectWords, modelOf } from './model-choice.js';
 
 export { Rich, ChatRows, stepsLine } from './ChatRows.jsx';
 
@@ -57,9 +57,8 @@ export function mentioned(files, query, max = 8) {
     .map((f) => f.file);
 }
 
-/** The one canvas the width of a message is measured on. */
-const wordsPen = { canvas: null };
 const NO_STEPS = new Set();
+const NO_TOOLS = [];
 
 /**
  * While the tool works: a quiet ring, "Working for 1m 12s" (counted from when the turn began) and one line that
@@ -128,11 +127,13 @@ function EndLine({ end }) {
 
 /**
  * @param {{ id: string, workspaceId: string, active: boolean, focused?: boolean, place?: number, term: any,
- *   toolName: string, where?: { branch: string|null, place: string }, onTerminal: () => void,
+ *   toolName: string, where?: { branch: string|null, machine: string, folder?: string|null, onFolder?: (() => void)|null, onBranch?: (() => void)|null },
+ *   tools?: { id: string, name: string, direct?: boolean }[], onStartWith?: ((what: object) => void)|null, onTerminal: () => void,
  *   onMode?: (mode: string) => void, onModel?: (now: object) => void, onFocus?: () => void, toast: (words: string, tone?: string) => void,
  *   dir?: string|null, onOpenFile?: ((path: string) => void)|null }} props
  *   `dir`, `onOpenFile`: the folder of the conversation and how a file of it is opened in the app (a file the tool
- *   changed, a file a message links to)
+ *   changed, a file a message links to). `tools`: the coding tools installed on this computer (the model picker's
+ *   rail); `onStartWith`: a new conversation in this folder with another tool or model, when this one cannot take it
  */
 export default function ChatView({
   id,
@@ -143,6 +144,8 @@ export default function ChatView({
   term,
   toolName,
   where = null,
+  tools = NO_TOOLS,
+  onStartWith = null,
   onTerminal,
   onMode,
   onModel,
@@ -261,24 +264,6 @@ export default function ChatView({
     if (active && focused) input.current?.focus();
   }, [active, focused]);
 
-  // the message box is one row while the words fit beside what is chosen; words that do not fit take a row of
-  // their own over it, as wide as the box (measured, because the box only knows its height once it has wrapped)
-  const [tall, setTall] = useState(false);
-  useLayoutEffect(() => {
-    const el = input.current;
-    const form = el?.closest('.chat-form');
-    if (!form || !draft) return setTall(false);
-    if (draft.includes('\n')) return setTall(true);
-    const style = getComputedStyle(el);
-    const pen = (wordsPen.canvas ||= document.createElement('canvas')).getContext('2d');
-    pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-    const fixed = [...form.children].flatMap((child) =>
-      child === el ? [] : child.matches('.chat-form-row') ? [...child.children] : [child],
-    );
-    const taken = fixed.reduce((sum, child) => sum + (child.matches('.grow') ? 0 : child.offsetWidth + 8), 0);
-    return setTall(pen.measureText(draft).width > form.clientWidth - taken - 40);
-  }, [draft, active, term?.mode, term?.effort, term?.wanted, chat.usage]);
-
   const running = Boolean(term?.running);
   // a chat of the app whose program ended is started again, where it was, by the next message
   const open = direct || running;
@@ -291,14 +276,16 @@ export default function ChatView({
   // the calls still going (a command without its answer, a sub-agent at work in the background): the pill
   const going = useMemo(() => (open ? liveSteps(rows) : { steps: [], words: '' }), [rows, open]);
   // when the turn began: the moment the tool started working, else the person's last message
-  const workSince = useRef(null);
+  const [workSince, setWorkSince] = useState(null);
   useEffect(() => {
-    if (!working) workSince.current = null;
-    else if (!workSince.current) {
-      const asked = [...rows].reverse().find((r) => r.kind === 'user');
-      const at = Date.parse(asked?.at || '');
-      workSince.current = Number.isFinite(at) && Date.now() - at < 6 * 3600 * 1000 ? at : Date.now();
-    }
+    if (!working) setWorkSince(null);
+    else
+      setWorkSince((had) => {
+        if (had) return had;
+        const asked = [...rows].reverse().find((r) => r.kind === 'user');
+        const at = Date.parse(asked?.at || '');
+        return Number.isFinite(at) && Date.now() - at < 6 * 3600 * 1000 ? at : Date.now();
+      });
   }, [working, rows]);
   /** A file the tool named (often by its whole path) is opened in the app when it is inside this folder. */
   const openFile = useCallback(
@@ -350,15 +337,69 @@ export default function ChatView({
     call('chat:mode', { id, mode })
       .then((now) => onMode?.(now.mode))
       .catch((err) => toast(err.message));
-  // the model is one of those the person's own tool says it offers; it answers with it from the next message on
-  const setModel = (value) =>
-    call('chat:model', { id, model: value })
-      .then((now) => onModel?.(now))
-      .catch((err) => toast(err.message));
-  const setEffort = (value) =>
-    call('chat:effort', { id, effort: value })
-      .then((now) => onModel?.(now))
-      .catch((err) => toast(err.message));
+
+  // the model picker: every installed tool's list, the conversation's own tool first; what the tool itself said
+  // it offers when it is driven directly (term.models) is taken as it is
+  const ownList =
+    direct && Array.isArray(term?.models) && term.models.length ? { id: term.agent, models: term.models, fast: term.fast } : null;
+  const toolsHere = useMemo(() => {
+    const own = tools.find((t) => t.id === term?.agent);
+    const list = [...(own ? [own] : term?.agent ? [{ id: term.agent, name: toolName }] : []), ...tools.filter((t) => t.id !== term?.agent)];
+    return list;
+  }, [tools, term?.agent, toolName]);
+  const { tools: pickerTools, ask: askModels } = useToolModels(toolsHere, ownList);
+  const ownTool = pickerTools.find((t) => t.id === term?.agent) || null;
+  // what this conversation answers with: the person's choice (a chat of the app), else what the tool last said
+  const models = ownList ? ownList.models : [];
+  const chosenModel = models.some((m) => m.value === term?.wanted) ? term.wanted : models[0]?.value || '';
+  const said = chat.usage?.model || term?.model || null;
+  const pickerValue = {
+    tool: term?.agent || '',
+    model: direct ? chosenModel || null : said || ownTool?.current || null,
+    effort: direct ? term?.effort || null : chat.usage?.effort || null,
+    fast: false,
+  };
+  const [note, setNote] = useState(null); // the quiet line under the box after a choice
+  useEffect(() => setNote(null), [id]);
+  /** What choosing does, honestly: this tool takes it the way it allows; another tool starts a new conversation. */
+  const choose = async (next) => {
+    const pickedTool = pickerTools.find((t) => t.id === next.tool) || { id: next.tool, name: next.tool };
+    const picked = modelOf(pickedTool, next.model);
+    const effect = choiceEffect(
+      { agent: term?.agent || null, direct, hasMessages: chat.items.length > 0 || pending.length > 0, running: open, working },
+      next,
+    );
+    const line = effectWords(effect, {
+      toolName,
+      pickedToolName: pickedTool.name,
+      modelName: picked?.name || next.model || 'its own model',
+      currentName: modelOf(ownTool, pickerValue.model)?.name || pickerValue.model || null,
+    });
+    call('tool:choose', { workspaceId, agent: next.tool, model: next.model, effort: next.effort, fast: next.fast }).catch(() => {});
+    const startIt = () => onStartWith?.({ agent: next.tool, model: next.model, effort: next.effort, fast: next.fast });
+    try {
+      if (effect.kind === 'next-message') {
+        // (a new model takes back a level it does not have by itself: the level is sent alone only when the model stays)
+        if (next.model !== pickerValue.model) onModel?.(await call('chat:model', { id, model: next.model }));
+        else if (next.effort !== pickerValue.effort) onModel?.(await call('chat:effort', { id, effort: next.effort }));
+      } else if (effect.kind === 'typed') {
+        await call('chat:model', { id, model: next.model, effort: next.effort, fast: next.fast });
+      } else if (effect.kind === 'start') {
+        // nothing was said here yet: that tool starts in this folder in place of this empty conversation
+        onStartWith?.({ agent: next.tool, model: next.model, effort: next.effort, fast: next.fast, replace: id });
+        return;
+      }
+      setNote({
+        words: line.words,
+        action:
+          line.action && onStartWith
+            ? { words: `Start a new conversation with ${pickedTool.name} in this folder`, onPress: startIt }
+            : null,
+      });
+    } catch (err) {
+      toast(err.message);
+    }
+  };
 
   /** Writes something at the caret (or over `from`..`to`) of the message. */
   const insert = (words, from = null, to = null) => {
@@ -381,7 +422,7 @@ export default function ChatView({
     const list = mentioned(await files.current, found[1]);
     return setMention(list.length ? { from: caret - found[1].length - 1, to: caret, list, at: 0 } : null);
   };
-  const choose = (file) => {
+  const chooseFile = (file) => {
     // "@path" is how Claude Code and Codex are pointed at a file
     const word = `@${quoted(file)}`;
     const a = mention.from;
@@ -407,18 +448,12 @@ export default function ChatView({
     }
   };
 
-  const model = chat.usage?.model || term?.model || '';
-  // the models the tool itself offers; the one in use is the person's choice here, else the tool's own first one
-  const models = direct && Array.isArray(term?.models) ? term.models : [];
-  const chosenModel = models.some((m) => m.value === term?.wanted) ? term.wanted : models[0]?.value || '';
   const todos = todoListOf(chat.items);
   const placeholder = !open
     ? 'This session has ended'
     : working
       ? `Write the next message: it is sent when ${toolName} has finished`
-      : chat.items.length
-        ? 'Send a follow-up'
-        : `Ask ${toolName} for a change, or about this folder`;
+      : 'Ask anything, @ or /';
   return (
     <div
       className={`term-pane chat place-${place} ${direct ? 'is-direct' : ''} ${cutClass(cut)}`}
@@ -510,7 +545,7 @@ export default function ChatView({
                 <Rich text={live.text} />
               </div>
             )}
-            {working && !live.text && !live.thinking && <WorkingRow since={workSince.current} now={doing} />}
+            {working && !live.text && !live.thinking && <WorkingRow since={workSince} now={doing} />}
             {!direct && !running && <div className="chat-note">This session has ended.</div>}
           </div>
         )}
@@ -570,7 +605,7 @@ export default function ChatView({
               // the message keeps the keys: a press here must not take them away first
               onMouseDown={(event) => {
                 event.preventDefault();
-                choose(file);
+                chooseFile(file);
               }}
             >
               <span className="chat-mention-name">{file.slice(file.lastIndexOf('/') + 1)}</span>
@@ -580,168 +615,120 @@ export default function ChatView({
         </div>
       )}
       <SlashPicker slash={slash} />
-      {above && <div className="chat-above">{above}</div>}
-      <ChatTodos list={todos} toolName={toolName} />
-      <ChatQueue queue={queue} working={working} toolName={toolName} ask={askQueue} sendNow={sendNow} onAsked={() => setSendNow(null)} />
-      <form
-        className={`chat-form ${tall ? 'is-tall' : ''}`}
-        onSubmit={(event) => {
-          event.preventDefault();
-          send();
+      <Composer
+        draft={draft}
+        setDraft={setDraft}
+        inputRef={input}
+        placeholder={placeholder}
+        open={open}
+        working={working}
+        label={`Message ${toolName}`}
+        onSend={send}
+        onStop={stop}
+        onPlus={() => {
+          // the same as typing "@": the files of the folder are listed to choose from
+          const text = `${draft}${draft && !/\s$/.test(draft) ? ' ' : ''}@`;
+          setDraft(text);
+          lookUp(text, text.length);
+          requestAnimationFrame(() => {
+            input.current?.focus();
+            input.current?.setSelectionRange(text.length, text.length);
+          });
         }}
-      >
-        {direct && <ModeMenu mode={term.mode || 'ask'} toolName={toolName} onChoose={setMode} />}
-        <button
-          type="button"
-          className="chat-plus"
-          aria-label="Name a file of this folder"
-          title="Name a file of this folder (@). A picture can be pasted, a file dropped."
-          disabled={!open}
-          onClick={() => {
-            // the same as typing "@": the files of the folder are listed to choose from
-            const text = `${draft}${draft && !/\s$/.test(draft) ? ' ' : ''}@`;
-            setDraft(text);
-            lookUp(text, text.length);
-            requestAnimationFrame(() => {
-              input.current?.focus();
-              input.current?.setSelectionRange(text.length, text.length);
-            });
-          }}
-        >
-          <Icon name="plus" size={14} />
-        </button>
-        <textarea
-          ref={input}
-          className="chat-input"
-          rows={1}
-          placeholder={placeholder}
-          aria-label={`Message ${toolName}`}
-          value={draft}
-          disabled={!open}
-          onChange={(event) => {
-            setDraft(event.target.value);
-            lookUp(event.target.value, event.target.selectionStart);
-            slash.look(event.target.value, event.target.selectionStart);
-          }}
-          onBlur={() => {
-            setMention(null);
-            slash.close();
-          }}
-          onPaste={paste}
-          onDragOver={(event) => event.preventDefault()}
-          onDrop={(event) => {
-            // a file dropped on the message is written as its path, the way the terminal does it: the tool reads it
-            const paths = [...event.dataTransfer.files].map((f) => desktop.pathOf(f)).filter(Boolean);
-            if (!paths.length) return;
+        onChange={(event) => {
+          setDraft(event.target.value);
+          lookUp(event.target.value, event.target.selectionStart);
+          slash.look(event.target.value, event.target.selectionStart);
+        }}
+        onBlur={() => {
+          setMention(null);
+          slash.close();
+        }}
+        onPaste={paste}
+        onDrop={(event) => {
+          // a file dropped on the message is written as its path, the way the terminal does it: the tool reads it
+          const paths = [...event.dataTransfer.files].map((f) => desktop.pathOf(f)).filter(Boolean);
+          if (!paths.length) return;
+          event.preventDefault();
+          insert(paths.map(quoted).join(' '));
+        }}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
+          if (slash.keyDown(event)) return;
+          if (mention) {
+            // the list of files has the arrows, Enter and Tab until it is closed
+            const move = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+            if (move) setMention((m) => m && { ...m, at: (m.at + move + m.list.length) % m.list.length });
+            else if (event.key === 'Enter' || event.key === 'Tab') chooseFile(mention.list[mention.at]);
+            else if (event.key === 'Escape') setMention(null);
+            else return;
             event.preventDefault();
-            insert(paths.map(quoted).join(' '));
-          }}
-          onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing) return;
-            if (slash.keyDown(event)) return;
-            if (mention) {
-              // the list of files has the arrows, Enter and Tab until it is closed
-              const move = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-              if (move) setMention((m) => m && { ...m, at: (m.at + move + m.list.length) % m.list.length });
-              else if (event.key === 'Enter' || event.key === 'Tab') choose(mention.list[mention.at]);
-              else if (event.key === 'Escape') setMention(null);
-              else return;
+            event.stopPropagation();
+            return;
+          }
+          if (event.key === 'ArrowUp' && !draft) {
+            // the last message again, to send it once more or change it
+            const last = [...chat.items].reverse().find((i) => i.kind === 'user');
+            if (last) {
               event.preventDefault();
-              event.stopPropagation();
-              return;
+              setDraft(last.text);
             }
-            if (event.key === 'ArrowUp' && !draft) {
-              // the last message again, to send it once more or change it
-              const last = [...chat.items].reverse().find((i) => i.kind === 'user');
-              if (last) {
-                event.preventDefault();
-                setDraft(last.text);
-              }
-              return;
-            }
-            if (event.key !== 'Enter' || event.shiftKey) return;
-            event.preventDefault();
-            // Cmd/Ctrl+Enter while the tool works: sent now, once the person has said yes to stopping it
-            send(working && (event.metaKey || event.ctrlKey));
-          }}
-        />
-        <div className="chat-form-row">
-          <span className="grow" />
-          <span className="chat-tool-label" title={`Your own ${toolName}, with its own sign-in`}>
-            <ToolIcon tool={term?.agent} name="" size={13} />
-            {models.length > 0 ? '' : toolName}
-            {!models.length && model ? ` · ${model}` : ''}
-          </span>
-          {models.length > 0 && (
-            <ModelMenu
-              models={models}
-              model={chosenModel}
-              efforts={direct ? term?.efforts : []}
-              effort={term?.effort || null}
+            return;
+          }
+          if (event.key !== 'Enter' || event.shiftKey) return;
+          event.preventDefault();
+          // Cmd/Ctrl+Enter while the tool works: sent now, once the person has said yes to stopping it
+          send(working && (event.metaKey || event.ctrlKey));
+        }}
+        toast={toast}
+        // how much it asks: chosen here for a chat of the app; in the tool's own terminal otherwise
+        mode={direct ? { kind: 'menu', mode: term.mode || 'ask', toolName, onChoose: setMode } : { kind: 'tool', toolName, onTerminal }}
+        picker={term?.agent ? { tools: pickerTools, value: pickerValue, onChoose: choose, onOpen: askModels } : null}
+        usage={chat.usage}
+        note={note}
+        above={
+          <>
+            {above && <div className="chat-above">{above}</div>}
+            <ChatTodos list={todos} toolName={toolName} />
+            <ChatQueue
+              queue={queue}
+              working={working}
               toolName={toolName}
-              onModel={setModel}
-              onEffort={setEffort}
+              ask={askQueue}
+              sendNow={sendNow}
+              onAsked={() => setSendNow(null)}
             />
-          )}
-          <ContextRing usage={chat.usage} />
-          <MicButton value={draft} onChange={setDraft} toast={toast} disabled={!open} what="the message" />
-          {working && (
-            <button
-              type="button"
-              className="chat-round is-stop"
-              aria-label="Stop"
-              title={direct ? 'Stop what it is doing' : 'Stop what it is doing (Escape in its terminal)'}
-              onClick={stop}
-            >
-              <Icon name="circle-stop" />
-            </button>
-          )}
-          <button
-            type="submit"
-            className="chat-round"
-            aria-label={working ? 'Add to the queue' : 'Send'}
-            title={working ? `Add to the queue (Enter): sent when ${toolName} has finished` : 'Send (Enter)'}
-            disabled={!open || !draft.trim()}
-          >
-            <Icon name={working ? 'list-plus' : 'arrow-up'} />
-          </button>
-        </div>
-      </form>
-      {/* under the box, as the coding apps have it: where the work is, and what the tool holds of the conversation */}
-      <div className="chat-under">
-        <span className="chat-chip" title={`Your own ${toolName}, with its own sign-in`}>
-          {toolName}
-        </span>
-        {where?.branch && (
-          <span className="chat-chip" title="The branch of this folder">
-            <Icon name="git-branch" size={12} /> {where.branch}
-          </span>
-        )}
-        {where?.place && (
-          <span className="chat-chip" title="Where the tool runs">
-            <Icon name="monitor" size={12} /> {where.place}
-          </span>
-        )}
-        <span className="grow" />
-        <ForkControl
-          term={term}
-          workspaceId={workspaceId}
-          active={active}
-          name={chat.title || term?.topic || toolName}
-          toolName={toolName}
-          hasItems={chat.items.length > 0}
-          toast={toast}
-        />
-        {/* (the ring in the box says how full the conversation is; a tool that names no limit is told in words) */}
-        {chat.usage && !chat.usage.window && chat.usage.tokens > 0 && (
-          <span className="chat-meta" title="What the tool said it had in front of it for its last answer">
-            {chat.usage.model ? `${chat.usage.model} · ` : ''}
-            {short(chat.usage.tokens)} tokens in the conversation
-          </span>
-        )}
-        <ChatCost usage={chat.usage} toolName={toolName} />
-        <ChatMore title={chat.title || term?.topic || null} toolName={toolName} items={chat.items} toast={toast} />
-      </div>
+          </>
+        }
+        under={{
+          machine: where?.machine || null,
+          folder: where?.folder || null,
+          onFolder: where?.onFolder || null,
+          branch: where?.branch || null,
+          onBranch: where?.onBranch || null,
+          end: (
+            <>
+              <ForkControl
+                term={term}
+                workspaceId={workspaceId}
+                active={active}
+                name={chat.title || term?.topic || toolName}
+                toolName={toolName}
+                hasItems={chat.items.length > 0}
+                toast={toast}
+              />
+              {/* (the ring in the box says how full the conversation is; a tool that names no limit is told in words) */}
+              {chat.usage && !chat.usage.window && chat.usage.tokens > 0 && (
+                <span className="chat-meta" title="What the tool said it had in front of it for its last answer">
+                  {short(chat.usage.tokens)} tokens in the conversation
+                </span>
+              )}
+              <ChatCost usage={chat.usage} toolName={toolName} />
+              <ChatMore title={chat.title || term?.topic || null} toolName={toolName} items={chat.items} toast={toast} />
+            </>
+          ),
+        }}
+      />
     </div>
   );
 }

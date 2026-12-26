@@ -70,6 +70,14 @@ const CODEX_DRAFT = {
 const typedIn = () => []; // no way to give it one: the message is typed once the tool's screen has come to rest
 
 /**
+ * The model a conversation starts with, as the person chose it in the message box (tool-models.js lists what each
+ * tool offers). Only a plain name is ever passed on; a tool that was given none starts as it is set up itself.
+ */
+const MODEL_NAME = /^[\w.[\]:/-]{1,80}$/;
+const modelArg = (model) => (typeof model === 'string' && MODEL_NAME.test(model) ? model : null);
+const effortArg = (effort) => (typeof effort === 'string' && /^[a-z]{2,12}$/.test(effort) ? effort : null);
+
+/**
  * One more tool, in a line: `how.args` is how it takes its first message (none: typed in), `how.pre` what its
  * command needs before anything else. They show in Settings once they are on the computer.
  */
@@ -193,11 +201,16 @@ const AGENTS = Object.freeze([
     docs: 'https://developers.openai.com/codex/cli',
     env: ({ key }) => (key ? { ORKOSI_API_KEY: key } : {}),
     // notify: the program Codex runs when a turn is finished, with the event as its last argument
-    args: ({ message, mcpUrl, key, hookScript, resume, chosen }) => [
+    // -m: the model (codex --help); model_reasoning_effort and service_tier: how hard it thinks and its fast
+    // tier, its own configuration keys (its configuration reference)
+    args: ({ message, mcpUrl, key, hookScript, resume, chosen, model, effort, fast }) => [
       ...(mcpUrl && key
         ? ['-c', `mcp_servers.orkosi.url="${mcpUrl}"`, '-c', 'mcp_servers.orkosi.bearer_token_env_var="ORKOSI_API_KEY"']
         : []),
       ...(hookScript ? ['-c', `notify=["sh", ${JSON.stringify(hookScript)}]`] : []),
+      ...(modelArg(model) ? ['-m', modelArg(model)] : []),
+      ...(effortArg(effort) ? ['-c', `model_reasoning_effort=${effortArg(effort)}`] : []),
+      ...(fast === true ? ['-c', 'service_tier="fast"'] : []),
       // `codex resume --last`: the most recent conversation of this folder, without the picker;
       // `codex resume <id>`: the one the person chose from the earlier conversations
       ...(resume ? ['resume', chosen || '--last'] : message ? ['--', message] : []),
@@ -218,8 +231,11 @@ const AGENTS = Object.freeze([
       win32: 'npm install -g @google/gemini-cli',
     },
     docs: 'https://github.com/google-gemini/gemini-cli',
-    // --resume with no value: the latest conversation of this project
-    args: ({ message, resume }) => (resume ? ['--resume'] : message ? ['--prompt-interactive', message] : []),
+    // --resume with no value: the latest conversation of this project; -m: the model (its documentation)
+    args: ({ message, resume, model }) => [
+      ...(modelArg(model) ? ['-m', modelArg(model)] : []),
+      ...(resume ? ['--resume'] : message ? ['--prompt-interactive', message] : []),
+    ],
     canResume: true,
   },
   {
@@ -229,8 +245,12 @@ const AGENTS = Object.freeze([
     by: 'Cursor',
     install: { darwin: 'curl https://cursor.com/install -fsS | bash', linux: 'curl https://cursor.com/install -fsS | bash' },
     docs: 'https://cursor.com/cli',
-    // --continue: the previous conversation (cursor-agent --help)
-    args: ({ message, resume }) => (resume ? ['--continue'] : message ? ['--', message] : []),
+    // --continue: the previous conversation; --model: one id of its own list, which names the level and whether
+    // it is the fast one (cursor-agent --help, --list-models)
+    args: ({ message, resume, model }) => [
+      ...(modelArg(model) ? ['--model', modelArg(model)] : []),
+      ...(resume ? ['--continue'] : message ? ['--', message] : []),
+    ],
     canResume: true,
   },
   {
@@ -244,8 +264,11 @@ const AGENTS = Object.freeze([
       win32: 'npm install -g opencode-ai',
     },
     docs: 'https://opencode.ai/docs',
-    // --continue: the last conversation (opencode.ai/docs/cli)
-    args: ({ message, resume }) => (resume ? ['--continue'] : message ? ['--prompt', message] : []),
+    // --continue: the last conversation; --model provider/model (opencode.ai/docs/cli)
+    args: ({ message, resume, model }) => [
+      ...(modelArg(model) ? ['--model', modelArg(model)] : []),
+      ...(resume ? ['--continue'] : message ? ['--prompt', message] : []),
+    ],
     canResume: true,
   },
   ...MORE,
@@ -311,8 +334,9 @@ async function detectAgents({ searchPath, env, platform = process.platform }) {
 /**
  * What to run for one session of a tool.
  * @param {string} id
- * @param {{ file: string, first?: boolean, resume?: boolean, fork?: boolean, sessionId?: string|null, chosen?: string|null, settings?: string|null, hookScript?: string|null, mcpConfig?: string|null, mcpUrl?: string|null, key?: string|null }} ctx
- *   `fork`: the resumed conversation goes on as a new one (only a tool with `canFork` is given its flag)
+ * @param {{ file: string, first?: boolean, resume?: boolean, fork?: boolean, sessionId?: string|null, chosen?: string|null, settings?: string|null, hookScript?: string|null, mcpConfig?: string|null, mcpUrl?: string|null, key?: string|null, model?: string|null, effort?: string|null }} ctx
+ *   `fork`: the resumed conversation goes on as a new one (only a tool with `canFork` is given its flag);
+ *   `model`, `effort`, `fast`: what the person chose in the message box, when the tool takes them at its start
  * @returns {{ file: string, args: string[], env: Record<string, string>, typed: string|null }}
  */
 function launchOf(id, ctx) {
@@ -331,6 +355,10 @@ function launchOf(id, ctx) {
     ...ctx,
     resume,
     fork: Boolean(resume && ctx.fork && agent.canFork),
+    // a continued conversation keeps the model it had: a choice is given only to a new one
+    model: resume ? null : ctx.model || null,
+    effort: resume ? null : ctx.effort || null,
+    fast: !resume && ctx.fast === true,
   };
   return {
     file: ctx.file,

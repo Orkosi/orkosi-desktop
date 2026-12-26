@@ -236,8 +236,9 @@ folder is connected to those tools by itself once the computer is connected.
   brand rule, the design procedure, what the review checks), the product's checks run on your computer before the
   work goes back, and what fails is given to your tool, up to two rounds, instead of reaching the review red.
 - **A chat with your coding tool.** Messages, what the tool did, its questions and requests for leave answered in
-  place; the model and effort your tool offers; how much it asks before it acts, with full access only behind a
-  second yes; a ring for how full the conversation is.
+  place; the model and effort your tool offers, from a picker across every tool on this computer; how much it asks
+  before it acts, with full access only behind a second yes; a pill that counts what runs; a ring for how full the
+  conversation is.
 - **The code beside it.** What changed, file by file or all in one view, with notes on lines handed to the tool; an
   editor, a file tree, search; terminals, up to four side by side, that keep running when the app is closed.
 - **Git and reviews.** Branches in folders of their own, commit, push, pull and merge requests with their checks
@@ -299,9 +300,23 @@ and the others (processors, memory, a folder's computer reached through your own
 notice when a newer version is out.
 
 A coding tool is shown with its own mark (Claude's for Claude Code, OpenAI's for Codex, and so on) wherever it is
-named. In a chat with Claude Code the model is chosen beside the message box, among the models your own Claude Code
-says it offers when it starts: the app keeps no list of models of its own, so a new model is there the day your
-tool has it.
+named. The model button of the message box opens the model picker: a search across the models of every coding tool
+on this computer, a rail with one mark per tool, that tool's models with the one in use ticked, a slider for how hard
+the model thinks with one stop per level that model really has, and a Fast switch only where the tool has such a
+mode. Every list is the tool's own answer, asked the first time the panel opens and never before (Claude Code says
+its models as it starts; Codex through its own `model/list`; Cursor Agent through `--list-models`); the app keeps no
+list of models of its own, so a new model is there the day your tool has it. Gemini CLI and opencode list nothing
+from outside: the picker shows the model their own settings name and says the choice is made in the tool. What a
+choice does is said in a quiet line under the box, and never pretended: Claude Code as a chat of the app takes a
+model and a level at once; Codex in its terminal is sent its own `/model` line; a tool that takes a model only when it
+starts keeps the model of this conversation and starts the next one with the new choice; another tool cannot take
+over a running conversation, so the line offers to start a new one with it in this folder. A folder with no
+conversation yet has the same box: the button chooses the tool to start with, and the first message starts it. The
+choice is kept per folder and is what the next conversation there starts with.
+
+While the tool works, a pill over the box counts what runs (sub-agents, commands, other tools) and opens to the list;
+the arrow becomes a square that stops the tool. Under the box: this computer, the folder (a press shows it on the
+computer) and the branch (a press opens the branches).
 
 A first sign-in on a computer lands on the steps to a first task built there: signed in, this computer connected,
 your coding tool found (when none is, the line that installs Claude Code or Codex, to copy, and "Look again"), a
@@ -349,8 +364,10 @@ What the Build place does today:
   approve for me, plan only, or full access. Full access is never one press: the app says what it means and asks
   again, it holds for that conversation only, it is never where a conversation starts, and a computer whose own
   settings refuse it keeps asking and says why
-- the model and how hard it thinks, as one button: the models and the levels are the ones your own Claude Code says
-  it offers; the app keeps no list of its own
+- the model and how hard it thinks, as one button that opens the model picker: the models and the levels are the
+  ones your own tools say they offer (Claude Code as it starts, Codex's `model/list`, Cursor Agent's
+  `--list-models`); the app keeps no list of its own. A model of another tool is offered as a new conversation,
+  never as a change of the running one
 - the earlier conversations of a folder (Claude Code's and Codex's own records): read again as messages, and
   continued by the tool's own "resume" in a new terminal; one a terminal has open is shown there instead
 - a chat of the left list can be pinned (its menu, or Cmd/Ctrl+Alt+P): the pinned ones stay at the top in a

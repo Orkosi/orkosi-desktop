@@ -448,7 +448,17 @@ test('the models are the ones the person’s own tool says it offers, and the ch
     { value: 'fast-1', name: 'Fast 1', about: 'For small things', efforts: [] },
   ];
   assert.deepEqual(of('terminal:models'), [
-    { id, workspaceId: 'w1', agent: 'claude', models: offered, wanted: null, effort: null, efforts: [] },
+    // (no model of this list has a fast mode: none is offered)
+    {
+      id,
+      workspaceId: 'w1',
+      agent: 'claude',
+      models: offered,
+      wanted: null,
+      effort: null,
+      efforts: [],
+      fast: { available: false, reason: null },
+    },
   ]);
   assert.deepEqual(chats.get(id).models, offered);
 
