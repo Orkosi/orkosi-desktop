@@ -14,7 +14,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { launch, close } from './launch.mjs';
-import { startStandIn, PERSON } from './stand-in.mjs';
+import { startStandIn } from './stand-in.mjs';
+import { signInFixture } from './orkosi-helper.mjs';
 
 /** The work of the tool once started: the same as build.e2e.mjs. */
 const WORK = `echo "STAND-IN TOOL started in $(basename "$PWD") on $(git branch --show-current)"
@@ -74,9 +75,7 @@ test(
 
     try {
       await shell.waitForSelector('.signin');
-      await shell.fill('.signin input[name="email"]', PERSON.email);
-      await shell.fill('.signin input[name="password"]', PERSON.password);
-      await shell.click('.signin button[type="submit"]');
+      await signInFixture(shell);
       await shell.waitForSelector('[data-screen="welcome"]');
 
       // the steps screen: the tool is there but too old, said on the tool step with the update line to copy

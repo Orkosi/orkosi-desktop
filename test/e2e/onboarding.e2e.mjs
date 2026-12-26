@@ -14,7 +14,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { launch, close } from './launch.mjs';
-import { startStandIn, PERSON } from './stand-in.mjs';
+import { startStandIn } from './stand-in.mjs';
+import { signInFixture } from './orkosi-helper.mjs';
 import { signedIn } from './orkosi-helper.mjs';
 
 const FAKE_TOOL = `#!/bin/sh
@@ -49,9 +50,7 @@ test('a new computer: the steps to a first task built here, each checked against
   const shot = async (name) => shots && shell.screenshot({ path: path.join(shots, `${name}.png`) });
   const signIn = async () => {
     await shell.waitForSelector('.signin');
-    await shell.fill('.signin input[name="email"]', PERSON.email);
-    await shell.fill('.signin input[name="password"]', PERSON.password);
-    await shell.click('.signin button[type="submit"]');
+    await signInFixture(shell);
     await shell.waitForSelector('.rail [data-nav-id="g-home"]');
   };
 

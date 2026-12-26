@@ -20,6 +20,18 @@ import path from 'node:path';
 import { launch, close } from './launch.mjs';
 import { startStandIn, PERSON } from './stand-in.mjs';
 
+/** Submit the stand-in account on the app's sign-in screen. The caller still checks its own destination. */
+export async function signInFixture(shell) {
+  await shell.fill('.signin input[name="email"]', PERSON.email);
+  await shell.fill('.signin input[name="password"]', PERSON.password);
+  // Submit from the field before a native focus change can modify the fixture.
+  // orkosi.e2e.mjs separately exercises clicking the button and a refused password.
+  await shell.press('.signin input[name="password"]', 'Enter');
+  const home = '.rail [data-nav-id="g-home"]';
+  await shell.waitForSelector(`${home}, .signin-error`);
+  assert.equal(await shell.isVisible(home), true, 'The fixture account must reach Home after signing in');
+}
+
 /**
  * @param {{ name: string, role?: 'owner'|'admin'|'member'|'viewer', before?: (standIn: Awaited<ReturnType<typeof startStandIn>>) => void }} opts
  * `before`: what the stand-in's state is before the app starts (a workspace on the free plan: `s.api.state.fp.on = true`).
@@ -48,14 +60,7 @@ export async function signedIn({ name, role = 'owner', before }) {
   };
   try {
     await shell.waitForSelector('.signin');
-    await shell.fill('.signin input[name="email"]', PERSON.email);
-    await shell.fill('.signin input[name="password"]', PERSON.password);
-    // Submit from the field before a native focus change can modify the fixture.
-    // orkosi.e2e.mjs separately exercises clicking the button and a refused password.
-    await shell.press('.signin input[name="password"]', 'Enter');
-    const home = '.rail [data-nav-id="g-home"]';
-    await shell.waitForSelector(`${home}, .signin-error`);
-    assert.equal(await shell.isVisible(home), true, 'The fixture account must reach Home after signing in');
+    await signInFixture(shell);
   } catch (err) {
     await done();
     throw err;

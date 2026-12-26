@@ -11,7 +11,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { launch, close } from './launch.mjs';
-import { startStandIn, PERSON } from './stand-in.mjs';
+import { startStandIn } from './stand-in.mjs';
+import { signInFixture } from './orkosi-helper.mjs';
 import { writeDirectTool } from './direct-tool.mjs';
 
 test('the window: a task taken at once, the left bar put away, back and forward, go to anything', { timeout: 120000 }, async () => {
@@ -36,9 +37,7 @@ test('the window: a task taken at once, the left bar put away, back and forward,
   const home = '.rail nav[aria-label="Orkosi"] [aria-current="page"]'; // a page of Orkosi is in front
   try {
     await shell.waitForSelector('.signin');
-    await shell.fill('.signin input[name="email"]', PERSON.email);
-    await shell.fill('.signin input[name="password"]', PERSON.password);
-    await shell.click('.signin button[type="submit"]');
+    await signInFixture(shell);
     await shell.waitForSelector('[data-screen="welcome"]');
     assert.equal(await shell.isDisabled(icon('Back')), true, 'nowhere to go back to yet');
 

@@ -14,7 +14,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { launch, close } from './launch.mjs';
-import { startStandIn, PERSON } from './stand-in.mjs';
+import { startStandIn } from './stand-in.mjs';
+import { signInFixture } from './orkosi-helper.mjs';
 
 const FAKE_TOOL = `#!/bin/sh
 # a stand-in coding tool: says what it was started with, does the task of the brief, commits
@@ -53,9 +54,7 @@ test('a task is taken, built in its own folder and handed back', { timeout: 1800
     // signing in on the app's own screen connects this computer: no code to copy, no page to approve
     await shell.waitForSelector('.signin');
     await shot('01-sign-in');
-    await shell.fill('.signin input[name="email"]', PERSON.email);
-    await shell.fill('.signin input[name="password"]', PERSON.password);
-    await shell.click('.signin button[type="submit"]');
+    await signInFixture(shell);
     await shell.waitForSelector('.rail');
     assert.equal(standIn.keys.length, 1, 'one key was made for this computer');
     assert.match(standIn.keys[0].name, /Orkosi Desktop/);

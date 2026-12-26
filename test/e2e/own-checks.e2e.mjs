@@ -16,7 +16,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { launch, close } from './launch.mjs';
-import { startStandIn, PERSON } from './stand-in.mjs';
+import { startStandIn } from './stand-in.mjs';
+import { signInFixture } from './orkosi-helper.mjs';
 
 // the title a tool sets while it works (a spinner) and once it is at rest (Claude Code's mark): how the app reads
 // that a turn is finished for a tool that has no hook (term-signals.js)
@@ -105,9 +106,7 @@ test(
 
     try {
       await shell.waitForSelector('.signin');
-      await shell.fill('.signin input[name="email"]', PERSON.email);
-      await shell.fill('.signin input[name="password"]', PERSON.password);
-      await shell.click('.signin button[type="submit"]');
+      await signInFixture(shell);
       await shell.waitForSelector('.rail .task-line', { timeout: 20000 });
 
       // the task is taken and the stand-in tool builds it, with lint red

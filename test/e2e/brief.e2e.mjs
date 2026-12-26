@@ -15,7 +15,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { launch, close } from './launch.mjs';
-import { startStandIn, PERSON } from './stand-in.mjs';
+import { startStandIn } from './stand-in.mjs';
+import { signInFixture } from './orkosi-helper.mjs';
 
 const FAKE_TOOL = `#!/bin/sh
 # a stand-in coding tool: says which files it was given, does the task of the brief, commits
@@ -58,9 +59,7 @@ test(
 
     try {
       await shell.waitForSelector('.signin');
-      await shell.fill('.signin input[name="email"]', PERSON.email);
-      await shell.fill('.signin input[name="password"]', PERSON.password);
-      await shell.click('.signin button[type="submit"]');
+      await signInFixture(shell);
       await shell.waitForSelector('.rail .task-line', { timeout: 20000 });
 
       // the seeded task: its take answer carries what Orkosi's own builder is told
