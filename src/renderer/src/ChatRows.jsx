@@ -11,7 +11,7 @@ import { Icon } from './icons.jsx';
 import { CodeBlock, CopyButton } from './ChatCopy.jsx';
 import { ChatRowsContext } from './chat-rows-context.js';
 import { Rich } from './ChatRich.jsx';
-import { changedFiles, foldRows, groupWords, kindOf, stepWords, thoughtWords, whatOf, KINDS } from './chat-steps.js';
+import { changedFiles, foldRows, groupWords, kindOf, stepWords, thoughtWords, whatOf, whereOf, KINDS } from './chat-steps.js';
 import './chat-view.css';
 
 export { ChatRowsContext, Rich };
@@ -103,8 +103,8 @@ function Step({ item, alone = false }) {
 
 /** A file the tool wrote or changed: its name, where it is, the lines added and taken away; a press opens it. */
 function FileCard({ file }) {
-  const { openFile } = useContext(ChatRowsContext);
-  const dir = file.path.slice(0, file.path.length - file.name.length).replace(/[/\\]$/, '');
+  const { openFile, dir: folder } = useContext(ChatRowsContext);
+  const dir = whereOf(file, folder);
   return (
     <button
       type="button"

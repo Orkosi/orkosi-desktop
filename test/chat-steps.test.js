@@ -147,3 +147,13 @@ test('a link to a file is told from a link to the web; a path a tool wrote is re
   assert.equal(insideFolder('../secret', '/Users/me/site'), null);
   assert.equal(insideFolder('C:\\work\\site\\app.js', 'C:\\work\\site'), 'app.js');
 });
+
+test('a file card says where the file is inside the folder, nothing at the root, the disk folder outside it', async () => {
+  const { whereOf } = await load();
+  const card = (p) => ({ path: p, name: p.split(/[/\\]/).pop() });
+  assert.equal(whereOf(card('/Users/me/site/server.mjs'), '/Users/me/site'), '', 'at the root: no place to say');
+  assert.equal(whereOf(card('/Users/me/site/src/pages/Home.jsx'), '/Users/me/site'), 'src/pages');
+  assert.equal(whereOf(card('src/pages/Home.jsx'), '/Users/me/site'), 'src/pages', 'a path the tool wrote from the root');
+  assert.equal(whereOf(card('/Users/me/other/app.js'), '/Users/me/site'), '/Users/me/other', 'outside: the folder on the disk');
+  assert.equal(whereOf(card('C:\\work\\site\\app\\main.js'), 'C:\\work\\site'), 'app');
+});

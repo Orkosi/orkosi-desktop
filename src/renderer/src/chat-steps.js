@@ -275,6 +275,16 @@ export function turnEndOf(rows, working) {
 /** Whether a link of a message names a file of the folder rather than a page of the web. */
 export const isFileLink = (href) => /^(?!(?:[a-z][a-z0-9+.-]*:|\/\/|#|mailto:))/i.test(String(href || '').trim()) && Boolean(href);
 
+/**
+ * Where a changed file is, as its card says it: its place inside the folder ("src/pages"; nothing at the folder's
+ * root), else the folder it is in on the disk. @param {{ path: string, name: string }} file
+ */
+export function whereOf(file, folder) {
+  const inside = insideFolder(file.path, folder);
+  const full = inside ?? String(file.path || '');
+  return full.slice(0, Math.max(0, full.length - String(file.name || '').length)).replace(/[/\\]$/, '');
+}
+
 /** A path a tool wrote (often the whole path on the disk) as the file pane wants it: inside the folder, from its root. */
 export function insideFolder(file, dir) {
   const p = String(file || '')

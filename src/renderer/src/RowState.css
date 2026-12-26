@@ -36,7 +36,8 @@
     border-color: var(--primary);
   }
 }
-/* the folder's own name beside the name the conversation goes by, small and quiet */
+/* the folder's own name under the name the conversation goes by, small and quiet: the title keeps the row's
+   width, as the coding apps draw their rows */
 .ws-sub {
   margin-left: 6px;
   color: var(--muted);
@@ -45,9 +46,10 @@
   font-weight: 400;
 }
 .ws-row .ws-sub {
-  flex: none;
-  max-width: 34%;
+  display: block;
+  max-width: 100%;
   margin-left: 0;
+  line-height: 1.25;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

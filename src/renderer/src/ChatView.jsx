@@ -280,8 +280,8 @@ export default function ChatView({
     [onOpenFile, dir, toast],
   );
   const rowsContext = useMemo(
-    () => ({ open: openSteps, toast, openFile: onOpenFile ? openFile : null }),
-    [openSteps, toast, openFile, onOpenFile],
+    () => ({ open: openSteps, toast, openFile: onOpenFile ? openFile : null, dir }),
+    [openSteps, toast, openFile, onOpenFile, dir],
   );
 
   /** Enter: the message goes to the tool; while the tool works it joins the queue instead. `now`: sent at once (asked first). */

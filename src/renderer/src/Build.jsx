@@ -705,11 +705,11 @@ export default function BuildTab({
           ))}
           <span className="ws-text">
             <span className="task-title">{shown}</span>
+            {/* (the folder's own name stays in sight under the name its conversation gave the row) */}
+            {shown !== w.title && w.kind !== 'task' && <span className="ws-sub">{w.title}</span>}
             <span className="task-meta">{metaOf(w)}</span>
             {w.note && <span className="task-meta ws-note">{w.note}</span>}
           </span>
-          {/* (the folder's own name stays in sight beside the name its conversation gave the row) */}
-          {shown !== w.title && w.kind !== 'task' && <span className="ws-sub">{w.title}</span>}
           <RowMarks workspace={w} unread={unread} />
           {marks.pins.includes(key) && <PinMark />}
           <Icon
