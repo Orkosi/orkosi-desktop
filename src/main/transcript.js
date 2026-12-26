@@ -68,13 +68,14 @@ function summaryOf(name, input) {
     for (const key of keys) if (typeof i[key] === 'string' && i[key].trim()) return i[key].trim();
     return '';
   };
+  // (a search is said by what it looks for, before the folder it looks in)
   const said = first(
     'command',
     'file_path',
-    'path',
     'notebook_path',
     'pattern',
     'query',
+    'path',
     'url',
     'description',
     'prompt',
@@ -82,8 +83,31 @@ function summaryOf(name, input) {
     'subject',
   );
   if (said) return cut(said.split('\n')[0], 300);
+  // a question for the person: its first question
+  const question = Array.isArray(i.questions) ? i.questions.find((q) => q && typeof q === 'object') : null;
+  if (question) return cut(String(question.question || question.title || question.header || '').split('\n')[0], 300);
   const any = Object.values(i).find((v) => typeof v === 'string' && v.trim());
   return any ? cut(String(any).split('\n')[0], 300) : '';
+}
+
+/**
+ * A sub-agent the tool started in the background: its answer only says it was started and names the agent; the
+ * tool hears from it later (a `task-notification` the person never wrote, read by taskDoneOf). Null otherwise.
+ * @returns {{ agentId: string, background: true } | null}
+ */
+function agentOf(text) {
+  const m = /\bagentId:\s*([\w-]{4,80})/.exec(String(text || ''));
+  if (!m || !/\b(?:background|launched|async)\b/i.test(text)) return null;
+  return { agentId: m[1], background: true };
+}
+
+/** The note the tool gets when a background sub-agent or command finishes: which one, and how it ended. */
+function taskDoneOf(text) {
+  const s = String(text || '');
+  if (!/^\s*<task-notification>/.test(s)) return null;
+  const id = /<task-id>([^<]+)<\/task-id>/.exec(s);
+  const status = /<status>([^<]+)<\/status>/.exec(s);
+  return id ? { taskId: id[1].trim(), status: status ? status[1].trim() : 'completed' } : null;
 }
 
 /** What a tool call was given, for the person who opens it: a change as before and after, anything else as it is. */
@@ -143,7 +167,8 @@ function resultText(content) {
 /**
  * The messages one line of the file holds (none for the lines the tool keeps for itself).
  * @param {any} record a parsed line
- * @returns {any[]} items: { kind: 'user'|'assistant'|'thinking'|'tool'|'result'|'note'|'title', id, at, ... }
+ * @returns {any[]} items: { kind: 'user'|'assistant'|'thinking'|'tool'|'result'|'done'|'note'|'title', id, at, ... }
+ *   (`done`: a sub-agent or command the tool left in the background finished: `taskId`, `status`)
  */
 function itemsOf(record) {
   const r = record && typeof record === 'object' ? record : {};
@@ -169,17 +194,22 @@ function itemsOf(record) {
     if (Array.isArray(content)) {
       content.forEach((b, n) => {
         if (b?.type !== 'tool_result' || typeof b.tool_use_id !== 'string') return;
+        const text = resultText(b.content);
         out.push({
           kind: 'result',
           id: `${id}:${n}`,
           at,
           toolId: b.tool_use_id,
           error: Boolean(b.is_error),
-          text: cut(resultText(b.content), MAX_RESULT),
+          text: cut(text, MAX_RESULT),
+          ...(agentOf(text) || {}),
         });
       });
     }
-    const said = personText(textOf(content));
+    const raw = textOf(content);
+    const done = taskDoneOf(raw);
+    if (done) out.push({ kind: 'done', id, at, ...done });
+    const said = personText(raw);
     if (/^\[Request interrupted by user/.test(said)) out.push({ kind: 'note', id, at, text: 'Stopped by you.' });
     else if (said) out.push({ kind: 'user', id, at, text: cut(said, MAX_TEXT) });
     return out;

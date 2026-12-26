@@ -82,27 +82,93 @@ function stringAt(code, at) {
 }
 
 /**
- * The commands a Codex `exec` call runs: every `exec_command({cmd: "…"})` in its code, in order. Empty when the
- * code holds none (it is then shown as the code it is).
- * @param {string} code
+ * A piece Codex kept between calls (`${load("d")}`) is put back when it was seen stored (`kept`), else shown as a
+ * gap; the kept prefix written before the command (`load("q") + \`…\``) the same way.
+ */
+const clean = (command, prefixes, kept) => {
+  const piece = (key) => (kept.has(key) ? kept.get(key) : '…');
+  const head = prefixes.map(piece).join('');
+  return `${head}${command}`
+    .replace(/\$\{\s*load\((['"`])([^'"`]*)\1\)\s*\}/g, (_, q, key) => piece(key))
+    .replace(/^\s*(?:…\s*)+/, '')
+    .trim();
+};
+
+/**
+ * The pieces a Codex `exec` call stores for later calls (`store("d", "cd ~/site; ")`): key → text, for the ones
+ * that are plain text (a stored helper of code is not a piece of a command). Added to `kept`.
+ * @param {string} code @param {Map<string, string>} kept
+ */
+function keepStored(code, kept) {
+  const text = String(code || '');
+  const store = /\bstore\s*\(\s*(["'`])([^"'`]*)\1\s*,\s*/g;
+  for (let m = store.exec(text); m; m = store.exec(text)) {
+    const s = stringAt(text, m.index + m[0].length);
+    if (!s) continue;
+    if (!/\btools\.|=>|\bawait\b/.test(s.text)) kept.set(m[2], s.text);
+    store.lastIndex = s.end;
+  }
+  return kept;
+}
+
+/**
+ * The commands a Codex `exec` call runs, in order: every `exec_command({cmd: "…"})` in its code, and every call of
+ * a helper Codex kept for itself (`await eval(load(""))("…")`, also with a kept prefix: `load("q") + \`…\``, put
+ * back from `kept` when it was seen stored). Empty when the code holds none (it is then said by the tools it uses,
+ * execToolsOf, or shown as the code it is).
+ * @param {string} code @param {Map<string, string>} [kept] the stored pieces of the session (keepStored)
  * @returns {string[]}
  */
-function execCommandsOf(code) {
+function execCommandsOf(code, kept = new Map()) {
   const text = String(code || '');
-  const out = [];
+  const found = []; // { at, text, prefixes }
   const call = /exec_command\s*\(\s*\{/g;
   for (let m = call.exec(text); m; m = call.exec(text)) {
     const key = /\bcmd\s*:\s*/g;
     key.lastIndex = m.index + m[0].length;
     const k = key.exec(text);
     if (!k || k.index > m.index + m[0].length + 200) continue;
-    const found = stringAt(text, k.index + k[0].length);
-    if (found && found.text.trim()) {
-      out.push(found.text.trim());
-      call.lastIndex = found.end;
+    const s = stringAt(text, k.index + k[0].length);
+    if (s && s.text.trim()) {
+      found.push({ at: m.index, text: s.text, prefixes: [] });
+      call.lastIndex = s.end;
     }
+  }
+  // the helper: `eval(load("…"))(` then the command, perhaps after kept prefixes (`load("q") +`)
+  const helper = /eval\s*\(\s*load\s*\([^)]*\)\s*\)\s*\(\s*((?:load\s*\((["'`])[^"'`]*\2\)\s*\+\s*)*)/g;
+  for (let m = helper.exec(text); m; m = helper.exec(text)) {
+    const s = stringAt(text, m.index + m[0].length);
+    if (s && s.text.trim()) {
+      const prefixes = [...m[1].matchAll(/load\s*\((["'`])([^"'`]*)\1\)/g)].map((p) => p[2]);
+      found.push({ at: m.index, text: s.text, prefixes });
+      helper.lastIndex = s.end;
+    }
+  }
+  return found
+    .sort((a, b) => a.at - b.at)
+    .map((f) => clean(f.text, f.prefixes, kept))
+    .filter(Boolean);
+}
+
+/**
+ * What else the code of a Codex `exec` call does, when it runs no command: the tools it calls, in order. Each is
+ * `{ tool, arg }`: the tool's name after `tools.` (`write_stdin`, `web__run`, `view_image`, `apply_patch`,
+ * `mcp__<server>__<tool>`) and, when its argument is a string or holds a string, the first string.
+ * @param {string} code
+ * @returns {Array<{ tool: string, arg: string }>}
+ */
+function execToolsOf(code) {
+  const text = String(code || '');
+  const out = [];
+  const call = /\btools\.([A-Za-z_][\w]*)\s*\(/g;
+  for (let m = call.exec(text); m; m = call.exec(text)) {
+    const from = m.index + m[0].length;
+    const window = text.slice(from, from + 600);
+    const quote = /["'`]/.exec(window);
+    const s = quote ? stringAt(text, from + quote.index) : null;
+    out.push({ tool: m[1], arg: s ? s.text : '' });
   }
   return out;
 }
 
-module.exports = { changesOf, patchFiles, execCommandsOf };
+module.exports = { changesOf, patchFiles, execCommandsOf, execToolsOf, keepStored };

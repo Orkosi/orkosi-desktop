@@ -42,9 +42,19 @@
   flex: none;
   color: var(--ok);
 }
+/* the chevron of a line shows when the line is pointed at, has the focus, or is open (quiet otherwise; shown
+   whole, in the line's own colour, so it reads wherever it is drawn) */
 .chat-tool-chevron {
   flex: none;
-  opacity: 0.7;
+  visibility: hidden;
+}
+.chat-steps-line:hover .chat-tool-chevron,
+.chat-steps-line:focus-visible .chat-tool-chevron,
+.chat-steps-line[aria-expanded='true'] .chat-tool-chevron,
+.chat-tool-line:hover .chat-tool-chevron,
+.chat-tool-line:focus-visible .chat-tool-chevron,
+.chat-tool-line[aria-expanded='true'] .chat-tool-chevron {
+  visibility: visible;
 }
 .chat-steps-list {
   display: flex;
@@ -227,6 +237,89 @@
     animation: none;
     color: var(--text);
     background: none;
+  }
+}
+
+/* what is still going, as a pill over the end of the conversation: "2 sub-agents · 1 command" */
+.chat-live {
+  position: relative;
+  height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 2;
+}
+.chat-live-pill {
+  position: absolute;
+  bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--text) 10%, transparent);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.chat-live-pill:hover {
+  background: var(--hover);
+}
+.chat-live-mark {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--primary);
+  animation: chat-breathe 1.6s ease-in-out infinite;
+}
+@keyframes chat-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+.chat-live-list {
+  position: absolute;
+  bottom: 40px;
+  min-width: 260px;
+  max-width: min(520px, calc(100% - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--text) 14%, transparent);
+}
+.chat-live-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 12.5px;
+}
+.chat-live-item .px-icon {
+  flex: none;
+  color: var(--muted);
+}
+.chat-live-words {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-live-mark {
+    animation: none;
   }
 }
 

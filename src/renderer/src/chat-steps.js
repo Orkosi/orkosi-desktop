@@ -6,14 +6,17 @@
  * The same rules read Claude Code's calls and Codex's (its `exec` wrapper is undone in main/transcript-codex.js).
  */
 
-/** The kinds a call can be, and the verbs of each. */
+/** The kinds a call can be, and the verbs of each (`one`/`many`: how a run of them is counted). */
 export const KINDS = {
-  read: { past: 'Read', now: 'Reading', many: 'files' },
-  search: { past: 'Searched', now: 'Searching', many: 'searches' },
-  edit: { past: 'Edited', now: 'Editing', many: 'files' },
-  run: { past: 'Ran', now: 'Running', many: 'commands' },
-  web: { past: 'Looked up', now: 'Looking up', many: 'pages' },
-  other: { past: 'Used', now: 'Using', many: 'tools' },
+  read: { past: 'Read', now: 'Reading', one: 'file', many: 'files' },
+  search: { past: 'Searched', now: 'Searching', one: 'search', many: 'searches' },
+  edit: { past: 'Edited', now: 'Editing', one: 'file', many: 'files' },
+  run: { past: 'Ran', now: 'Running', one: 'command', many: 'commands' },
+  web: { past: 'Looked up', now: 'Looking up', one: 'page', many: 'pages' },
+  agent: { past: 'Started a sub-agent', now: 'Running a sub-agent', one: 'sub-agent', many: 'sub-agents' },
+  wait: { past: 'Waited for a command', now: 'Waiting for a command', one: 'command', many: 'commands' },
+  ask: { past: 'Asked you a question', now: 'Asking you a question', one: 'question', many: 'questions' },
+  other: { past: 'Used', now: 'Using', one: 'tool', many: 'tools' },
 };
 
 const BY_NAME = {
@@ -31,12 +34,18 @@ const BY_NAME = {
   BashOutput: 'run',
   WebFetch: 'web',
   WebSearch: 'web',
+  Task: 'agent',
+  Agent: 'agent',
+  AskUserQuestion: 'ask',
+  Monitor: 'wait',
+  TaskOutput: 'wait',
   // Codex
   shell: 'run',
   exec: 'run',
   exec_command: 'run',
   local_shell_call: 'run',
   container_exec: 'run',
+  script: 'run',
   apply_patch: 'edit',
   read_file: 'read',
   view_image: 'read',
@@ -45,7 +54,36 @@ const BY_NAME = {
   search: 'search',
   web_search: 'web',
   fetch: 'web',
+  wait: 'wait',
+  write_stdin: 'wait',
+  request_user_input: 'ask',
+  request_user_input_async: 'ask',
 };
+
+/** The tools of the "other" kind, said in plain words rather than by their names. */
+const OTHER_WORDS = {
+  TodoWrite: { past: 'Updated the to-do list', now: 'Updating the to-do list' },
+  ToolSearch: { past: 'Looked up a tool', now: 'Looking up a tool' },
+  Skill: { past: 'Used a skill', now: 'Using a skill' },
+  SendMessage: { past: 'Sent a message to a sub-agent', now: 'Sending a message to a sub-agent' },
+  TaskStop: { past: 'Stopped a sub-agent', now: 'Stopping a sub-agent' },
+  KillShell: { past: 'Stopped a command', now: 'Stopping a command' },
+  ListAgents: { past: 'Listed the sub-agents', now: 'Listing the sub-agents' },
+  ExitPlanMode: { past: 'Proposed a plan', now: 'Proposing a plan' },
+  EnterPlanMode: { past: 'Started to plan', now: 'Starting to plan' },
+  Workflow: { past: 'Ran a workflow', now: 'Running a workflow' },
+  js: { past: 'Ran a script', now: 'Running a script' },
+  update_plan: { past: 'Updated the plan', now: 'Updating the plan' },
+};
+
+/** A tool of a server (`mcp__orkosi__create_task`) in words: "create task (Orkosi)". */
+function serverToolWords(name) {
+  const m = /^mcp__([^_]+(?:_[^_]+)*)__(.+)$/.exec(String(name || ''));
+  if (!m) return '';
+  const server = m[1].replace(/[-_]+/g, ' ');
+  const tool = m[2].replace(/[-_]+/g, ' ');
+  return `${tool} (${server[0].toUpperCase()}${server.slice(1)})`;
+}
 
 /** Shell commands that only look at files, and the ones that look for words in them. */
 const READS = /^(?:cat|head|tail|less|more|bat|wc|ls|ll|tree|pwd|stat|file|nl|sed\s+-n|awk\s+'?\{?print|od|hexdump)\b/;
@@ -84,7 +122,8 @@ export function kindOf(step) {
   const byName = BY_NAME[step.name];
   if (byName && byName !== 'run') return byName;
   if (byName === 'run') {
-    const lines = commandOf(step);
+    const lines = commandOf(step).filter((line) => line.trim());
+    if (!lines.length) return 'run'; // code that runs no command Codex names, or a command not yet known
     if (lines.every((line) => readFilesOf(line))) return 'read';
     if (lines.every((line) => partsOf(line).every((p) => FINDS.test(p)))) return 'search';
     return 'run';
@@ -119,27 +158,33 @@ export function whatOf(step) {
     return files.length === 1 ? files[0] : files.length ? `${files.length} files` : step.summary || '';
   }
   if (kind === 'search' && BY_NAME[step.name] !== 'run' && step.summary) return `for ${step.summary.split('\n')[0]}`;
-  if (kind === 'web' && step.summary) {
+  if (kind === 'web' && step.summary && /^https?:\/\//.test(step.summary)) {
     try {
       return new URL(step.summary).host || step.summary;
     } catch {
       return step.summary.split('\n')[0];
     }
   }
-  if (kind === 'other') return step.name || 'a tool';
-  return (commandOf(step)[0] || step.summary || '').split('\n')[0];
+  if (kind === 'agent' || kind === 'ask') return (step.summary || '').split('\n')[0];
+  if (kind === 'wait') return '';
+  if (kind === 'other') return OTHER_WORDS[step.name] ? '' : serverToolWords(step.name) || step.name || 'a tool';
+  return (commandOf(step)[0] || step.summary || (step.name === 'script' ? 'a script' : '')).split('\n')[0];
 }
 
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const first = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
-/** One call in words: "Read server.mjs", "Ran npm test", "Searched for hours", "Edited 2 files", "Used TodoWrite". */
+/**
+ * One call in words: "Read server.mjs", "Ran npm test", "Searched for hours", "Edited 2 files", "Started a
+ * sub-agent: Fix the carousel test", "Waited for a command", "Updated the to-do list", "Used create task (Orkosi)".
+ */
 export function stepWords(step, tense = 'past') {
   const kind = kindOf(step);
   if (kind === 'think') return tense === 'now' ? 'Thinking' : 'Thought';
-  const verb = KINDS[kind][tense];
+  const verb = kind === 'other' && OTHER_WORDS[step.name] ? OTHER_WORDS[step.name][tense] : KINDS[kind][tense];
   const what = whatOf(step);
   if (kind === 'search' && (!what || BY_NAME[step.name] === 'run')) return `${verb} the code`;
+  if (kind === 'agent' || kind === 'ask') return what ? `${verb}: ${what}` : verb;
   return what ? `${verb} ${what}` : verb;
 }
 
@@ -154,15 +199,19 @@ export function groupWords(steps) {
   const by = {};
   for (const s of calls) (by[kindOf(s)] ||= []).push(s);
   const parts = [];
-  for (const kind of ['read', 'search', 'edit', 'run', 'web', 'other']) {
+  for (const kind of ['read', 'search', 'edit', 'run', 'web', 'agent', 'ask', 'wait', 'other']) {
     const list = by[kind];
     if (!list) continue;
     const names = [...new Set(list.flatMap(filesOfStep))];
+    const n = list.length;
     if ((kind === 'read' || kind === 'edit') && names.length === 1) parts.push(`${KINDS[kind].past.toLowerCase()} ${names[0]}`);
     else if (kind === 'read' || kind === 'edit')
-      parts.push(`${KINDS[kind].past.toLowerCase()} ${count(names.length || list.length, 'file', 'files')}`);
-    else if (kind === 'search') parts.push(`searched the code${list.length > 1 ? ` ${list.length} times` : ''}`);
-    else parts.push(`${KINDS[kind].past.toLowerCase()} ${count(list.length, KINDS[kind].many.replace(/s$/, ''), KINDS[kind].many)}`);
+      parts.push(`${KINDS[kind].past.toLowerCase()} ${count(names.length || n, 'file', 'files')}`);
+    else if (kind === 'search') parts.push(`searched the code${n > 1 ? ` ${n} times` : ''}`);
+    else if (kind === 'agent') parts.push(`started ${count(n, 'sub-agent', 'sub-agents')}`);
+    else if (kind === 'ask') parts.push(`asked you ${count(n, 'question', 'questions')}`);
+    else if (kind === 'wait') parts.push(`waited for ${n === 1 ? 'a command' : count(n, 'command', 'commands')}`);
+    else parts.push(`${KINDS[kind].past.toLowerCase()} ${count(n, KINDS[kind].one, KINDS[kind].many)}`);
   }
   const line = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
   return first(line);
@@ -221,6 +270,39 @@ export function doingWords(rows) {
 }
 
 /**
+ * Whether a call is still going: it has no answer yet, or it started a sub-agent that works in the background
+ * (its answer only said it was started; the tool is told when it finishes, and rowsOf marks the call `finished`).
+ */
+export const isLive = (row) => row.kind === 'tool' && (!row.result || (Boolean(row.result.background) && !row.finished));
+
+/**
+ * The calls still going, for the pill under the conversation ("2 sub-agents · 1 command"): the sub-agents first,
+ * then the commands, then anything else. Empty when nothing is going on.
+ * @param {any[]} rows
+ * @returns {{ steps: any[], words: string }}
+ */
+export function liveSteps(rows) {
+  const steps = rows.filter(isLive);
+  const by = {};
+  for (const s of steps) (by[kindOf(s)] ||= []).push(s);
+  const parts = [];
+  if (by.agent) parts.push(count(by.agent.length, 'sub-agent', 'sub-agents'));
+  const commands = (by.run || []).length + (by.wait || []).length;
+  if (commands) parts.push(count(commands, 'command', 'commands'));
+  const rest = steps.length - (by.agent || []).length - commands;
+  if (rest) parts.push(count(rest, 'tool', 'tools'));
+  return {
+    steps: [
+      ...(by.agent || []),
+      ...(by.run || []),
+      ...(by.wait || []),
+      ...steps.filter((s) => !['agent', 'run', 'wait'].includes(kindOf(s))),
+    ],
+    words: parts.join(' · '),
+  };
+}
+
+/**
  * The rows of a conversation folded for reading: a message stays a message; each thought is a row of its own
  * with how long it took (the time to the next item); consecutive calls are one group. `rows` are items with each
  * call's result already on it (ChatRows rowsOf).
@@ -230,7 +312,11 @@ export function foldRows(rows) {
   const out = [];
   let run = [];
   const endRun = () => {
+    // a run that ends in thoughts gives them back as rows of their own, after the run
+    const tail = [];
+    while (run.length && run[run.length - 1].kind === 'thought') tail.unshift(run.pop());
     if (run.length) out.push({ kind: 'steps', id: `steps-${run[0].id}`, steps: run });
+    out.push(...tail);
     run = [];
   };
   rows.forEach((row, i) => {
@@ -238,16 +324,26 @@ export function foldRows(rows) {
       run.push(row);
       return;
     }
-    endRun();
     if (row.kind === 'thinking') {
-      out.push({ kind: 'thought', id: row.id, at: row.at, text: row.text, ms: msBetween(row, rows[i + 1]) });
+      const thought = { kind: 'thought', id: row.id, at: row.at, text: row.text, ms: msBetween(row, rows[i + 1]) };
+      // a brief thought between two calls stays inside their run (the coding apps fold it the same way): the run
+      // keeps reading as one line; a longer one, or one that opens a run, is a row of its own
+      if (run.some((r) => r.kind === 'tool') && (thought.ms === null || thought.ms < BRIEF_THOUGHT_MS)) run.push(thought);
+      else {
+        endRun();
+        out.push(thought);
+      }
       return;
     }
+    endRun();
     out.push(row);
   });
   endRun();
   return out;
 }
+
+/** A thought shorter than this between two calls is read inside their run, not as a row between them. */
+export const BRIEF_THOUGHT_MS = 5000;
 
 /**
  * How the last turn ended, for the quiet line under it: 'done' with how long it took, 'failed' when the tool's last
