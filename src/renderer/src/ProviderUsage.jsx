@@ -1,4 +1,4 @@
-import { currentWindow as summary, stale } from './usage-evidence.mjs';
+import { apiEstimate, currentWindow as summary, stale } from './usage-evidence.mjs';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { call, desktop } from './desktop.js';
@@ -53,6 +53,7 @@ async function remoteUsage(includeModels) {
 
 function Details({ id, data, report, now, signedIn }) {
   const remote = id === 'remote';
+  const estimate = apiEstimate(report?.apiCost);
   const models = remote
     ? report?.models
     : data?.models
@@ -96,12 +97,7 @@ function Details({ id, data, report, now, signedIn }) {
               : 'No verified quota windows available.'}
         </p>
       )}
-      <p className="muted">
-        {Number.isFinite(report?.apiCost)
-          ? 'Open API chats · Claude cost estimate ' +
-            report.apiCost.toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 6 })
-          : 'On-demand cost unavailable'}
-      </p>
+      <p className="muted">{estimate ? 'Open API chats · Claude cost estimate ' + estimate : 'On-demand cost unavailable'}</p>
       <b>{id === 'codex' ? 'By context model' : 'By model'} · Last 7 days</b>
       {!remote && <p className="muted">This account report does not show charges for individual tasks.</p>}
       {models?.length ? (

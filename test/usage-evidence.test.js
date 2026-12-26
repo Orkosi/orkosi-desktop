@@ -38,3 +38,10 @@ test('only explicit per-call provider receipts show amounts at full precision', 
   assert.match(providerReceipt({ kind: 'reported', usd: 0 }), /USD 0[.,]00 per call/);
   assert.match(providerReceipt({ kind: 'reported', usd: 1e-8 }), /USD 0[.,]00000001 per call/);
 });
+
+test('a positive cost estimate never rounds down to a displayed zero', async () => {
+  const { apiEstimate } = await import('../src/renderer/src/usage-evidence.mjs');
+  assert.equal(apiEstimate(undefined), null);
+  assert.equal(apiEstimate(1e-10), 'under USD 0.00000001');
+  assert.match(apiEstimate(1e-8), /0[.,]00000001/);
+});

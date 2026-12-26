@@ -27,3 +27,9 @@ export function providerReceipt(receipt) {
   if (receipt?.kind !== 'reported' || !Number.isFinite(usd) || usd < 0 || usd >= 1e6 || Number(usd.toFixed(8)) !== usd) return null;
   return 'Provider reported USD ' + usd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 8 }) + ' per call';
 }
+
+export function apiEstimate(usd) {
+  if (!Number.isFinite(usd) || usd < 0) return null;
+  if (usd > 0 && usd < 1e-8) return 'under USD 0.00000001';
+  return usd.toLocaleString(undefined, { style: 'currency', currency: 'USD', maximumFractionDigits: 8 });
+}
