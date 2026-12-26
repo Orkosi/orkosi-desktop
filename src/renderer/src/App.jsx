@@ -5,7 +5,7 @@
  * steps still open, the account and the app's settings. Beside it the place in front: the work on this computer, a
  * page of Orkosi as a screen of the app, or the settings. Nothing of a website is shown anywhere.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { hasUnsavedFiles, unsavedDrafts } from './unsaved.js';
 import { Dialog } from './Dialogs.jsx';
 import { Icon, Mark } from './icons.jsx';
@@ -352,9 +352,9 @@ export default function App() {
         }),
     );
   }, [toast]);
+  // Clear the previous identity before child effects start a shared limits read.
+  useLayoutEffect(() => resetPlanLimits(), [signedIn, stageKey, workspaceId, me?.id]);
   useEffect(() => {
-    // (another person, workspace or stage: what was known of the plan's limits is theirs, not this one's)
-    resetPlanLimits();
     if (!signedIn || !stageKey) {
       setProducts([]);
       return;

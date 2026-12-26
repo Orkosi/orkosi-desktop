@@ -5,7 +5,8 @@ import { call, desktop } from './desktop.js';
 import { ToolIcon } from './ToolIcon.jsx';
 import { Icon } from './icons.jsx';
 import { api, itemOf } from './orkosi/api.js';
-import { limitsAnswer, LIMITS_PATH, FRAME_KEYS, shareOf } from './orkosi/plan-limits.js';
+import { readPlanLimits } from './orkosi/use-plan-limits.js';
+import { FRAME_KEYS, shareOf } from './orkosi/plan-limits.js';
 import { dayOf, usedOf } from './worklist.js';
 import { showPage } from './bus.js';
 import Accounts from './Accounts.jsx';
@@ -27,10 +28,7 @@ function Mark({ id }) {
 
 async function remoteUsage(includeModels) {
   const [limits, usage] = await Promise.all([
-    api
-      .get(LIMITS_PATH)
-      .then(limitsAnswer)
-      .catch(() => null),
+    readPlanLimits({ force: true }),
     includeModels &&
       api
         .get('/credits/usage-breakdown', { days: 7 })
