@@ -383,8 +383,17 @@ export default function Workspace({
   const inFront = panes[pane] || shown;
   // the site a program of this folder says it serves (the last one a running terminal printed)
   const served = [...terms].reverse().find((t) => t.running && t.site) || null;
-  // a tool on another computer keeps its conversation file there: only its terminal can be shown
-  const canChat = (t) => Boolean(t && t.kind === 'agent' && !t.remote && allAgents.find((a) => a.id === t.agent)?.canChat);
+  const toolOf = (t) => allAgents.find((a) => a.id === t?.agent);
+  // a tool whose conversation this app reads (Claude Code, Codex, Gemini CLI, Cursor Agent, opencode) can be a
+  // chat; on another computer, only one whose file of lines is read through the same ssh (not a database there)
+  const canChat = (t) => Boolean(t && t.kind === 'agent' && (t.remote ? toolOf(t)?.remoteChat : toolOf(t)?.canChat));
+  /** Why a coding tool's conversation is not a chat, in one line; '' when it is, or when it is no coding tool. */
+  const whyNoChat = (t) => {
+    if (!t || t.kind !== 'agent' || canChat(t)) return '';
+    const name = toolOf(t)?.name || t.title;
+    if (t.remote && toolOf(t)?.canChat) return `${name} keeps its conversation in a database on ${remote?.host || 'the other computer'}.`;
+    return `${name} keeps no conversation this app can read.`;
+  };
   // a chat of the app has no terminal at all: the tool is driven directly. A tool whose conversation can be read
   // (Claude Code, Codex) opens as a chat unless the person chose the terminal in Settings; the choice made with the
   // switch is kept for that conversation, and is what the next one starts with
@@ -632,6 +641,20 @@ export default function Workspace({
               </button>
             ))}
           </div>
+        )}
+        {whyNoChat(frontTerm) && (
+          <>
+            {/* a coding tool whose conversation cannot be read: the choice stays, Chat cannot be pressed, and
+                the line above the terminal says why; the terminal is what is shown */}
+            <div className="seg" role="group" aria-label="How this session is shown">
+              <button type="button" disabled title={whyNoChat(frontTerm)}>
+                <Icon name="message-square" size={12} /> Chat
+              </button>
+              <button type="button" className="is-on" aria-pressed="true">
+                <Icon name="terminal" size={12} /> Terminal
+              </button>
+            </div>
+          </>
         )}
       </div>
     </div>
@@ -898,6 +921,8 @@ export default function Workspace({
       <ChecksLine workspace={workspace} />
       <div className={`ws-body ${sideHidden ? 'no-side' : ''}`}>
         <div className={'ws-terms ' + browser.className}>
+          {/* a coding tool whose conversation this app cannot read: one line says why, above its terminal */}
+          {whyNoChat(frontTerm) && <div className="chat-why">{whyNoChat(frontTerm)}</div>}
           <div className={`term-stack ${split ? `is-split panes-${panes.length} ${stacked ? 'is-stacked' : ''}` : ''}`}>
             {terms.length === 0 ? (
               <div className="empty">

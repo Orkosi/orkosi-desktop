@@ -319,15 +319,17 @@ What the Build place does today:
   by the system. The other tools are read from what they say in their own output: the spinner and the words of
   their window title (Gemini CLI, Cursor Agent, opencode) and their program status report (Codex); a tool that
   says nothing is read from its screen (a bell, or quiet after work)
-- the conversation of Claude Code or Codex as a chat (the view it opens in; its terminal one press away and the
-  choice kept per conversation): the messages as the tool wrote them (headings, lists, tables, code with a copy
-  button, links: a file of the folder opens in the app, a page in the browser), what the tool did as quiet lines in
-  plain words ("Read 3 files, ran 2 commands", "Thought for 11s") that open to each step and its output, each file
-  it changed as a card with the lines added and taken away that opens the file, a "Working for …" line that says
-  what it does right now, and a quiet line when a turn finished, failed or was stopped. For Claude Code its requests
-  for leave are answered there. The tool still runs in its terminal; the chat is read from the tool's own
-  conversation file (Claude Code names it, Codex's is found by the folder it runs in) and what is written is typed
-  into the terminal
+- the conversation of Claude Code, Codex, Gemini CLI, Cursor Agent or opencode as a chat (the view it opens in;
+  its terminal one press away and the choice kept per conversation): the messages as the tool wrote them
+  (headings, lists, tables, code with a copy button, links: a file of the folder opens in the app, a page in the
+  browser), what the tool did as quiet lines in plain words ("Read 3 files, ran 2 commands", "Thought for 11s")
+  that open to each step and its output, each file it changed as a card with the lines added and taken away that
+  opens the file, a "Working for …" line that says what it does right now, and a quiet line when a turn finished,
+  failed or was stopped. For Claude Code its requests for leave are answered there. The tool still runs in its
+  terminal; the chat is read from the tool's own record of the conversation (Claude Code names its file; Codex's
+  and Gemini CLI's session files, Cursor Agent's store and opencode's database are found by the folder the tool
+  runs in) and what is written is typed into the terminal. A tool whose record the app cannot read (the
+  twenty-three others) keeps its terminal, and the Chat choice says so in one line
 - the row of a folder in the left bar goes by a real name: the task's title, else a short title made from the first
   message (by rule, on this computer), with the folder's own name beside it; a double click renames it in place
   and the name is kept. Its mark says how it stands: turning while the tool works, a warning when it asks for you,
@@ -505,8 +507,11 @@ What the Build place does today:
   folder listen on there (found with `ss` or `lsof` there), each brought here with one press (ssh carries it, in a
   terminal of its own) so that a site started there opens in the preview; its
   files, found by a part of their name, opened in the app's editor and saved in place (read and written through
-  the same `ssh`, never one outside the folder or through a link that leads out of it); its chat and earlier
-  conversations are not shown yet, and a change is taken back in a terminal there
+  the same `ssh`, never one outside the folder or through a link that leads out of it); the conversation of a
+  Claude Code, Codex or Gemini CLI started there read as a chat here (its session file there is read through the
+  same `ssh`, read-only, piece by piece into a mirror in the app's own data folder, which goes when the terminal
+  is closed; Cursor Agent and opencode keep a database there, so their terminal is shown and the Chat choice says
+  so). Its earlier conversations are not listed yet, and a change is taken back in a terminal there
 
 A coding tool runs in a terminal of this app as the person's own program with the person's own sign-in. The app
 never reads, stores or forwards that sign-in.
@@ -535,7 +540,7 @@ never reads, stores or forwards that sign-in.
 | Tool state  | a loopback listener the tool's own hooks post to                                   | `src/main/agent-hooks.js`           |
 | Tool state  | the same, read from a tool's window title and program status report                | `src/main/term-signals.js`          |
 | Setup       | `orca.yaml` and `.worktreeinclude` of the project                                  | `src/main/setup.js`                 |
-| Chat        | a tool's conversation as messages, read from the tool's own file                   | `src/main/transcript*.js`           |
+| Chat        | a tool's conversation as messages, from its own file, store or database; via ssh   | `transcript*.js`, `remote-chat.js`  |
 | Earlier     | the conversations a folder had, from the tools' own records; a pasted picture      | `sessions.js`, `attachments.js`     |
 | Files       | the list, one file with its base, save, take back, search; CodeMirror editor       | `src/main/files.js`, `editor.js`    |
 | Review      | the notes on the lines of the files, and the counts of all the changes             | `review-notes.js`, `all-changes.js` |
@@ -620,8 +625,12 @@ how a release is published.
 - The installers are not signed, so the app does not update itself: it says when a newer version is out and offers
   the download.
 - Dictation by voice is not built.
-- A chat of the app (without a terminal) exists for Claude Code; the other tools are a chat read from their
-  terminal, or the terminal itself.
+- A chat of the app (without a terminal) exists for Claude Code. Codex, Gemini CLI, Cursor Agent and opencode are
+  a chat read from the record they write beside their terminal; the twenty-three other tools are the terminal
+  itself. Gemini CLI's and opencode's records were read against their published formats, not against a file a
+  real install wrote (neither was on the computer this was built on); Cursor Agent's against real files.
+- On another computer, the earlier conversations of a folder are not listed, and Cursor Agent's and opencode's
+  conversations there (a database) are not read.
 
 ## Learn more
 
