@@ -229,6 +229,7 @@ that shape too when it is handed one.
 - How much of each coding tool's plan is used, in the status bar: "Used" with the tool's mark and the percent of the window nearest its limit, as the tool itself reports it. A press opens "Plan use": one row per tool, when each window resets, the detail of one tool. Two switches in that panel, off until you turn them on, ask a maker's own usage address with the sign-in the tool keeps on this computer.
 - Claude Code's questions are a card in the conversation: each choice a button, the one the tool recommends marked "Recommended", several choices where the question allows them, and a line of your own words; the list of conversations that need you keeps the recommended choice too.
 - The same chat for more tools: Gemini CLI, Cursor Agent and opencode are read from the records they keep, and Claude Code, Codex and Gemini CLI on an SSH folder too. A tool with no record the app can read keeps its terminal and says so in one line.
+- Two pages the website gained in December, drawn as screens of the app (the bar is 17 groups, 92 pages). Analytics › Experiments: a second version of a page shown to half of the visitors; the list with each version's visitors, conversions and rate and the plain verdict ("Not enough data", "No clear winner yet", "B is winning"), a new experiment from a page, a goal and the text or picture B shows instead, Start, Keep A or Keep B, Delete. Communications › Store: the products with their price, stock, pictures and whether they are for sale, the orders opened on their lines and buyer, "Mark as fulfilled" with tracking, a refund whole or in part by a button that names the amount, the checkout settings and the store switch. Both read the service's own switch: while Orkosi keeps a feature closed the screen says so in the website's words and offers nothing to press that would be refused.
 - Live updates: a task that moves, a notice, a change of credits or a reply in a conversation with Orkosi shows the moment it happens, without waiting for the next read. A word in the bar says "Live" or "Reconnecting".
 - Paid Ads, Social and Tasks: one menu of actions everywhere, a wide table says it scrolls, one filled button per head, whole network names in the compose counters.
 - Links into the app: `orkosi://task/<id>`, `orkosi://product/<slug>/<page>`, `orkosi://conversation/<id>` and `orkosi://page/<id>` open the app on that place, also from a cold start; "Copy link" on every task and page writes one.
@@ -296,7 +297,7 @@ that shape too when it is handed one.
 | ![The model and its effort](docs/pictures/model-and-effort.jpg) | ![How much the tool asks](docs/pictures/how-much-it-asks.jpg)  |
 | The model and how hard it thinks, from your own tool's list     | How much the tool asks before it acts, chosen per conversation |
 
-- **Orkosi, natively.** Every page of Orkosi is a screen of the app (17 groups, 90 pages), drawn from Orkosi's own
+- **Orkosi, natively.** Every page of Orkosi is a screen of the app (17 groups, 92 pages), drawn from Orkosi's own
   API. The browser pane in Build is separate from Orkosi’s own screens. A link (`orkosi://task/501`,
   `orkosi://product/<slug>/<page>`) opens the app on a task, a product, a conversation or a page; "Copy link" writes
   one ([Links into the app](#links-into-the-app)).
@@ -338,7 +339,7 @@ that shape too when it is handed one.
 The Orkosi app for macOS, Windows and Linux. It has two places:
 
 - **Orkosi** — every page of Orkosi as a screen of the app itself: you sign in on the app, the left bar is the
-  one of the website (17 groups, 90 pages), and each page is drawn by the app from Orkosi's own API. Payment pages, consent
+  one of the website (17 groups, 92 pages), and each page is drawn by the app from Orkosi's own API. Payment pages, consent
   screens and the full drawing canvas open in your own browser. The app covers all 101 navigation entries,
   with 11 entries sharing a screen. Open on web follows the selected product and page. Where the website spreads one
   topic over several rows, the app shows it on one page: the eight widgets are cards of the Widgets page, Home's

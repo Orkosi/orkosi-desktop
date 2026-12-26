@@ -1,0 +1,115 @@
+/* experiments.css — what Experiments adds to the analytics kit; `.ex-` is its own. */
+
+/* one experiment: its head, its line, the changes, then the numbers */
+.ex-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ex-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+.ex-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ex-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.ex-title h3 {
+  margin: 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.ex-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ex-line {
+  margin: 0;
+  font-size: 13px;
+}
+.ex-line code {
+  font-size: 12px;
+}
+.ex-changes {
+  margin: 0;
+  padding: 0 0 0 18px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ex-changes li {
+  overflow-wrap: anywhere;
+}
+.ex-verdict {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 0;
+  font-size: 13px;
+}
+.ex-verdict .ok-badge {
+  flex: none;
+}
+.ex-verdict span {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.ex-card .ok-table-wrap {
+  margin: 2px 0;
+}
+
+/* the window of a new experiment: the changes of version B, one row each */
+.ex-change {
+  display: grid;
+  grid-template-columns: 110px 1fr 1fr auto;
+  gap: 8px;
+  align-items: start;
+}
+.ex-change .ok-field {
+  margin: 0;
+}
+.ex-change .icon-btn {
+  margin-top: 22px;
+}
+@media (max-width: 720px) {
+  .ex-change {
+    grid-template-columns: 1fr 1fr;
+  }
+  .ex-change .icon-btn {
+    margin-top: 0;
+  }
+}
+.ex-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.ex-group > legend {
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ex-group > .muted {
+  margin: 0;
+  font-size: 12px;
+}

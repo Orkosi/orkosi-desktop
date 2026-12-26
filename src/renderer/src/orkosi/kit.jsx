@@ -708,7 +708,8 @@ export function useMediaUrl() {
     (src) => {
       const s = String(src || '').trim();
       if (!s) return '';
-      if (/^(https?:|data:image\/)/i.test(s)) return s;
+      // (a picture chosen on this computer and not sent yet is shown from its own bytes: `blob:`)
+      if (/^(https?:|data:image\/|blob:)/i.test(s)) return s;
       return s.startsWith('/') ? `${origin}${s}` : '';
     },
     [origin],
