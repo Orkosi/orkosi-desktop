@@ -11,7 +11,7 @@ import { Icon } from './icons.jsx';
 import { CodeBlock, CopyButton } from './ChatCopy.jsx';
 import { ChatRowsContext } from './chat-rows-context.js';
 import { Rich } from './ChatRich.jsx';
-import { changedFiles, foldRows, groupWords, insideFolder, isLive, kindOf, stepWords, thoughtWords, whatOf, KINDS } from './chat-steps.js';
+import { changedFiles, foldRows, groupWords, insideFolder, isLive, kindOf, stepWords, thoughtWords, verbOf, whatOf } from './chat-steps.js';
 import './chat-view.css';
 
 export { ChatRowsContext, Rich };
@@ -94,7 +94,7 @@ function Step({ item, alone = false }) {
           <span className="chat-steps-words">{stepWords(item, running ? 'now' : 'past')}</span>
         ) : (
           <>
-            <span className="chat-tool-name">{KINDS[kind].past}</span>
+            <span className="chat-tool-name">{verbOf(item)}</span>
             <span className="chat-tool-what">{whatOf(item)}</span>
           </>
         )}

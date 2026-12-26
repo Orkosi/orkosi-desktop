@@ -79,6 +79,31 @@ function webOf(code, arg) {
 }
 
 /**
+ * The first meaningful line of a script, read as what it does rather than as Codex's wrapper: a helper it kept
+ * is called by its name (`await eval(load('p'))(65431)` → `p(65431)`), a piece it stored reads as kept
+ * (`store("q", …)` → `q = …`), its tools by their names. What is left is for the person to glance at.
+ */
+function scriptLine(code) {
+  const line =
+    String(code || '')
+      .split('\n')
+      .map((l) => l.trim())
+      .find((l) => l && !l.startsWith('//')) || '';
+  return cut(
+    line
+      .replace(/\bawait\s+eval\s*\(\s*load\s*\((["'`])([^"'`]*)\1\s*\)\s*\)/g, '$2')
+      .replace(/\beval\s*\(\s*load\s*\((["'`])([^"'`]*)\1\s*\)\s*\)/g, '$2')
+      .replace(/\bload\s*\((["'`])([^"'`]*)\1\s*\)/g, '$2')
+      .replace(/^store\s*\((["'`])([^"'`]*)\1\s*,\s*([\s\S]*)\)\s*;?$/, '$2 = $3')
+      .replace(/\bstore\s*\((["'`])([^"'`]*)\1\s*,\s*/g, '$2 = ')
+      .replace(/\btools\.(\w+)\s*\(/g, '$1(')
+      .replace(/^\s*await\s+/, '')
+      .replace(/^\(\s*\)\s*$/, ''),
+    120,
+  );
+}
+
+/**
  * What the code of an `exec` call does when it runs no command, from the tools it calls: a wait on a command
  * started before, a look at the web, a picture, a patch, a tool of a server, or just a script. Answers the call
  * as the chat reads it: a `name` the words are made from (chat-steps.js) and what it is about.
@@ -99,7 +124,8 @@ function describeCode(code) {
   if (first((t) => t === 'write_stdin')) return { name: 'wait', summary: '', detail };
   const mcp = first((t) => t.startsWith('mcp__'));
   if (mcp) return { name: mcp.tool, summary: '', detail };
-  return { name: 'script', summary: '', detail };
+  // a script of its own: its first line says what it did (two scripts in a row never read the same for nothing)
+  return { name: 'script', summary: scriptLine(code), detail };
 }
 
 /**

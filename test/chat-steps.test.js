@@ -57,6 +57,8 @@ test('a call in words, and a run of calls in one line', async () => {
   assert.equal(stepWords(call('request_user_input_async', 'Which library?')), 'Asked you a question: Which library?');
   assert.equal(stepWords(call('AskUserQuestion', '')), 'Asked you a question');
   assert.equal(stepWords(call('script', '')), 'Ran a script', 'Codex code that runs no command');
+  assert.equal(stepWords(call('script', 'p(65431)')), 'Ran a script: p(65431)', 'what the script did, from its first line');
+  assert.equal(stepWords(call('script', 'batch([…])'), 'now'), 'Running a script: batch([…])');
   assert.equal(stepWords(call('view_image', '/tmp/shot.png')), 'Read shot.png');
   assert.equal(stepWords(call('web_search', 'dashboards on grafana')), 'Looked up dashboards on grafana');
   assert.equal(whatOf(call('exec', 'ls -la; cat BRIEF.md', { commands: ['ls -la; cat BRIEF.md'] })), 'BRIEF.md');

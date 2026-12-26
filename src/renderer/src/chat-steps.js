@@ -168,23 +168,35 @@ export function whatOf(step) {
   if (kind === 'agent' || kind === 'ask') return (step.summary || '').split('\n')[0];
   if (kind === 'wait') return '';
   if (kind === 'other') return OTHER_WORDS[step.name] ? '' : serverToolWords(step.name) || step.name || 'a tool';
-  return (commandOf(step)[0] || step.summary || (step.name === 'script' ? 'a script' : '')).split('\n')[0];
+  return (commandOf(step)[0] || step.summary || '').split('\n')[0];
 }
 
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const first = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 /**
- * One call in words: "Read server.mjs", "Ran npm test", "Searched for hours", "Edited 2 files", "Started a
- * sub-agent: Fix the carousel test", "Waited for a command", "Updated the to-do list", "Used create task (Orkosi)".
+ * The verb of a call, in the tense asked: "Ran", "Ran a script" (Codex code that ran no command: what it did
+ * comes after, as its first line), "Updated the to-do list" (a tool said in plain words, nothing after).
+ */
+export function verbOf(step, tense = 'past') {
+  const kind = kindOf(step);
+  if (kind === 'other' && OTHER_WORDS[step.name]) return OTHER_WORDS[step.name][tense];
+  if (step.name === 'script') return `${KINDS.run[tense]} a script`;
+  return KINDS[kind][tense];
+}
+
+/**
+ * One call in words: "Read server.mjs", "Ran npm test", "Ran a script: p(65431)", "Searched for hours", "Edited 2
+ * files", "Started a sub-agent: Fix the carousel test", "Waited for a command", "Updated the to-do list", "Used
+ * create task (Orkosi)".
  */
 export function stepWords(step, tense = 'past') {
   const kind = kindOf(step);
   if (kind === 'think') return tense === 'now' ? 'Thinking' : 'Thought';
-  const verb = kind === 'other' && OTHER_WORDS[step.name] ? OTHER_WORDS[step.name][tense] : KINDS[kind][tense];
+  const verb = verbOf(step, tense);
   const what = whatOf(step);
   if (kind === 'search' && (!what || BY_NAME[step.name] === 'run')) return `${verb} the code`;
-  if (kind === 'agent' || kind === 'ask') return what ? `${verb}: ${what}` : verb;
+  if (kind === 'agent' || kind === 'ask' || step.name === 'script') return what ? `${verb}: ${what}` : verb;
   return what ? `${verb} ${what}` : verb;
 }
 

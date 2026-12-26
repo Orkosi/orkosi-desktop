@@ -453,9 +453,16 @@ test('Codex: exec code that runs no command is said by what it does, a sealed th
   const mcp = callOf('const p = await tools.mcp__ologs__get_profile({id: "me"}); text(JSON.stringify(p))');
   assert.equal(mcp.name, 'mcp__ologs__get_profile');
   const script = callOf('store("q","export Q=$PWD; ")');
-  assert.deepEqual([script.name, script.summary], ['script', '']);
-  for (const c of [ran, wait, web, picture, patch, mcp, script])
-    assert.doesNotMatch(c.summary, /tools\.|await|load\(|store\(/, 'never the code');
+  assert.deepEqual([script.name, script.summary], ['script', 'q = "export Q=$PWD; "'], 'a piece kept reads as kept');
+  // a script of its own says what it did on its first line, the wrapper read out of it: never two blank lines in a row
+  const helper = callOf("await eval(load('p'))(65431)\n");
+  assert.deepEqual([helper.name, helper.summary], ['script', 'p(65431)']);
+  const loop = callOf('// @exec: {"yield_time_ms": 1}\nfor(let q of ["hotel","spa"]) await eval(load("v"))(q)');
+  assert.deepEqual([loop.name, loop.summary], ['script', 'for(let q of ["hotel","spa"]) v(q)']);
+  const shown = callOf('text(JSON.stringify(load("cpu")).slice(0,600))\n');
+  assert.equal(shown.summary, 'text(JSON.stringify(cpu).slice(0,600))');
+  for (const c of [ran, wait, web, picture, patch, mcp, script, helper, loop, shown])
+    assert.doesNotMatch(c.summary, /tools\.|await eval|load\(|store\(/, 'never the code');
   // a wait of Codex's own, and a question for the person with its choices
   const [w] = rec('response_item', { type: 'function_call', name: 'wait', call_id: 'w1', arguments: '{"cell_id":"3"}' });
   assert.equal(w.name, 'wait');
