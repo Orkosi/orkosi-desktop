@@ -5,7 +5,7 @@
  *   POST   /api/customer/tasks/:id/pause | /resume | /checkpoint | /duplicate
  *   POST   /api/customer/tasks/:id/retry { confirm_pause? }      409 PAUSE_CONFIRM_REQUIRED: asked again with a yes
  *   POST   /api/tasks/:id/cancel                                 the credits it did not use go back
- *   PATCH  /api/customer/tasks/:id/properties                    title, description, priority, due day, labels
+ *   PATCH  /api/customer/tasks/:id/properties                    title, description or owner_note, priority, due day, labels
  *   GET    /api/customer/tasks/people, POST /api/customer/tasks/:id/assign { assignee_id }
  *   GET    /api/tasks/:id/revert-preview, POST /api/tasks/:id/revert      a new task that undoes a finished one
  *   DELETE /api/tasks/:id
@@ -165,9 +165,16 @@ export function TaskActions({ task, may, credits, onChanged, onOpen, onBack }) {
 function Edit({ task, onClose, onSaved }) {
   const { run, busy } = useAct();
   const people = useLoad(() => api.get('/customer/tasks/people'), []);
+  // Mirror the web editor. A platform brief belongs to Orkosi, even when only the
+  // hold decision says so. Older first tasks lack the author flag.
+  const note =
+    task.hold_decision?.request_by === 'platform' ||
+    task.request_by === 'platform' ||
+    (task.request_by !== 'owner' && task.is_starter === true);
+  const field = note ? 'owner_note' : 'description';
   const before = {
     title: task.title || '',
-    description: task.description || '',
+    [field]: task[field] || '',
     priority: task.priority || 'medium',
     due_at: String(task.due_at || '').slice(0, 10),
     labels: String(task.labels || ''),
@@ -179,7 +186,7 @@ function Edit({ task, onClose, onSaved }) {
   const save = async () => {
     const changed = {};
     if (form.title.trim() !== before.title) changed.title = form.title.trim();
-    if (form.description.trim() !== before.description.trim()) changed.description = form.description.trim();
+    if (form[field].trim() !== before[field].trim()) changed[field] = form[field].trim();
     if (form.priority !== before.priority) changed.priority = form.priority;
     if (form.due_at !== before.due_at) changed.due_at = form.due_at || null;
     if (form.labels !== before.labels) changed.labels = form.labels.split(',').map((l) => l.trim()).filter(Boolean); // prettier-ignore
@@ -194,8 +201,11 @@ function Edit({ task, onClose, onSaved }) {
       <Field label="Title">
         <input className="input" maxLength={200} autoFocus value={form.title} onChange={set('title')} />
       </Field>
-      <Field label="Details">
-        <textarea className="input" rows={6} value={form.description} onChange={set('description')} />
+      <Field
+        label={note ? 'Note for the builder' : 'Details'}
+        hint={note ? 'Add what the builder should know or change. The original request stays as written.' : undefined}
+      >
+        <textarea className="input" rows={6} maxLength={note ? 5000 : undefined} value={form[field]} onChange={set(field)} />
       </Field>
       <div className="ok-form-row">
         <Field label="Priority">

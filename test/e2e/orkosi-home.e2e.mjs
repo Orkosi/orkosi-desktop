@@ -56,11 +56,14 @@ test('Home: tasks, the overview, the mission, the journey and the widgets', { ti
     await press('More');
     await shell.getByRole('menuitem', { name: 'Edit' }).click();
     await shell.locator('.dialog').getByLabel('Priority').selectOption('high');
+    await shell.locator('.dialog').getByLabel('Details').fill('Open at 9 on Saturdays.');
     run.asked();
     await yes('Save');
     await said('The task is saved.');
     wrote('PATCH /customer/tasks/501/properties');
     assert.equal(taskOf(501).priority, 'high');
+    assert.equal(taskOf(501).description, 'Open at 9 on Saturdays.');
+    assert.equal(taskOf(501).owner_note, undefined);
     await tasks.getByLabel('Write a comment').fill('The door says 8 to 18.');
     await press('Comment');
     await said('The door says 8 to 18.');
@@ -236,6 +239,33 @@ test('Home: tasks, the overview, the mission, the journey and the widgets', { ti
   } catch (err) {
     await run.shot('failed');
     throw err;
+  } finally {
+    await run.done();
+  }
+});
+
+test('editing a held platform request saves only the builder note and leaves the brief intact', { timeout: 90000 }, async () => {
+  const run = await signedIn({ name: 'held-note' });
+  try {
+    const { shell } = run;
+    const task = run.standIn.api.state.homeTasks.find((t) => t.id === '501');
+    const before = task.description;
+    Object.assign(task, { status: 'on_hold', hold_decision: { request_by: 'platform' }, owner_note: 'Use the green logo.' });
+    const tasks = await run.open('g-home', 'tasks');
+    await tasks.getByText(task.title).click();
+    await shell.getByRole('button', { name: 'More', exact: true }).first().click();
+    await shell.getByRole('menuitem', { name: 'Edit' }).click();
+    const dialog = shell.locator('.dialog');
+    const note = dialog.getByLabel('Note for the builder');
+    assert.equal(await note.inputValue(), task.owner_note);
+    assert.equal(await note.getAttribute('maxlength'), '5000');
+    await note.fill('  Use the blue logo.  ');
+    await run.shot('held-owner-note');
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await tasks.getByText('Use the blue logo.').waitFor();
+    assert.equal(task.owner_note, 'Use the blue logo.');
+    assert.equal(task.description, before);
+    run.clean();
   } finally {
     await run.done();
   }

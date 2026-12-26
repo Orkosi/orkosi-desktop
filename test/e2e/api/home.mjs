@@ -14,6 +14,7 @@ const STATE_OF = {
   review: ['running', 'In review', 'info'],
   backlog: ['queued', 'Parked', 'secondary'],
   todo: ['queued', 'Queued', 'secondary'],
+  on_hold: ['needs_you', 'On hold', 'warning'],
   waiting_for_user: ['needs_you', 'Needs your answer', 'warning'],
   pending_approval: ['needs_you', 'Needs approval', 'warning'],
   done: ['done', 'Live', 'success'],

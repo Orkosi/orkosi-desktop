@@ -75,6 +75,11 @@ export default function TaskDetail({ id, onBack, onOpen }) {
             {words.plan?.length > 0 && <Points title="The plan" items={words.plan} />}
             {words.acceptance?.length > 0 && <Points title="Done when" items={words.acceptance} check />}
           </Panel>
+          {t.owner_note && (
+            <Panel title="Note for the builder">
+              <Prose text={t.owner_note} />
+            </Panel>
+          )}
           <Result task={t} status={status.data} />
           <Doing id={t.id} active={!isEnded(t)} />
           <Comments id={t.id} />
