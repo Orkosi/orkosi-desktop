@@ -40,6 +40,9 @@ function summaryOf(name, input) {
     'subject',
   );
   if (said) return cut(said.split('\n')[0], 300);
+  // a question for the person: its first question
+  const question = Array.isArray(i.questions) ? i.questions.find((q) => q && typeof q === 'object') : null;
+  if (question) return cut(String(question.question || question.title || question.header || '').split('\n')[0], 300);
   const any = Object.values(i).find((v) => typeof v === 'string' && v.trim());
   return any ? cut(String(any).split('\n')[0], 300) : '';
 }

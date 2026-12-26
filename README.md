@@ -403,12 +403,17 @@ What the Build place does today:
   (headings, lists, tables, code with a copy button, links: a file of the folder opens in the app, a page in the
   browser), what the tool did as quiet lines in plain words ("Read 3 files, ran 2 commands", "Thought for 11s")
   that open to each step and its output, each file it changed as a card with the lines added and taken away that
-  opens the file, a "Working for …" line that says what it does right now, and a quiet line when a turn finished,
-  failed or was stopped. For Claude Code its requests for leave are answered there. The tool still runs in its
-  terminal; the chat is read from the tool's own record of the conversation (Claude Code names its file; Codex's
-  and Gemini CLI's session files, Cursor Agent's store and opencode's database are found by the folder the tool
-  runs in) and what is written is typed into the terminal. A tool whose record the app cannot read (the
-  twenty-three others) keeps its terminal, and the Chat choice says so in one line
+  opens the file, a "Working for …" line that says what it does right now, a pill over the end of the conversation
+  with what is still going ("2 sub-agents · 1 command") that opens to each one's line, and a quiet line when a turn
+  finished, failed or was stopped. A sub-agent Claude Code leaves at work in the background counts as going until
+  the tool hears from it; a thought Codex keeps to itself still says how long it took; a brief thought between two
+  calls is read inside their run. Codex's code around a command (its helpers, a piece it stored for later calls) is
+  undone, and code that runs no command is said by what it does (a wait on a command, a look at the web, a picture,
+  a script). For Claude Code its requests for leave are answered there. The tool still runs in its terminal; the
+  chat is read from the tool's own record of the conversation (Claude Code names its file; Codex's and Gemini CLI's
+  session files, Cursor Agent's store and opencode's database are found by the folder the tool runs in) and what is
+  written is typed into the terminal. A tool whose record the app cannot read (the twenty-three others) keeps its
+  terminal, and the Chat choice says so in one line
 - the row of a folder in the left bar goes by a real name: the task's title, else a short title made from the first
   message (by rule, on this computer), with the folder's own name beside it; a double click renames it in place
   and the name is kept. Its mark says how it stands: turning while the tool works, a warning when it asks for you,

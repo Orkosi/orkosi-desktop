@@ -114,9 +114,31 @@ function writeAnswers(dir, repo) {
       },
     ]),
     u([result('toolu_@N@_e1', 'The file has been updated.')]),
+    // a sub-agent left at work in the background: its answer only says it started, the tool hears from it later
+    a([
+      {
+        type: 'tool_use',
+        id: 'toolu_@N@_a1',
+        name: 'Agent',
+        input: {
+          description: 'Check the footer',
+          subagent_type: 'general-purpose',
+          prompt: 'Read the footer and say whether it shows the hours.',
+        },
+      },
+    ]),
+    u([
+      result(
+        'toolu_@N@_a1',
+        'Async agent launched successfully.\nagentId: a9f0c1d2e3b4a5c6d (internal)\nThe agent is working in the background.',
+      ),
+    ]),
     a([{ type: 'tool_use', id: 'toolu_@N@_s1', name: 'Bash', input: { command: 'npm test', description: 'Run the tests' } }]),
     '#sleep 4',
     u([result('toolu_@N@_s1', '3 tests passed')]),
+    u(
+      '<task-notification>\n<task-id>a9f0c1d2e3b4a5c6d</task-id>\n<status>completed</status>\n<summary>Agent "Check the footer" finished</summary>\n</task-notification>',
+    ),
     a([{ type: 'text', text: ANSWER }], { model: 'stand-in-1', usage: { input_tokens: 1500, output_tokens: 400 } }),
   ];
   const stop = [a([{ type: 'text', text: 'This will take a while.' }]), u('[Request interrupted by user]')];
@@ -237,14 +259,24 @@ test(
       await shell.waitForSelector(`${chat} .chat-work-now:text-is("Thinking")`, { timeout: 15000 });
       // the command that has not answered yet: "Running npm test", and the time so far counts up
       await shell.waitForSelector(`${chat} .chat-work-now:text-is("Running npm test")`, { timeout: 30000 });
+      // (the selector is read as CSS, where "\d" is a plain d: the digits are spelt out)
       await shell.waitForSelector(`${chat} .chat-work-words:text-matches("Working for [0-9]+s")`, { timeout: 10000 });
       assert.equal(await shell.locator(`${chat} .chat-steps.is-running .pulse`).count(), 1, 'the run of steps shows it is still going');
+      // the pill over the end of the conversation: the sub-agent in the background and the command, each a line
+      assert.equal(await shell.textContent(`${chat} .chat-live-pill`), '1 sub-agent · 1 command');
+      await shell.click(`${chat} .chat-live-pill`);
+      assert.deepEqual(await shell.$$eval(`${chat} .chat-live-item .chat-live-words`, (els) => els.map((el) => el.textContent)), [
+        'Running a sub-agent: Check the footer',
+        'Running npm test',
+      ]);
       await shot('cv1-working');
+      await shell.click(`${chat} .chat-live-pill`);
 
       // ── the turn done: the row named by the first message, the work folded into words, a quiet end line ──────
       await shell.waitForSelector(`${chat} .chat-msg.is-assistant:has-text("Opening hours added")`, { timeout: 30000 });
       await shell.waitForSelector(`${chat} .chat-end.is-done:has-text("Finished in")`, { timeout: 15000 });
       assert.equal(await shell.locator(`${chat} .chat-work`).count(), 0, 'the working line is gone');
+      assert.equal(await shell.locator(`${chat} .chat-live-pill`).count(), 0, 'nothing is still going: no pill');
       await shell.waitForSelector(row('Add the opening hours'), { timeout: 15000 });
       assert.equal(await shell.textContent(`${row('Add the opening hours')} .ws-sub`), 'my-site', 'the folder’s own name stays beside it');
       assert.match(await shell.getAttribute(`${row('Add the opening hours')} .ws-row`, 'title'), /^Add the opening hours · my-site/);
@@ -254,11 +286,15 @@ test(
       assert.match(await shell.textContent(`${chat} .chat-thought .chat-steps-words`), /^Thought for \d+s$/);
       assert.equal(
         await shell.textContent(`${chat} .chat-steps .chat-steps-words`),
-        'Read 2 files, searched the code, edited server.mjs and ran 1 command',
+        'Read 2 files, searched the code, edited server.mjs, ran 1 command and started 1 sub-agent',
       );
       assert.equal(await shell.locator(`${chat} .chat-steps-ok`).count(), 1, 'the run ended well: a tick');
       const words = await shell.innerText(`${chat} .chat-list`);
-      assert.doesNotMatch(words, /tool_use|Bash|Grep|file_path|exec_command/, 'nothing of the tool’s own names is printed');
+      assert.doesNotMatch(
+        words,
+        /tool_use|Bash|Grep|file_path|exec_command|agentId|task-notification/,
+        'nothing of the tool’s own names is printed',
+      );
       // the file the tool changed: a card with its lines added and taken away
       assert.equal(await shell.textContent(`${chat} .chat-file .chat-file-name`), 'server.mjs');
       assert.equal(await shell.textContent(`${chat} .chat-file .chat-file-added`), '+5');
@@ -288,13 +324,27 @@ test(
 
       // ── the steps open to each call, and each call to what came back; the card opens the file ──────────────
       await shell.click(`${chat} .chat-steps .chat-steps-line`);
-      assert.equal(await shell.locator(`${chat} .chat-steps-list .chat-tool`).count(), 5);
+      assert.equal(await shell.locator(`${chat} .chat-steps-list .chat-tool`).count(), 6);
       assert.deepEqual(
         await shell.$$eval(`${chat} .chat-steps-list .chat-tool .chat-tool-line`, (els) =>
           els.map((el) => el.innerText.replace(/\s+/g, ' ').trim()),
         ),
-        ['Read README.md', 'Read server.mjs', 'Searched for hours', 'Edited server.mjs', 'Ran npm test'],
+        [
+          'Read README.md',
+          'Read server.mjs',
+          'Searched for hours',
+          'Edited server.mjs',
+          'Started a sub-agent Check the footer',
+          'Ran npm test',
+        ],
       );
+      // the sub-agent's line opens to what it was asked
+      await shell.click(`${chat} .chat-tool.is-agent .chat-tool-line`);
+      assert.match(
+        await shell.textContent(`${chat} .chat-tool.is-agent .chat-tool-body`),
+        /Read the footer and say whether it shows the hours/,
+      );
+      assert.equal(await shell.locator(`${chat} .chat-tool.is-agent .pulse`).count(), 0, 'heard from: no longer going');
       await shell.click(`${chat} .chat-tool.is-run .chat-tool-line`);
       assert.equal(await shell.textContent(`${chat} .chat-tool.is-run .chat-result`), '3 tests passed');
       await shell.click(`${chat} .chat-tool.is-edit .chat-tool-line`);

@@ -133,6 +133,16 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
     };
     sessions.set(session.id, session);
     wire(session);
+    // the new terminal is told the way every change of its state is: a row drawn from the list asked before it
+    // existed learns of it and of the tool that works in it (a tool that stays quiet changes no state for a while)
+    emit('terminal:activity', {
+      id: session.id,
+      workspaceId: session.workspaceId,
+      activity: session.activity,
+      why: null,
+      ask: null,
+      agent: session.agent || null,
+    });
     return describe(session);
   }
 
@@ -259,14 +269,14 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
     session.activity = activity;
     session.why = activity === 'waiting' ? why : null;
     if (session.why !== 'asks') session.ask = null;
-    // (agent rides along: a row of the left bar born from this event wears the tool's mark without a reload)
+    // (the tool's name travels with it: a row drawn before the list of terminals was asked again still shows its mark)
     emit('terminal:activity', {
       id: session.id,
       workspaceId: session.workspaceId,
-      agent: session.agent || null,
       activity,
       why: session.why,
       ask: session.ask || null,
+      agent: session.agent || null,
     });
     if (was === 'waiting' && activity === 'waiting') return; // the reason changed: the person was already told
     if (activity === 'waiting') onWaiting(describe(session));

@@ -33,7 +33,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { patchFiles, execCommandsOf } = require('./transcript-files');
+const { patchFiles, execCommandsOf, execToolsOf, keepStored } = require('./transcript-files');
 
 const MAX_TEXT = 24000;
 const MAX_RESULT = 8000;
@@ -70,21 +70,84 @@ function inputOf(payload) {
   }
 }
 
+/** The first web address in a piece of code, or the words it searches for. */
+function webOf(code, arg) {
+  const url = /https?:\/\/[^\s"'`<>)\]]+/.exec(code);
+  if (url) return url[0];
+  const query = /\b(?:query|q|search)\s*:\s*(["'`])([^"'`]+)\1/.exec(code);
+  return query ? query[2] : arg;
+}
+
+/**
+ * The first meaningful line of a script, read as what it does rather than as Codex's wrapper: a helper it kept
+ * is called by its name (`await eval(load('p'))(65431)` → `p(65431)`), a piece it stored reads as kept
+ * (`store("q", …)` → `q = …`), its tools by their names. What is left is for the person to glance at.
+ */
+function scriptLine(code) {
+  const line =
+    String(code || '')
+      .split('\n')
+      .map((l) => l.trim())
+      .find((l) => l && !l.startsWith('//')) || '';
+  return cut(
+    line
+      .replace(/\bawait\s+eval\s*\(\s*load\s*\((["'`])([^"'`]*)\1\s*\)\s*\)/g, '$2')
+      .replace(/\beval\s*\(\s*load\s*\((["'`])([^"'`]*)\1\s*\)\s*\)/g, '$2')
+      .replace(/\bload\s*\((["'`])([^"'`]*)\1\s*\)/g, '$2')
+      .replace(/^store\s*\((["'`])([^"'`]*)\1\s*,\s*([\s\S]*)\)\s*;?$/, '$2 = $3')
+      .replace(/\bstore\s*\((["'`])([^"'`]*)\1\s*,\s*/g, '$2 = ')
+      .replace(/\btools\.(\w+)\s*\(/g, '$1(')
+      .replace(/^\s*await\s+/, '')
+      .replace(/^\(\s*\)\s*$/, ''),
+    120,
+  );
+}
+
+/**
+ * What the code of an `exec` call does when it runs no command, from the tools it calls: a wait on a command
+ * started before, a look at the web, a picture, a patch, a tool of a server, or just a script. Answers the call
+ * as the chat reads it: a `name` the words are made from (chat-steps.js) and what it is about.
+ */
+function describeCode(code) {
+  const detail = { text: cut(code, MAX_INPUT) };
+  const used = execToolsOf(code);
+  const first = (test) => used.find((u) => test(u.tool));
+  const patch = first((t) => t === 'apply_patch');
+  if (patch) {
+    const files = patchFiles(patch.arg);
+    if (files) return { name: 'apply_patch', summary: cut(files.map((f) => f.path).join(', '), 300), detail, files };
+  }
+  const web = first((t) => /^web(?:__|_|\.)|^(?:search|fetch|browser)/.test(t));
+  if (web) return { name: 'web_search', summary: cut(webOf(code, web.arg).split('\n')[0], 300), detail };
+  const picture = first((t) => t === 'view_image');
+  if (picture) return { name: 'view_image', summary: cut(picture.arg.split('\n')[0], 300), detail };
+  if (first((t) => t === 'write_stdin')) return { name: 'wait', summary: '', detail };
+  const mcp = first((t) => t.startsWith('mcp__'));
+  if (mcp) return { name: mcp.tool, summary: '', detail };
+  // a script of its own: its first line says what it did (two scripts in a row never read the same for nothing)
+  return { name: 'script', summary: scriptLine(code), detail };
+}
+
 /**
  * One line that says what a call does, and what it was given. `commands`: what really runs, when the call is a
- * shell command (also the ones inside Codex's `exec` wrapper); `files`: what a patch changes.
- * @returns {{ summary: string, detail: any, commands?: string[], files?: any[] }}
+ * shell command (also the ones inside Codex's `exec` wrapper); `files`: what a patch changes; `name`: a plainer
+ * name for the call when its own says nothing (`exec` code that waits, looks at the web, shows a picture).
+ * @param {any} input @param {Map<string, string>} [kept] the pieces this session's calls stored (keepStored)
+ * @returns {{ summary: string, detail: any, commands?: string[], files?: any[], name?: string }}
  */
-function describeCall(input) {
+function describeCall(input, kept = new Map()) {
   if (typeof input === 'string') {
     // a patch: the files it touches say what it is
     const files = patchFiles(input);
     if (files) return { summary: cut(files.map((f) => f.path).join(', '), 300), detail: { text: cut(input, MAX_INPUT) }, files };
-    // Codex's `exec` tool wraps the command in code: the command is what the person reads
-    const commands = execCommandsOf(input);
+    // Codex's `exec` tool wraps the command in code: the command is what the person reads (a piece it stored for
+    // the next calls is remembered, so a command written as `load("q") + "…"` reads whole)
+    const commands = execCommandsOf(input, keepStored(input, kept));
     if (commands.length) {
       return { summary: cut(commands[0].split('\n')[0], 300), detail: { text: cut(commands.join('\n'), MAX_INPUT) }, commands };
     }
+    // code that runs no command: said by what it calls, never shown as the line it is
+    if (/\btools\.\w+\s*\(|\bstore\s*\(|\bload\s*\(/.test(input)) return describeCode(input);
     return { summary: cut(input.split('\n')[0], 300), detail: { text: cut(input, MAX_INPUT) } };
   }
   if (!isObject(input)) return { summary: '', detail: null };
@@ -96,6 +159,19 @@ function describeCall(input) {
   }
   if (typeof input.cmd === 'string' && input.cmd.trim()) {
     return { summary: cut(input.cmd.split('\n')[0], 300), detail: { text: cut(input.cmd, MAX_INPUT) }, commands: [input.cmd] };
+  }
+  // a question for the person, with its choices
+  if (Array.isArray(input.questions)) {
+    const asked = input.questions
+      .filter(isObject)
+      .map((q) => {
+        const title = q.title || q.question || q.header || '';
+        const options = (Array.isArray(q.options) ? q.options : []).map((o) => (isObject(o) ? o.label || o.title || '' : String(o)));
+        return `${title}\n${options.map((o) => `  - ${o}`).join('\n')}`;
+      })
+      .join('\n\n');
+    const title = input.questions.find(isObject);
+    return { summary: cut(String(title?.title || title?.question || '').split('\n')[0], 300), detail: { text: cut(asked, MAX_INPUT) } };
   }
   const said = ['path', 'file_path', 'query', 'pattern', 'url', 'prompt']
     .map((k) => input[k])
@@ -139,6 +215,7 @@ function summaryText(summary) {
  */
 function createCodexDecoder() {
   let n = 0;
+  const kept = new Map(); // the pieces Codex's exec code stored for its later calls (transcript-files keepStored)
   const recent = []; // the last messages shown, to tell a second record of the same message
   const once = (kind, text, at) => {
     const key = `${kind}:${text.replace(/\s+/g, ' ').trim()}`;
@@ -152,6 +229,9 @@ function createCodexDecoder() {
     const p = isObject(r.payload) ? r.payload : null;
     const at = typeof r.timestamp === 'string' ? r.timestamp : null;
     if (!p) return [];
+    // the conversation made shorter (its own record, and the event when Codex sends one)
+    if (r.type === 'compacted')
+      return [{ kind: 'note', id: `c-${(n += 1)}`, at, text: 'The conversation so far was summarised to make room.' }];
     if (r.type === 'response_item') {
       if (p.type === 'message') {
         const text = textOf(p.content);
@@ -160,18 +240,20 @@ function createCodexDecoder() {
         return p.role === 'user' && !isContext(text) ? once('user', text, at) : [];
       }
       if (p.type === 'reasoning') {
+        // a thought Codex keeps to itself (only its sealed form is in the file) is still a thought, with its time
         const text = typeof p.text === 'string' && p.text.trim() ? p.text : summaryText(p.summary);
-        return text.trim() ? [{ kind: 'thinking', id: `c-${(n += 1)}`, at, text: cut(text, MAX_TEXT) }] : [];
+        if (!text.trim() && typeof p.encrypted_content !== 'string') return [];
+        return [{ kind: 'thinking', id: `c-${(n += 1)}`, at, text: cut(text.trim(), MAX_TEXT) }];
       }
       if (['function_call', 'local_shell_call', 'custom_tool_call'].includes(p.type)) {
-        const { summary, detail, commands, files } = describeCall(inputOf(p));
+        const { summary, detail, commands, files, name } = describeCall(inputOf(p), kept);
         const id = typeof p.call_id === 'string' && p.call_id ? p.call_id : `c-${(n += 1)}`;
         return [
           {
             kind: 'tool',
             id,
             at,
-            name: String(p.name || (p.type === 'local_shell_call' ? 'shell' : 'tool')),
+            name: String(name || p.name || (p.type === 'local_shell_call' ? 'shell' : 'tool')),
             summary,
             detail,
             ...(commands ? { commands } : {}),

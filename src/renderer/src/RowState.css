@@ -1,14 +1,28 @@
-/* the mark of a folder's row: how its conversation stands (RowState.jsx) */
+/* the mark at the start of a folder's row: the tool, and how its conversation stands (RowState.jsx) */
+.rail .ws-row .ws-state {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.rail .ws-row .ws-state .ws-tool {
+  display: block;
+  flex: none;
+  margin: 0;
+}
 .row-state {
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
-/* at work: a ring that turns, quietly */
+/* at work: a ring that turns, quietly, in the mark's place */
 .row-state.is-working {
-  width: 11px;
-  height: 11px;
+  width: 12px;
+  height: 12px;
   background: none;
   border: 2px solid color-mix(in srgb, var(--primary) 30%, transparent);
   border-top-color: var(--primary);
@@ -16,7 +30,8 @@
   animation: spin 1s linear infinite;
 }
 .row-state.is-asks,
-.row-state.is-done {
+.row-state.is-done,
+.row-state.is-ended {
   width: auto;
   height: auto;
   background: none;
@@ -29,6 +44,46 @@
 }
 .row-state.is-ended {
   color: var(--muted);
+}
+/* finished or ended with a tool in the slot: a small mark on the corner of the tool's own, ringed in the bar's
+   colour so it reads on the mark and on the row's hover */
+.row-state.is-badge {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--rail);
+}
+.row-state.is-done.is-badge {
+  background: var(--ok);
+}
+.row-state.is-done.is-badge::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 1px;
+  width: 2px;
+  height: 4px;
+  border: solid var(--rail);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.row-state.is-ended.is-badge {
+  width: 7px;
+  height: 7px;
+  right: -2px;
+  bottom: -1px;
+  border-radius: 2px;
+  background: var(--muted);
+}
+/* a folder nobody works in: a quiet dot, seen */
+.rail .ws-row .dot-idle {
+  width: 6px;
+  height: 6px;
+  background: var(--muted);
+  opacity: 0.6;
 }
 @media (prefers-reduced-motion: reduce) {
   .row-state.is-working {
@@ -48,9 +103,26 @@
 .ws-row .ws-sub {
   display: block;
   max-width: 100%;
-  margin-left: 0;
-  line-height: 1.25;
+  margin: 1px 0 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  line-height: 1.3;
+}
+.rail .ws-row .ws-text {
+  flex: 1;
+  min-width: 0;
+}
+.rail .ws-row .task-title {
+  max-width: 100%;
+}
+/* the age, quiet at the right; the row's menu takes its place while the row is pointed at */
+.rail .ws-row .ws-age {
+  font-size: 11.5px;
+  min-width: 0;
+}
+.chat-row:hover .ws-age,
+.chat-row:focus-within .ws-age,
+.chat-row:has(.row-more[aria-expanded='true']) .ws-age {
+  visibility: hidden;
 }
