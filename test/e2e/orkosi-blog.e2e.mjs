@@ -19,7 +19,8 @@ function hands(run) {
   const modal = shell.locator('[role="dialog"]').last();
   const settled = () =>
     shell.waitForFunction(() => !document.querySelector('.ok-place .ok-state, .ok-place [data-state="loading"]'), null, { timeout: 15000 });
-  const press = (words, within = place) => within.getByRole('button', { name: words }).first().click();
+  // (exact: "Link" must not reach the page's own "Copy link to this page" button)
+  const press = (words, within = place) => within.getByRole('button', { name: words, exact: true }).first().click();
   const field = (label, within = place) => within.getByLabel(label).first();
   const says = (words) => shell.getByText(words).first().waitFor({ timeout: 8000 });
   const look = async (name) => {

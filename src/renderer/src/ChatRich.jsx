@@ -63,13 +63,17 @@ function Inline({ parts, k = '' }) {
   });
 }
 
-/** Words with their line breaks kept. */
+/**
+ * The words of a paragraph, read as Markdown reads them: a newline inside it is a space (a sentence wrapped over two
+ * lines stays one sentence); a line that ends with two spaces or a backslash breaks the line.
+ */
+const HARD_BREAK = /( {2,}|\\)$/;
 function Words({ text }) {
   const lines = text.split('\n');
   return lines.map((line, i) => (
     <Fragment key={i}>
-      {i > 0 && <br />}
-      <Inline parts={inlineOf(line)} k={`${i}-`} />
+      {i > 0 && (HARD_BREAK.test(lines[i - 1]) ? <br /> : ' ')}
+      <Inline parts={inlineOf(line.replace(HARD_BREAK, ''))} k={`${i}-`} />
     </Fragment>
   ));
 }

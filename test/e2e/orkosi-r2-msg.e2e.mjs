@@ -92,8 +92,8 @@ test('Phone numbers, WhatsApp and iMessage as screens of the app', { timeout: 18
     // ── Phone > Calls: the day range asks the server, a call's steps and its ID ──────────────────────────────────
     await tab('Calls');
     run.asked();
-    await place.getByLabel('From').fill('2026-12-01');
-    await place.getByLabel('To').fill('2026-12-31');
+    await place.getByLabel('From', { exact: true }).fill('2026-12-01');
+    await place.getByLabel('To', { exact: true }).fill('2026-12-31'); // (exact: not "Copy link to this page")
     await settled();
     // (the stand-in records the path without its query: the list was asked again once the range was whole)
     assert.ok(run.asked().includes('GET /marketing/telephony/calls'), 'the range is asked of the server');

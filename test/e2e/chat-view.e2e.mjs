@@ -210,6 +210,8 @@ test(
       await shell.press(`${chat} .chat-input`, 'Enter');
     };
     const row = (name) => `.rail .chat-row:has(.task-title:text-is("${name}"))`;
+    // the folder's row whatever it is called: by its title, or by the folder name under a title the conversation gave it
+    const folderRow = (name) => `.rail .chat-row:has(:is(.task-title, .ws-sub):text-is("${name}"))`;
     const kept = () => JSON.parse(fs.readFileSync(path.join(userData, 'settings.json'), 'utf8')).chatMarks || {};
 
     try {
@@ -228,7 +230,8 @@ test(
 
       // ── the tool at work: the row turns, the chat says what it does now, and for how long ────────────────────
       await write('Please add the opening hours to the contact page');
-      await shell.waitForSelector(`${row('my-site')} .row-state.is-working`, { timeout: 15000 });
+      // (the row may already go by the first message's title while the tool works: found by the folder's name too)
+      await shell.waitForSelector(`${folderRow('my-site')} .row-state.is-working`, { timeout: 15000 });
       await shell.waitForSelector(`${chat} .chat-work`, { timeout: 15000 });
       // the thought is read while it lasts: "Thinking" is what it does now
       await shell.waitForSelector(`${chat} .chat-work-now:text-is("Thinking")`, { timeout: 15000 });
