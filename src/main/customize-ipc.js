@@ -89,11 +89,21 @@ function registerCustomizeIpc({ handle, ctx }) {
   });
 
   // ── a newer version: what Settings says, and the notice put away ──────────────────────────────────────────────
-  handle('updates:state', () => ctx.updates?.state() || null);
+  // (`self`: whether this copy puts the newer version in place itself, and how far that is: self-update.js)
+  const updatesState = () => (ctx.updates ? { ...ctx.updates.state(), self: ctx.selfUpdate?.state() || null } : null);
+  handle('updates:state', updatesState);
   handle('updates:dismiss', (version) => {
     ctx.updates?.dismiss(String(version));
-    return ctx.updates?.state() || null;
+    return updatesState();
   });
+  // the download of the newer version, its stop, and the restart that puts it in place
+  const selfUpdate = () => {
+    if (!ctx.selfUpdate) throw new Error('This copy does not update itself yet.');
+    return ctx.selfUpdate;
+  };
+  handle('updates:download', () => selfUpdate().download());
+  handle('updates:cancel', () => selfUpdate().cancel());
+  handle('updates:restart', () => selfUpdate().restart());
 }
 
 module.exports = { registerCustomizeIpc };

@@ -2,12 +2,13 @@
 
 ## What a release holds
 
-| System  | File                               | Made by                              | Needs                                   |
-| ------- | ---------------------------------- | ------------------------------------ | --------------------------------------- |
-| macOS   | `Orkosi-<v>-mac-arm64.dmg`, `-x64` | `npm run dist -- mac`                | a Mac                                   |
-| Linux   | `.AppImage`, `.deb`                | `npm run dist -- linux`              | Linux, or a Mac with Rosetta            |
-| Windows | `.exe` installer                   | `npm run dist -- win`                | Windows or Linux, or a Mac with Rosetta |
-| any     | `.tar.gz` (Linux), `.zip`          | `npm run dist -- <system> --archive` | any computer                            |
+| System  | File                                | Made by                              | Needs                                   |
+| ------- | ----------------------------------- | ------------------------------------ | --------------------------------------- |
+| macOS   | `Orkosi-<v>-mac-arm64.dmg`, `-x64`  | `npm run dist -- mac`                | a Mac                                   |
+|         | and the `.zip` of each (the update) |                                      |                                         |
+| Linux   | `.AppImage`, `.deb`                 | `npm run dist -- linux`              | Linux, or a Mac with Rosetta            |
+| Windows | `.exe` installer                    | `npm run dist -- win`                | Windows or Linux, or a Mac with Rosetta |
+| any     | `.tar.gz` (Linux), `.zip`           | `npm run dist -- <system> --archive` | any computer                            |
 
 `scripts/dist.mjs` explains the stages. electron-builder's own packers for AppImage, deb and the Windows installer
 are Intel programs: an Apple silicon Mac runs them only with Rosetta installed. The archive mode uses the system's
@@ -35,6 +36,7 @@ and beside them what the one-command install needs:
 | `Orkosi-linux-x64.tar.gz`, `Orkosi-linux-arm64.tar.gz` | the Linux archives                                     |
 | `install.sh`, `install.ps1`                            | the one-command installs (`scripts/`)                  |
 | `Orkosi-icon.png`                                      | the picture of the Linux menu entry `install.sh` makes |
+| `latest-mac.yml`, `latest.yml`, `latest-linux*.yml`    | what the app reads to update itself ("Updates" below)  |
 | `SHA256SUMS.txt`                                       | the checksum of every file above, under both its names |
 
 GitHub answers `https://github.com/Orkosi/orkosi-desktop/releases/latest/download/<file>` with the file of the
@@ -133,11 +135,38 @@ None of this exists yet; until it does every system warns once on first open.
 
 ## Updates
 
-The app does not update itself: macOS refuses to update an app that is not signed with a Developer ID. Until then
-it reads the latest release of this repository once a day (`src/main/updates.js`; one anonymous request, a switch in
-Settings turns it off) and, when that release is newer, offers its download. It only counts a release that is not a
-draft and not a pre-release, and only follows an address under this repository's releases. With a Developer ID, add
-electron-updater with `publish: github` in `electron-builder.yml`.
+The app reads the latest release of this repository once a day (`src/main/updates.js`; one anonymous request, a
+switch in Settings turns it off) and, when that release is newer, says so. It only counts a release that is not a
+draft and not a pre-release, and only follows an address under this repository's releases.
+
+What happens next depends on the copy (`src/main/self-update.js`, electron-updater with `publish: github` in
+`electron-builder.yml`). A copy that can replace itself downloads the file from the release in Settings (a progress
+bar, "Cancel"), checks it against the sha512 of the feed, and puts it in place at "Restart to update" (or when the
+app next quits). A file that does not match, the network gone mid download, or a feed with no file for this computer
+is said in one plain line and nothing is installed. The copies that can:
+
+| System  | Which copy                                 | Why the others cannot                                          |
+| ------- | ------------------------------------------ | -------------------------------------------------------------- |
+| macOS   | signed with a Developer ID (and notarized) | Apple's updater refuses a copy without one; today's builds are |
+|         |                                            | sealed locally, so none can until "Signing" above is done      |
+| Windows | put in place by the `.exe` installer       | a copy unpacked from the `.zip` has no installer to run        |
+| Linux   | the `.AppImage`                            | a copy unpacked from the `.tar.gz` is not one file to replace  |
+
+The copy reads itself at start (`codesign` on a Mac, the uninstaller beside the program on Windows, `APPIMAGE` on
+Linux); the others keep offering the download as before and say why in one line. The feed is the release page of
+this repository: `scripts/release-assets.mjs` writes `latest-mac.yml` (the Mac zips), `latest.yml` (the Windows
+installer) and `latest-linux.yml` / `latest-linux-arm64.yml` (the AppImages) beside the installers, each file with
+its size and sha512, and only for the systems whose self-updating build is in `release/`. GitHub answers
+`releases/download/v<version>/latest-mac.yml` with the file uploaded there. The app carries its feed in code and
+writes the small file electron-updater reads in its own data folder (the installers are made from a prepackaged
+folder, so electron-builder's `app-update.yml` is not relied on). The one header electron-updater adds to name a
+computer is set to the same value for everybody: nothing about the person or the computer is sent.
+
+`test/e2e/self-update.e2e.mjs` runs the whole path in the real app against a stand-in release of the run (the page,
+the feed, a 3 MB file): the download with its progress, "Restart to update", a refused checksum, the network gone
+mid download, a stop, and the copy that cannot. It drives electron-updater's Windows updater on any computer and
+stands in for its last step only (the installer run); the Mac updater's last step (Squirrel.Mac) needs a signed
+copy and has not been run yet: the first signed build is its first real run.
 
 ## Before a version: every screen can be read
 
@@ -169,9 +198,14 @@ so this runs on a computer that holds it, not on GitHub's.
    npm run dist -- mac arm64 x64
    npm run dist -- win x64 arm64 --archive
    npm run dist -- linux x64 arm64 --archive
-   npm run release:assets        # the fixed names, the install scripts, the checksums; prints the upload command
-   gh release upload v<version> release/Orkosi-* release/install.sh release/install.ps1 release/SHA256SUMS.txt
+   npm run release:assets        # the fixed names, the install scripts, the update feeds, the checksums; prints the upload command
+   gh release upload v<version> release/Orkosi-* release/install.sh release/install.ps1 release/latest*.yml release/SHA256SUMS.txt
    ```
+
+   The `.zip` of each Mac build and `latest-mac.yml` are what a signed copy updates itself from; a release without
+   them leaves every installed copy on "Download" (nothing breaks). Windows and Linux copies update themselves only
+   from the `.exe` installer and the `.AppImage` (`npm run dist -- win` and `-- linux` without `--archive`, which
+   need Rosetta on an Apple silicon Mac), with their `latest.yml` and `latest-linux*.yml`.
 
 3. Publish it as a normal release (not a pre-release): the app's "a newer version is out" line, the download page
    of orkosi.com, the README's links and the one-command install all follow the latest normal release.

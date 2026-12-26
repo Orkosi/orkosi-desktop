@@ -195,6 +195,10 @@ function registerIpc(ctx) {
   handle('updates:now', () => ctx.updates?.now() || null);
   handle('updates:check', () => ctx.updates?.check(true) || null); // "Look now" in Settings: switch or no switch
   handle('updates:open', (what) => {
+    if (what === 'settings') {
+      ctx.setTab?.('settings'); // the Updates card, where the download is followed
+      return true;
+    }
     const now = ctx.updates?.now();
     const url = now && (what === 'notes' ? now.page : now.download || now.page);
     if (url) shell.openExternal(url);

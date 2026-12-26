@@ -155,6 +155,7 @@ export default function StatusBar({ state, folder, onState, onWork, toast }) {
   const [ports, setPorts] = useState([]);
   const [update, setUpdate] = useState(null);
   const [hidden, setHidden] = useState(''); // the version whose notice was put away (kept by the app: updates.js)
+  const [self, setSelf] = useState(null); // whether this copy puts the newer version in place itself (self-update.js)
   const [open, setOpen] = useState(null); // 'computers' | 'ports' | null
   const bar = useRef(null);
 
@@ -198,10 +199,12 @@ export default function StatusBar({ state, folder, onState, onWork, toast }) {
   useEffect(() => {
     const read = () =>
       call('updates:state')
-        .then((now) => (setUpdate(now?.found || null), setHidden(now?.dismissed || '')))
+        .then((now) => (setUpdate(now?.found || null), setHidden(now?.dismissed || ''), setSelf(now?.self || null)))
         .catch(() => {});
     read();
-    return desktop.on('update:ready', read);
+    const offReady = desktop.on('update:ready', read);
+    const offProgress = desktop.on('update:progress', setSelf);
+    return () => (offReady(), offProgress());
   }, []);
   useEffect(() => {
     if (!open) return undefined;
@@ -220,6 +223,11 @@ export default function StatusBar({ state, folder, onState, onWork, toast }) {
   const hide = () => {
     setHidden(update.version);
     call('updates:dismiss', update.version).catch(() => {});
+  };
+  // the download starts, and Settings opens on the Updates card where it is followed
+  const updateNow = () => {
+    call('updates:download').catch((err) => toast(err.message));
+    call('updates:open', 'settings').catch(() => {});
   };
   return (
     <footer className="status-bar no-drag" ref={bar} aria-label="Status">
@@ -301,18 +309,35 @@ export default function StatusBar({ state, folder, onState, onWork, toast }) {
             </button>
           </header>
           <p>
-            Orkosi {update.version} is ready to download.{' '}
+            Orkosi {update.version} is{' '}
+            {self?.status === 'downloaded' ? 'downloaded' : self?.able ? 'ready to install' : 'ready to download'}.{' '}
             <button type="button" className="link" onClick={() => call('updates:open', 'notes')}>
               Release notes
             </button>
           </p>
           <p className="muted">
-            Your folders and conversations are kept: they are there when the new version opens. Close this one before you open the file.
+            {self?.able
+              ? 'Your folders and conversations are kept: they are there when Orkosi opens again as the new version.'
+              : 'Your folders and conversations are kept: they are there when the new version opens. Close this one before you open the file.'}
           </p>
           <div className="row end">
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => call('updates:open', 'download')}>
-              <Icon name="download" size={13} /> {update.download ? 'Download' : 'Open the release'}
-            </button>
+            {self?.status === 'downloaded' ? (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => call('updates:restart').catch((err) => toast(err.message))}
+              >
+                <Icon name="rotate-cw" size={13} /> Restart to update
+              </button>
+            ) : self?.able ? (
+              <button type="button" className="btn btn-primary btn-sm" onClick={updateNow}>
+                <Icon name="download" size={13} /> {self.status === 'downloading' ? 'Downloading…' : 'Update now'}
+              </button>
+            ) : (
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => call('updates:open', 'download')}>
+                <Icon name="download" size={13} /> {update.download ? 'Download' : 'Open the release'}
+              </button>
+            )}
           </div>
         </aside>
       )}

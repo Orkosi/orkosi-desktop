@@ -1,8 +1,10 @@
 /**
  * Updates.jsx — the version of this app in use, in Settings: when the app last looked for a newer one, a look now,
- * what it found (the newer version, what is new in it, the one line that installs it on this system, the download
- * page), and whether it looks once a day by itself (main/updates.js). The app never downloads or installs anything
- * by itself: the person runs the line or opens the page.
+ * what it found (the newer version, what is new in it) and whether it looks once a day by itself (main/updates.js).
+ * A copy that can replace itself (main/self-update.js: a signed Mac app, the Windows installer's, the Linux
+ * AppImage) downloads the newer version here, shows how far it is, and puts it in place at "Restart to update".
+ * One that cannot says why in one line and offers the download as before: the one line that installs it on this
+ * system, and the download page.
  */
 import { useEffect, useState } from 'react';
 import { Icon } from './icons.jsx';
@@ -10,6 +12,63 @@ import { call, desktop } from './desktop.js';
 import { Setting, Switch } from './SettingRow.jsx';
 import { ago } from './Sessions.jsx';
 import './customize.css';
+
+/** 1234567 → "1.2 MB" (one decimal under 10 MB, none above). */
+export const megabytes = (bytes) => {
+  const mb = (Number(bytes) || 0) / 1048576;
+  return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
+};
+
+/** The download and install of the newer version, for a copy that can. @param {{ self: any, version: string, toast: Function }} props */
+function SelfUpdate({ self, version, toast }) {
+  const act = (what) => () => call(what).catch((err) => toast(err.message));
+  if (self.status === 'downloading') {
+    return (
+      <div className="updates-progress" aria-label="The download">
+        <progress value={self.percent} max={100} aria-label={`Downloading Orkosi ${self.version || version}`} />
+        <div className="row between">
+          <p className="muted updates-words" role="status">
+            Downloading Orkosi {self.version || version}… {self.total ? `${megabytes(self.transferred)} of ${megabytes(self.total)}` : ''}
+          </p>
+          <button type="button" className="btn btn-sm" onClick={act('updates:cancel')}>
+            <Icon name="x" /> Cancel
+          </button>
+        </div>
+      </div>
+    );
+  }
+  if (self.status === 'downloaded') {
+    return (
+      <div className="row between">
+        <p className="updates-words" role="status">
+          Orkosi {self.version || version} is downloaded. It is put in place when Orkosi restarts; your folders and conversations are kept.
+        </p>
+        <button type="button" className="btn btn-primary btn-sm" onClick={act('updates:restart')}>
+          <Icon name="rotate-cw" /> Restart to update
+        </button>
+      </div>
+    );
+  }
+  return (
+    <>
+      {self.problem ? (
+        <p className="updates-problem" role="alert">
+          {self.problem}
+        </p>
+      ) : (
+        <p className="muted">Orkosi downloads it and puts it in place when it restarts. Your folders and conversations are kept.</p>
+      )}
+      <div className="row end">
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => call('updates:open', 'notes')}>
+          <Icon name="external-link" /> Open the download page
+        </button>
+        <button type="button" className="btn btn-primary btn-sm" onClick={act('updates:download')}>
+          <Icon name={self.problem ? 'refresh-cw' : 'download'} /> {self.problem ? 'Try again' : 'Download and install'}
+        </button>
+      </div>
+    </>
+  );
+}
 
 /** @param {{ state: any, onState: (s: any) => void, toast: (words: string, kind?: string) => void }} props */
 export default function Updates({ state, onState, toast }) {
@@ -22,7 +81,10 @@ export default function Updates({ state, onState, toast }) {
       .catch(() => setLook(null));
   useEffect(() => {
     read();
-    return desktop.on('update:ready', read);
+    const offReady = desktop.on('update:ready', read);
+    // the download as it goes: what the app sends is the whole of `self`
+    const offProgress = desktop.on('update:progress', (self) => setLook((l) => (l ? { ...l, self } : l)));
+    return () => (offReady(), offProgress());
   }, []);
   const lookNow = async () => {
     setBusy(true);
@@ -46,6 +108,7 @@ export default function Updates({ state, onState, toast }) {
   };
   const on = state.updates !== false;
   const found = look?.found || null;
+  const self = look?.self || null;
   return (
     <div className="card" aria-label="Updates">
       <h2>Updates</h2>
@@ -101,22 +164,33 @@ export default function Updates({ state, onState, toast }) {
                 </>
               )}
               <h3 className="updates-title">How to get it</h3>
-              <p className="muted">
-                Quit Orkosi, then run this line in a terminal; your folders and conversations are there when the new version opens.
-              </p>
-              <div className="row updates-line">
-                <code className="mono updates-install" aria-label="The one-line install">
-                  {look.install}
-                </code>
-                <button type="button" className="btn btn-sm" onClick={copy}>
-                  <Icon name={copied ? 'check' : 'copy'} /> {copied ? 'Copied' : 'Copy'}
-                </button>
-              </div>
-              <div className="row end">
-                <button type="button" className="btn btn-sm btn-ghost" onClick={() => call('updates:open', 'notes')}>
-                  <Icon name="external-link" /> Open the download page
-                </button>
-              </div>
+              {self?.able ? (
+                <SelfUpdate self={self} version={found.version} toast={toast} />
+              ) : (
+                <>
+                  {self?.why && (
+                    <p className="muted updates-why" aria-label="Why this copy does not update itself">
+                      {self.why}
+                    </p>
+                  )}
+                  <p className="muted">
+                    Quit Orkosi, then run this line in a terminal; your folders and conversations are there when the new version opens.
+                  </p>
+                  <div className="row updates-line">
+                    <code className="mono updates-install" aria-label="The one-line install">
+                      {look.install}
+                    </code>
+                    <button type="button" className="btn btn-sm" onClick={copy}>
+                      <Icon name={copied ? 'check' : 'copy'} /> {copied ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                  <div className="row end">
+                    <button type="button" className="btn btn-sm btn-ghost" onClick={() => call('updates:open', 'notes')}>
+                      <Icon name="external-link" /> Open the download page
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           )}
         </>

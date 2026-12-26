@@ -33,10 +33,18 @@ artifactName: Orkosi-${version}-${os}-${arch}.${ext}
 protocols:
   - name: Orkosi
     schemes: [orkosi]
+# The app updates itself from the release page of this repository (src/main/self-update.js, electron-updater): the
+# feed files are written by scripts/release-assets.mjs. Nothing is uploaded by electron-builder (dist.mjs passes
+# --publish never); a signed Mac, the Windows installer's copy and the Linux AppImage are the ones that can.
+publish:
+  provider: github
+  owner: Orkosi
+  repo: orkosi-desktop
 mac:
   category: public.app-category.developer-tools
   icon: build/icon.icns
-  target: [dmg]
+  # the .dmg installs; the .zip is what a signed copy downloads to update itself
+  target: [dmg, zip]
   darkModeSupport: true
   # no Developer ID certificate yet: the app is sealed with a local (ad-hoc) signature so Apple silicon runs it.
   # docs/RELEASE.md: with a certificate, remove these two lines and notarize.

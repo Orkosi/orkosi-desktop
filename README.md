@@ -217,7 +217,8 @@ folder is connected to those tools by itself once the computer is connected.
   draft. Review the draft before sending it. Follow terminal links to URLs or file locations and keep
   several files open in tabs.
 - **Settings.** Inspect the tool's rules, commands, hooks and MCP servers in Customize. Remap menu shortcuts
-  and check for updates manually or once a day.
+  and check for updates manually or once a day; a copy that can update itself downloads the new version here and
+  puts it in place at "Restart to update".
 
 ## What it does
 
@@ -608,8 +609,10 @@ how a release is published.
 
 ## Not there yet
 
-- The installers are not signed, so the app does not update itself: it says when a newer version is out and offers
-  the download.
+- The installers are not signed yet, so the Mac app does not update itself: it says when a newer version is out,
+  says why in one line, and offers the download. The update path is built (Settings, Updates: "Download and
+  install", then "Restart to update") and waits for a signed Mac build, the Windows installer build and the Linux
+  AppImage in a release ([`docs/RELEASE.md`](docs/RELEASE.md), "Updates").
 - Dictation by voice is not built.
 - A chat of the app (without a terminal) exists for Claude Code; the other tools are a chat read from their
   terminal, or the terminal itself.

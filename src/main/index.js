@@ -48,6 +48,7 @@
  *   ipc.js               what the window may ask of all the above
  */
 
+const fs = require('node:fs');
 const path = require('node:path');
 const { app, Menu, Notification, Tray, nativeImage, safeStorage, shell, dialog, nativeTheme, powerSaveBlocker } = require('electron');
 const { APP_SCHEME, environment, apiBase } = require('./config');
@@ -64,6 +65,7 @@ const { spawn } = require('node:child_process');
 const { createAwake } = require('./awake');
 const { createMachine } = require('./machine');
 const { createUpdates, FEED } = require('./updates');
+const { abilityOf, createSelfUpdate, feedConfig, installerFor, CACHE_DIR } = require('./self-update');
 const { createDirectChats } = require('./direct-chat');
 const { createTray, trayPictureOf } = require('./tray');
 const { createKeys } = require('./keys');
@@ -482,6 +484,31 @@ function start() {
         remember: { get: () => store.get('updatesKept'), set: (kept) => store.set({ updatesKept: kept }) },
       });
       ctx.updates.start();
+      // whether this copy can put that newer version in place itself (self-update.js): read from the copy as it is
+      // (its seal, how it was installed), then electron-updater with the feed of the app's own release page
+      abilityOf({ platform: process.platform, exe: app.getPath('exe'), env: process.env })
+        .then((ability) => {
+          let updater = null;
+          if (ability.able) {
+            const configPath = path.join(app.getPath('userData'), 'update-feed.yml');
+            fs.writeFileSync(
+              configPath,
+              feedConfig({ feed: ability.feed, cacheDir: process.env.ORKOSI_DESKTOP_UPDATE_SELF_CACHE || CACHE_DIR }),
+            );
+            updater = installerFor({ kind: ability.kind, configPath, packaged: app.isPackaged });
+          }
+          ctx.selfUpdate = createSelfUpdate({
+            updater,
+            able: ability.able,
+            why: ability.why,
+            emit: (self) => main?.send('update:progress', self),
+          });
+          // (a test run replaces the step that would replace the program; the rest of the path is the real one)
+          if (process.env.ORKOSI_DESKTOP_USER_DATA) app.orkosiSelfUpdate = ctx.selfUpdate;
+        })
+        .catch(() => {
+          // the copy stays one that offers the download, as before
+        });
     }
     // (a test run reads what the item says through the app itself: a system's own menu cannot be read from outside)
     if (process.env.ORKOSI_DESKTOP_USER_DATA) app.orkosiTray = tray;
