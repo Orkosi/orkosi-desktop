@@ -3247,13 +3247,15 @@ svg.tool-icon.is-plain {
   background: #fff;
   padding: 1px;
 }
+/* a letter stands for a tool without a picture: in the colour of the words, like the drawn marks, so it reads on
+   the active row too (muted on the row ground measured 4.4 to 1) */
 .tool-letter {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: 3px;
   background: var(--nav-active);
-  color: var(--muted);
+  color: var(--text);
   font-weight: 600;
   line-height: 1;
 }
