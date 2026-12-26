@@ -26,7 +26,8 @@ const release = path.join(root, 'release');
 const scope = path.join(root, 'node_modules', '@lydell');
 const version = JSON.parse(fs.readFileSync(path.join(scope, 'node-pty', 'package.json'), 'utf8')).version;
 const SYSTEMS = { mac: 'darwin', linux: 'linux', win: 'win32' };
-const TARGETS = { mac: ['dmg'], linux: ['AppImage', 'deb'], win: ['nsis'] };
+// (the Mac zip is what a signed copy downloads to update itself: scripts/update-feed.mjs names it in latest-mac.yml)
+const TARGETS = { mac: ['dmg', 'zip'], linux: ['AppImage', 'deb'], win: ['nsis'] };
 const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { cwd: root, stdio: 'inherit', ...opts });
 
 const args = process.argv.slice(2);

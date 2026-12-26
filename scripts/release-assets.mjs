@@ -11,12 +11,15 @@
  *   - the copy of every installer under its fixed name (a clone on a disk that can: no second 130 MB);
  *   - `install.sh` and `install.ps1` (scripts/), the one-command installs;
  *   - `Orkosi-icon.png` (build/icon.png), the picture of the Linux menu entry install.sh writes;
+ *   - `latest-mac.yml`, `latest.yml`, `latest-linux*.yml` (update-feed.mjs): what the app reads to update itself,
+ *     one per system whose self-updating build is there (the Mac zips, the Windows .exe, the Linux AppImage);
  *   - `SHA256SUMS.txt` over all of them, which the install scripts check a download against.
  * It then prints the command that uploads them. It uploads nothing itself.
  */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { writeFeeds } from './update-feed.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 
@@ -86,6 +89,7 @@ export function prepare({ release, version, scripts, icon, allowMissing = false 
   }
   fs.copyFileSync(icon, path.join(release, 'Orkosi-icon.png'));
   names.push('Orkosi-icon.png');
+  names.push(...writeFeeds(release, version));
   fs.writeFileSync(path.join(release, 'SHA256SUMS.txt'), sumsOf(release, names));
   return [...names, 'SHA256SUMS.txt'];
 }
