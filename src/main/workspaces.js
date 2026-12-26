@@ -49,6 +49,7 @@ const safeName = (value) =>
  * }} deps
  */
 function createWorkspaces({ api, git, store, envId, scope = () => null }) {
+  const answers = require('./local-answer').localAnswers(git);
   const root = () => store.get('workspaceRoot') || defaultRoot();
   const all = () => /** @type {any[]} */ (store.get('workspaces') || []);
   /** The tasks of the Orkosi in use, and the folders of this computer (which belong to no stage). */
@@ -265,6 +266,7 @@ function createWorkspaces({ api, git, store, envId, scope = () => null }) {
     // taken again after Orkosi sent it back: the tool goes on from what Orkosi kept of the first hand-back
     if (taken.again) await holdOrkosisCopy(ws, { quiet: true });
     ws.told = await writeBrief(ws, taken); // (what the tool was told, for the workspace's line: Told.jsx)
+    await answers.take(ws, taken);
     return { workspace: save(ws), again: Boolean(taken.again) };
   }
 
@@ -574,12 +576,16 @@ function createWorkspaces({ api, git, store, envId, scope = () => null }) {
     await git.run(['push', ...lease, '-u', 'origin', `HEAD:refs/heads/${ws.branch}`], { cwd: ws.dir, timeout: 300000 });
     onStep('Handing the task back');
     requireOwner(ws);
+    const report = await answers.report(ws);
+    requireOwner(ws);
     const answer = await api.handBack(
       ws.taskId,
       String(notes || '')
         .trim()
         .slice(0, 4000) || undefined,
+      report,
     );
+    answers.discard(id);
     save({ ...byId(id), state: 'handed_back', handedBackAt: new Date().toISOString(), commit: answer?.commit || null, replaced: null });
     return answer;
   }
@@ -589,6 +595,7 @@ function createWorkspaces({ api, git, store, envId, scope = () => null }) {
     const ws = must(id);
     requireOwner(ws);
     const answer = await api.giveBack(ws.taskId);
+    answers.discard(id);
     save({ ...ws, state: 'given_back' });
     return answer;
   }
@@ -929,6 +936,7 @@ function createWorkspaces({ api, git, store, envId, scope = () => null }) {
   }
 
   return {
+    answers,
     root,
     list: mine,
     byId,

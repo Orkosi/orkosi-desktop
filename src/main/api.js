@@ -95,7 +95,8 @@ function createApi({ base, key, fetch: fetchImpl = fetch, userAgent = 'orkosi-de
     /** The person's answer to a task that waits for them: { decision: approve | reject | answer, answer?, option_id?, note? }. */
     decide: async (taskId, body) => data(await request('POST', `/tasks/${id(taskId)}/decide`, body)),
     take: async (taskId, tool) => data(await request('POST', `/tasks/${id(taskId)}/take`, tool ? { tool } : {})),
-    handBack: async (taskId, notes) => data(await request('POST', `/tasks/${id(taskId)}/hand-back`, notes ? { notes } : {})),
+    handBack: async (taskId, notes, desktop) =>
+      data(await request('POST', `/tasks/${id(taskId)}/hand-back`, { ...(notes ? { notes } : {}), ...(desktop ? { desktop } : {}) })),
     giveBack: async (taskId) => data(await request('POST', `/tasks/${id(taskId)}/give-back`, {})),
   };
 }

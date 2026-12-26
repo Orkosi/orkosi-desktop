@@ -221,6 +221,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       return;
     }
     if (m.type === 'assistant' || m.type === 'user') {
+      if (m.type === 'assistant') s.observe?.(m);
       if (m.parent_tool_use_id) return;
       if (m.type === 'assistant') clearLive(s);
       const record = { ...m, timestamp: typeof m.timestamp === 'string' ? m.timestamp : now() };
@@ -230,6 +231,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       return;
     }
     if (m.type === 'result') {
+      s.observe?.(m);
       clearLive(s);
       s.asks.clear();
       // the tool's own figures for the whole run: what it cost so far, and how much its model can hold
@@ -553,6 +555,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       allowsFull: false,
     };
     for (const item of s.items) if (item.id) s.seen.add(`${item.kind}:${item.id}`);
+    s.observe = o.answers?.attach(s);
     sessions.set(s.id, s);
     return s;
   }
@@ -562,7 +565,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
      * A conversation in a folder. With `sessionId` and `resume` it continues one the tool already has.
      * @param {{ workspaceId: string, cwd: string, file: string, env: object, agent: string, title: string,
      *   mode?: string, model?: string|null, mcpConfig?: string|null, sessionId?: string|null, resume?: boolean,
-     *   fork?: boolean, items?: any[], topic?: string|null, id?: string }} o `fork`: the conversation is continued
+     *   answers?: object, fork?: boolean, items?: any[], topic?: string|null, id?: string }} o `fork`: the conversation is continued
      *   as a new one of the tool's own (argsOf), the first left as it was
      */
     start(o) {
@@ -611,6 +614,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
         s.closing = false;
         launch(s, s.started || s.resumable);
       }
+      s.observe?.('sent');
       if (!s.topic) {
         s.topic = topicOf(said);
         emit('terminal:topic', { id: s.id, workspaceId: s.workspaceId, topic: s.topic });
