@@ -123,9 +123,24 @@ where:
   tests, the interface build and its own real-app suite with its neighbours, each alone: three tests had to meet
   the features together (the model's name is on the message box's button, not in the meta line; Cursor Agent opens
   as a chat, so its terminal stands behind it; the picker's Cursor stand-in answers the usage meter's `about`), and
-  the terminal test now waits for the shell's prompt before it types. The packaged check of the release commit
-  follows in its own entry. Not run: Windows, Linux and an Intel Mac; the sixteen features' own unproven points are
-  listed in the pull request that brought them.
+  the terminal test now waits for the shell's prompt before it types. Second, against the packaged app: the Mac
+  files were built in this copy with dependencies of its own (`npm run dist -- mac arm64 x64`, sealed locally: no
+  Developer ID), the app unpacked from the Apple silicon zip, and the whole suite (82 suites, 152 tests) run against
+  it in the light and the dark look with the contrast read, each look alone in its turn while another agent's suite
+  shared the computer: 152 of 152 in the light look; 151 of 152 in the dark one, the one failure a real fault the
+  screenshots had shown first (the left-bar row drew the folder's name twice under the conversation's name, one line
+  from each side of the chat-view merge; the chat-view suite now counts one). Every screen the suite visits could be
+  read in both looks (no contrast finding). The fault was solved, every release file was built again from the
+  release commit, and the eleven suites the row touches (chat-view, question-card, chat, chat-every-tool, chats-fork,
+  direct, model-picker, usage-meter, status, workspace-tools, build) were run against the rebuilt app: 22 of 22 in
+  each look (the model picker's dark run waited out its 30 seconds once while the other suite shared the computer,
+  and passed alone). The Windows and Linux archives were made here (`--archive`) and `release:assets` wrote the
+  fixed names, the install scripts, `latest-mac.yml` and `SHA256SUMS.txt` (17 files); the Windows installer, the
+  AppImage and the `.deb` are the tag workflow's. `web:check`: the service answers all 1360 routes the screens ask
+  (IN STEP); the left bar is BEHIND by two pages the website gained on 25 and 26 December (Store, which the website
+  itself hides behind a switch that is off, and Analytics, Experiments), each a screen to draw. Not run: Windows,
+  Linux and an Intel Mac; the sixteen features' own unproven points are listed in the pull request that brought
+  them.
 - `install.ps1` was not run at all: no Windows computer and no PowerShell were at hand. `docs/ci/ci.yml` runs it on
   GitHub's Windows runner once it is switched on.
 
