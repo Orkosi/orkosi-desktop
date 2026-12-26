@@ -132,6 +132,14 @@
 .usage-row-go {
   color: var(--muted);
 }
+/* the way forward, in the row itself: the switch of that tool sits just below */
+.usage-turn-on {
+  color: var(--primary);
+  font-weight: 500;
+}
+.usage-row:hover .usage-turn-on {
+  text-decoration: underline;
+}
 
 /* the bars: the share of a window, in the colour of its level */
 .usage-bar {

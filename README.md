@@ -465,10 +465,12 @@ What the Build place does today:
   and the week, each reset in the person's own time zone and as "in 6d 16h", the credits when the tool has them,
   when the figure was last read, where it came from), and the way to the Use screen. A tool whose limit cannot be
   read is said so in words (Cursor Agent names its plan but not its use; Gemini CLI and opencode report none);
-  nothing is guessed, and a figure older than its window is unknown. The app reads no sign-in for this. One
-  switch in that panel, off unless the person turns it on, asks Anthropic's own usage address with the sign-in
-  Claude Code keeps on this computer: read at the moment of asking, kept in memory alone, sent to that one host
-  and never written down (on a Mac the system asks once whether the app may read it from the keychain)
+  nothing is guessed, and a figure older than its window is unknown. The app reads no sign-in for this. Two
+  switches in that panel, each off unless the person turns it on, ask a maker's own usage address with the sign-in
+  its tool keeps on this computer (Anthropic's with Claude Code's, Cursor's own site with `cursor-agent login`'s):
+  read at the moment of asking, kept in memory alone, sent to that one host and never written down (on a Mac
+  the system asks once whether the app may read it from the keychain). A row that reports nothing says "Turn on"
+  when such a switch exists for its tool
 - commands of a project (Cmd/Ctrl+Shift+M): a command kept by name and run in a terminal of the folder with one
   press, and the project's own `package.json` scripts beside them
 - all the work at a glance (Cmd/Ctrl+Shift+B): every folder as a card under "Ask for you", "Have finished", "At

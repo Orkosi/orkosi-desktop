@@ -94,4 +94,5 @@ export const SOURCE_WORDS = {
   codex: 'From Codex’s own session record on this computer.',
   claude: 'From Claude Code, at the end of its last turn in this app.',
   anthropic: 'From Anthropic, asked with the sign-in Claude Code keeps on this computer.',
+  'cursor-site': 'From Cursor, asked with the sign-in Cursor Agent keeps on this computer.',
 };

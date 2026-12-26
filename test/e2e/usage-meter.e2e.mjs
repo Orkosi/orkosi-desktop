@@ -2,14 +2,17 @@
  * usage-meter.e2e.mjs — the plan meter of the status bar, in the real app: per coding tool its mark and the percent
  * of its plan used, as the tool reports it (Codex's own session record, Claude Code's word at the end of a turn),
  * the panel with one row per tool and the detail of one (its windows, their resets, the plan, the credits, the age
- * of the figure), the tools that report no limit said so in words, the switch for Anthropic off and explained, the
- * keyboard, the narrow bar, and the way to the Use screen. Stand-in tools: nobody's subscription is spent.
+ * of the figure), the tools that report no limit said so in words, the two switches (Anthropic, Cursor) off and
+ * explained, the Cursor switch turned on against a stand-in of Cursor's site with a stand-in sign-in file (the
+ * keychain is never touched), the keyboard, the narrow bar, and the way to the Use screen. Stand-in tools:
+ * nobody's subscription is spent.
  *
  *   node --test test/e2e/usage-meter.e2e.mjs      SHOTS=<dir> keeps a screenshot of every step
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -29,6 +32,47 @@ const FAKE_GEMINI = `#!/bin/sh
 if [ "$1" = "--version" ]; then echo "0.9.9 (stand-in)"; exit 0; fi
 echo "STAND-IN GEMINI"
 `;
+
+/** A token shaped like the one Cursor Agent keeps: only its claims are read (nobody checks a signature here). */
+const CURSOR_SUBJECT = 'auth0|user_1';
+const CURSOR_TOKEN = `eyJhbGciOiJSUzI1NiJ9.${Buffer.from(JSON.stringify({ sub: CURSOR_SUBJECT, exp: Math.floor(Date.now() / 1000) + 86400 })).toString('base64url')}.sig`;
+
+/**
+ * A stand-in of Cursor's site: answers the usage summary (the plan 12% used over a cycle ending in 8 days) to the
+ * cookie its real site reads, 401 to anything else, and remembers every request so the test can prove what was sent.
+ */
+async function startCursorSite() {
+  const seen = [];
+  const end = Date.now() + 8 * 86400000 + 3 * 3600000;
+  const server = http.createServer((req, res) => {
+    seen.push({ url: req.url, cookie: req.headers.cookie || '', authorization: req.headers.authorization || null });
+    const want = `WorkosCursorSessionToken=${encodeURIComponent(CURSOR_SUBJECT)}%3A%3A${CURSOR_TOKEN}`;
+    if (req.url !== '/api/usage-summary' || req.headers.cookie !== want) {
+      res.writeHead(401, { 'content-type': 'application/json' });
+      return res.end('{"error":"Unauthorized"}');
+    }
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(
+      JSON.stringify({
+        billingCycleStart: new Date(end - 31 * 86400000).toISOString(),
+        billingCycleEnd: new Date(end).toISOString(),
+        membershipType: 'pro',
+        isUnlimited: false,
+        individualUsage: {
+          plan: { enabled: true, used: 240, limit: 2000, totalPercentUsed: 12, autoPercentUsed: 9.5, apiPercentUsed: 31 },
+          overall: null,
+          onDemand: { enabled: false, used: 0, limit: 0, totalPercentUsed: 0 },
+        },
+      }),
+    );
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return {
+    origin: `http://127.0.0.1:${server.address().port}`,
+    seen,
+    close: () => new Promise((resolve) => server.close(resolve)),
+  };
+}
 
 /** Codex's session record of a turn, as the real one writes it: the week 36% used, resetting in 6 days 16 hours. */
 function writeCodexRecord(home, now = Date.now()) {
@@ -77,6 +121,11 @@ test('the plan meter: each tool’s share as the tool reports it, the panel, the
   fs.writeFileSync(path.join(bin, 'gemini'), FAKE_GEMINI, { mode: 0o755 });
   const codexHome = path.join(dir, 'codex-home');
   writeCodexRecord(codexHome);
+  // Cursor Agent's own folder with its sign-in file (older CLIs keep the token there; the keychain is never asked)
+  const cursorHome = path.join(dir, 'cursor-home');
+  fs.mkdirSync(cursorHome);
+  fs.writeFileSync(path.join(cursorHome, 'auth.json'), JSON.stringify({ accessToken: CURSOR_TOKEN }));
+  const cursorSite = await startCursorSite();
   const repo = path.join(dir, 'my-site');
   fs.mkdirSync(repo);
   git(repo, 'init', '-q', '-b', 'main');
@@ -90,6 +139,8 @@ test('the plan meter: each tool’s share as the tool reports it, the panel, the
       ORKOSI_DESKTOP_WORKSPACES: path.join(dir, 'workspaces'),
       ORKOSI_DESKTOP_CLAUDE_HOME: path.join(dir, 'claude-home'),
       ORKOSI_DESKTOP_CODEX_HOME: codexHome,
+      ORKOSI_DESKTOP_CURSOR_HOME: cursorHome,
+      ORKOSI_DESKTOP_CURSOR_ORIGIN: cursorSite.origin,
       ORKOSI_DESKTOP_TOOL_PATH: [bin, '/usr/bin', '/bin'].join(path.delimiter),
     },
   });
@@ -138,9 +189,13 @@ test('the plan meter: each tool’s share as the tool reports it, the panel, the
     assert.equal(rows.length, 4);
     assert.match(rows[0].replace(/\s+/g, ' '), /^Claude Code in 4h 0\dm 31%$/);
     assert.match(rows[1].replace(/\s+/g, ' '), /^Codex · Pro in 6d 16h 36%$/);
-    assert.match(rows[2].replace(/\s+/g, ' '), /^Cursor Agent · Pro not reported$/);
+    assert.match(rows[2].replace(/\s+/g, ' '), /^Cursor Agent · Pro not reported · Turn on$/);
     assert.match(rows[3].replace(/\s+/g, ' '), /^Gemini CLI not reported$/);
     assert.equal(await shell.evaluate(() => document.activeElement.classList.contains('usage-row')), true);
+    assert.equal(
+      await shell.getAttribute(`${panel} .usage-row:has-text("Cursor Agent")`, 'aria-label'),
+      'Cursor Agent, Pro: not reported; a switch below turns it on',
+    );
     const detail = `${panel} .usage-detail`;
     let words = (await shell.innerText(detail)).replace(/\s+/g, ' ');
     assert.match(words, /Claude Code Updated just now 5-hour · resets in 4h 0\dm OK 31%/);
@@ -169,7 +224,14 @@ test('the plan meter: each tool’s share as the tool reports it, the panel, the
     await shot('u2-panel');
     await shell.keyboard.press('ArrowDown');
     words = (await shell.innerText(detail)).replace(/\s+/g, ' ');
-    assert.match(words, /^Cursor Agent Pro plan Cursor Agent names its plan but does not report how much of it is used\.$/);
+    assert.match(
+      words,
+      /^Cursor Agent Pro plan Cursor Agent names its plan but does not report how much of it is used\. Ask Cursor for your plan use with the sign-in Cursor Agent keeps on this computer/,
+    );
+    assert.match(words, /sent to cursor\.com and nowhere else/);
+    assert.equal(await shell.isChecked(`${detail} input[role="switch"]`), false);
+    assert.equal(settings().cursorUsageFromCursor, undefined);
+    assert.equal(cursorSite.seen.length, 0, 'nothing asked while the switch is off');
     await shell.keyboard.press('ArrowDown');
     assert.match((await shell.innerText(detail)).replace(/\s+/g, ' '), /^Gemini CLI Gemini CLI does not report its limit\.$/);
     await shell.keyboard.press('ArrowDown'); // the last row: stays
@@ -182,6 +244,51 @@ test('the plan meter: each tool’s share as the tool reports it, the panel, the
     await shell.click(`${panel} [aria-label="Read again"]`);
     await shell.waitForSelector(`${panel} [aria-label="Read again"]:not([disabled])`);
     assert.match(await shell.innerText(meter), /31%\s*36%/);
+
+    // "Turn on" in the Cursor row lands on its switch; on, Cursor's site is asked once with the sign-in as its cookie
+    await shell.click(`${panel} .usage-row:has-text("Cursor Agent") .usage-turn-on`);
+    assert.equal(await shell.evaluate(() => document.activeElement.getAttribute('role')), 'switch');
+    await shell.keyboard.press('Space');
+    await shell.waitForSelector(`${panel} .usage-row:has-text("Cursor Agent"):has-text("12%")`);
+    assert.equal(settings().cursorUsageFromCursor, true);
+    assert.match(
+      (await shell.innerText(`${panel} .usage-row:has-text("Cursor Agent")`)).replace(/\s+/g, ' '),
+      /^Cursor Agent · Pro in 8d 2h 12%$/,
+    );
+    words = (await shell.innerText(detail)).replace(/\s+/g, ' ');
+    assert.match(
+      words,
+      /^Cursor Agent Pro plan Updated just now Monthly · resets in 8d 2h OK 12% Resets \w{3} \d{1,2} \w{3}, \d{2}:\d{2} /,
+    );
+    assert.match(
+      words,
+      /Resets .*? From Cursor, asked with the sign-in Cursor Agent keeps on this computer\. Ask Cursor for your plan use/,
+    );
+    assert.equal(await shell.locator(`${detail} progress`).count(), 1);
+    assert.equal(await shell.isChecked(`${detail} input[role="switch"]`), true);
+    assert.equal(cursorSite.seen.length, 1);
+    assert.deepEqual(cursorSite.seen[0], {
+      url: '/api/usage-summary',
+      cookie: `WorkosCursorSessionToken=${encodeURIComponent(CURSOR_SUBJECT)}%3A%3A${CURSOR_TOKEN}`,
+      authorization: null,
+    });
+    assert.ok(!fs.readFileSync(path.join(userData, 'settings.json'), 'utf8').includes(CURSOR_TOKEN), 'the token is in no setting');
+    await shell.waitForSelector(`${meter}:has-text("12%")`);
+    assert.match(await shell.innerText(meter), /^Used\s*31%\s*36%\s*12%$/);
+    assert.equal(await shell.locator(`${meter} .tool-icon`).count(), 3);
+    await shot('u4-cursor');
+    // a press on refresh within the minute asks nothing more: the pace holds
+    await shell.click(`${panel} [aria-label="Read again"]`);
+    await shell.waitForSelector(`${panel} [aria-label="Read again"]:not([disabled])`);
+    assert.equal(cursorSite.seen.length, 1);
+    // off again: the figure goes, the row says how to get it back, the site hears nothing
+    await shell.click(`${detail} input[role="switch"]`);
+    await shell.waitForSelector(`${panel} .usage-row:has-text("Cursor Agent"):has-text("Turn on")`);
+    assert.equal(settings().cursorUsageFromCursor, false);
+    await shell.waitForSelector(`${meter}:not(:has-text("12%"))`);
+    assert.equal(cursorSite.seen.length, 1);
+    await shell.click(`${panel} .usage-row:has-text("Claude Code")`);
+    assert.match((await shell.innerText(detail)).replace(/\s+/g, ' '), /^Claude Code/);
 
     // Escape closes the panel and the keyboard is back on the bar
     await shell.keyboard.press('Escape');
@@ -218,6 +325,7 @@ test('the plan meter: each tool’s share as the tool reports it, the panel, the
   } finally {
     await close(app);
     await standIn.close();
+    await cursorSite.close();
     await hostGone(userData);
   }
 });

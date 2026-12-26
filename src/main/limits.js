@@ -11,8 +11,11 @@
  *     stream) and to the status line of a terminal started here (the app's own settings file, agent-hooks.js). Both
  *     are kept in memory while the app is open. Behind a switch that is off unless the person turns it on, the app
  *     also asks Anthropic's own usage address with the sign-in Claude Code keeps on this computer: read only at the
- *     moment of asking, kept in memory alone, sent to that one host over https, never written or logged.
- *   - Cursor Agent names its plan through its own `about` command, and nothing says how much of it is used.
+ *     moment of asking, kept in memory alone, sent to that one host over https, never written or logged
+ *     (limits-ask.js).
+ *   - Cursor Agent names its plan through its own `about` command, and nothing it writes says how much of it is
+ *     used: behind a switch of its own, off unless turned on, Cursor's own site is asked with the sign-in
+ *     `cursor-agent login` keeps, under the same rules (limits-ask.js).
  *   - Gemini CLI and opencode report no limit. A tool whose limit cannot be read honestly is said so in words,
  *     never shown with a guessed percent.
  *
@@ -20,15 +23,14 @@
  */
 
 const fs = require('node:fs');
-const path = require('node:path');
 const { execFile } = require('node:child_process');
-const { claudeHome, codexHome, codexDays, jsonlOf } = require('./sessions');
+const { codexHome, codexDays, jsonlOf } = require('./sessions');
 const { agentById } = require('./agents');
+const { readClaudeToken, readCursorToken, askAnthropic, askCursor } = require('./limits-ask');
 
 const TAIL_BYTES = 96 * 1024;
 const FILES_LOOKED = 12; // of Codex's newest session files
 const CODEX_DAYS = 8; // a week and a day: a record of its longest window is found until that window is over
-const ANTHROPIC_USAGE = 'https://api.anthropic.com/api/oauth/usage';
 const ASK_EVERY = 5 * 60 * 1000; // a network address, at a modest pace
 const ASK_FRESH = 60 * 1000; // and no sooner than this when the person presses refresh
 const PLAN_EVERY = 10 * 60 * 1000; // Cursor's own command
@@ -261,74 +263,57 @@ function planOfAbout(text) {
   return m ? planName(m[1]) : null;
 }
 
-/** The sign-in Claude Code keeps on this computer, read at the moment of a call and given to nothing but that call. */
-function readClaudeToken({ platform = process.platform, env = process.env, run = execFile } = {}) {
-  const parse = (text) => {
-    let json;
-    try {
-      json = JSON.parse(String(text || ''));
-    } catch {
-      throw new Error('The sign-in Claude Code keeps on this computer could not be read.');
-    }
-    const token = json?.claudeAiOauth?.accessToken;
-    if (typeof token !== 'string' || !token) throw new Error('Claude Code is not signed in with a Claude account on this computer.');
-    return token;
+/**
+ * What Cursor's own site answers about the account's plan: the share of the plan's pool used over the billing
+ * cycle (the one figure its own dashboard leads with), or the current period alone (`planUsage`). The pools it
+ * also names inside the plan (its own models, other models) are not limits of their own and are left out.
+ * @returns {{ windows: any[], plan: string|null, unlimited: boolean, reached: boolean }|null}
+ */
+function cursorAnswerOf(body) {
+  if (!isObject(body)) return null;
+  const use = isObject(body.individualUsage) ? body.individualUsage : null;
+  const pool = [use?.plan, use?.overall, body.planUsage].find((p) => isObject(p) && p.enabled !== false) || null;
+  const start = momentOf(body.billingCycleStart);
+  const end = momentOf(body.billingCycleEnd);
+  const minutes = start && end && end > start ? Math.round((end - start) / 60000) : 43200;
+  const name = minutes >= 27 * 1440 && minutes <= 32 * 1440 ? 'Monthly' : windowName(minutes);
+  const share = (p) => {
+    if (!p) return null;
+    const direct = p.totalPercentUsed;
+    if (direct !== null && direct !== undefined && direct !== '' && finite(Number(direct)) !== null) return Number(direct);
+    const used = finite(Number(p.used));
+    const limit = finite(Number(p.limit));
+    return used !== null && limit !== null && limit > 0 ? (used / limit) * 100 : null;
   };
-  if (platform === 'darwin') {
-    // the keychain: the system asks the person once whether this app may read it
-    return new Promise((resolve, reject) => {
-      run(
-        'security',
-        ['find-generic-password', '-s', 'Claude Code-credentials', '-w'],
-        { timeout: 60000, maxBuffer: 1024 * 1024 },
-        (err, stdout) => {
-          if (err) return reject(new Error('The keychain did not let Orkosi read the sign-in Claude Code keeps, or there is none.'));
-          try {
-            resolve(parse(stdout.trim()));
-          } catch (e) {
-            reject(e);
-          }
-        },
-      );
-    });
-  }
-  return new Promise((resolve, reject) => {
-    fs.readFile(path.join(claudeHome(env), '.credentials.json'), 'utf8', (err, text) => {
-      if (err) return reject(new Error('Claude Code keeps no sign-in on this computer.'));
-      try {
-        resolve(parse(text));
-      } catch (e) {
-        reject(e);
-      }
-    });
-  });
+  const main = windowOf({ id: 'cycle', minutes, used: share(pool), resetsAt: end });
+  const windows = main ? [{ ...main, name }] : [];
+  const unlimited = body.isUnlimited === true;
+  if (!windows.length && !unlimited) return null;
+  return { windows, plan: planName(body.membershipType), unlimited, reached: windows.some((w) => w.used >= 100) };
 }
 
-/**
- * Asks Anthropic's own usage address for the plan use of the account Claude Code is signed in to. The token goes to
- * that one host over https and nowhere else, and is not kept.
- */
-async function askAnthropic({ token, fetch = globalThis.fetch }) {
-  const url = new URL(ANTHROPIC_USAGE);
-  if (url.protocol !== 'https:' || url.host !== 'api.anthropic.com') throw new Error('Only Anthropic’s own address is asked.');
-  const res = await fetch(url.href, {
-    method: 'GET',
-    headers: { Authorization: `Bearer ${token}`, 'anthropic-beta': 'oauth-2025-04-20', Accept: 'application/json' },
-    signal: AbortSignal.timeout(10000),
-  });
-  if (res.status === 401 || res.status === 403)
-    throw new Error('Anthropic did not accept the sign-in Claude Code keeps here. Sign in to Claude Code again.');
-  if (res.status === 429) throw new Error('Anthropic asked to wait before answering again.');
-  if (!res.ok) throw new Error(`Anthropic answered ${res.status}.`);
-  const info = claudeUsageAnswerOf(await res.json());
-  if (!info) throw new Error('Anthropic’s answer named no window.');
-  return info;
-}
+/** What each switch says, and where its answer goes. */
+const ASKS = {
+  claude: {
+    setting: 'claudeUsageFromAnthropic',
+    words: 'Ask Anthropic for your plan use with the sign-in Claude Code keeps on this computer',
+    host: 'api.anthropic.com',
+    source: 'anthropic',
+  },
+  cursor: {
+    setting: 'cursorUsageFromCursor',
+    words: 'Ask Cursor for your plan use with the sign-in Cursor Agent keeps on this computer',
+    host: 'cursor.com',
+    source: 'cursor-site',
+  },
+};
 
 /**
  * @param {{ env?: () => NodeJS.ProcessEnv | Promise<NodeJS.ProcessEnv>, now?: () => number,
  *   store?: { get: (k: string) => any }, searchPath?: () => Promise<string>|string, which?: (bin: string, searchPath: string) => string|null,
- *   run?: typeof execFile, fetch?: typeof globalThis.fetch, token?: () => Promise<string>, platform?: string }} [deps]
+ *   run?: typeof execFile, fetch?: typeof globalThis.fetch, token?: () => Promise<string>,
+ *   cursorToken?: () => Promise<{ token: string, subject: string }>, platform?: string }} [deps]
+ *   `token`, `cursorToken`: the sign-ins, read at the moment of a call (stand-ins in the tests)
  */
 function createLimits({
   env = () => process.env,
@@ -339,12 +324,14 @@ function createLimits({
   run = execFile,
   fetch = globalThis.fetch,
   token = null,
+  cursorToken = null,
   platform = process.platform,
 } = {}) {
   const claude = new Map(); // window id → { ...window, at, source }: the newest word on each of Claude's windows
   let claudeReached = false;
   let cursor = { plan: null, at: 0 }; // what Cursor Agent's `about` named, and when
-  let anthropic = { at: 0, error: null };
+  let cursorSite = { info: null, at: 0 }; // what Cursor's own site answered, and when
+  const asked = { claude: { at: 0, error: null }, cursor: { at: 0, error: null } };
 
   const keepClaude = (info, at, source) => {
     if (!info) return false;
@@ -357,18 +344,35 @@ function createLimits({
   };
   const fresh = (windows, t) => windows.filter((w) => !(w.resetsAt && w.resetsAt < t));
   const readToken = token || (() => readClaudeToken({ platform, env: process.env, run }));
+  const readCursor = cursorToken || ((e) => readCursorToken({ platform, env: e, run, now: now() }));
 
-  async function askClaude(force) {
+  /** One paced call to a maker's address; a failure is kept in words, the last good figure stays. */
+  async function ask(id, force, call) {
     const t = now();
-    if (t - anthropic.at < (force ? ASK_FRESH : ASK_EVERY)) return;
-    anthropic = { at: t, error: null };
+    if (t - asked[id].at < (force ? ASK_FRESH : ASK_EVERY)) return;
+    asked[id] = { at: t, error: null };
     try {
-      const got = await readToken(); // (never kept beyond this call, never logged)
-      keepClaude(await askAnthropic({ token: got, fetch }), now(), 'anthropic');
+      await call();
     } catch (err) {
-      anthropic = { at: t, error: err?.message || 'Anthropic could not be asked.' };
+      asked[id] = { at: t, error: err?.message || 'It could not be asked.' };
     }
   }
+  const askClaude = (force) =>
+    ask('claude', force, async () => {
+      const got = await readToken(); // (never kept beyond this call, never logged)
+      const info = claudeUsageAnswerOf(await askAnthropic({ token: got, fetch }));
+      if (!info) throw new Error('Anthropic’s answer named no window.');
+      keepClaude(info, now(), 'anthropic');
+    });
+  const askCursorSite = (force, e) =>
+    ask('cursor', force, async () => {
+      const { token: got, subject } = await readCursor(e); // (the same: read, used, let go)
+      const origin = e.ORKOSI_DESKTOP_CURSOR_ORIGIN || process.env.ORKOSI_DESKTOP_CURSOR_ORIGIN || null;
+      const info = cursorAnswerOf(await askCursor({ token: got, subject, fetch, origin }));
+      if (!info) throw new Error('Cursor’s answer named no plan use.');
+      cursorSite = { info, at: now() };
+    });
+  const askOf = (id, on) => ({ ...ASKS[id], on, error: on ? asked[id].error : null, keychain: platform === 'darwin' });
 
   function cursorPlan(file, force) {
     const t = now();
@@ -417,8 +421,8 @@ function createLimits({
       const tools = [];
 
       // Claude Code: what it reported here, and Anthropic's own answer when the person turned that on
-      const ask = store.get('claudeUsageFromAnthropic') === true;
-      if (ask && found.claude) await askClaude(force);
+      const askC = store.get(ASKS.claude.setting) === true;
+      if (askC && found.claude) await askClaude(force);
       const kept = fresh([...claude.values()], t).sort((a, b) => (a.id === 'five_hour' ? -1 : b.id === 'five_hour' ? 1 : 0));
       if (found.claude || claude.size) {
         const readAt = kept.length ? Math.max(...kept.map((w) => w.at)) : null;
@@ -436,7 +440,7 @@ function createLimits({
             source: kept.some((w) => w.source === 'anthropic') ? 'anthropic' : kept.length ? 'claude' : null,
             reached: claudeReached && kept.some((w) => w.reached),
             why: kept.length ? null : claude.size ? WHY.expired('Claude Code') : WHY.claude,
-            anthropic: { on: ask, error: ask ? anthropic.error : null, keychain: platform === 'darwin' },
+            ask: askOf('claude', askC),
           }),
         );
       }
@@ -458,9 +462,32 @@ function createLimits({
         );
       }
 
+      // Cursor Agent: its plan from its own command; its use only from Cursor's site, behind the switch
       if (found.cursor) {
-        const plan = await cursorPlan(found.cursor, force);
-        tools.push(row('cursor', { plan, why: plan ? WHY.cursor : WHY['cursor-no-plan'] }));
+        const askS = store.get(ASKS.cursor.setting) === true;
+        if (askS) await askCursorSite(force, e);
+        const site = askS ? cursorSite : { info: null, at: 0 };
+        const windows = site.info ? fresh(site.info.windows, t) : [];
+        const plan = site.info?.plan || (await cursorPlan(found.cursor, force));
+        tools.push(
+          row('cursor', {
+            plan,
+            windows,
+            readAt: windows.length || site.info?.unlimited ? site.at : null,
+            source: windows.length ? 'cursor-site' : null,
+            reached: Boolean(site.info?.reached),
+            why: windows.length
+              ? null
+              : site.info?.unlimited
+                ? 'Cursor says this plan has no limit.'
+                : site.info
+                  ? WHY.expired('Cursor')
+                  : plan
+                    ? WHY.cursor
+                    : WHY['cursor-no-plan'],
+            ask: askOf('cursor', askS),
+          }),
+        );
       }
       if (found.gemini) tools.push(row('gemini', { why: WHY.gemini }));
       if (found.opencode) tools.push(row('opencode', { why: WHY.opencode }));
@@ -476,12 +503,11 @@ module.exports = {
   claudeEventOf,
   claudeStatusLineOf,
   claudeUsageAnswerOf,
+  cursorAnswerOf,
   planOfAbout,
   planName,
   windowName,
   momentOf,
-  askAnthropic,
-  readClaudeToken,
-  ANTHROPIC_USAGE,
+  ASKS,
   WHY,
 };

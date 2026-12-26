@@ -28,7 +28,6 @@ import './UsageMeter.css';
 
 const EVERY = 5 * 60 * 1000; // read again at a modest pace while the app is open
 const NARROW = '(max-width: 980px)';
-const ASK_WORDS = 'Ask Anthropic for your plan use with the sign-in Claude Code keeps on this computer';
 
 /** A tool's mark and its percent, coloured by its level. */
 function Mark({ t }) {
@@ -47,8 +46,17 @@ function Share({ window, label }) {
   return <progress className={`usage-bar is-${level}`} max={100} value={Math.min(100, window.used)} aria-label={label} />;
 }
 
-/** One tool in detail: its windows, credits, the age of the figure and its source; the switch for Claude Code. */
-function Detail({ tool, now, state, onState, onRead, toast }) {
+/**
+ * One tool in detail: its windows, credits, the age of the figure and its source; the switch of a tool whose maker
+ * can be asked. `wantSwitch`: set by "Turn on" in a row, it puts the keyboard on that switch once it is on screen.
+ */
+function Detail({ tool, now, state, onState, onRead, toast, wantSwitch }) {
+  const ask = useRef(null);
+  useEffect(() => {
+    if (!wantSwitch.current) return;
+    wantSwitch.current = false;
+    ask.current?.querySelector('input')?.focus();
+  });
   if (!tool) return null;
   return (
     <section className="usage-detail" aria-label={`${tool.name} in detail`}>
@@ -83,21 +91,21 @@ function Detail({ tool, now, state, onState, onRead, toast }) {
       )}
       {tool.why && <p className="usage-why">{tool.why}</p>}
       {tool.source && <p className="usage-source">{SOURCE_WORDS[tool.source]}</p>}
-      {tool.tool === 'claude' && (
-        <div className="usage-ask">
+      {tool.ask && (
+        <div className="usage-ask" ref={ask}>
           <div className="usage-ask-words">
-            <span>{ASK_WORDS}</span>
+            <span>{tool.ask.words}</span>
             <small className="usage-muted">
-              Read only at the moment of asking, kept in memory, sent to api.anthropic.com and nowhere else, never written down.
-              {tool.anthropic?.keychain ? ' On a Mac the system asks once whether Orkosi may read that sign-in from the keychain.' : ''}
+              Read only at the moment of asking, kept in memory, sent to {tool.ask.host} and nowhere else, never written down.
+              {tool.ask.keychain ? ' On a Mac the system asks once whether Orkosi may read that sign-in from the keychain.' : ''}
             </small>
-            {tool.anthropic?.error && <small className="warn">{tool.anthropic.error}</small>}
+            {tool.ask.error && <small className="warn">{tool.ask.error}</small>}
           </div>
           <Switch
-            label={ASK_WORDS}
-            checked={state.claudeUsageFromAnthropic === true}
+            label={tool.ask.words}
+            checked={state[tool.ask.setting] === true}
             onChange={(on) =>
-              call('settings:set', { claudeUsageFromAnthropic: on })
+              call('settings:set', { [tool.ask.setting]: on })
                 .then(onState)
                 .then(() => onRead(true))
                 .catch((err) => toast(err.message))
@@ -123,6 +131,7 @@ export default function UsageMeter({ open, onToggle, onClose, onDetails, state, 
   const trigger = useRef(null);
   const panel = useRef(null);
   const wasOpen = useRef(false);
+  const wantSwitch = useRef(false);
 
   const load = useCallback(
     (fresh = false) => {
@@ -245,8 +254,14 @@ export default function UsageMeter({ open, onToggle, onClose, onDetails, state, 
                   key={t.tool}
                   className={`usage-row ${t.tool === shown.tool ? 'is-picked' : ''}`}
                   aria-pressed={t.tool === shown.tool}
-                  aria-label={`${t.name}${t.plan ? `, ${t.plan}` : ''}: ${head ? `${percentWords(head.used)} of its ${head.name.toLowerCase()} limit used, ${LEVEL_WORDS[level]}` : 'not reported'}`}
-                  onClick={() => setPicked(t.tool)}
+                  aria-label={`${t.name}${t.plan ? `, ${t.plan}` : ''}: ${head ? `${percentWords(head.used)} of its ${head.name.toLowerCase()} limit used, ${LEVEL_WORDS[level]}` : t.ask && !t.ask.on ? 'not reported; a switch below turns it on' : 'not reported'}`}
+                  onClick={(event) => {
+                    // "Turn on" in the row: the keyboard lands on the switch of that tool, just below
+                    const turnOn = Boolean(event.target.closest('.usage-turn-on'));
+                    if (turnOn && t.tool === shown.tool) panel.current?.querySelector('.usage-ask input')?.focus();
+                    else wantSwitch.current = turnOn;
+                    setPicked(t.tool);
+                  }}
                 >
                   <ToolIcon tool={t.tool} size={15} />
                   <span className="usage-row-name">
@@ -261,14 +276,22 @@ export default function UsageMeter({ open, onToggle, onClose, onDetails, state, 
                       <span className={`usage-row-pct is-${level}`}>{percentWords(head.used)}</span>
                     </>
                   ) : (
-                    <span className="usage-row-none">not reported</span>
+                    <span className="usage-row-none">
+                      not reported
+                      {t.ask && !t.ask.on && (
+                        <>
+                          {' · '}
+                          <span className="usage-turn-on">Turn on</span>
+                        </>
+                      )}
+                    </span>
                   )}
                   <Icon name="chevron-right" size={12} className="usage-row-go" />
                 </button>
               );
             })}
           </div>
-          <Detail tool={shown} now={now} state={state} onState={onState} onRead={load} toast={toast} />
+          <Detail tool={shown} now={now} state={state} onState={onState} onRead={load} toast={toast} wantSwitch={wantSwitch} />
           <button type="button" className="usage-more" onClick={() => (onClose(), onDetails())}>
             <Icon name="list-todo" size={13} />
             <span>Usage details and history</span>

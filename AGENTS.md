@@ -142,9 +142,10 @@ Node.js 22 or later. A stage of Orkosi other than production: Settings in the ap
   (`placeOf` in `orkosi/nav.js`) and the search still finds it by name; `test/nav-desktop.test.js` holds the rules.
 - A coding tool is the person's own program with the person's own sign-in. The app never reads, stores or
   forwards that sign-in, and never says it "uses your subscription". The one exception is a switch the person
-  turns on themselves (the plan meter, `src/main/limits.js`): then the sign-in Claude Code keeps is read at the
-  moment of asking Anthropic's own usage address, kept in memory alone, sent to that host and nowhere else, and
-  never written or logged. Off, nothing is read.
+  turns on themselves (the plan meter, `src/main/limits-ask.js`: one for Claude Code and Anthropic's usage
+  address, one for Cursor Agent and Cursor's own site): then the sign-in that tool keeps is read at the moment of
+  asking that one address, kept in memory alone, sent to that host and nowhere else, and never written or logged.
+  Off, nothing is read. No browser's cookies, ever.
 - Git credentials are the person's own. The app runs their git and explains a refusal in words.
 - Terminals live in their own process (`src/daemon/pty-host.js`, reached through `src/main/pty-client.js`), which
   runs as plain Node outside the app's archive: it may require only Node itself and the packages copied beside it
