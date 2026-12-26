@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 // A test that installs one fake must never discover the other providers from the developer's PATH.
@@ -18,6 +19,17 @@ export function fixtureEnv(userData, env, host = process.env) {
   }
   // xvfb-run writes its display cookie outside the fixture home.
   if (process.platform === 'linux' && host.DISPLAY && host.XAUTHORITY) result.XAUTHORITY = host.XAUTHORITY;
+  // Download tests create a fresh destination before launch to avoid a native save dialog.
+  const save = env.ORKOSI_DESKTOP_SAVE_DIR ?? host.ORKOSI_DESKTOP_SAVE_DIR;
+  if (save) {
+    if (
+      path.dirname(save) !== os.tmpdir() ||
+      !/^orkosi-[a-z-]+-[a-z0-9]{6}$/i.test(path.basename(save)) ||
+      !fs.lstatSync(save).isDirectory()
+    )
+      throw new Error('The fixture save directory must be a temporary test folder');
+    result.ORKOSI_DESKTOP_SAVE_DIR = save;
+  }
   const renderer = env.ORKOSI_DESKTOP_DEV_URL ?? host.ORKOSI_DESKTOP_DEV_URL;
   if (renderer) {
     const url = new URL(renderer);

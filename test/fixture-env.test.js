@@ -49,3 +49,17 @@ test('a provider fixture cannot discover an unrelated provider or inherit its lo
   assert.equal(which('claude', noTools.PATH), null);
   assert.equal(which('codex', noTools.PATH), null);
 });
+
+test('save dialogs use a temporary fixture folder and reject unrelated or linked destinations', async (t) => {
+  const { fixtureEnv } = await import('./e2e/fixture-env.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-saved-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const profile = path.join(root, 'profile');
+  const save = { ORKOSI_DESKTOP_SAVE_DIR: root };
+  assert.equal(fixtureEnv(profile, {}, save).ORKOSI_DESKTOP_SAVE_DIR, root);
+  assert.throws(() => fixtureEnv(profile, {}, { ORKOSI_DESKTOP_SAVE_DIR: profile }), /temporary test folder/);
+  const link = root.replace('orkosi-saved-', 'orkosi-linked-');
+  fs.symlinkSync(root, link, 'junction');
+  t.after(() => fs.unlinkSync(link));
+  assert.throws(() => fixtureEnv(profile, { ORKOSI_DESKTOP_SAVE_DIR: link }, {}), /temporary test folder/);
+});
