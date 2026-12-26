@@ -140,9 +140,24 @@ test('App health and Resource usage as dashboards: the tabs, a figure nobody mea
     await says(/over your limit/);
 
     // another period is read again for the whole page, and the tab stays where it was
+    const gate = Promise.withResolvers();
+    const api = run.standIn.api;
+    const answer = api.answer;
+    api.answer = async (method, path, input) => {
+      if (path === `${T}/overview` && input.query.range === '24h') await gate.promise;
+      return answer(method, path, input);
+    };
     run.asked();
-    await page.getByLabel('Period').selectOption({ label: 'Last 24 hours' });
-    await was(`GET ${T}/overview`);
+    try {
+      await page.getByLabel('Period').selectOption({ label: 'Last 24 hours' });
+      await was(`GET ${T}/overview`);
+      await place.locator('.ax-bones').waitFor();
+      assert.equal(await place.getByText('Total requests', { exact: true }).count(), 0, 'old figures hidden until the new period arrives');
+    } finally {
+      gate.resolve();
+      api.answer = answer;
+    }
+    await says('Total requests');
     await look('exp-health-alerts-24h');
     assert.equal((await place.getByRole('tab', { selected: true }).first().textContent()).trim(), 'Alerts');
     // (a product-type figure the server did not answer reads "Not measured": test/r2-exp-model.test.js, `measured`)

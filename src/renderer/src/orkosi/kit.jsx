@@ -35,7 +35,13 @@ import { tabOf } from './tabs.js';
  * @returns {{ data: T|undefined, error: any, loading: boolean, reload: () => Promise<void>, setData: (next: any) => void }}
  */
 export function useLoad(read, deps, { every = 0, skip = false } = {}) {
-  const [state, setState] = useState({ data: undefined, error: null, loading: !skip });
+  // Hide a prior query's answer on the very render that changes the product, period or filter.
+  // Refreshes with identical inputs may keep their figures while the next request is pending.
+  const inputs = [...deps, skip];
+  const [active, setActive] = useState(inputs);
+  const same = active.length === inputs.length && active.every((value, i) => Object.is(value, inputs[i]));
+  const empty = { data: undefined, error: null, loading: !skip };
+  const [state, setState] = useState(empty);
   const turn = useRef(0);
   const reader = useRef(read);
   reader.current = read;
@@ -51,6 +57,10 @@ export function useLoad(read, deps, { every = 0, skip = false } = {}) {
     }
   }, []);
   useEffect(() => {
+    if (!same) {
+      setActive(inputs);
+      setState(empty);
+    }
     if (skip) {
       turn.current += 1;
       setState({ data: undefined, error: null, loading: false });
@@ -63,7 +73,7 @@ export function useLoad(read, deps, { every = 0, skip = false } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the caller names what a new read depends on
   }, [...deps, skip, every, reload]);
   const setData = useCallback((next) => setState((s) => ({ ...s, data: typeof next === 'function' ? next(s.data) : next })), []);
-  return { ...state, reload, setData };
+  return { ...(same ? state : empty), reload, setData };
 }
 
 /**
