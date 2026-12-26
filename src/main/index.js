@@ -9,6 +9,7 @@
  *   session.js           the person's Orkosi session: signed in on the app's own screen, kept in the keychain
  *   session-ipc.js       what the window may ask of that session: sign in, who it is, a route of Orkosi's API
  *   browser-sign-in.js   "Continue with Google / GitHub" through the person's browser and orkosi://auth/callback
+ *   app-links.js         orkosi://task/…, product/…, conversation/…, page/…: a link that opens the app on a place
  *   device-auth.js       how this computer gets its workspace key (approved with the session, at sign-in)
  *   api.js               the public API: products, tasks, take / hand back / give back
  *   workspaces.js        a task built here: clone, task folder, brief, hand back
@@ -76,6 +77,7 @@ const { installCommand } = require('./orchestrate');
 const { createTranscripts, transcriptFile, summaryOf } = require('./transcript');
 const { createMainWindow } = require('./window');
 const { createBrowserSignIn, readCallback } = require('./browser-sign-in');
+const { readAppLink, linkIn: appLinkIn } = require('./app-links');
 const { childEnv, alwaysIn } = require('./shell-env');
 const { createAccounts } = require('./accounts');
 const { registerIpc } = require('./ipc');
@@ -106,7 +108,7 @@ if (!app.requestSingleInstanceLock()) {
 function start() {
   /** @type {ReturnType<typeof createMainWindow> | null} */
   let main = null;
-  /** @type {string | null} a sign-in address that arrived before the window existed */
+  /** @type {string | null} an address (a sign-in's answer, or a link to a place in the app) that arrived before the window existed */
   let earlyLink = null;
 
   if (process.defaultApp) {
@@ -115,7 +117,26 @@ function start() {
     app.setAsDefaultProtocolClient(APP_SCHEME);
   }
 
-  const linkIn = (argv) => argv.find((arg) => typeof arg === 'string' && arg.startsWith(`${APP_SCHEME}://`)) || null;
+  const linkIn = (argv) => appLinkIn(argv, APP_SCHEME);
+
+  /**
+   * A link to a place in the app (app-links.js), kept until the window takes it (`links:take`): the window may not
+   * be drawn yet when a link opens the app, and a link that arrives while nobody is signed in waits in the window
+   * for the sign-in. The window checks what the link names against what the person can see; nothing is run.
+   */
+  const links = {
+    /** @type {ReturnType<typeof readAppLink>} */
+    waiting: null,
+    give(target) {
+      links.waiting = target;
+      main?.send('app:link', target);
+    },
+    take() {
+      const target = links.waiting;
+      links.waiting = null;
+      return target;
+    },
+  };
 
   app.on('open-url', (event, url) => {
     event.preventDefault();
@@ -129,14 +150,23 @@ function start() {
 
   let ctx = null;
 
-  /** The browser came back from "Continue with Google / GitHub": the session is opened and the window told. */
+  /**
+   * An `orkosi://` address reached the app. The browser came back from "Continue with Google / GitHub": the session
+   * is opened and the window told. Or it is a link to a place in the app: the window is given it and decides.
+   */
   async function handleLink(url) {
     if (!ctx || !main) {
       earlyLink = url;
       return;
     }
     const callback = readCallback(url, APP_SCHEME);
-    if (!callback) return;
+    if (!callback) {
+      const target = readAppLink(url, { scheme: APP_SCHEME, origins: [ctx.env().origin, 'https://orkosi.com'] });
+      if (!target) return;
+      main.focus();
+      links.give(target);
+      return;
+    }
     main.focus();
     const result = await ctx.provider.finish(callback);
     if (!result.ok) return main.send('session:provider-failed', { message: result.message });
@@ -427,6 +457,7 @@ function start() {
       session,
       provider,
       setTab,
+      links,
       window: main,
       dialog,
       shell,

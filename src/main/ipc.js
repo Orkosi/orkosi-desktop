@@ -12,8 +12,9 @@ const fs = require('node:fs');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
-const { ipcMain, nativeTheme } = require('electron');
-const { offered, isUsableOrigin, mcpUrl } = require('./config');
+const { clipboard, ipcMain, nativeTheme } = require('electron');
+const { APP_SCHEME, offered, isUsableOrigin, mcpUrl } = require('./config');
+const { readAppLink } = require('./app-links');
 const { registerSessionIpc } = require('./session-ipc');
 const { AGENTS, FIRST_MESSAGE, detectAgents, detectEditors, launchOf, agentById } = require('./agents');
 const { resolvePath, childEnv, which } = require('./shell-env');
@@ -149,6 +150,15 @@ function registerIpc(ctx) {
     return state();
   });
   handle('open:external', (url) => openOutside(String(url)));
+  // a link to a place in the app (app-links.js): the one that opened the app, or arrived while it was open, taken
+  // once by the window; and "Copy link" on a task or a page, written to the clipboard when it is such a link
+  handle('links:take', () => ctx.links?.take() ?? null);
+  handle('links:copy', (text) => {
+    const link = String(text || '');
+    if (!readAppLink(link, { scheme: APP_SCHEME })) throw new Error('That is not a link of the app.');
+    clipboard.writeText(link);
+    return true;
+  });
   // a link in a terminal: the site a tool runs on this computer opens in the app, anything else in the browser
   // a link in a terminal or a chat: a site of this computer opens in the preview, which remembers whose it is
   handle('open:link', (url, terminalId) => {

@@ -205,6 +205,8 @@ const INVOKE = [
   'browser:picture',
   'browser:point',
   'links:check',
+  'links:take',
+  'links:copy',
 ];
 const SEND = ['term:write', 'term:resize', 'term:seen', 'chat:close', 'past:close', 'ws:front', 'browser:bounds', 'files:front'];
 const EVENTS = [
@@ -238,6 +240,7 @@ const EVENTS = [
   'chats:changed',
   'browser:pages',
   'browser:key',
+  'app:link',
 ];
 
 contextBridge.exposeInMainWorld('desktop', {

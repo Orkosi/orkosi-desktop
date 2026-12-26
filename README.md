@@ -171,6 +171,35 @@ folder is connected to those tools by itself once the computer is connected.
   day it reads this repository's public release page to say when a newer version is out (one anonymous request; a
   switch in Settings turns it off). It then offers the download and installs nothing by itself.
 
+## Links into the app
+
+A link can open the app on a task, a product, a conversation or a page of the left bar: in a message, a note, an
+e-mail, a script. "Copy link" on a task and at the top of every page writes it. The app answers `orkosi://`
+addresses on macOS, Windows and Linux, whether it is closed (it opens on the place) or already open (the window
+comes to the front on the place).
+
+| Link                                 | Opens                                                                                                                      |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `orkosi://task/501`                  | the task 501, with its product in front                                                                                    |
+| `orkosi://product/harbor-cafe`       | the product, on its Home                                                                                                   |
+| `orkosi://product/harbor-cafe/brand` | one page of the product, by the page's id in the left bar (`brand`, `seo`, `hosting`, `settings:profile`, `widget-blog` …) |
+| `orkosi://conversation/<id>`         | a conversation of the Orkosi chat                                                                                          |
+| `orkosi://page/plan`                 | a page of the left bar that is not about one product (`plan`, `team`, `credits` …)                                         |
+| `…?workspace=harbor`                 | any of them, for one workspace: its slug or its id. "Copy link" always adds it.                                            |
+
+A link only navigates. It never runs anything, never sends a message, never changes an account or a setting.
+What a link names is checked against what you can see: a task or a conversation is asked of Orkosi with your own
+session and opens only when Orkosi answers it; a product must be one of your workspace; a page must be one your
+role may open. Anything else is refused in a notice, and the app stays where it was. A link for another workspace
+you are in asks before the app switches to it; one for a workspace you are not in is refused. A link that arrives
+while you are signed out is kept and followed once you sign in. An address of another shape (`orkosi://run/…`,
+a user name in the address) is not a link of the app and does nothing.
+
+The web shape `https://orkosi.com/open/<the same path>` (for example `https://orkosi.com/open/task/501?workspace=harbor`)
+is the one a page or an e-mail uses when it cannot know whether the app is installed: the website answers it with
+a page that tries the `orkosi://` link and, when nothing opens, shows the same place on the web. The app reads
+that shape too when it is handed one.
+
 ## New in 0.15.3
 
 - Billing shows the plans of the service: Starter and Pro from its catalog, Agency from its own offer, monthly and yearly. A plan bought in the App Store or on Google Play is shown as active and is managed in that store.
@@ -227,7 +256,9 @@ folder is connected to those tools by itself once the computer is connected.
 | The model and how hard it thinks, from your own tool's list     | How much the tool asks before it acts, chosen per conversation |
 
 - **Orkosi, natively.** Every page of Orkosi is a screen of the app (17 groups, 90 pages), drawn from Orkosi's own
-  API. The browser pane in Build is separate from Orkosi’s own screens.
+  API. The browser pane in Build is separate from Orkosi’s own screens. A link (`orkosi://task/501`,
+  `orkosi://product/<slug>/<page>`) opens the app on a task, a product, a conversation or a page; "Copy link" writes
+  one ([Links into the app](#links-into-the-app)).
 - **A task built here.** "Build here" on a task clones the product, makes the task's own folder and branch and
   starts your coding tool on the brief. "Hand back" gives the branch to Orkosi's checks and review. The first time
   on a product, the app asks for what Orkosi needs (your GitHub account, connected on GitHub's own page, then your

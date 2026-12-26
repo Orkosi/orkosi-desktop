@@ -13,6 +13,7 @@
 import { api, itemOf, listOf } from '../../api.js';
 import { Badge, Columns, Facts, Icon, Load, Meter, Page, Panel, Prose, fmt, useLoad } from '../../kit.jsx';
 import { useOrkosi } from '../../context.js';
+import { CopyLink } from '../../CopyLink.jsx';
 import { TaskActions } from './_task-actions.jsx';
 import { Answer, Approve } from './_task-answer.jsx';
 import { Files } from './_task-files.jsx';
@@ -59,7 +60,12 @@ export default function TaskDetail({ id, onBack, onOpen }) {
       title={t.title}
       hint={`#${t.id} · ${typeWord(t.output_type || t.type)} · asked ${fmt.ago(t.created_at)}`}
       back={back}
-      actions={works && <TaskActions task={t} may={may} credits={credits} onChanged={again} onOpen={onOpen} onBack={onBack} />}
+      actions={
+        <>
+          <CopyLink target={{ kind: 'task', id: t.id }} words />
+          {works && <TaskActions task={t} may={may} credits={credits} onChanged={again} onOpen={onOpen} onBack={onBack} />}
+        </>
+      }
     >
       <Columns wide>
         <div className="ok-stack">

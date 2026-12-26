@@ -13,6 +13,8 @@ import { Empty, InBrowser, Out, Loading, Page } from './kit.jsx';
 import { setCurrency } from './format.js';
 import { NotificationBell, NotificationsProvider } from './NotificationBell.jsx';
 import { FrameMeters, useWall } from './Wall.jsx';
+import { CopyLink } from './CopyLink.jsx';
+import { pageIdFor } from '../app-links.js';
 
 const files = import.meta.glob('./screens/*/*.jsx');
 const loaders = new Map(
@@ -96,6 +98,16 @@ export default function Place({ page, params, orkosi, stage }) {
               <strong>{page.label}</strong>
             </div>
             <FrameMeters />
+            {/* the link that opens the app on this page (a product's page carries the product; a merged page its own id) */}
+            {(page.scope !== 'product' || orkosi.product) && (
+              <CopyLink
+                target={
+                  page.scope === 'product'
+                    ? { kind: 'product', slug: orkosi.product.slug, page: pageIdFor(page, params) }
+                    : { kind: 'page', page: pageIdFor(page, params) }
+                }
+              />
+            )}
             <button
               type="button"
               className="btn btn-sm btn-ghost no-drag"
