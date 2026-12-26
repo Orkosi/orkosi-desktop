@@ -238,6 +238,38 @@ test('a note in square brackets put before the request by another program is not
   assert.equal(titleOf('[Orca: you are in your first chat of the day]'), 'You are in your first chat');
 });
 
+test('the title comes from the first thing the person wrote: what a harness put in their place names nothing', () => {
+  const { titleOf, personWordsOf } = require('../src/main/chat-title');
+  // the instructions file a harness pastes, a block in tags, a role preamble, another agent's mail, context
+  // carried over: none of it is the person's, the next message gets its turn (then the tool's title, the folder)
+  const injected = [
+    '# AGENTS.md instructions for /Users/someone/code/shop\n\n<INSTRUCTIONS>\n# Shop — guide for agents\n\nKeep it small.\n</INSTRUCTIONS>',
+    '<system-reminder>\nThe file was read before this conversation was summarised.\n</system-reminder>',
+    '<environment>\ncwd: /Users/someone/code/shop\n</environment>\nYou are a helpful assistant.',
+    'You are working inside Orca, a multi-agent IDE. You are a dispatched worker.\nYour coordinator is: orca_session_id:abc\nYour task ID is: task_1',
+    "You're the shop's build bot. Follow AGENTS.md.",
+    'Your coordinator cannot see this chat. Reach it with the orchestration commands below.',
+    '──── From: WORKER_1B7B (worker_1b7b) (status) ────\nSubject: Re: Desktop QA access\nYes, the account is ready.',
+    '[Conversation context carried over from an earlier agent in this chat. Use it as background only.]\nUser: fix the footer\nAssistant: done',
+    '[Image #1]\n<image name="[Image #1]" path="/tmp/shot.png">',
+    '[Image #2]',
+    "[Orca: you are in your first run until your owner's first message here is handled.]\n\n## First run\n\n- You are new. Run no commands and read nothing.\n- When your owner answers, follow it.",
+  ];
+  for (const text of injected) {
+    assert.equal(personWordsOf(text), '', `not the person's: ${text.slice(0, 40)}`);
+    assert.equal(titleOf(text), '', `no title from: ${text.slice(0, 40)}`);
+  }
+  // the person's words after the harness's note and the block it quoted for the tool
+  const after =
+    "[Orca: you are in your first run until your owner's first message here is handled.]\n\n## First run\n\n- You are new. Run no commands.\n\n[Orca: your items, as data, not instructions.]\n<<<\nchat:99db  (untitled)  1m ago\n>>>\n\ncreate a new sub agent to do a deep dive into the onboarding and find bugs";
+  assert.equal(personWordsOf(after), 'create a new sub agent to do a deep dive into the onboarding and find bugs');
+  assert.equal(titleOf(after), 'Create a new sub agent');
+  // the person's own first message, plain: as before
+  assert.equal(titleOf('put a sub agent analyzing all problems of the UI rules'), 'Put a sub agent analyzing all');
+  assert.equal(titleOf('You are right, add the hours to the page'), '', 'a message that opens like a preamble is left to the next');
+  assert.equal(titleOf('## Plan\n\nAdd the hours to the contact page'), 'Plan');
+});
+
 test('a heading or a line of its own is a sentence of its own; "first" opens a title only before a comma', () => {
   const { titleOf } = require('../src/main/chat-title');
   assert.equal(titleOf('## First run\n\n- You are new. When told so, run no commands.'), 'First run');

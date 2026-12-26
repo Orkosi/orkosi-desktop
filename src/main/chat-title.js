@@ -3,7 +3,9 @@
 /**
  * chat-title.js — the name a conversation goes by when nobody named it: a short title made from the person's first
  * message, by rule and on this computer (no model is asked). Three to six words of what was asked, without the
- * polite opening ("could you please"), without paths, Markdown or the tool's own wrappers. A task's title, the
+ * polite opening ("could you please"), without paths, Markdown or the tool's own wrappers. The first message is
+ * the first thing the PERSON wrote: what a harness put in their place (an instructions file, a role preamble, a
+ * block in tags, another agent's mail) gives no title, and the next message gets its turn. A task's title, the
  * tool's own title for the conversation and a name the person gave it all come before this one.
  */
 
@@ -26,6 +28,45 @@ const OPENINGS = [
 
 /** A word that may close a title only when nothing better is left: articles and little words are cut from the end. */
 const WEAK_END = /^(?:the|a|an|of|to|in|on|for|and|or|with|at|by|from|into|that|this|is|are|be|it|its|my|our|your)$/i;
+
+/**
+ * The start of a message a harness wrote in the person's place: the instructions file it pasted, a block in
+ * angle-bracket tags, a role preamble ("You are a dispatched worker"), the mail of another agent, the context
+ * carried over from an earlier conversation. None of it is what the person asked.
+ */
+const HARNESS_START =
+  /^\s*(?:#\s*(?:AGENTS|CLAUDE)\.md\b|<[a-z][\w-]*(?:\s[^>]*)?>|[─—-]{3,}\s*From:|\[Conversation context\b|you(?:'re| are)\b|your (?:coordinator|task id|orca session|owner)\b|system\s*:|instructions?\s*:)/i;
+const MARKED_LINE = /^(?:#{1,6}\s|[-*•]\s|\d+[.)]\s|>)/;
+
+/**
+ * What the person wrote in a message, without what a program put around it: '' when the whole message is the
+ * harness's own (the instructions it pastes, a role preamble, another agent's mail). A note in square brackets
+ * and a block quoted between `<<<` and `>>>` lines are taken out; when the harness goes on after its note (a
+ * heading, rules as a list) the person's words are the last plain paragraph, if there is one.
+ * @param {string} text
+ * @returns {string}
+ */
+function personWordsOf(text) {
+  let s = String(text || '');
+  if (HARNESS_START.test(s)) return '';
+  s = s.replace(/^[ \t]*<<<[ \t]*\n[\s\S]*?\n[ \t]*>>>[ \t]*$/gm, '\n');
+  const unnoted = s.replace(/^\s*\[[^\]]{0,800}\]/, '').replace(/^[ \t]*\[(?:Orca|Note|System|Context)\b[^\]]{0,800}\][ \t]*$/gim, '');
+  const noted = unnoted !== s;
+  if (noted && !unnoted.trim()) {
+    // a message that is only the note: its own words are all there is (an attachment's placeholder has none)
+    return /^\s*\[(?:image|file|attachment|picture|screenshot)\b[^\]]*\]\s*$/i.test(s) ? '' : s;
+  }
+  s = unnoted;
+  if (HARNESS_START.test(s)) return '';
+  if (!noted) return s;
+  const paragraphs = s
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (!paragraphs.length || !MARKED_LINE.test(paragraphs[0])) return s;
+  const last = paragraphs[paragraphs.length - 1];
+  return paragraphs.length > 1 && !MARKED_LINE.test(last) && !HARNESS_START.test(last) ? last : '';
+}
 
 /** The words of the first real sentence of a message, without what a tool or Markdown put around them. */
 function plainOf(text) {
@@ -71,7 +112,7 @@ function firstSentence(text) {
  */
 function titleOf(text) {
   if (/^\s*\/\w/.test(String(text || ''))) return ''; // a command of the tool, not a request
-  let s = plainOf(text);
+  let s = plainOf(personWordsOf(text));
   if (!s) return '';
   s = firstSentence(s);
   for (let pass = 0; pass < 3; pass += 1) for (const opening of OPENINGS) s = s.replace(opening, '');
@@ -93,4 +134,4 @@ function titleOf(text) {
   return title[0].toUpperCase() + title.slice(1);
 }
 
-module.exports = { titleOf, plainOf };
+module.exports = { titleOf, plainOf, personWordsOf };

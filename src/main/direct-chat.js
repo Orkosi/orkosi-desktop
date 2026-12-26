@@ -20,7 +20,7 @@
 
 const crypto = require('node:crypto');
 const { itemsOf } = require('./transcript');
-const { titleOf } = require('./chat-title');
+const { titleOf, personWordsOf } = require('./chat-title');
 
 const MOST_LINE = 32 * 1024 * 1024; // a line longer than this is not a message of the tool
 const KEEP_ITEMS = 800;
@@ -614,9 +614,10 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
         launch(s, s.started || s.resumable);
       }
       if (!s.topic) {
-        // a short title made from the first message (chat-title.js); its first words when none can be made
-        s.topic = titleOf(said) || topicOf(said);
-        emit('terminal:topic', { id: s.id, workspaceId: s.workspaceId, topic: s.topic });
+        // a short title made from the first message the person wrote (chat-title.js), its first words when none
+        // can be made; a message a harness wrote in their place names nothing, the next one gets its turn
+        s.topic = titleOf(said) || (personWordsOf(said) ? topicOf(said) : null);
+        if (s.topic) emit('terminal:topic', { id: s.id, workspaceId: s.workspaceId, topic: s.topic });
       }
       if (!write(s, userLine(said))) throw new Error('The message could not be given to Claude Code.');
       s.resumable = true;
