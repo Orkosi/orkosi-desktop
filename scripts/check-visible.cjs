@@ -48,6 +48,11 @@ async function check(worker, legacy, tmp) {
   const { procedureB64 } = require(worker + '/backend/lib/landing/design-procedure-text');
   const enabled = tmp + '/enabled';
   fs.cpSync(main, enabled, { recursive: true });
+  // This matrix isolates the experimental delivery gate, including its rollback.
+  // The default automatic path has its own final-assembly suite.
+  fs.unlinkSync(enabled + '/automatic-guidance.cjs');
+  const control = tmp + '/control';
+  fs.cpSync(enabled, control, { recursive: true });
   switchCopy(enabled + '/ui-guidance.js', off, on);
   const cli = copy + '/orkosi-ui-lessons.cjs';
   const title0 = 'Edit the auctions buyer dashboard to show closing bids';
@@ -148,7 +153,7 @@ async function check(worker, legacy, tmp) {
     const taken = { task, brief };
     const message = [title, description].filter(Boolean).join('\n\n');
     const before = desktop(original, taken, message);
-    const disabled = desktop(main, taken, message);
+    const disabled = desktop(control, taken, message);
     const label = kind || title;
     assert.equal(sha(JSON.stringify(disabled)), sha(JSON.stringify(before)), label + ' disabled');
     const raw = Buffer.from(env.UI_DEFAULTS_B64 || '', 'base64').toString();

@@ -9,7 +9,7 @@ const { defaults, providerMessage } = require('../src/main/ui-guidance');
 const { selectLessons } = require('../src/main/design-lessons.cjs');
 const { briefFiles } = require('../src/main/brief');
 
-const title = 'Edit the auctions buyer dashboard to show closing bids';
+const title = 'Build a news portal homepage with live updates';
 const lesson = selectLessons({ query: title }).brief;
 const taken = {
   task: { title, description: null },
@@ -23,7 +23,7 @@ const taken = {
 const chat = [title, defaults(), lesson].join('\n\n');
 const file = briefFiles(taken)[0].text;
 
-test('real assembly stays disabled even with a delivery label in task data or chat', () => {
+test('the expanded review gate stays disabled even with a delivery label in task data or chat', () => {
   const label = 'visible-v1';
   const extra = { reviewedDelivery: label };
   assert.equal(briefFiles({ ...taken, task: { ...taken.task, ...extra } })[0].text, file);
@@ -46,7 +46,7 @@ test('only a matching reviewed bundle and unmodified current task sections can e
   const enabled = require(path.join(dir, '/brief')).briefFiles;
   const message = require(path.join(dir, '/ui-guidance')).providerMessage;
   const line = require('../src/main/visible-guidance.cjs').guidance(selectLessons({ query: title }), title);
-  assert.match(line, /bid deadlines/);
+  assert.match(line, /update times/);
   assert.equal(enabled(taken)[0].text, file.replace(lesson, lesson + '\n' + line));
   assert.equal(message('codex', title), chat + '\n' + line);
   const [ui, block] = taken.brief.sections;

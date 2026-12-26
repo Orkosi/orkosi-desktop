@@ -10,7 +10,9 @@ const { defaults, providerMessage } = require('../src/main/ui-guidance');
 const current = defaults();
 const { selectLessons, parseContext } = require('../src/main/design-lessons.cjs');
 function expected(query, context) {
-  return [query, current, selectLessons({ ...context, query }).brief].join('\n\n');
+  const selected = selectLessons({ ...context, query });
+  const extra = require('../src/main/automatic-guidance.cjs').automaticGuidance(query, selected);
+  return [query, current, selected.brief + (extra ? '\n' + extra : '')].join('\n\n');
 }
 const surfaceTasks = [
   'Build a website for a dog walker',

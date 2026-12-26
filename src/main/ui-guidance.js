@@ -31,6 +31,7 @@ function replaceDefaults(text) {
 }
 // Release choice only. Offline tests enable a disposable copy of this module.
 const reviewedDelivery = false;
+const automaticPin = 'eb89ea477ea2e661e4fed03fa9ee80a01615dce23313d1015cffcf8c114fd7a3';
 const selectorPin = 'c96486ca24070ceac471498a2af045a6348f3a9030ca6ac938024176cdc356bc';
 const guidancePin = '490940c16f4891d36a3887605debab30be0f89fdc78fbab285014df327634b67';
 function pinned(file, pin) {
@@ -52,6 +53,29 @@ function reviewedBrief(brief, query) {
     const line = require('./visible-guidance.cjs').guidance(fresh, query);
     const next = brief + '\n' + line;
     return line && Buffer.byteLength(next) <= 512 ? next : brief;
+  } catch {
+    return brief;
+  }
+}
+
+// Local final assembly only. Keep the shared lesson and stored context unchanged.
+// A linked edit may use the selected role. New pages must match the request independently.
+function projectBrief(brief, query, context) {
+  if (!query || query.length > 4000 || intent(query) !== query || /Design lessons \(v1\)|## UI defaults v1/.test(query)) return brief;
+  if (reviewedDelivery === 'visible-v1') return reviewedBrief(brief, query);
+  try {
+    if (
+      !pinned('./automatic-guidance.cjs', automaticPin) ||
+      !pinned('./design-lessons.cjs', selectorPin) ||
+      !pinned('./visible-guidance.cjs', guidancePin)
+    )
+      return brief;
+    const linked = context.surface === 'landing' ? {} : context;
+    const fresh = require('./design-lessons.cjs').selectLessons({ ...linked, query });
+    if (fresh.brief !== brief) return brief;
+    const line = require('./automatic-guidance.cjs').automaticGuidance(query.trim(), fresh);
+    const next = brief + '\n' + line;
+    return line && !query.includes(line) && Buffer.byteLength(next) <= 512 ? next : brief;
   } catch {
     return brief;
   }
@@ -144,7 +168,7 @@ function visible(text, previous = false) {
   // A new product can be the whole request. Require creation intent and a concrete
   // product, so references to an existing app in technical maintenance stay out.
   if (
-    /\b(?:build|create|make) (?:me |us )?(?:a |an |the |our |my )?(?:[a-z-]+ ){0,3}(?:app for|online shop|online store|city[ -]guides?|marketplace)\b/i.test(
+    /\b(?:build|create|make) (?:me |us )?(?:a |an |the |our |my )?(?:[a-z-]+ ){0,3}(?:app for|project management app|pattern design tool|interactive trail map|online shop|online store|city[ -]guides?|marketplace)\b/i.test(
       words,
     ) &&
     !/\b(?:cli|script|tests?|documentation|readme|cache|pipeline|config|version)\b/i.test(words)
@@ -213,7 +237,15 @@ function lessons(query, previous, supplied) {
   const { selectLessons, parseContext, matchedBrief } = require('./design-lessons.cjs');
   const match = matchedBrief(supplied);
   const known = match && match === supplied?.replace(/\r\n/g, '\n') ? parseContext(match) : null;
-  const { typeId, role, surface, brief } = selectLessons({ ...(known || previous || {}), query });
+  // A new build can match an authored example without a dedicated subtype.
+  // Don't let the previous project supply its business or audience in that case.
+  let selection = selectLessons({ ...(known || previous || {}), query });
+  if (!supplied && previous && /^(?:please )?(?:build|make|create)\b/i.test(query)) {
+    const fresh = selectLessons({ query });
+    if (fresh.surface === 'landing' && fresh.brief !== selection.brief && projectBrief(fresh.brief, query, fresh) !== fresh.brief)
+      selection = fresh;
+  }
+  const { typeId, role, surface, brief } = selection;
   const same = known && known.typeId === typeId && known.role === role && known.surface === surface;
   return { context: { typeId, role, surface }, brief: same ? match : brief };
 }
@@ -226,24 +258,30 @@ function taskLessons(task, sections, wire) {
   const facts = sections.find((s) => s.id === 'product-facts')?.body;
   const previous = facts ? lessons(facts).context : undefined;
   const selected = lessons(query, previous, embedded.brief || given);
-  if (reviewedDelivery === 'visible-v1' && Array.isArray(wire) && task.title && typeof task.title === 'string') {
+  if (
+    task.title &&
+    typeof task.title === 'string' &&
+    !embedded.brief &&
+    request.title === task.title &&
+    request.description === task.description
+  ) {
     const description = task.description ?? '';
     const exact = (id, value) => {
-      const blocks = wire.filter((s) => s?.id === id);
+      const blocks = (Array.isArray(wire) ? wire : []).filter((s) => s?.id === id);
       return blocks.length === 1 && blocks[0].body === value;
     };
-    if (
-      typeof description === 'string' &&
-      description.length < 4000 &&
-      !embedded.brief &&
-      request.title === task.title &&
-      request.description === task.description &&
+    const verifiedPair =
       given === selected.brief &&
       exact('design_lessons', given) &&
       exact('ui_defaults', defaults()) &&
-      sections.find((s) => s.id === 'ui-defaults')?.body === defaults()
-    )
-      selected.brief = reviewedBrief(given, task.title + ' ' + description);
+      sections.find((s) => s.id === 'ui-defaults')?.body === defaults();
+    // Older servers omit both guidance sections. Never repair a stale pair into
+    // permission for a supplemental recommendation.
+    const offline =
+      reviewedDelivery === false &&
+      (!wire || (Array.isArray(wire) && !wire.some((s) => /^(ui[-_]defaults|design[-_]lessons)$/i.test(s?.id))));
+    if (typeof description === 'string' && (verifiedPair || offline))
+      selected.brief = projectBrief(selected.brief, (task.title + ' ' + description).trim(), selected.context);
   }
   return { request, lessons: selected };
 }
@@ -267,7 +305,7 @@ function providerMessage(agent, text, session = {}) {
   const embedded = {};
   const words = ownerWords(text, embedded);
   const { context, brief: original } = lessons(intent(words), session.uiWork, embedded.brief);
-  const brief = words === text && text.length < 4000 ? reviewedBrief(original, text) : original;
+  const brief = words === text && text.length < 4000 ? projectBrief(original, text, context) : original;
   if (!ui && brief === original) return text;
   session.uiWork = context;
   if (intent(words) !== words) return [guidance, brief, words].join('\n\n');

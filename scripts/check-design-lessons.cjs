@@ -6,9 +6,15 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const root = process.argv[2];
 if (!root) throw new Error('Pass the path to the Orkosi repository.');
-const source = fs.readFileSync(path.join(root, 'backend/lib/design-lessons.cjs'));
+const source = fs.readFileSync(path.join(root, 'infra/docker/worker/design-lessons.cjs'));
 const local = fs.readFileSync(path.join(__dirname, '../src/main/design-lessons.cjs'));
-assert.ok(source.equals(local), 'Sync backend/lib/design-lessons.cjs into src/main before shipping Desktop.');
+assert.ok(source.equals(local), 'Sync infra/docker/worker/design-lessons.cjs into src/main before shipping Desktop.');
+for (const name of ['automatic-guidance.cjs', 'visible-guidance.cjs']) {
+  assert.ok(
+    fs.readFileSync(path.join(root, 'infra/docker/worker', name)).equals(fs.readFileSync(path.join(__dirname, '../src/main', name))),
+    name + ' differs from the worker',
+  );
+}
 console.log('Desktop selector and lessons match Orkosi.');
 
 // Exercise every supported label combination at the two native handoff boundaries.
