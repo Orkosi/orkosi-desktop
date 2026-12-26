@@ -6,7 +6,10 @@
  * as text, and give one answer to one that waits for an answer. The answer goes in exactly as if typed in the
  * app's chat (the same path as chat:send) and the conversation shows it came from the phone or browser. Never a
  * command, never a new conversation, never into a conversation that is not waiting, and only while "Allow answers
- * from paired devices" is on (off by default). Nothing a file holds is read: only what the tool itself printed.
+ * from paired devices" is on (off by default). An answer longer than the relay takes (ANSWER_MAX) is refused, never
+ * cut. A conversation waits when the tool asked or spoke last and nobody answered, also after the window marked it
+ * seen (Workspace.jsx sends term:seen as soon as a finished chat is in front of the focused window: the person may
+ * have left the computer right then). Nothing a file holds is read: only what the tool itself printed.
  */
 
 const MOST_ROWS = 20;
@@ -22,11 +25,24 @@ const cut = (text, max) => {
   return words.length > max ? `${words.slice(0, max - 1)}…` : words;
 };
 
-/** What a conversation waits for: words from the person, a yes/no on the computer, or nothing. */
-function waitsFor(chat) {
-  if (!chat || chat.kind !== 'agent' || chat.activity !== 'waiting') return null;
-  return chat.why === 'asks' ? 'approval' : 'answer';
+/** The last thing said in a conversation, by the person or by the tool (not a step, not a note). */
+const lastSaid = (items) => [...(items || [])].reverse().find((item) => item.kind === 'user' || item.kind === 'assistant') || null;
+
+/**
+ * What a conversation waits for: words from the person, a yes/no on the computer, or nothing. A finished turn the
+ * person looked at on the computer (the window marks it seen, and the conversation goes quiet) and did not answer
+ * still waits for their next word: the tool spoke last. A conversation nobody has spoken in is not started from a
+ * device, and one at work takes nothing.
+ */
+function waitsFor(chat, items = null) {
+  if (!chat || chat.kind !== 'agent') return null;
+  if (chat.activity === 'waiting') return chat.why === 'asks' ? 'approval' : 'answer';
+  if (chat.activity === 'idle' && lastSaid(items)?.kind === 'assistant') return 'answer';
+  return null;
 }
+
+/** Whether `waitsFor` needs the conversation's messages to answer: a quiet one, or one waiting for words. */
+const needsItems = (chat) => chat?.kind === 'agent' && (chat.activity === 'idle' || (chat.activity === 'waiting' && chat.why !== 'asks'));
 
 /** The tool's question as the device shows it: what it asks leave for, or its last message. */
 function questionOf(chat, items) {
@@ -61,9 +77,9 @@ function createPairedChats(chats) {
   function listWaiting(workspaceId) {
     const rows = [];
     for (const chat of chats.list(workspaceId)) {
-      const waits = waitsFor(chat);
+      const items = needsItems(chat) ? chats.open(chat.id)?.items || null : null;
+      const waits = waitsFor(chat, items);
       if (!waits) continue;
-      const items = waits === 'answer' ? chats.open(chat.id)?.items : null;
       const last = items ? [...items].reverse().find((item) => item.kind === 'assistant' && item.at) : null;
       rows.push({
         id: String(chat.id),
@@ -111,14 +127,15 @@ function createPairedChats(chats) {
     if (!chats.allowed()) return 'Answers from paired devices are off on the computer. Turn them on under Security there.';
     const chat = of(workspaceId, id);
     if (!chat) return 'That conversation is not on the shared folder.';
-    const waits = waitsFor(chat);
+    const waits = waitsFor(chat, needsItems(chat) ? chats.open(id)?.items : null);
     if (waits === 'approval') return 'This conversation asks for a yes or no on the computer. Answer it there.';
     if (waits !== 'answer') return 'This conversation is not waiting for an answer.';
     const words = String(text ?? '')
       .replace(/[\p{Cc}\p{Cf}]/gu, (ch) => (ch === '\n' || ch === '\t' ? ch : ''))
-      .trim()
-      .slice(0, ANSWER_MAX);
+      .trim();
     if (!words) return 'Write something first.';
+    // (never cut: a shortened answer could say something else to the tool; the relay holds the same limit)
+    if (words.length > ANSWER_MAX) return `The answer is too long: at most ${ANSWER_MAX.toLocaleString('en-GB')} characters.`;
     const sent = await Promise.resolve()
       .then(() => chats.say(id, words, `Answered from ${deviceWords(device)}.`))
       .then(Boolean, () => false);

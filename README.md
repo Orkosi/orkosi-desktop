@@ -167,6 +167,7 @@ folder is connected to those tools by itself once the computer is connected.
   password or a key.
 - **Your code.** It is cloned by your own git into a folder you choose and leaves the computer only when you push
   or hand a branch back. Sharing a folder with a paired device can send Git summaries, filenames and approved test output through the Orkosi service. Review what your tests print before sharing.
+  A paired device types nothing into your coding tool unless you turn on "Allow answers from paired devices" under Settings → Security (off by default): then it can give one answer to a conversation that waits for you, marked in that conversation as sent from your phone or browser.
 - **No analytics.** The app talks to Orkosi's API when you are signed in, and to the services you connect. Once a
   day it reads this repository's public release page to say when a newer version is out (one anonymous request; a
   switch in Settings turns it off). It then offers the download and installs nothing by itself.

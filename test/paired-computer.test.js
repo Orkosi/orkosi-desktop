@@ -448,6 +448,42 @@ test('a paired device sees the waiting conversations of the shared folder and an
   assert.equal(calls.filter((c) => c.op === 'claim').length, 5);
 });
 
+test('after Stop sharing every request of the device is refused: nothing is read, nothing is typed, the relay is not asked', async (t) => {
+  const says = [];
+  const chats = {
+    list: () => [{ id: 'chat-1', kind: 'agent', workspaceId: 'local', title: 'Claude Code', activity: 'waiting', why: 'done' }],
+    open: () => ({ items: [{ kind: 'assistant', id: 'a1', at: '2026-12-26T10:00:03.000Z', text: 'Which colour?' }] }),
+    say: (id, text, note) => {
+      says.push({ id, text, note });
+      return true;
+    },
+    allowed: () => true,
+  };
+  const { go, snapshot, calls, commands } = await fixture(t, null, null, null, chats);
+  await go('approve');
+  snapshot.request = { id: 'yes', action: 'chat.reply', chat: 'chat-1', text: 'Blue' };
+  await go('poll');
+  assert.equal(says.length, 1, 'while sharing, the answer goes in');
+  assert.equal(await go('close'), null);
+  assert.equal(calls.at(-1).op, 'disconnect');
+  const before = calls.length;
+  for (const request of [
+    { id: 'r1', action: 'chat.reply', chat: 'chat-1', text: 'Green' },
+    { id: 'r2', action: 'chats.list' },
+    { id: 'r3', action: 'chat.read', chat: 'chat-1' },
+    { id: 'r4', action: 'status' },
+    { id: 'r5', action: 'test' },
+  ]) {
+    snapshot.request = request;
+    await assert.rejects(go('poll'), /Connection ended/);
+    await assert.rejects(go('accept', request.id), /Connection ended/);
+  }
+  assert.equal(says.length, 1, 'nothing more is typed');
+  assert.equal(commands.length, 0, 'no Git read');
+  assert.equal(calls.length, before, 'the relay is not asked again: no poll, no claim, no finish');
+  assert.equal(await go('close'), null, 'a second Stop sharing is nothing');
+});
+
 test('without the conversations of the app, a chat request is answered as unknown and nothing is typed', async (t) => {
   const { go, snapshot } = await fixture(t);
   await go('approve');

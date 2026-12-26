@@ -41,7 +41,12 @@ test('what a conversation waits for, and the tool’s question in the device’s
   assert.equal(waitsFor(chat('a')), 'answer');
   assert.equal(waitsFor(chat('a', { why: 'asks' })), 'approval');
   assert.equal(waitsFor(chat('a', { activity: 'working' })), null);
+  assert.equal(waitsFor(chat('a', { activity: 'working' }), items.done), null);
+  assert.equal(waitsFor(chat('a', { activity: 'idle' })), null);
+  assert.equal(waitsFor(chat('a', { activity: 'idle' }), items.done), 'answer', 'the tool spoke last: seen, not answered');
+  assert.equal(waitsFor(chat('a', { activity: 'idle' }), items.done.slice(0, 1)), null, 'the person spoke last');
   assert.equal(waitsFor(chat('a', { kind: 'shell' })), null);
+  assert.equal(waitsFor(chat('a', { kind: 'shell', activity: 'idle' }), items.done), null);
   assert.equal(waitsFor(null), null);
   assert.equal(questionOf(chat('a'), items.done), 'Done. Which colour for the header?');
   assert.equal(questionOf(chat('a'), []), 'Finished. Waits for your next message.');
@@ -115,9 +120,30 @@ test('an answer goes only into a conversation that waits for words, only while a
   assert.equal(await words('c-asks'), 'This conversation asks for a yes or no on the computer. Answer it there.');
   assert.equal(await words('c-working'), 'This conversation is not waiting for an answer.');
   assert.equal(await words('c-idle'), 'This conversation is not waiting for an answer.');
+  // a quiet conversation takes an answer only when the tool spoke last (seen on the computer, never answered);
+  // one where the person spoke last, or nobody yet, takes nothing from a device
+  const quiet = (items) =>
+    createPairedChats({
+      list: () => [chat('q', { activity: 'idle', why: null })],
+      open: () => ({ items }),
+      say: () => true,
+      allowed: () => true,
+    });
+  assert.equal(await quiet(items.done).reply('w1', 'q', 'Blue', 'Web'), 'Answer sent.');
+  assert.equal(await quiet(items.done.slice(0, 1)).reply('w1', 'q', 'Blue', 'Web'), 'This conversation is not waiting for an answer.');
+  assert.equal(await quiet([]).reply('w1', 'q', 'Blue', 'Web'), 'This conversation is not waiting for an answer.');
+  assert.equal((await quiet(items.done).run('w1', 'chats.list')).chats[0].waits, 'answer');
+  assert.deepEqual((await quiet([]).run('w1', 'chats.list')).chats, []);
   assert.equal(await words('c-done', '  \u0007 \u200b '), 'Write something first.');
+  // one character over the limit is refused whole, never cut to fit (a cut answer could say something else)
+  assert.equal(await words('c-done', 'a'.repeat(ANSWER_MAX + 1)), 'The answer is too long: at most 2,000 characters.');
+  assert.equal(
+    await words('c-done', `  Blue,\nplease. ${'a'.repeat(ANSWER_MAX)}\u0007`),
+    'The answer is too long: at most 2,000 characters.',
+  );
   assert.deepEqual(says, []);
-  assert.equal(await words('c-done', `  Blue,\nplease.\u0007 ${'a'.repeat(ANSWER_MAX)}`), 'Answer sent.');
+  // the limit counts the words as they are given to the tool: blanks around and marks that are not written do not
+  assert.equal(await words('c-done', `  Blue,\nplease.\u0007 ${'a'.repeat(ANSWER_MAX - 14)}  `), 'Answer sent.');
   assert.equal(says.length, 1);
   assert.equal(says[0].id, 'c-done');
   assert.equal(says[0].note, 'Answered from your phone.');
