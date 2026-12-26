@@ -8,6 +8,10 @@ const { createTerminals } = require('../src/main/terminals');
 const { defaults, providerMessage } = require('../src/main/ui-guidance');
 
 const current = defaults();
+const { selectLessons, parseContext } = require('../src/main/design-lessons.cjs');
+function expected(query, context) {
+  return [query, current, selectLessons({ ...context, query }).brief].join('\n\n');
+}
 const surfaceTasks = [
   'Build a website for a dog walker',
   'Add a dashboard for the dispatch team',
@@ -35,7 +39,7 @@ test('plain folder tasks reach Codex and Claude argv, preserving owner direction
   for (const agent of ['codex', 'claude']) {
     for (const message of [...surfaceTasks, 'Change the page title only. Keep the existing type and colours.']) {
       const prompt = launchOf(agent, { file: agent, message }).args.at(-1);
-      assert.equal(prompt, message + '\n\n' + current);
+      assert.equal(prompt, expected(message));
       assert.equal(providerMessage(agent, prompt), prompt);
     }
     assert.ok(!launchOf(agent, { file: agent, resume: true, message: surfaceTasks[0] }).args.join(' ').includes(current));
@@ -68,9 +72,12 @@ test('terminal pastes cover initial work and follow-ups for both tools, isolated
     const start = (uiWork = false) =>
       terminals.start({ workspaceId: 'w', cwd: '/', title: agent, kind: 'agent', file: agent, agent, uiWork }).id;
     const id = start();
+    let context;
     for (const text of ['Build the product gallery', 'Move it below the total']) {
       terminals.say(id, text);
-      assert.equal(writes.pop(), '\x1b[200~' + text + '\n\n' + current + '\x1b[201~');
+      const prompt = expected(text, context);
+      assert.equal(writes.pop(), '\x1b[200~' + prompt + '\x1b[201~');
+      context = parseContext(selectLessons({ ...context, query: text }).brief);
     }
     terminals.say(start(), 'Move it below the total');
     assert.equal(writes.pop(), 'Move it below the total');

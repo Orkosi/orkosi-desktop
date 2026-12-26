@@ -1,6 +1,6 @@
 'use strict';
 
-const { taskGuidance } = require('./ui-guidance');
+const { taskGuidance, taskLessons } = require('./ui-guidance');
 
 /**
  * brief.js — what the coding tool is told about a task, as files of the task's folder. The answer of
@@ -98,7 +98,7 @@ function briefParts(taken) {
       id,
       title: oneLine(one.title, 120) || titleOf(id),
       body: text,
-      inline: id === 'ui-defaults' || (text.split('\n').length <= INLINE_LINES && text.length <= INLINE_CHARS),
+      inline: id === 'ui-defaults' || id === 'design-lessons' || (text.split('\n').length <= INLINE_LINES && text.length <= INLINE_CHARS),
     });
   }
   const skills = [];
@@ -112,7 +112,11 @@ function briefParts(taken) {
     // (a body that carries a frontmatter of its own is given ours, so the skill is named orkosi-<name> for the tool)
     skills.push({ name, description: oneLine(one.description, 300) || titleOf(name), body: text.replace(/^---\n[\s\S]*?\n---\n+/, '') });
   }
-  return { sections, skills, guidance: taskGuidance(taken.task || {}, sections) };
+  const task = taken.task || {};
+  const guidance = taskGuidance(task, sections);
+  const lessons = guidance ? taskLessons(task, sections) : null;
+  const embedded = [task.title, task.description].some((text) => typeof text === 'string' && text.includes(guidance));
+  return { sections, skills, guidance: embedded ? '' : guidance, lessons };
 }
 
 const sectionPath = (id) => `.orkosi/${id}.md`;
@@ -150,7 +154,7 @@ function briefOf(taken, declared = [], { tracked = () => false } = {}) {
   const part = (title, body) => (body && String(body).trim() ? `## ${title}\n\n${String(body).trim()}\n` : '');
   const checks = taken.checks && typeof taken.checks === 'object' ? taken.checks : null;
   const never = list(b.never_push_to).join(', ');
-  const { sections, skills, guidance } = briefParts(taken);
+  const { sections, skills, guidance, lessons } = briefParts(taken);
   const toRead = [
     ...sections.filter((s) => !s.inline).map((s) => ({ path: sectionPath(s.id), what: `${s.title}.` })),
     ...skills.map((s) => ({
@@ -163,7 +167,7 @@ function briefOf(taken, declared = [], { tracked = () => false } = {}) {
     '',
     "You are building this task of an Orkosi product on its owner's computer. This folder is the product's repository, on the branch the work goes back on.",
     '',
-    guidance,
+    [guidance, lessons?.brief].filter(Boolean).join('\n\n'),
     part(
       'Read these before you start',
       toRead.length
@@ -182,7 +186,7 @@ function briefOf(taken, declared = [], { tracked = () => false } = {}) {
     part('Done when', typeof task.acceptance === 'string' ? task.acceptance : lines(task.acceptance)),
     part('Checklist', lines(task.checklist)),
     part('Sent back because', typeof task.sent_back_because === 'string' ? task.sent_back_because : lines(task.sent_back_because)),
-    ...sections.filter((s) => s.inline && s.id !== 'ui-defaults').map((s) => part(s.title, s.body)),
+    ...sections.filter((s) => s.inline && s.id !== 'ui-defaults' && s.id !== 'design-lessons').map((s) => part(s.title, s.body)),
     part(
       'Branches',
       [

@@ -631,7 +631,15 @@ test('Claude receives UI defaults once in each relevant stream-json turn without
   chats.say(id, 'Move it below the total');
   chats.say(id, 'Add a database index');
   const inputs = started[0].child.written.slice(1).map((l) => l.message.content[0].text);
-  assert.deepEqual(inputs, [first + '\n\n' + defaults(), 'Move it below the total\n\n' + defaults(), 'Add a database index']);
+  const { selectLessons, parseContext } = require('../src/main/design-lessons.cjs');
+  const firstLesson = selectLessons({ query: first }).brief;
+  const follow = 'Move it below the total';
+  const next = selectLessons({ ...parseContext(firstLesson), query: follow }).brief;
+  assert.deepEqual(inputs, [
+    [first, defaults(), firstLesson].join('\n\n'),
+    [follow, defaults(), next].join('\n\n'),
+    'Add a database index',
+  ]);
   assert.equal(of('terminal:topic')[0].topic, first);
 });
 
@@ -643,5 +651,36 @@ test('Claude receives the connected task pointer once and retains the UI context
   chats.say(id, FIRST_MESSAGE);
   chats.say(id, 'Move it after the price');
   const inputs = started[0].child.written.slice(1).map((l) => l.message.content[0].text);
-  assert.deepEqual(inputs, [FIRST_MESSAGE, 'Move it after the price\n\n' + defaults()]);
+  const query = 'Move it after the price';
+  assert.deepEqual(inputs, [
+    FIRST_MESSAGE,
+    [query, defaults(), require('../src/main/design-lessons.cjs').selectLessons({ query }).brief].join('\n\n'),
+  ]);
+});
+
+test('Claude stream input carries distinct business lessons per conversation, including edits', () => {
+  const { selectLessons } = require('../src/main/design-lessons.cjs');
+  const { defaults } = require('../src/main/ui-guidance');
+  const { chats, started } = standIn();
+  const queries = [
+    'Build a home page where a shopper can buy shoes',
+    'Build the seller dashboard for a marketplace for used cars',
+    'Create onboarding for an admin using accounting software',
+    'Add a section for a reader of our city guide website',
+  ];
+  const ids = queries.map((query, i) => {
+    const { id } = chats.start({ ...START, workspaceId: 'project-' + i });
+    chats.say(id, query);
+    return id;
+  });
+  for (const [i, id] of ids.entries()) {
+    const query = queries[i];
+    const { typeId, role, surface, brief } = selectLessons({ query });
+    const follow = 'Edit the button';
+    chats.say(id, follow);
+    const next = selectLessons({ typeId, role, surface, query: follow });
+    const inputs = started[i].child.written.slice(1).map((l) => l.message.content[0].text);
+    assert.deepEqual(inputs, [[query, defaults(), brief].join('\n\n'), [follow, defaults(), next.brief].join('\n\n')]);
+    assert.deepEqual(chats.get(id).uiWork, { typeId, role, surface: 'component' });
+  }
 });

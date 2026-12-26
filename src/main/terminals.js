@@ -89,6 +89,7 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
     const proc = (home ? home.pty : pty()).spawn(command, argv, {
       // what the terminals' own process remembers of a terminal, for the app that opens again
       meta: {
+        ...(uiWork ? { uiWork } : {}),
         workspaceId,
         title,
         kind,
@@ -107,7 +108,7 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
       env: { ...env, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'OrkosiDesktop', ORKOSI_TERMINAL_ID: id },
     });
     const session = {
-      uiWork: uiWork || args.some((arg) => typeof arg === 'string' && arg.includes('## UI defaults v1')),
+      uiWork,
       id,
       workspaceId,
       title,
@@ -202,6 +203,7 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
       }
       const session = {
         id: k.id,
+        uiWork: meta.uiWork || false,
         workspaceId: meta.workspaceId,
         title: meta.title || 'Terminal',
         kind: meta.kind === 'agent' ? 'agent' : 'shell',
@@ -354,7 +356,9 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
         .join('')
         .slice(0, 100000);
       if (!s?.running || !input.trim()) return false;
+      const previous = s.uiWork;
       const words = providerMessage(s.agent, input, s);
+      if (s.uiWork !== previous) s.home?.setMeta(s.id, { uiWork: s.uiWork });
       // a short line is typed as it is; anything longer, or with line breaks, goes in as one paste. Enter is a
       // write of its own a moment later: in the same write a tool may take it for part of the paste.
       const paste = words.includes('\n') || Buffer.byteLength(words) > 512;

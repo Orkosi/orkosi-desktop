@@ -233,7 +233,7 @@ function createWorkspaces({ api, git, store, envId, scope = () => null }) {
       ...(previous || {}),
       id,
       kind: 'task',
-      uiWork: Boolean(briefParts(taken).guidance),
+      uiWork: briefParts(taken).lessons?.context || false,
       env: envId(),
       scope: owner,
       taskId: Number(taken.task_id ?? taskId),

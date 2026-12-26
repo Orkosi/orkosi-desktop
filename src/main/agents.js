@@ -334,9 +334,10 @@ function launchOf(id, ctx) {
     resume,
     fork: Boolean(resume && ctx.fork && agent.canFork),
   };
-  if (!resume && full.message && full.message !== FIRST_MESSAGE) full.message = providerMessage(id, full.message);
+  if (!resume && full.message && full.message !== FIRST_MESSAGE) full.message = providerMessage(id, full.message, full);
   return {
     file: ctx.file,
+    ...(full.uiWork ? { uiWork: full.uiWork } : {}),
     args: [...(agent.pre || []), ...agent.args(full)],
     env: agent.env ? agent.env(full) : {},
     // a first message the tool cannot be started with: typed in its terminal once it is there

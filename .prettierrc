@@ -1,1 +1,7 @@
-{ "singleQuote": true, "trailingComma": "all", "printWidth": 140, "arrowParens": "always" }
+{
+  "singleQuote": true,
+  "trailingComma": "all",
+  "printWidth": 140,
+  "arrowParens": "always",
+  "overrides": [{ "files": "src/main/design-lessons.cjs", "options": { "printWidth": 120 } }]
+}

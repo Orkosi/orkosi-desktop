@@ -60,6 +60,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
     workspaceId: s.workspaceId,
     kind: 'agent',
     agent: s.agent,
+    ...(s.uiWork ? { uiWork: s.uiWork } : {}),
     title: s.title,
     topic: s.topic || null,
     running: s.running,
@@ -511,7 +512,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
   /** A conversation as this file keeps it; nothing is started yet. */
   function make(o) {
     const s = {
-      uiWork: Boolean(o.uiWork),
+      uiWork: o.uiWork || false,
       id: o.id || `chat-${newId()}`,
       workspaceId: o.workspaceId,
       cwd: o.cwd,

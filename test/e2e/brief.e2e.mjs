@@ -74,6 +74,8 @@ test(
       assert.match(task, /# Task 501: Add opening hours to the home page/);
       const defaults = fs.readFileSync(new URL('../../src/main/ui-defaults.md', import.meta.url), 'utf8').trim();
       assert.equal(task.split(defaults).length, 2);
+      assert.equal(task.split('Design lessons (v1)').length, 2);
+      assert.ok(task.indexOf('Design lessons (v1)') < task.indexOf('Read these before you start'));
       assert.ok(task.indexOf(defaults) < task.indexOf('Read these before you start'));
       // the short sections stand in TASK.md itself; the long one and the skills are files it names first
       assert.match(task, /## The product's facts\n\n- Harbor Cafe, a cafe by the harbor/);

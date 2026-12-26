@@ -1228,6 +1228,7 @@ function registerIpc(ctx) {
     const made = terminals.start({
       ...common,
       ...(await remote.tool(host, dir, tool.bin, launch.args)),
+      uiWork: launch.uiWork,
       title: tool.name,
       kind: 'agent',
       agent: tool.id,
@@ -1267,6 +1268,7 @@ function registerIpc(ctx) {
     const account = accounts.current(tool.id);
     const sameAccount = (ws.sessionAccounts?.[tool.id] || '') === (account?.id || '');
     const launch = launchOf(tool.id, {
+      uiWork: ws.uiWork,
       file: found.path,
       // a task starts on its brief; a branch that was started from an issue starts on that issue
       first: first !== false && (ws.kind !== 'folder' || Boolean(ws.firstMessage)),
@@ -1284,7 +1286,7 @@ function registerIpc(ctx) {
     });
     const made = terminals.start({
       workspaceId,
-      uiWork: ws.uiWork,
+      uiWork: launch.uiWork,
       cwd: ws.dir,
       title: account ? `${tool.name} · ${account.name}` : tool.name,
       kind: 'agent',
@@ -1322,6 +1324,7 @@ function registerIpc(ctx) {
     const open = direct.list().map((c) => ({
       id: c.id,
       workspaceId: c.workspaceId,
+      ...(c.uiWork ? { uiWork: c.uiWork } : {}),
       agent: c.agent,
       title: c.title,
       topic: c.topic,
@@ -1390,7 +1393,7 @@ function registerIpc(ctx) {
       toRestore.delete(c.id);
       if (!found?.installed || direct.has(c.id)) continue;
       direct.restore({
-        uiWork: ws.uiWork,
+        uiWork: c.uiWork || ws.uiWork,
         id: String(c.id),
         workspaceId: ws.id,
         cwd: ws.dir,
