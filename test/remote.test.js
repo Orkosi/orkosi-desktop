@@ -653,3 +653,28 @@ test('a folder on another computer never has git run for it here, and two of one
   await workspaces.remove(one.id);
   assert.deepEqual([fs.existsSync(one.dir), fs.existsSync(two.dir)], [false, true], 'removing one leaves the other its place');
 });
+
+test('forgetting an SSH folder retries a closing terminal but leaves a nonempty local folder alone', async (t) => {
+  const dir = tmp();
+  const store = createStore({ dir: path.join(dir, 'profile') });
+  store.set({ workspaceRoot: path.join(dir, 'workspaces') });
+  const workspaces = createWorkspaces({ api: {}, git: {}, store, envId: () => 'dev' });
+  const empty = workspaces.addRemote({ host: 'dev', dir: '/srv/empty' });
+  const kept = workspaces.addRemote({ host: 'dev', dir: '/srv/kept' });
+  const note = path.join(kept.dir, 'notes.txt');
+  fs.writeFileSync(note, 'unfinished');
+  const rmdir = fs.promises.rmdir.bind(fs.promises);
+  let attempts = 0;
+  t.mock.method(fs.promises, 'rmdir', async (folder) => {
+    if (folder === empty.dir && ++attempts === 1) throw Object.assign(new Error('still closing'), { code: 'EPERM' });
+    return rmdir(folder);
+  });
+  await workspaces.remove(empty.id, { dry: true });
+  assert.equal(attempts, 0);
+  await workspaces.remove(empty.id);
+  assert.equal(attempts, 2);
+  assert.equal(fs.existsSync(empty.dir), false);
+  await workspaces.remove(kept.id);
+  assert.equal(fs.readFileSync(note, 'utf8'), 'unfinished');
+  assert.equal(workspaces.list().length, 0);
+});

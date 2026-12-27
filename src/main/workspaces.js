@@ -19,6 +19,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { setTimeout: sleep } = require('node:timers/promises');
 const { BRIEF_FILE, MANIFEST_FILE, briefParts, briefFiles, toldOf, declaredChecks, isBriefPath, briefOf } = require('./brief');
 const { repositoryId, repositoryFolder, checkOrigin } = require('./task-repository');
 const { pullRequestUrl } = require('./config');
@@ -31,6 +32,20 @@ const { gateSteps } = require('./gate');
 const { systemPath } = require('./git');
 
 const defaultRoot = (home = os.homedir()) => path.join(home, 'orkosi-workspaces');
+
+// SSH and the terminal host can still hold their working directory on Windows
+// for a moment after closing. Only remove an empty local placeholder, never its contents.
+async function forgetRemotePlace(dir) {
+  for (const delay of [0, 50, 100, 200, 400, 800, 1000]) {
+    if (delay) await sleep(delay);
+    try {
+      await fs.promises.rmdir(dir);
+      return;
+    } catch (error) {
+      if (!['EPERM', 'EBUSY', 'EACCES'].includes(error.code)) return;
+    }
+  }
+}
 
 /** A folder name out of a repository name: nothing that could leave the root. */
 const safeName = (value) =>
@@ -625,14 +640,7 @@ function createWorkspaces({ api, git, store, envId, scope = () => null }) {
     }
     if (dry) return;
     if (ours && ws.repoDir) await git.run(['worktree', 'prune'], { cwd: ws.repoDir, allowFail: true });
-    if (ws.remote) {
-      // its place on this computer holds nothing of the person's: it goes when it is empty, and stays otherwise
-      try {
-        fs.rmdirSync(ws.dir);
-      } catch {
-        /* not empty, or gone already */
-      }
-    }
+    if (ws.remote) await forgetRemotePlace(ws.dir);
     store.set({ workspaces: all().filter((w) => w.id !== id) });
   }
 
