@@ -214,6 +214,9 @@ test('a task is taken, built in its own folder and handed back', { timeout: 1800
     assert.equal(pushed, 'Add the opening hours');
     const handed = standIn.tasks.find((t) => t.id === '501');
     assert.equal(handed.status, 'review');
+    const submissions = standIn.calls.filter((c) => c.path === '/tasks/501/hand-back');
+    assert.equal(submissions.length, 1);
+    assert.equal(Object.hasOwn(submissions[0].body, 'desktop'), false, 'terminal output never supplies a local model');
     assert.equal(handed.own.notes, 'Added the opening hours section.');
     await shot('08-handed-back');
 

@@ -530,6 +530,7 @@ function registerIpc(ctx) {
       productSlug,
       onStep: step(taskId),
     });
+    if (terminals.list(opened.workspace.id).some((t) => t.running)) workspaces.answers.discard(opened.workspace.id);
     fixRounds.reset(opened.workspace.id); // (a take, or a take again: the fix rounds of own-checks.js count from nothing)
     return opened;
   });
@@ -1335,6 +1336,7 @@ function registerIpc(ctx) {
     await ctx.ptyReady; // the terminals' own process, when there is one, is where this terminal starts
     const ws = workspaces.byId(workspaceId);
     if (!ws || !fs.existsSync(ws.dir)) throw new Error('The folder of this task is not on this computer.');
+    workspaces.answers.discard(workspaceId);
     if (ws.remote) return startRemote(ws, { kind, agent, resume, cols, rows }, said);
     if (kind !== 'agent') {
       return terminals.start({
@@ -1500,6 +1502,7 @@ function registerIpc(ctx) {
         cwd: ws.dir,
         file: found.path,
         env: childEnvNow,
+        answers: workspaces.answers,
         agent: tool.id,
         title: typeof c.title === 'string' ? c.title : tool.name,
         topic: typeof c.topic === 'string' ? c.topic : null,
@@ -1554,6 +1557,7 @@ function registerIpc(ctx) {
       uiWork: ws.uiWork,
       cwd: ws.dir,
       file: found.path,
+      answers: workspaces.answers,
       env: await childEnv(await commandEnv()),
       agent: tool.id,
       title: account ? `${tool.name} · ${account.name}` : tool.name,

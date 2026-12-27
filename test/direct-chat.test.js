@@ -62,6 +62,29 @@ const assistant = (uuid, content, more = {}) => ({
   ...more,
 });
 
+test('a direct answer and its successful result corroborate the model, not the chosen or initial model', async () => {
+  let head = 'a'.repeat(40);
+  const answers = require('../src/main/local-answer').localAnswers({ run: async ([cmd]) => (cmd === 'status' ? '' : head) });
+  const ws = { id: START.workspaceId, taskId: 7, dir: START.cwd, agent: START.agent };
+  await answers.take(ws, {
+    task_id: 7,
+    built_by: { builder: 'own_tool', tool: 'Claude Code', rounds: 0, state: 'with_you', taken_at: '2026-12-26T14:00:00Z' },
+  });
+  const { chats, started } = standIn();
+  const chat = chats.start({ ...START, answers, model: 'requested', sessionId: 'session-123' });
+  const child = started[0].child;
+  const session_id = 'session-123';
+  child.says({ type: 'system', subtype: 'init', model: 'initial', session_id });
+  chats.say(chat.id, 'Help');
+  head = 'b'.repeat(40);
+  const model = 'claude-opus-4-6';
+  child.says({ type: 'assistant', session_id, message: { role: 'assistant', model, content: [{ type: 'text', text: 'Done' }] } });
+  assert.equal(await answers.report(ws), undefined);
+  child.says({ type: 'result', session_id, subtype: 'success', is_error: false, modelUsage: { [model]: { outputTokens: 20 } } });
+  assert.equal((await answers.report(ws)).label, 'Claude Opus 4.6');
+  chats.close(chat.id);
+});
+
 test('the program is started as the person’s own tool, with its own sign-in', () => {
   const { chats, started } = standIn();
   const made = chats.start({ ...START, mode: 'edits', mcpConfig: '/data/mcp.json' });
