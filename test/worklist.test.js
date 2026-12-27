@@ -149,6 +149,7 @@ test('the lines under who does each: you, the agents, a person, Orkosi, nobody',
   assert.equal(who.size, 6);
   const { lines } = linesOf({ workspaces, tasks, all: true });
   const groups = groupsOf({
+    product: { name: 'Quay Books' },
     lines,
     who,
     agents: [
@@ -163,7 +164,7 @@ test('the lines under who does each: you, the agents, a person, Orkosi, nobody',
   assert.deepEqual(
     groups.map((g) => [g.kind, g.name, g.lines.map((l) => l.key), g.working]),
     [
-      ['you', 'You', ['w1', 't507', 't508'], 1],
+      ['you', 'Quay Books', ['w1', 't507', 't508'], 1],
       ['agent', 'Nova', ['t502', 't503'], 1],
       ['agent', 'Atlas', [], 0],
       ['agent', 'Left since', ['t504'], 1],
@@ -181,7 +182,7 @@ test('the lines under who does each: you, the agents, a person, Orkosi, nobody',
   assert.deepEqual(
     plain.map((g) => [g.name, g.lines.length]),
     [
-      ['You', 2],
+      ['Unassigned', 2],
       ['Orkosi', 7],
     ],
   );

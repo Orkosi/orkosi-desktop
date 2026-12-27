@@ -42,6 +42,7 @@ const INVOKE = [
   'ready:check',
   'orkosi:products',
   'orkosi:tasks',
+  'orkosi:task',
   'orkosi:new-task',
   'remote:ports',
   'remote:forward',

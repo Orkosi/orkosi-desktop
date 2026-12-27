@@ -486,7 +486,11 @@ function registerIpc(ctx) {
 
   // ── Orkosi ────────────────────────────────────────────────────────────────────────────────────────────────────
   handle('orkosi:products', () => api.listProducts());
-  handle('orkosi:tasks', (product) => api.listTasks({ product }));
+  handle('orkosi:tasks', async (product) => {
+    if (!product) return [];
+    return (await api.listTasks({ product })).filter((task) => task.product_slug === product);
+  });
+  handle('orkosi:task', (id) => api.getTask(id));
   // a new task of a product, written in the app: created by the same door as any task, with the person's own key
   handle('orkosi:new-task', async (input) => {
     const title = String(input?.title ?? '').trim();
@@ -694,10 +698,10 @@ function registerIpc(ctx) {
     triggers.forget(id); // and what was to run there on an event
     return workspaces.list();
   });
-  handle('ws:add-folder', async () => {
+  handle('ws:add-folder', async (product) => {
     const picked = await dialog.showOpenDialog(main.win, { title: 'Open a folder', properties: ['openDirectory'] });
     if (picked.canceled || !picked.filePaths[0]) return null;
-    return workspaces.addFolder(picked.filePaths[0]);
+    return workspaces.addFolder(picked.filePaths[0], product);
   });
   // ── a folder on another computer, through the person's own ssh (remote.js) ───────────────────────────────────
   const remote = createRemote({
@@ -727,7 +731,7 @@ function registerIpc(ctx) {
   handle('remote:hosts', () => remote.hosts());
   handle('ws:add-remote', async (input) => {
     const at = await remote.check(input?.host, input?.dir);
-    return workspaces.addRemote({ ...at, tools: await remoteTools(at.host) });
+    return workspaces.addRemote({ ...at, product: input.product, tools: await remoteTools(at.host) });
   });
   // asked again when the folder is opened: a tool installed there since, the branch it is on now
   handle('remote:look', async (id) => {
@@ -1945,10 +1949,10 @@ function registerIpc(ctx) {
     });
   });
   // what was said in the earlier conversations of every folder of the app, by its words (session-search.js)
-  handle('sessions:search', async (query) => {
+  handle('sessions:search', async (query, ids) => {
     const folders = workspaces
       .list()
-      .filter((w) => fs.existsSync(w.dir))
+      .filter((w) => ids.includes(w.id) && fs.existsSync(w.dir))
       .map((w) => ({ id: w.id, dir: w.dir }));
     const found = await searchSessions({ folders, query: String(query || '').slice(0, 200), env: await childEnv() });
     for (const h of found.hits) past.set(`${h.workspaceId}:${h.agent}:${h.id}`, h.file);
