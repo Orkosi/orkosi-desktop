@@ -4,13 +4,14 @@
  * This intentionally performs a real installation and restart. Never run it on a workstation.
  */
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const { env } = process;
@@ -68,8 +69,8 @@ async function verify(filename) {
 await verify(file);
 
 const { feedText, sha512Of } = await import('./update-feed.mjs');
-const { launch, close } = await import('../test/e2e/launch.mjs');
-const { abilityOf } = await import('../src/main/self-update.js');
+const { chromium } = await import('playwright-core');
+const { fixtureEnv } = await import('../test/e2e/fixture-env.mjs');
 const root = fs.mkdtempSync(path.join(env.RUNNER_TEMP, 'orkosi-update-'));
 // NSIS may restart via Explorer, with none of the original environment. Reserve the pristine
 // runner's default profile there. Both launches stay signed out, with automatic checks off.
@@ -113,7 +114,6 @@ function install(old) {
     env.APPIMAGE_EXTRACT_AND_RUN = '1';
   }
   assert.ok(fs.statSync(exe).isFile());
-  env.ORKOSI_DESKTOP_APP = exe;
 }
 
 async function serveRelease() {
@@ -160,133 +160,173 @@ const started = (v) => appLog().includes('Orkosi for desktop ' + v + ' started.'
 const quit = () => appLog().includes('"message":"Quit."');
 const productVersion = () => powershell('(Get-Item -LiteralPath $env:PROOF_FILE).VersionInfo.ProductVersion', exe);
 
-async function restartAndCheck({ app, shell, restart }) {
-  const child = app.process();
-  const events = [];
-  app.on('console', (msg) => {
-    if (/^upgrade: (before-quit|will-quit|quit|before-quit-for-update|error [A-Z0-9_]+)$/.test(msg.text())) events.push(msg.text());
+// The packaged app and its installer need normal native process semantics. Attach only to the
+// renderer via loopback. No Node inspector, Electron launch shim or replacement of installer methods.
+function appEnv(origin) {
+  const clean = fixtureEnv(userData, {
+    LANGUAGE: 'en_GB',
+    ORKOSI_DESKTOP_USER_DATA: userData,
+    ORKOSI_DESKTOP_WORKSPACES: path.join(root, 'workspaces'),
+    ORKOSI_DESKTOP_ORIGIN: origin,
+    ORKOSI_DESKTOP_UPDATE_FEED: origin + '/releases/latest',
+    ORKOSI_DESKTOP_UPDATE_SELF_FEED: origin + '/feed/',
+    ORKOSI_DESKTOP_UPDATE_SELF_CACHE: 'orkosi-proof-' + marker,
   });
-  child.stderr.on('data', (chunk) => {
-    if (/Waiting for the debugger to disconnect/.test(String(chunk))) events.push('debugger waiting');
-  });
-  // Observe only. The installer, its arguments and its quit path must be the application's.
-  const kind = await app.evaluate(({ app: a, autoUpdater }) => {
-    const installer = a.orkosiSelfUpdate.installer;
-    installer.on('error', (error) => console.log('upgrade: error ' + (/^[A-Z0-9_]+$/.test(error?.code) ? error.code : 'UNKNOWN')));
-    for (const event of ['before-quit', 'will-quit', 'quit']) a.once(event, () => console.log('upgrade: ' + event));
-    autoUpdater?.once('before-quit-for-update', () => console.log('upgrade: before-quit-for-update'));
-    return installer.constructor.name;
-  });
-  console.log('The downloaded file matches the release. Requesting restart through ' + kind + '.');
-  const gone = () => child.exitCode !== null || child.signalCode !== null;
-  try {
-    await restart.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    await restart.click({ timeout: 15000 }).catch((err) => {
-      if (!shell.isClosed()) throw err;
-    });
-    const limit = Date.now() + 120000;
-    while (Date.now() < limit && !(gone() && quit() && started(version))) {
-      // Only after Electron has already committed to quitting and closed its window can the
-      // driver release a lingering debugger. Never let the test initiate the upgrade itself.
-      if (quit() && shell.isClosed() && !gone() && events.includes('debugger waiting')) {
-        await delay(500);
-        if (!gone()) await app.close();
-      }
-      await delay(250);
-    }
-    assert.ok(quit(), 'The baseline did not report shutdown.');
-    assert.ok(gone(), 'The baseline process did not exit.');
-    assert.ok(started(version), 'The candidate did not restart into the same profile.');
-  } catch (error) {
-    // Limit output to test lifecycle, native error codes and package metadata.
-    let state;
-    if (!gone() && !shell.isClosed())
-      state = await Promise.race([
-        app
-          .evaluate(({ app: a }) => ({
-            status: a.orkosiSelfUpdate.state().status,
-            installCalled: a.orkosiSelfUpdate.installer.quitAndInstallCalled,
-          }))
-          .catch(() => null),
-        delay(1500, null),
-      ]);
-    const binary = await digest(exe).catch(() => null);
-    const errors = (appLog().match(/"level":"error"/g) || []).length;
-    console.log('Restart diagnostics', {
-      kind,
-      events,
-      exitCode: child.exitCode,
-      signal: child.signalCode,
-      shellClosed: shell.isClosed(),
-      quit: quit(),
-      restarted: started(version),
-      errors,
-      state,
-      binary,
-      product: win && binary ? productVersion() : undefined,
-    });
-    throw error;
+  // An NSIS update must see the same user, installation folder and cache as the initial install.
+  // Keep the disposable VM's OS variables only. No Actions tokens or user credentials are inherited.
+  if (win) {
+    for (const key of [
+      'APPDATA',
+      'LOCALAPPDATA',
+      'USERPROFILE',
+      'USERNAME',
+      'USERDOMAIN',
+      'HOMEDRIVE',
+      'HOMEPATH',
+      'TEMP',
+      'TMP',
+      'ALLUSERSPROFILE',
+      'ProgramData',
+      'ProgramFiles',
+      'ProgramFiles(x86)',
+      'ProgramW6432',
+      'CommonProgramFiles',
+      'CommonProgramFiles(x86)',
+      'SystemDrive',
+      'SystemRoot',
+      'COMPUTERNAME',
+      'OS',
+      'PROCESSOR_ARCHITECTURE',
+      'PSModulePath',
+      'PUBLIC',
+      'SESSIONNAME',
+      'PATH',
+      'PATHEXT',
+      'ComSpec',
+      'WINDIR',
+    ])
+      if (env[key]) clean[key] = env[key];
+    clean.HOME = os.homedir();
+    clean.TMPDIR = clean.TEMP;
   }
+  return clean;
+}
+
+async function until(ready, description, ms = 30000) {
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
+    const value = ready();
+    if (value) return value;
+    await delay(250);
+  }
+  throw new Error(description);
 }
 
 async function upgrade(old, release) {
-  const { origin } = release;
   fs.mkdirSync(userData);
   fs.writeFileSync(
     settings,
     JSON.stringify({ withoutAccount: true, updates: false, tab: 'build', appearance: 'dark', toolOpens: 'terminal', marker }),
   );
-  const { app, shell } = await launch({
-    userData,
-    env: {
-      ORKOSI_DESKTOP_WORKSPACES: path.join(root, 'workspaces'),
-      ORKOSI_DESKTOP_ORIGIN: origin,
-      ORKOSI_DESKTOP_UPDATE_FEED: origin + '/releases/latest',
-      ORKOSI_DESKTOP_UPDATE_SELF_FEED: origin + '/feed/',
-      ORKOSI_DESKTOP_UPDATE_SELF_CACHE: 'orkosi-proof-' + marker,
-    },
+  const vars = appEnv(release.origin);
+  const cache = win ? vars.LOCALAPPDATA : path.join(vars.HOME, '.cache');
+  const pending = path.join(cache, vars.ORKOSI_DESKTOP_UPDATE_SELF_CACHE, 'pending', name);
+  if (win) {
+    assert.equal(productVersion(), old);
+    assert.ok(fs.existsSync(path.join(path.dirname(exe), 'Uninstall Orkosi.exe')));
+  }
+  const child = spawn(exe, ['--lang=en-GB', '--remote-debugging-address=127.0.0.1', '--remote-debugging-port=0'], {
+    env: vars,
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
+  const gone = () => child.exitCode !== null || child.signalCode !== null;
+  let endpoint,
+    failed,
+    browser,
+    shell,
+    phase = 'opening the baseline';
+  child.on('error', (error) => {
+    failed = error.code;
+  });
+  createInterface({ input: child.stderr }).on('line', (chunk) => {
+    const found = /DevTools listening on (ws:\/\/127\.0\.0\.1:\d+\/devtools\/browser\/[a-f0-9-]+)/i.exec(String(chunk));
+    if (found) endpoint = found[1];
   });
   try {
-    const actual = await app.evaluate(({ app: a }) => ({
-      packaged: a.isPackaged,
-      version: a.getVersion(),
-      profile: a.getPath('userData'),
-      exe: a.getPath('exe'),
-      image: process.env.APPIMAGE,
-    }));
-    assert.ok(actual.packaged && started(old) && !started(version));
-    assert.equal(actual.version, old);
-    samePath(actual.profile, userData);
-    samePath(win ? actual.exe : actual.image, exe);
-    // The local feed overrides eligibility. Check it independently without any test overrides.
-    const native = await abilityOf({ platform: process.platform, exe: actual.exe, env: { APPIMAGE: actual.image } });
-    assert.ok(native.able && native.kind === (win ? 'nsis' : 'appimage'));
-    console.log('Installed and launched ' + old + '. Checking for ' + version + ' on loopback.');
+    await until(() => {
+      if (gone() || failed) throw new Error('The baseline exited before it opened.');
+      return endpoint;
+    }, 'Missing browser endpoint.');
+    browser = await chromium.connectOverCDP(endpoint, { timeout: 15000 });
+    shell = await until(
+      () =>
+        browser
+          .contexts()
+          .flatMap((c) => c.pages())
+          .find((p) => /\/renderer\/index\.html$/.test(p.url().split(/[?#]/)[0])),
+      'Missing app window.',
+    );
+    shell.setDefaultTimeout(30000);
     await shell.click('button[aria-label="App settings"]');
     const card = shell.locator('.card[aria-label="Updates"]');
     const button = (text) => card.getByRole('button', { name: text, exact: true });
+    await button('Look now').waitFor();
+    assert.ok(started(old) && !started(version));
+    assert.ok((await card.innerText()).includes('Orkosi for desktop ' + old + '.'));
+    phase = 'checking the local feed';
     await button('Look now').click();
+    phase = 'downloading the candidate';
     await button('Download and install').click();
     const restart = button('Restart to update');
     await restart.waitFor({ timeout: 180000 });
     release.check();
-    const cached = await app.evaluate(({ app: a }) => a.orkosiSelfUpdate.installer.installerPath);
-    await verify(cached);
-    await restartAndCheck({ app, shell, restart });
+    await verify(pending);
+    console.log('Installed ' + old + ' and checked the downloaded ' + name + '. Requesting restart.');
+    phase = 'requesting restart';
+    await restart.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await restart.click({ timeout: 15000 }).catch((err) => {
+      if (!shell.isClosed()) throw err;
+    });
+    phase = 'waiting for the original process to quit';
+    await until(() => gone() && quit(), 'The baseline failed to quit.', 45000);
+    assert.equal(child.exitCode, 0);
+    console.log('Baseline quit cleanly. Waiting for the replacement to open.');
+    phase = 'checking the replacement';
+    await until(() => started(version), 'The candidate did not restart into the same profile.', 120000);
+    if (win) assert.equal(productVersion(), version);
+    else await verify(exe);
+    const saved = JSON.parse(read(settings));
+    assert.equal(saved.marker, marker);
+    assert.equal(saved.appearance, 'dark');
+    assert.equal(saved.withoutAccount, true);
+    assert.equal(saved.updates, false);
+    assert.equal(saved.customOrigin, release.origin);
+    assert.equal(saved.updatesKept?.lookedOk, true);
+    console.log(`Verified ${win ? 'NSIS' : 'AppImage'} upgrade ${old} -> ${version}, automatic restart and retained profile.`);
+  } catch (error) {
+    const binary = await digest(exe).catch(() => null);
+    const errors = (appLog().match(/"level":"error"/g) || []).length;
+    console.log('Upgrade diagnostics', {
+      phase,
+      name,
+      failed,
+      baseline: started(old),
+      exitCode: child.exitCode,
+      signal: child.signalCode,
+      shellClosed: shell?.isClosed(),
+      quit: quit(),
+      restarted: started(version),
+      errors,
+      cached: fs.existsSync(pending),
+      binary,
+      product: win && binary ? productVersion() : undefined,
+    });
+    throw error;
   } finally {
-    if (!shell.isClosed()) await close(app);
+    if (!gone()) child.kill();
+    child.stderr.destroy();
+    if (browser?.isConnected()) await Promise.race([browser.close().catch(() => {}), delay(3000)]);
   }
-
-  if (win) assert.equal(productVersion(), version);
-  else await verify(exe);
-  const saved = JSON.parse(read(settings));
-  assert.equal(saved.marker, marker);
-  assert.equal(saved.appearance, 'dark');
-  assert.equal(saved.withoutAccount, true);
-  assert.equal(saved.updates, false);
-  assert.equal(saved.customOrigin, origin);
-  assert.equal(saved.updatesKept?.lookedOk, true);
-  console.log(`Verified ${win ? 'NSIS' : 'AppImage'} upgrade ${old} -> ${version}, automatic restart and retained profile.`);
 }
 
 const old = buildOlder();
