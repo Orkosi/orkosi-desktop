@@ -1,0 +1,75 @@
+# Restrict the windows-signing environment to reviewed main deployments before adding its Azure federation.
+name: Sign Windows candidate
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: windows-signing
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    if: github.repository == 'Orkosi/orkosi-desktop' && github.ref == 'refs/heads/main'
+    environment: windows-signing
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      AZURE_CORE_OUTPUT: none
+      ORKOSI_REQUIRE_WIN_SIGNING: 'true'
+      ORKOSI_WIN_PUBLISHER: ${{ vars.ORKOSI_WIN_PUBLISHER }}
+      ORKOSI_AZURE_ENDPOINT: ${{ vars.ORKOSI_AZURE_ENDPOINT }}
+      ORKOSI_AZURE_ACCOUNT: ${{ vars.ORKOSI_AZURE_ACCOUNT }}
+      ORKOSI_AZURE_PROFILE: ${{ vars.ORKOSI_AZURE_PROFILE }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit
+      - name: Sign in with the environment's federated identity
+        uses: Azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign the app and installer for both architectures
+        run: npm run dist -- win x64 arm64 --also-archive
+      - name: Verify the publisher and timestamp of each installer and the program inside each ZIP
+        shell: pwsh
+        run: |
+          $version = (Get-Content -LiteralPath package.json -Raw | ConvertFrom-Json).version
+          New-Item -ItemType Directory -Path signed -ErrorAction Stop | Out-Null
+          foreach ($arch in 'x64', 'arm64') {
+            $name = "Orkosi-$version-win-$arch"
+            $installer = Join-Path $PWD "release/$name.exe"
+            $archive = Join-Path $PWD "release/$name.zip"
+            $program = Join-Path $env:RUNNER_TEMP "$name.exe"
+            $zip = [IO.Compression.ZipFile]::OpenRead($archive)
+            try {
+              $entries = @($zip.Entries | Where-Object { $_.FullName.Replace('\', '/') -eq "$name/Orkosi.exe" })
+              if ($entries.Count -ne 1) { throw "Expected one Orkosi.exe in $name.zip" }
+              [IO.Compression.ZipFileExtensions]::ExtractToFile($entries[0], $program)
+            } finally { $zip.Dispose() }
+            # The same Get-AuthenticodeSignature checks used during packaging, including Microsoft Public Trust.
+            foreach ($binary in $installer, $program) {
+              node --input-type=module -e "import { verifyWindowsSignature } from './scripts/windows-signing.mjs'; verifyWindowsSignature(process.argv[1])" $binary
+              if ($LASTEXITCODE -ne 0) { throw "Publisher verification failed for $binary" }
+            }
+            Copy-Item -LiteralPath $installer, $archive -Destination signed
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-signed-${{ github.sha }}
+          path: |
+            signed/*.exe
+            signed/*.zip
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

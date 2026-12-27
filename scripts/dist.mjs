@@ -25,8 +25,8 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { builderArgs, macSigning, says } from './mac-signing.mjs';
-import { signingArgs } from './release-signing.mjs';
+import { builderArgs, developerRequirement, macSigning, says } from './mac-signing.mjs';
+import { requireFreshOutput, signingArgs, verifyWindowsSignature } from './release-signing.mjs';
 import { normalName } from './release-assets.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -122,19 +122,19 @@ const extraSigning = signingArgs(system, signing);
 const signArgs = [...builderArgs(signing.identity, signing.notary), ...extraSigning];
 function checkWindowsSignature(file) {
   if (system !== 'win' || !extraSigning.length) return;
-  run(
-    'powershell.exe',
-    [
-      '-NoProfile',
-      '-NonInteractive',
-      '-Command',
-      "if ((Get-AuthenticodeSignature -LiteralPath $env:ORKOSI_VERIFY_FILE).Status -ne 'Valid') { throw 'Signature verification failed' }",
-    ],
-    { env: { ...process.env, ORKOSI_VERIFY_FILE: file } },
-  );
+  verifyWindowsSignature(file);
 }
-// (electron-builder's notary step reads the profile's name from here)
-const signEnv = signing.notary ? { ...process.env, APPLE_KEYCHAIN_PROFILE: signing.profile } : process.env;
+const signed = Boolean(signing.identity || extraSigning.length);
+if (signed) requireFreshOutput(files(), appVersion, system, archs);
+// electron-builder gives unrelated Apple environment credentials precedence over the checked Keychain profile.
+const signEnv = { ...process.env };
+if (signing.notary) {
+  for (const key of ['APPLE_ID', 'APPLE_APP_SPECIFIC_PASSWORD', 'APPLE_API_KEY', 'APPLE_API_KEY_ID', 'APPLE_API_ISSUER', 'APPLE_KEYCHAIN'])
+    delete signEnv[key];
+  signEnv.APPLE_KEYCHAIN_PROFILE = signing.profile;
+}
+const verifyMac = (file) =>
+  run('codesign', ['--verify', '--deep', '--strict', ...(signing.identity ? [developerRequirement(signing.identity.team)] : []), file]);
 if (system === 'mac') console.log(says(signing));
 
 run(process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js'), 'build']);
@@ -144,7 +144,7 @@ fs.mkdirSync(path.join(root, 'native', 'speech-mac', 'out'), { recursive: true }
 if (system === 'mac') run(process.execPath, ['scripts/speech-mac.mjs']);
 for (const arch of archs) {
   onlyPty(SYSTEMS[system], arch);
-  // 1. the unpacked app (on a Mac: not signed by electron-builder, see 2)
+  // 1. the unpacked app, with publisher signing if configured
   needFree(450, 'Putting the app together');
   run(process.execPath, [builder, `--${system}`, `--${arch}`, '--dir', '--publish', 'never', ...signArgs], { env: signEnv });
   if (lowDisk) dropElectronArchives();
@@ -162,7 +162,7 @@ for (const arch of archs) {
   if (system === 'mac') {
     if (process.platform !== 'darwin') throw new Error('The Mac installer is built on a Mac (its seal is made by macOS).');
     if (!signing.identity) run('codesign', ['--force', '--deep', '--sign', '-', app]);
-    run('codesign', ['--verify', '--deep', '--strict', app]);
+    verifyMac(app);
     if (signing.notary) {
       run('xcrun', ['stapler', 'validate', app]);
       run('spctl', ['--assess', '--type', 'execute', '--verbose', app]);
@@ -196,6 +196,8 @@ for (const arch of archs) {
   for (const target of archive ? [] : TARGETS[system]) {
     needFree(450, `The ${target} installer`);
     const before = new Set(files());
+    const expected = `Orkosi-${appVersion}-${system}-${arch}.${target === 'nsis' ? 'exe' : target}`;
+    let verified = false;
     run(process.execPath, [
       builder,
       `--${system}`,
@@ -226,14 +228,18 @@ for (const arch of archs) {
       // the disk image itself is signed and checked too, and carries Apple's answer: it opens with no network
       if (system === 'mac' && name.endsWith('.dmg') && signing.identity) {
         run('codesign', ['--force', '--timestamp', '--sign', signing.identity.name, full]);
+        verifyMac(full);
         if (signing.notary) {
           run('xcrun', ['notarytool', 'submit', full, '--keychain-profile', signing.profile, '--wait']);
           run('xcrun', ['stapler', 'staple', full]);
+          run('xcrun', ['stapler', 'validate', full]);
           run('spctl', ['--assess', '--type', 'open', '--context', 'context:primary-signature', '--verbose', full]);
         }
       }
+      if (name === expected) verified = true;
       each(full);
     }
+    if (signed && !verified) throw new Error(`Missing newly built file: ${expected}`);
   }
   fs.rmSync(unpacked, { recursive: true, force: true });
 }

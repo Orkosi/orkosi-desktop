@@ -51,8 +51,7 @@ mac:
   # the .dmg installs; the .zip is what a signed copy downloads to update itself
   target: [dmg, zip]
   darkModeSupport: true
-  # no Developer ID certificate yet: the app is sealed with a local (ad-hoc) signature so Apple silicon runs it.
-  # docs/RELEASE.md: with a certificate, remove these two lines and notarize.
+  # Local builds use an ad-hoc seal. scripts/dist.mjs overrides both defaults for Developer ID builds.
   identity: '-'
   hardenedRuntime: false
   # the system's own words when it asks, the first time a message is dictated (src/main/speech.js)

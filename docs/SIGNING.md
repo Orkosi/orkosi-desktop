@@ -1,23 +1,84 @@
-# Signing a tag
+# Signing a desktop release
 
-The public GitHub workflow builds the draft without signing credentials. For a signed release, use a trusted build
-machine on each platform with a clean checkout of the same version tag. Keep signing material out of the repo,
-logs, release notes and chat.
+The regular release workflow builds unsigned candidates for testing and leaves a draft. Use a reviewed
+commit for production signing. Use a fresh release directory for each build. Keep credentials on trusted
+build machines or in the signing service. Never put them into the repository, build logs, or release assets.
 
 ## macOS
 
-Configure Developer ID and the notary profile as described in [the release guide](RELEASE.md). Run
-`ORKOSI_REQUIRE_MAC_SIGNING=true npm run dist -- mac arm64 x64`. A missing identity or profile stops this build.
-Both apps must pass the signature, stapled ticket and Gatekeeper checks before packaging. The disk images are
-signed and submitted separately. Keep the two disk images and both signed update archives together.
+Use the [Apple Developer account](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/)
+or Xcode to obtain a Developer ID Application certificate. The private key belongs in the build
+Mac's login Keychain. Install the matching [Apple intermediate](https://www.apple.com/certificateauthority/)
+if the identity exists but fails chain verification. Do not change trust settings. Check the identity with
+`security find-identity -v -p codesigning`.
+
+Set up the local Keychain profile once. For an authorized App Store Connect team key, pass its protected
+path, key ID and issuer ID to Apple's tool. The key itself stays out of command arguments and logs.
+An existing, working profile can be reused.
+
+```sh
+xcrun notarytool store-credentials orkosi-notary --key "$ASC_KEY_PATH" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" --validate
+xcrun notarytool history --keychain-profile orkosi-notary
+```
+
+Set `ORKOSI_MAC_IDENTITY` to the ten-character team ID printed in the certificate's name. If several
+certificates match, select one unambiguous identity before building. Run on the trusted Mac.
+
+```sh
+ORKOSI_REQUIRE_MAC_SIGNING=true ORKOSI_MAC_IDENTITY="$TEAM_ID" npm run dist -- mac arm64 x64
+```
+
+macOS may ask the key owner for permission for codesign to use the key. Enter any password only in
+the Keychain prompt. The build verifies the selected team and Apple's Developer ID certificate type,
+checks the hardened app with Gatekeeper, signs and submits the disk image, then checks the image's
+stapled ticket and Gatekeeper result. Keep both disk images and both signed update ZIPs together.
+
+A profile that answers a history request establishes access only. For each submission, require
+an Accepted result and a valid stapled ticket. If Apple rejects a submission, use
+`xcrun notarytool log "$SUBMISSION_ID" --keychain-profile orkosi-notary` to inspect its diagnostics.
+Never publish an in-progress or rejected build.
 
 ## Windows
 
-On a Windows build machine, have the signing service set `WIN_CSC_LINK` to a protected local signing PFX path
-and supply `WIN_CSC_KEY_PASSWORD` through the process environment if the provider permits PFX signing.
-Set `ORKOSI_REQUIRE_WIN_SIGNING=true` and run `npm run dist -- win x64 arm64 --also-archive`. The builder
-applies the icon, signs the program and signs the NSIS installer. PowerShell checks both Authenticode signatures.
-A provider that requires hardware or remote signing needs its own integration.
+Set `ORKOSI_REQUIRE_WIN_SIGNING=true` and set `ORKOSI_WIN_PUBLISHER` to the exact common name on the
+verified publisher certificate. Choose one source on a trusted Windows runner.
+
+- For [Microsoft Artifact Signing](https://learn.microsoft.com/azure/artifact-signing/quickstart),
+  complete company validation and use a Public Trust certificate profile. Set `ORKOSI_AZURE_ENDPOINT`
+  to the regional URL from Microsoft, `ORKOSI_AZURE_ACCOUNT` to the signing account name and
+  `ORKOSI_AZURE_PROFILE` to the certificate profile name. The signing principal needs the certificate
+  profile signer role at the scope of that profile.
+- For a hardware token or installed certificate, set `ORKOSI_WIN_CERT_SHA1` to its 40-digit certificate
+  thumbprint. The matching private key must be accessible to Windows SignTool on this machine.
+- For a provider that permits PFX signing, set `WIN_CSC_LINK` to the absolute path of a protected local
+  PFX or P12 file and supply `WIN_CSC_KEY_PASSWORD` through the process environment. The PowerShell
+  signing hook takes the password from the environment. Keep the PFX outside the checkout.
+
+Run `npm run dist -- win x64 arm64 --also-archive`. This signs the app before packing the ZIP and the
+NSIS installer after packing. PowerShell checks trust, timestamp, code signing usage and publisher.
+The Microsoft path also checks the Public Trust enhanced key usage. Signed Windows copies include the
+publisher in the updater configuration so electron-updater checks future installers against it.
+
+### GitHub runner with Microsoft Artifact Signing
+
+The manual **Sign Windows candidate** workflow runs only on the main branch. The repository's
+`windows-signing` environment restricts deployments to that branch and requires the designated
+reviewer's approval. Check that the selected commit is the reviewed release before approval.
+The workflow uploads a build artifact and has no permission to publish a release.
+
+In Microsoft Entra, add a federated credential to the identity that can sign with this profile.
+Use the GitHub issuer `https://token.actions.githubusercontent.com` and audience
+`api://AzureADTokenExchange`. To get the subject for this repository, run the following command.
+GitHub uses immutable repository IDs here.
+
+```sh
+gh api repos/Orkosi/orkosi-desktop/actions/oidc/customization/sub --jq '.sub_claim_prefix + ":environment:windows-signing"'
+```
+
+Set the seven GitHub environment variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`,
+`AZURE_SUBSCRIPTION_ID`, `ORKOSI_WIN_PUBLISHER`, `ORKOSI_AZURE_ENDPOINT`, `ORKOSI_AZURE_ACCOUNT` and
+`ORKOSI_AZURE_PROFILE`. The Azure login uses a short-lived GitHub identity token. No client secret
+or signing key belongs on GitHub. Verify the downloaded installers on each processor before release.
 
 ## Assemble the draft
 
