@@ -165,3 +165,36 @@ test('the committed cask and manifests are the generator’s output for the rele
   assert.equal(check.status, 0, check.stderr);
   assert.match(check.stdout, /holds the generated files/);
 });
+
+test('a second release replaces only the previous generated manifests and checks reject leftover versions', (t) => {
+  const temp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-packaging-')));
+  t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
+  const cli = path.join(temp, 'scripts', 'packaging.mjs');
+  fs.mkdirSync(path.dirname(cli));
+  fs.copyFileSync(path.join(root, 'scripts', 'packaging.mjs'), cli);
+  const generate = (version, ...args) => {
+    const file = path.join(temp, 'sums.txt');
+    fs.writeFileSync(file, sumsText(version, { installers: version === '1.2.4' }));
+    return spawnSync(process.execPath, [cli, '--version', version, '--sums', file, ...args], { encoding: 'utf8' });
+  };
+  const versions = path.join(temp, 'packaging', 'winget', 'manifests', 'o', 'Orkosi', 'Orkosi');
+  assert.equal(generate('1.2.3').status, 0);
+  const notes = path.join(versions, '1.2.3', 'notes.txt');
+  fs.writeFileSync(notes, 'local');
+  assert.notEqual(generate('1.2.4').status, 0);
+  assert.equal(fs.readFileSync(notes, 'utf8'), 'local');
+  fs.unlinkSync(notes);
+  const manifest = path.join(versions, '1.2.3', 'Orkosi.Orkosi.yaml');
+  const original = fs.readFileSync(manifest, 'utf8');
+  fs.appendFileSync(manifest, '# edited');
+  assert.notEqual(generate('1.2.4').status, 0);
+  assert.equal(fs.readFileSync(manifest, 'utf8'), original + '# edited');
+  fs.writeFileSync(manifest, original);
+  assert.equal(generate('1.2.3', '--check').status, 0);
+  assert.equal(generate('1.2.4').status, 0);
+  assert.deepEqual(fs.readdirSync(versions), ['1.2.4']);
+  assert.equal(generate('1.2.4', '--check').status, 0);
+  fs.mkdirSync(path.join(versions, '1.2.3'));
+  assert.notEqual(generate('1.2.4', '--check').status, 0);
+  assert.ok(fs.existsSync(path.join(versions, '1.2.3')), 'the check writes nothing');
+});

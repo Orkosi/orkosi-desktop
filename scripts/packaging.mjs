@@ -159,6 +159,40 @@ export function filesOf({ version, sums, sumsText }) {
   return files;
 }
 
+/** Keep a single winget version. Never replace a folder containing edits or unrelated files. */
+function prepareManifests(packaging, version, check) {
+  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Expected a numeric release version.');
+  const parent = path.join(packaging, 'winget', 'manifests', 'o', 'Orkosi', 'Orkosi');
+  if (!fs.existsSync(parent)) return;
+  if (fs.realpathSync(parent) !== parent) throw new Error('Expected the winget folder inside packaging.');
+  const entries = fs.readdirSync(parent, { withFileTypes: true });
+  if (!entries.length) return;
+  const previous = entries[0].name;
+  if (entries.length !== 1 || !entries[0].isDirectory() || !/^\d+\.\d+\.\d+$/.test(previous)) {
+    throw new Error('Expected one generated winget version in ' + parent);
+  }
+  if (check && previous !== version) throw new Error('The winget version differs from ' + version);
+  const old = path.join(parent, previous);
+  const sums = parseSums(fs.readFileSync(path.join(packaging, 'SHA256SUMS.txt'), 'utf8'));
+  const expected = wingetOf({ version: previous, sums });
+  const held = fs.readdirSync(old, { withFileTypes: true });
+  if (
+    held.length !== Object.keys(expected).length ||
+    held.some((entry) => {
+      const file = path.join(old, entry.name);
+      return (
+        !entry.isFile() ||
+        !Object.hasOwn(expected, entry.name) ||
+        fs.lstatSync(file).nlink !== 1 ||
+        fs.readFileSync(file, 'utf8') !== expected[entry.name]
+      );
+    })
+  ) {
+    throw new Error('The existing winget manifests have local changes. Inspect ' + old);
+  }
+  if (previous !== version) fs.renameSync(old, path.join(parent, version));
+}
+
 if (import.meta.filename === path.resolve(process.argv[1] ?? '')) {
   const args = process.argv.slice(2);
   const arg = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : null);
@@ -167,6 +201,7 @@ if (import.meta.filename === path.resolve(process.argv[1] ?? '')) {
   const sumsFile = arg('--sums') || path.join(packaging, 'SHA256SUMS.txt');
   const sumsText = fs.readFileSync(sumsFile, 'utf8');
   const files = filesOf({ version, sums: parseSums(sumsText), sumsText });
+  prepareManifests(packaging, version, args.includes('--check'));
   if (args.includes('--check')) {
     const differ = Object.entries(files).filter(([name, text]) => {
       const file = path.join(packaging, name);

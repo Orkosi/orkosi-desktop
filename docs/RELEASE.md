@@ -158,6 +158,16 @@ where:
   architectures. Windows source tests and Linux checks on this revision still had failures. The
   installer run created no release because it was a pull request.
 
+- For the 0.16.0 candidate at [56d9cfe](https://github.com/Orkosi/orkosi-desktop/commit/56d9cfe0ddbc7c00e07095628b4d224889596a0c),
+  all 28 [desktop checks](https://github.com/Orkosi/orkosi-desktop/actions/runs/52122780951) and all seven
+  [build and installer jobs](https://github.com/Orkosi/orkosi-desktop/actions/runs/52122780964) passed.
+  This includes the six source groups on Windows x64, Intel macOS and Ubuntu x64, the installed app on
+  Intel macOS and both Windows architectures, and the installed Linux tests on both architectures.
+  An Apple silicon Mac ran 1,088 applicable unit tests and all 163 source end-to-end tests, including
+  the website task contract. Its installer checked the disk image against the release checksum and
+  installed a locally sealed copy in a separate folder. The Mac builds still lack Developer ID
+  notarization and the Windows installers have no publisher signature.
+
 ## The builds GitHub can make
 
 [Desktop checks](../.github/workflows/desktop.yml) run on pull requests and pushes to `main`.
@@ -174,6 +184,14 @@ The installed smoke tests cover files, onboarding, paired computers and the task
 not prevent later suites in its group from running. On Windows, shell fixtures run in Git for Windows.
 Individual tests for OS-specific facilities still apply only on supported systems. The local port list,
 for example, uses `ss` or `lsof` on Linux and `lsof` on macOS.
+
+[Installed upgrades](../.github/workflows/updater-proof.yml) exercise the real x64 AppImage and Windows
+installers on disposable runners. For a new candidate, update `scripts/updater-candidate.json` with the
+successful release run ID, source commit, version, both artifact IDs and digests, and the SHA-256 values
+of the x64 installers in the release checksum list. Open a pull request while the artifacts are available.
+The test builds a lower version of the same source, downloads the candidate from a local feed through
+Settings and checks that the new program starts with the same profile. The public 0.15.3 app predates
+self-update. The test does not cover migration from it or a Mac update.
 
 [Release](../.github/workflows/release.yml) runs for version tags and for changes to the packaging workflow,
 distribution scripts or builder configuration in pull requests to `dev`. Each builder checks its source and
