@@ -106,6 +106,7 @@ test('the release step writes the feeds beside the installers and lists them in 
     const sums = fs.readFileSync(path.join(dir, 'SHA256SUMS.txt'), 'utf8');
     assert.match(sums, /^[0-9a-f]{64} {2}latest-mac\.yml$/m);
     assert.match(sums, /^[0-9a-f]{64} {2}latest-linux\.yml$/m);
+    assert.match(sums, /^[0-9a-f]{64} {2}Orkosi-1\.2\.3-mac-arm64\.zip$/m);
     assert.doesNotMatch(sums, /latest\.yml/, 'no Windows installer: no Windows feed');
     assert.match(fs.readFileSync(path.join(dir, 'latest-linux.yml'), 'utf8'), /^path: Orkosi-1\.2\.3-linux-x64\.AppImage$/m);
   } finally {

@@ -114,7 +114,6 @@ function createDirectChats({ verifyChat, emit, spawn, newId = () => crypto.rando
       activity: s.activity,
       why: s.why,
       ask: askNow(s),
-      agent: s.agent,
       execution: s.execution,
     });
   const setActivity = (s, activity, why = null) => {

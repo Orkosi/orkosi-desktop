@@ -31,20 +31,18 @@ jobs:
       - name: Electron smoke tests with stand-in services
         run: xvfb-run -a node --test --test-concurrency=1 test/e2e/{files,onboarding,paired-computer,brief}.e2e.mjs
 
-  # The Linux run docs/RELEASE.md owes since 0.13.7, on GitHub's Ubuntu: the published release installed with its one
-  # command as an ordinary person (the app under ~/.local/share, the command in ~/.local/bin, the menu entry, the
-  # version GitHub calls latest, the checksum step), the whole real-app suite on the source and again against the
-  # installed app, each under a virtual screen with its TAP log kept, and at the end the uninstall, which must take
-  # only the app's own files and leave a stranger's file beside it alone.
+  # These checks can run against a newer UI than the public release. Prove the public download and
+  # reinstall first, then drive exactly this revision's installed binary with this revision's tests.
   linux:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-24.04, system: linux }
-    name: linux (${{ matrix.system }})
+          - { os: ubuntu-24.04, arch: x64 }
+          - { os: ubuntu-24.04-arm, arch: arm64 }
+    name: Linux install (${{ matrix.arch }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 180
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
         with:
@@ -92,33 +90,10 @@ jobs:
         run: |
           sh scripts/install.sh --dry-run --dir "$RUNNER_TEMP/orkosi-again"
           sh scripts/install.sh --no-open --dir "$RUNNER_TEMP/orkosi-again" | tee install-again.log
-          grep -q "Checked Orkosi-linux-x64.tar.gz against SHA256SUMS.txt" install-again.log
+          grep -q "Checked Orkosi-linux-${{ matrix.arch }}.tar.gz against SHA256SUMS.txt" install-again.log
           test "$(readlink "$ORKOSI_INSTALL_BIN/orkosi")" = "$RUNNER_TEMP/orkosi-again/orkosi"
           sh scripts/install.sh --uninstall --dir "$RUNNER_TEMP/orkosi-again"
           test ! -e "$RUNNER_TEMP/orkosi-again" && test ! -e "$ORKOSI_INSTALL_BIN/orkosi"
-      - run: npm run build:ui
-      - name: The whole real-app suite on the source, one run at a time
-        run: >
-          xvfb-run -a node --test --test-concurrency=1
-          --test-reporter=spec --test-reporter-destination=stdout
-          --test-reporter=tap --test-reporter-destination=e2e-linux-source.tap
-          test/e2e/*.e2e.mjs
-      - name: The whole real-app suite against the installed app, one run at a time
-        if: always()
-        env:
-          ORKOSI_DESKTOP_APP: ${{ env.ORKOSI_INSTALLED_APP }}
-        run: >
-          test -n "$ORKOSI_DESKTOP_APP" &&
-          xvfb-run -a node --test --test-concurrency=1
-          --test-reporter=spec --test-reporter-destination=stdout
-          --test-reporter=tap --test-reporter-destination=e2e-linux-installed.tap
-          test/e2e/*.e2e.mjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: e2e-linux
-          path: e2e-linux-*.tap
-          if-no-files-found: ignore
       - name: The uninstall takes only the app's own files
         if: always()
         run: |
@@ -138,19 +113,42 @@ jobs:
           if sh scripts/install.sh --uninstall --dir "$RUNNER_TEMP/orkosi-kept"; then echo 'the uninstall must refuse a folder with a stranger''s file'; exit 1; fi
           test "$(cat "$RUNNER_TEMP/orkosi-kept/notes")" = 'mine'
 
-  # The source on Windows and on an Intel Mac: the unit tests, the interface built, then the whole real-app suite
-  # one run at a time, its TAP log kept as an artifact. (macos-15-intel is GitHub's free Intel Mac for a public
-  # repository; macos-latest is Apple silicon. windows-latest is Windows Server 2025 on x64.)
+      - name: Build this revision, install the archive and confirm its version
+        env:
+          ORKOSI_INSTALL_FROM: ${{ github.workspace }}/release
+        run: |
+          npm run dist -- linux ${{ matrix.arch }} --archive
+          npm run release:assets -- --partial
+          node -p "require('./package.json').version" > release/VERSION
+          sh scripts/install.sh --no-open | tee branch-install.log
+          grep -F "Orkosi $(cat release/VERSION) is in " branch-install.log
+      - name: Whole Linux suite against this revision's installation
+        env:
+          ORKOSI_DESKTOP_APP: ${{ env.ORKOSI_INSTALLED_APP }}
+        run: |
+          test -x "$ORKOSI_DESKTOP_APP"
+          xvfb-run -a node test/e2e/run-platform.mjs
+      - name: Remove this revision's installation
+        if: always()
+        run: |
+          sh scripts/install.sh --uninstall
+          test ! -e "$HOME/.local/share/orkosi-desktop"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e2e-linux-installed-${{ matrix.arch }}
+          path: e2e-results/
+
+  # One third of the tests per runner. Each starts in a fresh process with a hard deadline.
   source:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: windows-latest, system: windows }
-          - { os: macos-15-intel, system: mac-intel }
-    name: source (${{ matrix.system }})
+        os: [windows-latest, macos-15-intel, ubuntu-24.04]
+        part: [1, 2, 3]
+    name: source (${{ matrix.os }} ${{ matrix.part }}/3)
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -163,42 +161,31 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: What this computer's git is (read when a run differs from the Mac that made the release)
-        run: git --version && (git config --show-origin --list || true)
+      - run: git --version
       - run: npm test
+        if: matrix.part == 1
       - run: npm run build:ui
         if: ${{ !cancelled() }}
-      # (run even after a failed unit step: a system's whole picture in one run, not one step at a time. On Windows the
-      # suites whose stand-in programs are POSIX shell scripts are left out: test/e2e/needs-posix-sh.txt says which and
-      # why. --test-timeout bounds a run that would otherwise wait forever on a system where the app does not start.)
-      - name: The whole real-app suite, one run at a time
+      - name: Real app tests from source
         if: ${{ !cancelled() }}
         run: |
-          suites=$(ls test/e2e/*.e2e.mjs)
-          if [ "$RUNNER_OS" = Windows ]; then suites=$(printf '%s\n' $suites | grep -vxFf test/e2e/needs-posix-sh.txt); fi
-          echo "$(printf '%s\n' $suites | wc -l) suites"
-          node --test --test-concurrency=1 --test-timeout=300000 \
-            --test-reporter=spec --test-reporter-destination=stdout \
-            --test-reporter=tap --test-reporter-destination="e2e-${{ matrix.system }}.tap" \
-            $suites
+          args=(node test/e2e/run-platform.mjs ${{ matrix.part }} 3)
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a "${args[@]}"; else "${args[@]}"; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: e2e-source-${{ matrix.system }}
-          path: e2e-${{ matrix.system }}.tap
-          if-no-files-found: ignore
+          name: e2e-source-${{ matrix.os }}-${{ matrix.part }}
+          path: e2e-results/
 
-  # The published release on Windows and on an Intel Mac, for real: the one command of the README installs the newest
-  # release into a folder of the runner (the version it names must be the one GitHub calls latest), this checkout's
-  # own copy of the script installs it a second time (the script of the next release still works against the files of
-  # this one), and the installed app is started and driven through the same real-app suites the Linux job runs.
+  # Check the documented public download, then the installer of this branch with its own local archive.
   installed:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, system: windows }
-          - { os: macos-15-intel, system: mac-intel }
+          - { os: windows-latest, system: windows, arch: x64 }
+          - { os: windows-11-arm, system: windows-arm, arch: arm64 }
+          - { os: macos-15-intel, system: mac-intel, arch: x64 }
     name: installed (${{ matrix.system }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -265,20 +252,42 @@ jobs:
           $env:ORKOSI_DIR = Join-Path $env:RUNNER_TEMP 'orkosi-again'
           $lines = ./scripts/install.ps1 *>&1 | ForEach-Object { "$_" }
           $lines | Write-Host
-          if (-not ($lines -match 'Checked Orkosi-win-x64\.zip against SHA256SUMS\.txt')) { throw 'The checksum line was not printed.' }
+          if (-not ($lines -match 'Checked Orkosi-win-${{ matrix.arch }}\.zip against SHA256SUMS\.txt')) { throw 'The checksum line was not printed.' }
           if (-not (Test-Path (Join-Path $env:ORKOSI_DIR 'Orkosi.exe'))) { throw 'The app is not where the script said.' }
 
-      # (on Windows, onboarding and brief drive a stand-in coding tool that is a POSIX shell script: left out there,
-      # test/e2e/needs-posix-sh.txt)
-      - name: The installed app, driven through the real-app suites
+      - name: Package this revision and calculate its checksums
         shell: bash
         run: |
-          suites='test/e2e/files.e2e.mjs test/e2e/onboarding.e2e.mjs test/e2e/paired-computer.e2e.mjs test/e2e/brief.e2e.mjs'
-          if [ "$RUNNER_OS" = Windows ]; then suites=$(printf '%s\n' $suites | grep -vxFf test/e2e/needs-posix-sh.txt); fi
-          node --test --test-concurrency=1 --test-timeout=300000 \
+          if [ "$RUNNER_OS" = Windows ]; then
+            npm run dist -- win ${{ matrix.arch }} --archive
+          else
+            npm run dist -- mac ${{ matrix.arch }}
+          fi
+          npm run release:assets -- --partial
+          node -p "require('./package.json').version" > release/VERSION
+      - name: Install this revision from its disk image
+        if: runner.os == 'macOS'
+        env:
+          ORKOSI_INSTALL_FROM: ${{ github.workspace }}/release
+        run: |
+          sh scripts/install.sh --no-open --dir "$RUNNER_TEMP/orkosi"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$RUNNER_TEMP/orkosi/Orkosi.app/Contents/Info.plist")" = "$(cat release/VERSION)"
+      - name: Install this revision from its archive
+        if: runner.os == 'Windows'
+        env:
+          ORKOSI_INSTALL_FROM: ${{ github.workspace }}/release
+          ORKOSI_DIR: ${{ runner.temp }}/orkosi
+          ORKOSI_OPEN: 'no'
+        run: |
+          ./scripts/install.ps1
+          if ((Get-Item $env:ORKOSI_DESKTOP_APP).VersionInfo.ProductVersion -ne (Get-Content release/VERSION)) { throw 'Incorrect installed version' }
+      - name: Exercise the installed application
+        shell: bash
+        run: |
+          node --test --require ./test/setup.cjs --test-concurrency=1 --test-timeout=180000 \
             --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=tap --test-reporter-destination="installed-${{ matrix.system }}.tap" \
-            $suites
+            test/e2e/{files,onboarding,paired-computer,brief}.e2e.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

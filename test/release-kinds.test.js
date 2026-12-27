@@ -59,6 +59,7 @@ async function completeRelease(t, version = '9.9.9') {
     const { versioned } = namesOf(target, version);
     if (!fs.existsSync(path.join(release, versioned))) fs.writeFileSync(path.join(release, versioned), `stand-in ${versioned}`);
   }
+  for (const arch of ['arm64', 'x64']) fs.writeFileSync(path.join(release, `Orkosi-${version}-mac-${arch}.zip`), arch);
   const names = prepare({
     release,
     version,
@@ -143,22 +144,28 @@ test('a release built on a Mac may lack the installers; one built by the runners
 
 test('a complete release holds every file twice, the scripts, the icon and one checksum line each', async (t) => {
   const { release, names } = await completeRelease(t);
-  // the twelve files twice, the two scripts and the icon, the three update feeds the installers allow (no Mac .zip
-  // among the twelve, so no latest-mac.yml), and the checksums
-  const feeds = ['latest.yml', 'latest-linux.yml', 'latest-linux-arm64.yml'];
-  assert.equal(names.length, 12 * 2 + 3 + feeds.length + 1);
-  for (const feed of feeds) assert.ok(names.includes(feed), `${feed} is written for the installers it names`);
-  assert.ok(!names.includes('latest-mac.yml'), 'no Mac archive among the twelve: no Mac feed');
+  const feeds = ['latest-mac.yml', 'latest.yml', 'latest-linux.yml', 'latest-linux-arm64.yml'];
+  const updates = ['Orkosi-9.9.9-mac-arm64.zip', 'Orkosi-9.9.9-mac-x64.zip'];
+  assert.equal(names.length, 12 * 2 + 3 + feeds.length + updates.length + 1);
+  for (const file of [...feeds, ...updates]) assert.ok(names.includes(file), file);
   assert.deepEqual(names.slice(0, 2), ['Orkosi-9.9.9-mac-arm64.dmg', 'Orkosi-mac-arm64.dmg'], 'the archives first');
   assert.ok(
     names.includes('Orkosi-win-x64.exe') && names.includes('Orkosi-linux-arm64.deb') && names.includes('Orkosi-linux-x64.AppImage'),
   );
   const sums = fs.readFileSync(path.join(release, 'SHA256SUMS.txt'), 'utf8').trim().split('\n');
-  assert.equal(sums.length, 12 * 2 + 3 + feeds.length);
+  assert.equal(sums.length, 12 * 2 + 3 + feeds.length + updates.length);
+  for (const name of names.slice(0, -1))
+    assert.ok(
+      sums.some((line) => line.endsWith('  ' + name)),
+      name,
+    );
   for (const line of sums) assert.match(line, /^[0-9a-f]{64} {2}\S+$/);
   const of = (name) => sums.find((l) => l.endsWith(`  ${name}`)).slice(0, 64);
   assert.equal(of('Orkosi-9.9.9-win-x64.exe'), of('Orkosi-win-x64.exe'), 'the fixed name is the same file');
   assert.notEqual(of('Orkosi-win-x64.exe'), of('Orkosi-win-x64.zip'), 'the installer and the archive are two files');
+  fs.rmSync(path.join(release, updates[0]));
+  const assets = await import('../scripts/release-assets.mjs');
+  assert.throws(() => assets.prepare({ release, version: '9.9.9', complete: true }), /Missing update archives: Orkosi-9.9.9-mac-arm64.zip/);
   // the refusal when a runner's job failed: one installer kind is not there
   fs.rmSync(path.join(release, 'Orkosi-9.9.9-linux-arm64.AppImage'));
   const { prepare } = await import('../scripts/release-assets.mjs');

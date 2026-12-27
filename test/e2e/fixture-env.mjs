@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { windowsFixtures } from './windows-fixtures.mjs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -50,10 +51,40 @@ export function fixtureEnv(userData, env, host = process.env) {
     search.push(tools);
     result.SHELL = '/bin/sh';
   } else {
-    // Windows tests use the system shell. Never search the user's global npm directories.
-    if (host.SystemRoot) search.push(path.join(host.SystemRoot, 'System32'));
+    // Only the system utilities, Git's command directory and two Node entry points. Adding PATH wholesale
+    // would allow a real coding tool or a global npm shim into the test.
+    if (host.SystemRoot) {
+      const system = path.join(host.SystemRoot, 'System32');
+      search.push(system, path.join(system, 'WindowsPowerShell', 'v1.0'));
+      result.ComSpec = path.join(system, 'cmd.exe');
+      result.PATHEXT = '.COM;.EXE;.BAT;.CMD';
+    }
+    const git = [...(host.PATH || '').split(path.delimiter), path.join(host.ProgramFiles || 'C:\\Program Files', 'Git', 'cmd')].find(
+      (dir) => /[\\/]Git[\\/]cmd[\\/]?$/i.test(dir) && fs.existsSync(path.join(dir, 'git.exe')),
+    );
+    if (git) {
+      search.push(git);
+      if (search.includes(bin) && fs.existsSync(bin)) windowsFixtures(bin, git);
+      if (env.ORKOSI_DESKTOP_SPEECH_HELPER && fs.existsSync(env.ORKOSI_DESKTOP_SPEECH_HELPER)) {
+        const helper = env.ORKOSI_DESKTOP_SPEECH_HELPER;
+        if (path.basename(helper) !== 'orkosi-speech' || !path.resolve(helper).startsWith(path.resolve(userData, '..') + path.sep))
+          throw new Error('Expected the speech fixture in the test folder');
+        windowsFixtures(path.dirname(helper), git);
+        result.ORKOSI_DESKTOP_SPEECH_HELPER = helper + '.exe';
+      }
+    }
+    const node = path.join(tools, 'node.exe');
+    if (!fs.existsSync(node)) {
+      try {
+        fs.linkSync(process.execPath, node);
+      } catch {
+        fs.copyFileSync(process.execPath, node);
+      }
+    }
+    const npm = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
+    if (fs.existsSync(npm)) fs.writeFileSync(path.join(tools, 'npm.cmd'), `@echo off\r\n"%~dp0node.exe" "${npm}" %*\r\n`);
+    search.push(tools);
     result.APPDATA = result.LOCALAPPDATA = home;
-    if (host.ComSpec) result.ComSpec = host.ComSpec;
   }
   const toolPath = search.join(path.delimiter) || tools;
   return {
@@ -61,7 +92,7 @@ export function fixtureEnv(userData, env, host = process.env) {
     ...result,
     HOME: home,
     USERPROFILE: home,
-    TMPDIR: host.TMPDIR || '/tmp',
+    TMPDIR: host.TMPDIR || (process.platform === 'win32' ? home : '/tmp'),
     TMP: host.TMP || home,
     TEMP: host.TEMP || home,
     PATH: toolPath,

@@ -150,7 +150,9 @@ test('Home: tasks, the overview, the mission, the journey and the widgets', { ti
     await tasks.getByRole('tab', { name: 'Board' }).click();
     await tasks.getByRole('region', { name: 'Queued' }).getByText('Show the tide times by the door').waitFor();
     await run.shot('board');
-    await tasks.getByRole('button', { name: /Show the tide times/ }).dragTo(tasks.getByRole('region', { name: 'Stopped' }));
+    const stopped = tasks.getByRole('region', { name: 'Stopped' });
+    // Drop inside the column heading area, away from a native scrollbar and any task cards below it.
+    await tasks.getByRole('button', { name: /Show the tide times/ }).dragTo(stopped, { targetPosition: { x: 32, y: 20 } });
     await yes('Cancel task');
     await said('Moved.');
     assert.equal(made.status, 'cancelled');

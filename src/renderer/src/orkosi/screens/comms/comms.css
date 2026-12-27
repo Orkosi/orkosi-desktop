@@ -12,7 +12,8 @@
   overflow: hidden;
 }
 .cm-split.has-side {
-  grid-template-columns: minmax(210px, 270px) minmax(0, 1fr) minmax(210px, 260px);
+  grid-template-columns: minmax(160px, 1fr) minmax(260px, 2fr) minmax(170px, 1fr);
+  overflow-x: auto;
 }
 .cm-split > * {
   min-width: 0;
@@ -120,6 +121,13 @@
   gap: 8px;
   padding: 10px 14px 12px;
   border-top: 1px solid var(--border);
+}
+.cm-write > .row {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cm-write > .row > button {
+  margin-left: auto;
 }
 .cm-write textarea {
   min-height: 62px;

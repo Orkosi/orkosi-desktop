@@ -60,10 +60,13 @@ test('the files are gathered, every installer kind is required, and the draft re
   assert.match(text, /npm run release:assets -- --complete/);
   assert.match(text, /node scripts\/packaging\.mjs --version "\$\{GITHUB_REF_NAME#v\}" --sums release\/SHA256SUMS\.txt/);
   assert.match(text, /gh release create "\$GITHUB_REF_NAME" --draft/, 'nothing is public before Rui read it');
-  assert.match(
-    text,
-    /gh release upload "\$GITHUB_REF_NAME" release\/Orkosi-\* release\/install\.sh release\/install\.ps1 release\/SHA256SUMS\.txt --clobber/,
-  );
+  assert.equal(release.if, "github.event_name == 'push'");
+  assert.equal(workflow.jobs.build.permissions.contents, 'read');
+  assert.match(text, /sha256sum --check SHA256SUMS\.txt/);
+  assert.match(text, /mapfile -t assets .*SHA256SUMS\.txt/);
+  assert.match(text, /gh release upload "\$GITHUB_REF_NAME" "\$\{assets\[@\]\}" SHA256SUMS\.txt --clobber/);
+  assert.match(text, /isDraft.* = true/);
+  assert.match(text, /diff -u - "\$RUNNER_TEMP\/uploaded"/);
   const packaging = release.steps.find((s) => /upload-artifact/.test(s.uses || ''));
   assert.match(packaging.with.name, /^packaging-/);
   assert.match(packaging.with.path, /packaging\/homebrew/);

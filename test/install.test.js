@@ -24,7 +24,8 @@ const windows = process.platform === 'win32';
  * --archive` packs it: one folder named after the version, Orkosi.exe inside), made by the real release-assets step.
  * Packed by the system's own tar, which writes a zip on Windows when the name ends in .zip.
  */
-async function standInWindowsRelease(t, { version = '9.9.9', arch = 'x64' } = {}) {
+const windowsArch = process.arch === 'arm64' ? 'arm64' : 'x64';
+async function standInWindowsRelease(t, { version = '9.9.9', arch = windowsArch } = {}) {
   const { prepare } = await import('../scripts/release-assets.mjs');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-install-test-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -34,9 +35,13 @@ async function standInWindowsRelease(t, { version = '9.9.9', arch = 'x64' } = {}
   fs.mkdirSync(release);
   fs.writeFileSync(path.join(inner, 'Orkosi.exe'), 'stand-in orkosi');
   fs.writeFileSync(path.join(inner, 'resources', 'app.asar'), 'not a real archive');
-  execFileSync('tar', ['-a', '-cf', path.join('release', `Orkosi-${version}-win-${arch}.zip`), '-C', 'build', path.basename(inner)], {
-    cwd: dir,
-  });
+  execFileSync(
+    path.join(process.env.SystemRoot, 'System32', 'tar.exe'),
+    ['-a', '-cf', path.join('release', `Orkosi-${version}-win-${arch}.zip`), '-C', 'build', path.basename(inner)],
+    {
+      cwd: dir,
+    },
+  );
   prepare({ release, version, scripts: path.join(root, 'scripts'), icon: path.join(root, 'build', 'icon.png'), allowMissing: true });
   fs.writeFileSync(path.join(release, 'VERSION'), `${version}\n`);
   return { dir, release, version };
@@ -185,7 +190,7 @@ test(
     const first = installWindows(release, home);
     assert.equal(first.status, 0, `${first.stderr}\n${first.stdout}`);
     const app = path.join(home, 'Programs', 'Orkosi');
-    assert.match(first.stdout, /Checked Orkosi-win-x64\.zip against SHA256SUMS\.txt of 9\.9\.9/);
+    assert.ok(first.stdout.includes(`Checked Orkosi-win-${windowsArch}.zip against SHA256SUMS.txt of 9.9.9`));
     assert.match(first.stdout, /Orkosi 9\.9\.9 is in /);
     assert.equal(
       fs.readFileSync(path.join(app, 'Orkosi.exe'), 'utf8'),
@@ -208,7 +213,7 @@ test(
     assert.equal(fs.readFileSync(path.join(mine, 'thesis.txt'), 'utf8'), 'years of work');
 
     // a download that does not match its checksum installs nothing
-    fs.appendFileSync(path.join(release, 'Orkosi-win-x64.zip'), 'changed on the way');
+    fs.appendFileSync(path.join(release, `Orkosi-win-${windowsArch}.zip`), 'changed on the way');
     fs.rmSync(app, { recursive: true, force: true });
     const bad = installWindows(release, home);
     assert.notEqual(bad.status, 0);

@@ -127,7 +127,10 @@ function createHost({ dir, version = '0', pty = () => require('@lydell/node-pty'
     const s = {
       id,
       proc,
-      pid: proc.pid,
+      // ConPTY sets the child pid asynchronously when its pipes are connected.
+      get pid() {
+        return proc.pid;
+      },
       meta: msg.meta || {},
       cols,
       rows,

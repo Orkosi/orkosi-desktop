@@ -16,6 +16,9 @@
 # the download page of orkosi.com, the README and the install scripts use.
 name: release
 on:
+  pull_request:
+    branches: [dev]
+    paths: ['.github/workflows/release.yml', 'scripts/dist.mjs', 'scripts/release-assets.mjs', 'electron-builder.yml']
   push:
     tags: ['v*']
 permissions:
@@ -25,6 +28,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -48,6 +53,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: The tag is the version of package.json
+        if: github.event_name == 'push'
         run: |
           version=$(node -p "require('./package.json').version")
           echo "package.json says $version, the tag is $GITHUB_REF_NAME"
@@ -65,6 +71,7 @@ jobs:
           retention-days: 7
 
   release:
+    if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -99,8 +106,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          (cd release && sha256sum --check SHA256SUMS.txt)
           if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release create "$GITHUB_REF_NAME" --draft --title "Orkosi ${GITHUB_REF_NAME#v}" --generate-notes
           fi
-          gh release upload "$GITHUB_REF_NAME" release/Orkosi-* release/install.sh release/install.ps1 release/SHA256SUMS.txt --clobber
+          test "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = true
+          cd release
+          mapfile -t assets < <(awk '{print $2}' SHA256SUMS.txt)
+          gh release upload "$GITHUB_REF_NAME" "${assets[@]}" SHA256SUMS.txt --clobber
+          gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[] | [.digest, .name] | @tsv' | sed 's/^sha256://' | awk '{print $1"  "$2}' | sort > "$RUNNER_TEMP/uploaded"
+          { cat SHA256SUMS.txt; sha256sum SHA256SUMS.txt; } | sort | diff -u - "$RUNNER_TEMP/uploaded"
           gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' | sort

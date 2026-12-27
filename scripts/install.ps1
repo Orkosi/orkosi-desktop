@@ -40,7 +40,7 @@ function Get-ReleaseFile($name, $to) {
 }
 
 if (Test-Path $dir) {
-  if ((Get-ChildItem -Force $dir | Select-Object -First 1) -and -not (Test-Path $exe)) {
+  if (@(Get-ChildItem -Force $dir).Count -gt 0 -and -not (Test-Path $exe)) {
     throw "$dir holds something else. Choose an empty folder with `$env:ORKOSI_DIR."
   }
   if (Get-Process -Name 'Orkosi' -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }) {
@@ -57,7 +57,8 @@ try {
   Get-ReleaseFile $file $zip
   Get-ReleaseFile 'SHA256SUMS.txt' $sums
 
-  $line = Get-Content $sums | Where-Object { ($_ -split '\s+', 2)[1] -in @($file, "*$file") } | Select-Object -First 1
+  # (whole lists, never Select-Object -First: stopping a pipeline early is an error to a script run with -File)
+  $line = @(Get-Content $sums | Where-Object { ($_ -split '\s+', 2)[1] -in @($file, "*$file") })[0]
   if (-not $line) { throw "SHA256SUMS.txt of version $version does not name $file, so the download cannot be checked." }
   $want = ($line -split '\s+')[0].ToLower()
   $got = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower()
@@ -67,7 +68,7 @@ try {
   # the new app is complete beside the old one before the old one goes
   $unpacked = Join-Path $work 'unpacked'
   Expand-Archive -Path $zip -DestinationPath $unpacked
-  $inner = Get-ChildItem -Directory $unpacked | Select-Object -First 1
+  $inner = @(Get-ChildItem -Directory $unpacked)[0]
   if (-not $inner -or -not (Test-Path (Join-Path $inner.FullName 'Orkosi.exe'))) { throw 'The archive does not hold Orkosi.exe.' }
   if (Test-Path $dir) { Remove-Item -Recurse -Force $dir }
   New-Item -ItemType Directory -Path (Split-Path $dir) -Force | Out-Null

@@ -12,6 +12,7 @@
  */
 const GIT_ISOLATION = Object.freeze({
   GIT_CONFIG_NOSYSTEM: '1',
+  GIT_CONFIG_GLOBAL: require('node:os').devNull,
   GIT_CONFIG_COUNT: '1',
   GIT_CONFIG_KEY_0: 'core.autocrlf',
   GIT_CONFIG_VALUE_0: 'false',

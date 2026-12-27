@@ -37,6 +37,10 @@ const SYSTEMS = { mac: 'darwin', linux: 'linux', win: 'win32' };
 const TARGETS = { mac: ['dmg', 'zip'], linux: ['AppImage', 'deb'], win: ['nsis'] };
 const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { cwd: root, stdio: 'inherit', ...opts });
 
+// Windows npm and npx are shell shims, not executables. Use the local CLI entry points
+// with this Node runtime and the system archiver, even under a Git Bash runner.
+const tar = process.platform === 'win32' ? path.join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar';
+const builder = path.join(root, 'node_modules/electron-builder/cli.js');
 const args = process.argv.slice(2);
 const lowDisk = args.includes('--low-disk');
 const archive = args.includes('--archive');
@@ -64,12 +68,25 @@ function onlyPty(platform, arch) {
   }
   const dir = path.join(scope, wanted);
   if (fs.existsSync(dir)) return;
-  const tgz = execFileSync('npm', ['pack', `@lydell/${wanted}@${version}`, '--silent'], { cwd: scope, encoding: 'utf8' })
+  const tgz = execFileSync(
+    process.execPath,
+    [
+      process.env.npm_execpath ||
+        path.resolve(
+          path.dirname(process.execPath),
+          process.platform === 'win32' ? 'node_modules/npm/bin/npm-cli.js' : '../lib/node_modules/npm/bin/npm-cli.js',
+        ),
+      'pack',
+      `@lydell/${wanted}@${version}`,
+      '--silent',
+    ],
+    { cwd: scope, encoding: 'utf8' },
+  )
     .trim()
     .split('\n')
     .pop();
   fs.mkdirSync(dir);
-  execFileSync('tar', ['-xzf', path.join(scope, tgz), '-C', dir, '--strip-components=1']);
+  execFileSync(tar, ['-xzf', path.join(scope, tgz), '-C', dir, '--strip-components=1']);
   fs.rmSync(path.join(scope, tgz));
   // debug symbols of the Windows build are ten times the size of the module and never loaded
   for (const file of fs.readdirSync(dir, { recursive: true })) if (String(file).endsWith('.pdb')) fs.rmSync(path.join(dir, String(file)));
@@ -105,16 +122,16 @@ const signArgs = builderArgs(signing.identity, signing.notary);
 const signEnv = signing.notary ? { ...process.env, APPLE_KEYCHAIN_PROFILE: signing.profile } : process.env;
 if (system === 'mac') console.log(says(signing));
 
-run('npx', ['vite', 'build']);
+run(process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js'), 'build']);
 // the dictation helper goes beside the app on a Mac (electron-builder.yml copies native/speech-mac/out; the folder
 // has to be there on every system, empty where no helper is built)
 fs.mkdirSync(path.join(root, 'native', 'speech-mac', 'out'), { recursive: true });
-if (system === 'mac') run('node', ['scripts/speech-mac.mjs']);
+if (system === 'mac') run(process.execPath, ['scripts/speech-mac.mjs']);
 for (const arch of archs) {
   onlyPty(SYSTEMS[system], arch);
   // 1. the unpacked app (on a Mac: not signed by electron-builder, see 2)
   needFree(450, 'Putting the app together');
-  run('npx', ['electron-builder', `--${system}`, `--${arch}`, '--dir', '--publish', 'never', ...signArgs], { env: signEnv });
+  run(process.execPath, [builder, `--${system}`, `--${arch}`, '--dir', '--publish', 'never', ...signArgs], { env: signEnv });
   if (lowDisk) dropElectronArchives();
   const unpacked = unpackedDir(arch);
   const app =
@@ -147,9 +164,9 @@ for (const arch of archs) {
       // (packed on a Mac, tar would write the Mac's own file notes into the archive, and every Linux tar then
       // warns about each one while unpacking: COPYFILE_DISABLE and --no-xattrs keep them out)
       if (system === 'linux')
-        run('tar', ['--no-xattrs', '-czf', out, name], { cwd: release, env: { ...process.env, COPYFILE_DISABLE: '1' } });
+        run(tar, ['--no-xattrs', '-czf', out, name], { cwd: release, env: { ...process.env, COPYFILE_DISABLE: '1' } });
       // (a Windows computer has no `zip`; its own tar writes a zip when the name ends in .zip)
-      else if (process.platform === 'win32') run('tar', ['-a', '-cf', out, name], { cwd: release });
+      else if (process.platform === 'win32') run(tar, ['-a', '-cf', out, name], { cwd: release });
       else run('zip', ['-r', '-q', '-X', out, name], { cwd: release });
       fs.renameSync(named, unpacked);
       each(path.join(release, out));
@@ -159,8 +176,8 @@ for (const arch of archs) {
   for (const target of archive ? [] : TARGETS[system]) {
     needFree(450, `The ${target} installer`);
     const before = new Set(files());
-    run('npx', [
-      'electron-builder',
+    run(process.execPath, [
+      builder,
       `--${system}`,
       target,
       `--${arch}`,

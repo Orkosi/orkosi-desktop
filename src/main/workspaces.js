@@ -483,7 +483,11 @@ function createWorkspaces({ api, git, store, envId, scope = () => null }) {
     // both sides is the person's to settle
     let tree;
     try {
-      tree = (await git.run(['merge-tree', '--write-tree', `--merge-base=${from}`, copy, head], { cwd })).trim().split('\n')[0];
+      // If the retained commit has exactly the files of an ancestor of HEAD, applying HEAD's changes to those
+      // files is HEAD's tree. This also handles older Apple Git releases without merge-tree --merge-base.
+      tree = same
+        ? await sha(`${head}^{tree}`)
+        : (await git.run(['merge-tree', '--write-tree', `--merge-base=${from}`, copy, head], { cwd })).trim().split('\n')[0];
     } catch {
       return refuse();
     }

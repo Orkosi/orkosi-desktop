@@ -24,7 +24,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { writeFeeds } from './update-feed.mjs';
+import { FEEDS, planFeeds, writeFeeds } from './update-feed.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 
@@ -112,6 +112,13 @@ export function prepare({ release, version, scripts, icon, allowMissing = false,
   if (missing.length && !allowMissing) {
     throw new Error(`release/ does not hold ${missing.join(', ')}. Build them first (npm run dist), or pass --partial.`);
   }
+  // The Mac update archives have no unversioned download aliases. Include them
+  // directly in the manifest and reject an incomplete update on any platform.
+  const inputs = new Set(planFeeds(fs.readdirSync(release), version).flatMap((f) => f.files));
+  if (complete) {
+    const absent = FEEDS.flatMap((f) => f.files(version)).filter((file) => !inputs.has(file));
+    if (absent.length) throw new Error('Missing update archives: ' + absent.join(', '));
+  }
   const names = [];
   for (const { from, to } of copies) {
     fs.rmSync(path.join(release, to), { force: true });
@@ -124,6 +131,7 @@ export function prepare({ release, version, scripts, icon, allowMissing = false,
   }
   fs.copyFileSync(icon, path.join(release, 'Orkosi-icon.png'));
   names.push('Orkosi-icon.png');
+  for (const file of inputs) if (!names.includes(file)) names.push(file);
   names.push(...writeFeeds(release, version));
   fs.writeFileSync(path.join(release, 'SHA256SUMS.txt'), sumsOf(release, names));
   return [...names, 'SHA256SUMS.txt'];

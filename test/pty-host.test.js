@@ -119,7 +119,7 @@ test('a terminal goes on when the app leaves, and is found again with its screen
     { id: made.id, workspaceId: 'ws-1', kind: 'shell', running: true, sessionId: 'sess-1' },
   );
   assert.match((await reopened.replay(made.id)).data, /first-42/, 'the screen is back');
-  reopened.write(made.id, 'echo second-$((1+1))\r');
+  reopened.write(made.id, isWindows ? 'echo second-^2\r' : 'echo second-$((1+1))\r');
   await until(() => again.some((m) => m.channel === 'terminal:data' && m.data.includes('second-2')), 'the kept shell still answers');
 
   // a terminal whose workspace is gone is ended instead of listed

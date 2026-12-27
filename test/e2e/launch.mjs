@@ -9,6 +9,8 @@ import { sandboxArgs } from '../../scripts/linux-sandbox.mjs';
 
 const { GIT_ISOLATION } = createRequire(import.meta.url)('../git-isolation.cjs');
 
+// The fixture repositories created by a spec and the app reading them must agree on line endings and paths.
+Object.assign(process.env, GIT_ISOLATION);
 export const root = path.resolve(import.meta.dirname, '..', '..');
 
 /**

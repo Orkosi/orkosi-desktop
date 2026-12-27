@@ -22,11 +22,20 @@ import { startStandIn, PERSON } from './stand-in.mjs';
 
 /** Submit the stand-in account on the app's sign-in screen. The caller still checks its own destination. */
 export async function signInFixture(shell) {
-  await shell.fill('.signin input[name="email"]', PERSON.email);
-  await shell.fill('.signin input[name="password"]', PERSON.password);
-  // Submit from the field before a native focus change can modify the fixture.
-  // orkosi.e2e.mjs separately exercises clicking the button and a refused password.
-  await shell.press('.signin input[name="password"]', 'Enter');
+  // One renderer turn keeps native focus changes and concurrent keyboard input out of
+  // a fixture login. The auth suite exercises the visible fields and submit button separately.
+  await shell.locator('.signin form:has(input[name="password"])').evaluate(
+    (form, { email, password }) => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      for (const [name, value] of Object.entries({ email, password })) {
+        const field = form.elements.namedItem(name);
+        set.call(field, value);
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      return Promise.resolve().then(() => form.requestSubmit());
+    },
+    { email: PERSON.email, password: PERSON.password },
+  );
   const home = '.rail [data-nav-id="g-home"]';
   await shell.waitForSelector(`${home}, .signin-error`);
   assert.equal(await shell.isVisible(home), true, 'The fixture account must reach Home after signing in');

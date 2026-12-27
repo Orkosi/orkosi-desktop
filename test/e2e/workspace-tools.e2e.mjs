@@ -195,7 +195,7 @@ test('Terminal follows a printed file location into the editor and can reopen th
   await s.click('.term-pane:not([hidden]) .term-host');
   // the shell's prompt first: typed while it still starts, the keys mix with the answers to its own questions
   await s.waitForFunction(() => window.orkosiScreens().some((text) => /[%$#>] ?$/.test(text)));
-  await s.keyboard.type("clear; printf 'hours%s:12:2\\n' .md\n");
+  await s.keyboard.type(process.platform === 'win32' ? 'cls & echo hours.md:12:^2\n' : "clear; printf 'hours%s:12:2\\n' .md\n");
   await s.waitForFunction(() => window.orkosiScreens().some((text) => text.includes('hours.md:12:2')));
   const screen = s.locator('.term-pane:not([hidden]) .xterm-screen');
   await screen.hover({ position: { x: 21, y: 9 } });

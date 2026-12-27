@@ -73,6 +73,18 @@ process.on('message', (message) => {
   if (message === 'stop') stop();
 });
 process.once('disconnect', stop);
+// If the Windows parent is terminated abruptly its IPC channel can remain open while a descendant still
+// has a handle. Watch the original pid as well. This check can only stop this supervisor's own child tree.
+if (windows) {
+  const parent = process.ppid;
+  setInterval(() => {
+    try {
+      process.kill(parent, 0);
+    } catch (error) {
+      if (error.code === 'ESRCH') stop();
+    }
+  }, 250).unref();
+}
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);
 setTimeout(stop, 15 * 60 * 1000).unref();

@@ -73,5 +73,18 @@
     "@xterm/headless": "^6.0.0",
     "electron-updater": "^6.8.11",
     "yaml": "^2.9.1"
+  },
+  "overrides": {
+    "app-builder-lib": {
+      "semver": "7.8.6",
+      "tar": "8.2.2",
+      "minimatch": "11.0.21"
+    },
+    "electron-updater": {
+      "semver": "7.8.6"
+    },
+    "@electron/universal": {
+      "minimatch": "11.0.21"
+    }
   }
 }

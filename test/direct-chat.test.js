@@ -684,7 +684,15 @@ test('an answer from a paired device is given like any message, and the conversa
   // a message of this window carries no such note
   chats.say(id, 'And green for the footer.');
   assert.equal(of('chat:items').flatMap((m) => m.items).length, 1);
-  assert.equal(child.written[2].message.content[0].text, 'And green for the footer.');
+  const follow = 'And green for the footer.';
+  assert.equal(
+    child.written[2].message.content[0].text,
+    [
+      follow,
+      require('../src/main/ui-guidance').defaults(),
+      require('../src/main/design-lessons.cjs').selectLessons({ query: follow }).brief,
+    ].join('\n\n'),
+  );
 });
 
 test('a recommended choice: the tool gets its own label back whole, tail included, and a skipped question leaves its line', () => {

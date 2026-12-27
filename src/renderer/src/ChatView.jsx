@@ -743,7 +743,6 @@ export default function ChatView({
               {/* (the ring in the box says how full the conversation is; a tool that names no limit is told in words) */}
               {chat.usage && !chat.usage.window && chat.usage.tokens > 0 && (
                 <span className="chat-meta" title="What the tool said it had in front of it for its last answer">
-                  {chat.usage.model && !chat.execution?.actual && term?.agent !== 'codex' ? `${chat.usage.model} · ` : ''}
                   {short(chat.usage.tokens)} tokens in the conversation
                 </span>
               )}
