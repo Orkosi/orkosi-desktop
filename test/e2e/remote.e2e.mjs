@@ -24,7 +24,11 @@ carry=
 while [ $# -gt 0 ]; do case "$1" in -o) shift 2;; -t|-N) shift;; -L) carry="$2"; shift 2;; *) break;; esac; done
 host="$1"; shift
 echo "$host" >> "${log}"
-if [ -n "$carry" ]; then exec "${remotePath(process.execPath)}" "${relay}" "$carry"; fi
+if [ -n "$carry" ]; then
+  # The host:port pairs are a forwarding rule, not a path list for Git Bash to translate.
+  export MSYS2_ARG_CONV_EXCL=127.0.0.1:
+  exec "${remotePath(process.execPath)}" "${relay}" "$carry"
+fi
 if [ "$host" = "locked" ]; then echo "locked: Permission denied (publickey)." >&2; exit 255; fi
 ${remoteEnvironment(home)}
 exec /bin/sh -c "$*"
@@ -59,12 +63,16 @@ test('a folder on another computer: found through ssh, its terminals and its cod
   fs.writeFileSync(
     relay,
     `const net = require('net');
-const [, here, , there] = process.argv[2].split(':').map(Number);
-net.createServer((from) => {
+const rule = process.argv[2];
+if (!/^127[.]0[.]0[.]1:[0-9]+:127[.]0[.]0[.]1:[0-9]+$/.test(rule)) throw new Error('Invalid SSH forwarding rule');
+const [, here, , there] = rule.split(':').map(Number);
+const listening = net.createServer((from) => {
   const to = net.connect(there, '127.0.0.1');
   from.pipe(to).pipe(from);
   for (const s of [from, to]) s.on('error', () => {});
-}).listen(here, '127.0.0.1');
+});
+// A new SSH connection may still be authenticating when the person opens the preview.
+setTimeout(() => listening.listen(here, '127.0.0.1', () => console.log('Forward listening: ' + rule)), 1250);
 `,
   );
   fs.writeFileSync(path.join(bin, 'ssh'), fakeSsh(home, remotePath(log), remotePath(relay)), { mode: 0o755 });
@@ -314,6 +322,7 @@ net.createServer((from) => {
       await shell.click('.port-bring button');
       await shell.waitForFunction(() => document.querySelector('[aria-label="A port of that computer"]').value === '');
       assert.equal(await shell.locator('[aria-label="Ports brought here"] .port-row').count(), 1);
+      // Open immediately, even though the relay may still be starting. The page must appear without a manual reload.
       const opened = app.waitForEvent('window');
       await shell.click('[aria-label="Ports brought here"] .port-open');
       const preview = await opened;
@@ -345,6 +354,8 @@ net.createServer((from) => {
       await shot('75-ports-found-there');
       await shell.click(`[aria-label="Bring port ${found} here"]`);
       await shell.waitForSelector(`[aria-label="Ports brought here"] .port-row:has-text("port ${found} there")`);
+      const local = Number(/localhost:(\d+)/.exec(await shell.innerText('[aria-label="Ports brought here"] .port-row'))[1]);
+      await onScreen(`Forward listening: 127.0.0.1:${local}:127.0.0.1:${found}`);
       // once here it is no longer offered
       await shell.waitForSelector('[aria-label="Ports that listen there"]', { state: 'detached' });
       await shell.click(`.tab:has-text("Port ${found}") .tab-x`);

@@ -298,7 +298,8 @@ function registerIpc(ctx) {
     const ws = workspaces.byId(String(id));
     const term = ws?.remote ? broughtHere(ws).find((t) => t.id === String(terminal)) : null;
     if (!term) throw new Error('That port is not brought here any more.');
-    return openPreviewWindow(`http://localhost:${term.forward.local}`, { workspaceId: ws.id }, () => ctx.point());
+    const forwarding = () => broughtHere(ws).some((t) => t.id === term.id && t.forward.local === term.forward.local);
+    return openPreviewWindow(`http://localhost:${term.forward.local}/`, { workspaceId: ws.id }, () => ctx.point(), forwarding);
   });
   // the keyboard shortcuts of the Build menu (keys.js): listed, changed, and silent while one is being pressed
   handle('keys:list', () => ctx.keys.list());
