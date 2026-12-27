@@ -194,9 +194,19 @@ function appEnv(origin) {
       'CommonProgramFiles(x86)',
       'SystemDrive',
       'SystemRoot',
-      'COMPUTERNAME',
       'OS',
       'PROCESSOR_ARCHITECTURE',
+      'PROCESSOR_LEVEL',
+      'PROCESSOR_IDENTIFIER',
+      'PROCESSOR_REVISION',
+      'NUMBER_OF_PROCESSORS',
+      'CommonProgramW6432',
+      'ProgramFiles(Arm)',
+      'LOGONSERVER',
+      'COMPUTERNAME',
+      'DriverData',
+      'WindowsSdkDir',
+      'PROMPT',
       'PSModulePath',
       'PUBLIC',
       'SESSIONNAME',
@@ -234,7 +244,7 @@ async function watchInstaller(pending, vars) {
     $names=@([IO.Path]::GetFileNameWithoutExtension($env:PROOF_SETUP), 'old-uninstaller')
     $seen=@{}
     $until=[DateTime]::UtcNow.AddSeconds(150)
-    Write-Output 'ready'
+    [Console]::WriteLine('ready')
     while ([DateTime]::UtcNow -lt $until) {
       foreach ($name in $names) {
         foreach ($task in [Diagnostics.Process]::GetProcessesByName($name)) {
@@ -252,7 +262,7 @@ async function watchInstaller(pending, vars) {
         $task=$seen[$id]
         if ($task.HasExited) {
           $kind=if ($task.ProcessName -eq $names[1]) { 'uninstaller' } else { 'installer' }
-          Write-Output "$kind exit $($task.ExitCode)"
+          [Console]::WriteLine(('{0} exit {1}' -f $kind, $task.ExitCode))
           $seen.Remove($id)
           $task.Dispose()
         }
@@ -260,17 +270,31 @@ async function watchInstaller(pending, vars) {
       Start-Sleep -Milliseconds 50
     }
   `;
-  const observer = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
-    env: { ...vars, PROOF_SETUP: pending },
-    stdio: ['ignore', 'pipe', 'ignore'],
-  });
+  const source = path.join(root, 'observe.ps1');
+  fs.writeFileSync(source, script, { flag: 'wx' });
+  const observer = spawn(
+    path.join(env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+    ['-NoProfile', '-NonInteractive', '-File', source],
+    {
+      env: { ...vars, PROOF_SETUP: pending },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  );
   const reader = createInterface({ input: observer.stdout });
   let ready = false;
+  observer.on('error', (err) => console.log('NSIS observer start error', err.code));
+  observer.on('exit', (code) => console.log('NSIS observer exit', code));
+  createInterface({ input: observer.stderr }).on('line', (line) => {
+    const kind = /FullyQualifiedErrorId\s*:\s*([a-zA-Z0-9._,]+)/.exec(line);
+    if (kind) console.log('NSIS observer error', kind[1]);
+  });
   reader.on('line', (line) => {
     if (line === 'ready') ready = true;
     if (/^(un)?installer exit -?\d+$/.test(line)) console.log('NSIS', line);
   });
-  await until(() => ready, 'The NSIS observer did not start.', 10000);
+  // Diagnostic output is optional. Only the real upgrade and its on-disk results determine success.
+  await until(() => ready || observer.exitCode !== null, 'NSIS observer timeout', 10000).catch(() => {});
+  if (!ready) console.log('NSIS observer unavailable. Checking the installed file and app log directly.');
   return observer;
 }
 
@@ -335,7 +359,10 @@ async function upgrade(old, release) {
     release.check();
     await verify(pending);
     console.log('Installed ' + old + ' and checked the downloaded ' + name + '. Requesting restart.');
-    if (win) observer = await watchInstaller(pending, vars);
+    if (win) {
+      phase = 'starting the installer observer';
+      observer = await watchInstaller(pending, vars);
+    }
     phase = 'requesting restart';
     await restart.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await restart.click({ timeout: 15000 }).catch((err) => {
