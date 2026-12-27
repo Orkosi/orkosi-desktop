@@ -29,11 +29,12 @@ if [ "$1" = "-p" ]; then
   fi
   exit 0
 fi
+stty -echo 2>/dev/null || true
 echo "STAND-IN TOOL"
 # Keep the failing line visible even on short terminals. The rest of the log fills several screens.
 while IFS= read -r more; do
   printf '%s\\n' "$more" >> "$HERE/received"
-  case "$more" in *AssertionError:*) echo "HEARD: $more" ;; esac
+  case "$more" in *AssertionError:*) printf '\\nHEARD: %s\\n' "$more" ;; esac
 done
 `;
 
@@ -242,6 +243,8 @@ test(
       assert.deepEqual(errors, []);
     } catch (err) {
       await shot('failed').catch(() => {});
+      const tape = path.join(bin, 'received');
+      if (fs.existsSync(tape)) console.error('Tool input:', fs.readFileSync(tape, 'utf8').slice(-1700));
       throw err;
     } finally {
       await close(app);

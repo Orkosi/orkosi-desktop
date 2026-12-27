@@ -12,7 +12,9 @@ const FAKE_TOOL = `#!/bin/sh
 if [ "$1" = "--version" ]; then echo "9.9.9 (stand-in)"; exit 0; fi
 say() { printf '{"hook_event_name":"%s","session_id":"sess-7","tool_name":"%s"}' "$1" "$2" | sh "$ORKOSI_HOOK_SCRIPT"; }
 for arg in "$@"; do last="$arg"; done
-echo "STAND-IN TOOL started in $(basename "$PWD"), told: $last"
+# Long worktree names can wrap mid-prompt on a narrow terminal. Keep the two facts on separate lines.
+echo "STAND-IN TOOL started in $(basename "$PWD")"
+printf 'told: %s\\n' "$last"
 say SessionStart
 case "$last" in *"finish at once"*) say UserPromptSubmit; sleep 1; echo "ALL DONE"; say Stop ;; esac
 while IFS= read -r line; do
