@@ -14,8 +14,11 @@ if (!process.connected || !npm || !path.isAbsolute(npm)) process.exit(2);
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
 const opts = { env, windowsHide: true, stdio: ['ignore', 'inherit', 'inherit'] };
+// On Windows npm is a .cmd, which only the command interpreter runs. The whole command is handed to it verbatim, in
+// the one form cmd.exe reads with /s: the outer quotes are taken off, the quoted path inside survives a space in it.
+// (Left to Node, an argument with spaces and quotes is quoted again, with backslashes cmd.exe does not understand.)
 const tests = windows
-  ? spawn(tool('cmd.exe'), ['/d', '/s', '/c', '"' + npm + '" test --ignore-scripts'], opts)
+  ? spawn(tool('cmd.exe'), ['/d', '/s', '/c', `""${npm}" test --ignore-scripts"`], { ...opts, windowsVerbatimArguments: true })
   : spawn(npm, ['test', '--ignore-scripts'], { ...opts, detached: true });
 
 // Distinct completion codes keep a supervisor crash separate from a test
@@ -70,6 +73,18 @@ process.on('message', (message) => {
   if (message === 'stop') stop();
 });
 process.once('disconnect', stop);
+// If the Windows parent is terminated abruptly its IPC channel can remain open while a descendant still
+// has a handle. Watch the original pid as well. This check can only stop this supervisor's own child tree.
+if (windows) {
+  const parent = process.ppid;
+  setInterval(() => {
+    try {
+      process.kill(parent, 0);
+    } catch (error) {
+      if (error.code === 'ESRCH') stop();
+    }
+  }, 250).unref();
+}
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);
 setTimeout(stop, 15 * 60 * 1000).unref();

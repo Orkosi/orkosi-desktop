@@ -12,8 +12,9 @@ const fs = require('node:fs');
 const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
-const { ipcMain, nativeTheme } = require('electron');
-const { offered, isUsableOrigin, mcpUrl } = require('./config');
+const { clipboard, ipcMain, nativeTheme } = require('electron');
+const { APP_SCHEME, offered, isUsableOrigin, mcpUrl } = require('./config');
+const { readAppLink } = require('./app-links');
 const { registerSessionIpc } = require('./session-ipc');
 const { AGENTS, FIRST_MESSAGE, detectAgents, detectEditors, launchOf, agentById } = require('./agents');
 const { resolvePath, childEnv, which } = require('./shell-env');
@@ -32,6 +33,9 @@ const { createAzure } = require('./azure');
 const { createForges, forgeChecksMessage } = require('./forges');
 const { createSchedules } = require('./schedules');
 const { createScheduleRun } = require('./schedule-run');
+const { createTriggers } = require('./triggers');
+const { createTriggerSources } = require('./trigger-sources');
+const { filesOf: triggerFilesOf } = require('./trigger-files');
 const { createReviewNotes } = require('./review-notes');
 const { createAllChanges } = require('./all-changes');
 const { createCleanup } = require('./cleanup');
@@ -47,8 +51,11 @@ const { createAttachments } = require('./attachments');
 const { createPullRequests, openThreads, reviewMessage, checksMessage } = require('./pull-request');
 const { registerSourceControlIpc } = require('./source-control-ipc');
 const { registerCustomizeIpc } = require('./customize-ipc');
+const { registerDiagnosticsIpc } = require('./diagnostics-ipc');
 const { registerChatLoopIpc } = require('./chat-loop-ipc');
 const { registerChatsIpc } = require('./chats-ipc');
+const { registerToolModelsIpc } = require('./tool-models-ipc');
+const { cursorModelId, codexModelLine } = require('./tool-models');
 const { createIssues, messageOf, pullMessageOf } = require('./issues');
 const { defaultRoot, declaredChecks } = require('./workspaces');
 const { nextTerminalTitle } = require('./terminal-names');
@@ -56,9 +63,11 @@ const { readiness } = require('./ready');
 const { createCheckRuns, createFixRounds, notesWithChecks } = require('./own-checks');
 const { openOutside, openPreview, openPreviewWindow, pointInPreview, pointingInPreview, setPane, setFileInFront } = require('./window');
 const { registerBrowserIpc } = require('./browser-ipc');
+const { registerVisualEditorIpc } = require('./visual-editor-ipc');
 const { messageOf: pointMessageOf } = require('./point');
-const { writeSetupRunner, issueCommandOf } = require('./setup');
-const { findCodexSession } = require('./transcript-codex');
+const { writeSetupRunner, issueCommandOf, setupInvocation } = require('./setup');
+const { findSession, formatOf } = require('./sessions');
+const { createRemoteChats } = require('./remote-chat');
 const { spawn, execFile } = require('node:child_process');
 
 /** @param {any} ctx the wiring of index.js */
@@ -130,14 +139,31 @@ function registerIpc(ctx) {
     keepAwakeTasks: store.get('keepAwakeTasks') !== false, // and while a task is being built here (on unless turned off)
     ownFixRounds: store.get('ownFixRounds') !== false, // a task's checks run when its tool is done, what fails goes to it (own-checks.js)
     updates: store.get('updates') !== false, // the app says when a newer version of itself is out (updates.js)
+    // Anthropic's own usage address is asked with the sign-in Claude Code keeps here: off unless turned on (limits.js)
+    claudeUsageFromAnthropic: store.get('claudeUsageFromAnthropic') === true,
+    cursorUsageFromCursor: store.get('cursorUsageFromCursor') === true, // the same for Cursor's own site and Cursor Agent's sign-in
     menuBar: store.get('menuBar') !== false, // Orkosi in the menu bar or the notification area (tray.js)
     keychain: store.encrypts(), // whether keys and tokens are encrypted by the system here (said in Settings)
     notices: store.get('notices') !== false, // the system says when a tool waits or finishes and when a task moves
     noticeSound: store.get('noticeSound') !== false, // with a sound, or silently
+    pairedAnswers: store.get('pairedAnswers') === true, // a paired phone or browser may answer a waiting conversation (off unless turned on)
     terminalSize: sizeOf(store.get('terminalSize')), // the size of the text in the terminals
+    crashReports: store.get('crashReports') === true, // a crash report posted to Orkosi: off until the person says so (diagnostics.js)
     home: os.homedir(),
   });
-  const pairing = require('./paired-computer').createPairHost({ workspaces, session: ctx.session, git });
+  const pairing = require('./paired-computer').createPairHost({
+    workspaces,
+    session: ctx.session,
+    git,
+    // the conversations of the shared folder, for a paired phone or browser (paired-chats.js): the same list and
+    // the same way of giving a message as the chat screen (ctx.pairedChats, made beside chat:send below)
+    chats: {
+      list: (workspaceId) => ctx.pairedChats.list(workspaceId),
+      open: (id) => ctx.pairedChats.open(id),
+      say: (id, text, note) => ctx.pairedChats.say(id, text, note),
+      allowed: () => store.get('pairedAnswers') === true,
+    },
+  });
   handle('pair:control', pairing.control);
   app.on('before-quit', pairing.close);
   main.win?.webContents?.on?.('did-start-loading', pairing.close);
@@ -149,6 +175,15 @@ function registerIpc(ctx) {
     return state();
   });
   handle('open:external', (url) => openOutside(String(url)));
+  // a link to a place in the app (app-links.js): the one that opened the app, or arrived while it was open, taken
+  // once by the window; and "Copy link" on a task or a page, written to the clipboard when it is such a link
+  handle('links:take', () => ctx.links?.take() ?? null);
+  handle('links:copy', (text) => {
+    const link = String(text || '');
+    if (!readAppLink(link, { scheme: APP_SCHEME })) throw new Error('That is not a link of the app.');
+    clipboard.writeText(link);
+    return true;
+  });
   // a link in a terminal: the site a tool runs on this computer opens in the app, anything else in the browser
   // a link in a terminal or a chat: a site of this computer opens in the preview, which remembers whose it is
   handle('open:link', (url, terminalId) => {
@@ -195,6 +230,10 @@ function registerIpc(ctx) {
   handle('updates:now', () => ctx.updates?.now() || null);
   handle('updates:check', () => ctx.updates?.check(true) || null); // "Look now" in Settings: switch or no switch
   handle('updates:open', (what) => {
+    if (what === 'settings') {
+      ctx.setTab?.('settings'); // the Updates card, where the download is followed
+      return true;
+    }
     const now = ctx.updates?.now();
     const url = now && (what === 'notes' ? now.page : now.download || now.page);
     if (url) shell.openExternal(url);
@@ -259,7 +298,8 @@ function registerIpc(ctx) {
     const ws = workspaces.byId(String(id));
     const term = ws?.remote ? broughtHere(ws).find((t) => t.id === String(terminal)) : null;
     if (!term) throw new Error('That port is not brought here any more.');
-    return openPreviewWindow(`http://localhost:${term.forward.local}`, { workspaceId: ws.id }, () => ctx.point());
+    const forwarding = () => broughtHere(ws).some((t) => t.id === term.id && t.forward.local === term.forward.local);
+    return openPreviewWindow(`http://localhost:${term.forward.local}/`, { workspaceId: ws.id }, () => ctx.point(), forwarding);
   });
   // the keyboard shortcuts of the Build menu (keys.js): listed, changed, and silent while one is being pressed
   handle('keys:list', () => ctx.keys.list());
@@ -274,9 +314,12 @@ function registerIpc(ctx) {
   });
   // the person's own setup of their coding tool, the shortcuts reset, what Settings says of a newer version (customize-ipc.js)
   registerCustomizeIpc({ handle, ctx });
+  // the log kept on this computer, its export, the notice of a crash (diagnostics-ipc.js)
+  registerDiagnosticsIpc({ handle, ctx });
   // ── settings ──────────────────────────────────────────────────────────────────────────────────────────────────
   handle('settings:set', (patch) => {
     const next = {};
+    if (typeof patch?.crashReports === 'boolean') next.crashReports = patch.crashReports;
     if (typeof patch?.defaultAgent === 'string') next.defaultAgent = patch.defaultAgent;
     if (typeof patch?.workspaceRoot === 'string') next.workspaceRoot = patch.workspaceRoot;
     if (typeof patch?.orchestrate === 'boolean') next.orchestrate = patch.orchestrate;
@@ -284,9 +327,12 @@ function registerIpc(ctx) {
     if (typeof patch?.keepAwakeTasks === 'boolean') next.keepAwakeTasks = patch.keepAwakeTasks;
     if (typeof patch?.ownFixRounds === 'boolean') next.ownFixRounds = patch.ownFixRounds;
     if (typeof patch?.updates === 'boolean') next.updates = patch.updates;
+    if (typeof patch?.claudeUsageFromAnthropic === 'boolean') next.claudeUsageFromAnthropic = patch.claudeUsageFromAnthropic;
+    if (typeof patch?.cursorUsageFromCursor === 'boolean') next.cursorUsageFromCursor = patch.cursorUsageFromCursor;
     if (typeof patch?.menuBar === 'boolean') next.menuBar = patch.menuBar;
     if (typeof patch?.notices === 'boolean') next.notices = patch.notices;
     if (typeof patch?.noticeSound === 'boolean') next.noticeSound = patch.noticeSound;
+    if (typeof patch?.pairedAnswers === 'boolean') next.pairedAnswers = patch.pairedAnswers;
     if (['chat', 'terminal'].includes(patch?.toolOpens)) next.toolOpens = patch.toolOpens;
     if (patch?.terminalSize !== undefined) next.terminalSize = sizeOf(patch.terminalSize);
     if (['system', 'light', 'dark'].includes(patch?.appearance)) {
@@ -342,6 +388,7 @@ function registerIpc(ctx) {
     env,
     keyName,
     onKey: () => ctx.needs.look(),
+    onSession: () => ctx.live?.look(),
     // a file of Orkosi kept on this computer: the person chooses where, in the system's own dialog
     saveAs: async (name, data) => {
       const plain = path.basename(String(name)).replace(/[\\/:*?"<>|]/g, '_') || 'download';
@@ -461,6 +508,8 @@ function registerIpc(ctx) {
   // the tasks that wait for the person, and the person's answer to one (needs.js); the window names a task by its
   // number and a choice by its id, and both are looked up in what Orkosi last listed
   handle('needs:list', () => ctx.needs.look());
+  // whether the live connection to Orkosi is up (live.js); its changes arrive as `live:state` and `live:event`
+  handle('live:state', () => (ctx.live ? ctx.live.state() : { connected: false, channels: {} }));
   handle('needs:decide', (input) =>
     ctx.needs.decide(input?.taskId, {
       decision: input?.decision,
@@ -482,6 +531,7 @@ function registerIpc(ctx) {
       productSlug,
       onStep: step(taskId),
     });
+    if (terminals.list(opened.workspace.id).some((t) => t.running)) workspaces.answers.discard(opened.workspace.id);
     fixRounds.reset(opened.workspace.id); // (a take, or a take again: the fix rounds of own-checks.js count from nothing)
     return opened;
   });
@@ -602,19 +652,18 @@ function registerIpc(ctx) {
   // (ws:archive), run before the removal only when they said so; when it fails the folder stays
   handle('ws:archive', (id) => workspaces.archiveOf(id)?.script || null);
   const runArchive = async (archive) => {
-    if (process.platform === 'win32') return;
     const file = writeSetupRunner({
       script: archive.script,
       dir: path.join(app.getPath('userData'), 'setup'),
       name: 'archive-run.sh',
       done: 'Clean-up finished.',
     });
-    const env = await childEnv(archive.env);
+    const runner = setupInvocation(file, await childEnv(archive.env));
     await new Promise((resolve, reject) => {
       execFile(
-        'bash',
-        [file],
-        { cwd: archive.dir, env, timeout: 120000, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 },
+        runner.file,
+        runner.args,
+        { cwd: archive.dir, env: runner.env, timeout: 120000, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 },
         (err, out, said) => {
           if (!err) return resolve();
           const last = `${out || ''}\n${said || ''}`
@@ -642,6 +691,7 @@ function registerIpc(ctx) {
     await workspaces.remove(id, { force: Boolean(force) });
     browserPane.closeAll(id);
     schedules.forget(id); // what was to run there on a schedule goes with it
+    triggers.forget(id); // and what was to run there on an event
     return workspaces.list();
   });
   handle('ws:add-folder', async () => {
@@ -655,6 +705,16 @@ function registerIpc(ctx) {
     env: () => childEnv(),
     // a test run reads a config of its own, never the person's
     ...(process.env.ORKOSI_DESKTOP_SSH_CONFIG ? { config: () => String(process.env.ORKOSI_DESKTOP_SSH_CONFIG) } : {}),
+  });
+  // the conversation of a tool there, mirrored here read-only while a window shows it (remote-chat.js)
+  const remoteChats = createRemoteChats({
+    remote,
+    transcripts,
+    terminals,
+    workspaces,
+    formatOf,
+    dir: path.join(app.getPath('userData'), 'remote-chats'),
+    log: (words) => console.warn(words),
   });
   /** The coding tools the person's shell on that computer finds, by the names this app knows them under. */
   const remoteTools = async (host) => {
@@ -971,9 +1031,8 @@ function registerIpc(ctx) {
   });
   // the open pull requests of a GitHub repository: one can be opened in a folder of its own, to read or to work on
   const listed = new Map(); // `${workspace}:${number}` → the pull request, as the last list of the folder showed it
-  handle('ws:pulls', async (id) => {
-    const ws = workspaces.byId(id);
-    if (!ws || !fs.existsSync(ws.dir)) return { available: false, pulls: [] };
+  /** The open pull requests of a folder's repository, from whichever service it is on (also read by a trigger). */
+  const openPullsOf = async (ws) => {
     const hub = await onGitHub(ws.dir);
     const forge = hub ? null : await forgeOf(ws.dir);
     const lab = hub || forge ? null : await onGitLab(ws.dir);
@@ -981,10 +1040,15 @@ function registerIpc(ctx) {
     // on GitLab they are merge requests: listed in the same shape, each with what the coding tool is told; on
     // Bitbucket, Azure DevOps or a Gitea (forges.js) the same shape, each told already
     const found = forge ? await forges.pulls(forge) : lab ? await gitlab.merges(ws.dir, lab) : await issues.pulls(ws.dir);
-    const told = found.pulls.map((p) => ({ ...p, message: p.message || (lab ? labMergeMessage(p) : pullMessageOf(p)) }));
+    return { ...found, pulls: found.pulls.map((p) => ({ ...p, message: p.message || (lab ? labMergeMessage(p) : pullMessageOf(p)) })) };
+  };
+  handle('ws:pulls', async (id) => {
+    const ws = workspaces.byId(id);
+    if (!ws || !fs.existsSync(ws.dir)) return { available: false, pulls: [] };
+    const found = await openPullsOf(ws);
     for (const key of [...listed.keys()]) if (key.startsWith(`${id}:`)) listed.delete(key);
-    for (const p of told) listed.set(`${id}:${p.number}`, p);
-    return { ...found, pulls: told };
+    for (const p of found.pulls) listed.set(`${id}:${p.number}`, p);
+    return found;
   });
   handle('ws:commit', (input) =>
     workspaces.commit({ id: input?.id, message: input?.message, files: Array.isArray(input?.files) ? input.files.map(String) : null }),
@@ -1228,6 +1292,8 @@ function registerIpc(ctx) {
     const made = terminals.start({
       ...common,
       ...(await remote.tool(host, dir, tool.bin, launch.args)),
+      revision: ws.revision,
+      uiWork: launch.uiWork,
       title: tool.name,
       kind: 'agent',
       agent: tool.id,
@@ -1235,12 +1301,42 @@ function registerIpc(ctx) {
     if (launch.typed) terminals.sayAtRest(made.id, launch.typed, { restMs: 2500, mostMs: 40000 });
     return made;
   };
+  // the models each tool offers, asked of the tool, and the tool, model and level chosen per folder (tool-models-ipc.js)
+  const toolModels = registerToolModelsIpc({
+    handle,
+    store,
+    installed: async () => detectAgents({ searchPath: await resolvePath() }),
+    env: async () => childEnv(await commandEnv()),
+  });
+  /**
+   * The model and level a new conversation of a tool starts with: what the message box asked for, else the folder's
+   * last choice for that tool. Cursor Agent takes one id of its own list, which names the level and the fast mode.
+   */
+  const startWith = (workspaceId, toolId, { model, effort, fast } = {}) => {
+    const kept = toolModels.choiceOf(workspaceId);
+    const pick =
+      typeof model === 'string' || typeof effort === 'string' || typeof fast === 'boolean'
+        ? { model: model || null, effort: effort || null, fast: fast === true }
+        : kept && kept.agent === toolId
+          ? kept
+          : { model: null, effort: null, fast: false };
+    if (toolId === 'cursor' && pick.model) {
+      const listed = (toolModels.listOf('cursor')?.models || []).find((m) => m.value === pick.model);
+      return { ...pick, model: listed ? cursorModelId(listed, pick.effort, pick.fast) : pick.model };
+    }
+    return pick;
+  };
   // `fork`: the conversation `session` goes on as a new one of the tool's own (chats-ipc.js); `fromWorkspaceId`:
-  // the folder whose list showed it, when the new one is started in another
-  const startTerminal = async ({ workspaceId, kind, agent, first, resume, session, fork, fromWorkspaceId, cols, rows }, said = null) => {
+  // the folder whose list showed it, when the new one is started in another. `model`, `effort`, `fast`: what the
+  // message box chose for this conversation (else the folder's last choice for the tool)
+  const startTerminal = async (
+    { workspaceId, kind, agent, first, resume, session, fork, fromWorkspaceId, cols, rows, model, effort, fast },
+    said = null,
+  ) => {
     await ctx.ptyReady; // the terminals' own process, when there is one, is where this terminal starts
     const ws = workspaces.byId(workspaceId);
     if (!ws || !fs.existsSync(ws.dir)) throw new Error('The folder of this task is not on this computer.');
+    workspaces.answers.discard(workspaceId);
     if (ws.remote) return startRemote(ws, { kind, agent, resume, cols, rows }, said);
     if (kind !== 'agent') {
       return terminals.start({
@@ -1266,8 +1362,14 @@ function registerIpc(ctx) {
     // the account of the tool that is chosen now (accounts.js); a conversation had in another one is not known to it
     const account = accounts.current(tool.id);
     const sameAccount = (ws.sessionAccounts?.[tool.id] || '') === (account?.id || '');
+    // a conversation that is continued keeps the model it had: the tool is given one only for a new one
+    const wanted = resume || chosen ? { model: null, effort: null, fast: false } : startWith(workspaceId, tool.id, { model, effort, fast });
     const launch = launchOf(tool.id, {
+      uiWork: ws.uiWork,
       file: found.path,
+      model: wanted.model,
+      effort: wanted.effort,
+      fast: wanted.fast === true,
       // a task starts on its brief; a branch that was started from an issue starts on that issue
       first: first !== false && (ws.kind !== 'folder' || Boolean(ws.firstMessage)),
       ...(ws.kind === 'folder' && ws.firstMessage ? { message: first !== false ? ws.firstMessage : null } : {}),
@@ -1284,6 +1386,8 @@ function registerIpc(ctx) {
     });
     const made = terminals.start({
       workspaceId,
+      revision: ws.revision,
+      uiWork: launch.uiWork,
       cwd: ws.dir,
       title: account ? `${tool.name} · ${account.name}` : tool.name,
       kind: 'agent',
@@ -1303,7 +1407,7 @@ function registerIpc(ctx) {
     return made;
   };
   handle('term:start', async (input) => {
-    const made = await startTerminal(input || {});
+    const made = await startTerminal(input || {}, typeof input?.message === 'string' && input.message.trim() ? input.message : null);
     workspaces.used(String(input?.workspaceId || ''));
     return made;
   });
@@ -1321,6 +1425,8 @@ function registerIpc(ctx) {
     const open = direct.list().map((c) => ({
       id: c.id,
       workspaceId: c.workspaceId,
+      revision: c.revision,
+      ...(c.uiWork ? { uiWork: c.uiWork } : {}),
       agent: c.agent,
       title: c.title,
       topic: c.topic,
@@ -1389,11 +1495,14 @@ function registerIpc(ctx) {
       toRestore.delete(c.id);
       if (!found?.installed || direct.has(c.id)) continue;
       direct.restore({
+        revision: c.revision,
+        uiWork: c.uiWork || ws.uiWork,
         id: String(c.id),
         workspaceId: ws.id,
         cwd: ws.dir,
         file: found.path,
         env: childEnvNow,
+        answers: workspaces.answers,
         agent: tool.id,
         title: typeof c.title === 'string' ? c.title : tool.name,
         topic: typeof c.topic === 'string' ? c.topic : null,
@@ -1424,7 +1533,7 @@ function registerIpc(ctx) {
     return typeof value === 'string' && now?.efforts?.includes(value) ? value : null;
   };
   // `fork`, `fromWorkspaceId`, `topic`: a conversation continued as a new one, named after the first (chats-ipc.js)
-  const startDirect = async ({ workspaceId, agent, session, first, mode, model, fork, fromWorkspaceId, topic }, said = null) => {
+  const startDirect = async ({ workspaceId, agent, session, first, mode, model, effort, fork, fromWorkspaceId, topic }, said = null) => {
     const ws = workspaces.byId(workspaceId);
     if (!ws || !fs.existsSync(ws.dir)) throw new Error('The folder of this task is not on this computer.');
     if (ws.remote) throw new Error('A folder on another computer has its tools in a terminal there.');
@@ -1437,11 +1546,18 @@ function registerIpc(ctx) {
     if (session && !chosen) throw new Error('That conversation is no longer on this computer.');
     const connected = Boolean(key());
     const account = accounts.current(tool.id);
-    const startModel = typeof model === 'string' && model ? model : keptModel(tool.id);
+    // the message box's choice for this conversation, else the folder's last choice for this tool, else the last
+    // choice for the tool anywhere (while the tool still offered it)
+    const asked = startWith(workspaceId, tool.id, { model, effort });
+    const startModel = asked.model || keptModel(tool.id);
+    const startEffort = asked.model ? asked.effort : keptEffort(tool.id, startModel);
     const made = direct.start({
       workspaceId,
+      revision: ws.revision,
+      uiWork: ws.uiWork,
       cwd: ws.dir,
       file: found.path,
+      answers: workspaces.answers,
       env: await childEnv(await commandEnv()),
       agent: tool.id,
       title: account ? `${tool.name} · ${account.name}` : tool.name,
@@ -1451,7 +1567,7 @@ function registerIpc(ctx) {
       mode: modeOf(mode) === 'full' ? 'ask' : modeOf(mode),
       // the model is the person's choice too: the one they last chose for this tool, while the tool still offers it
       model: startModel,
-      effort: keptEffort(tool.id, startModel),
+      effort: startEffort,
       models: knownModels(tool.id),
       mcpConfig: connected ? mcpConfigFile() : null,
       sessionId: chosen ? String(session) : null,
@@ -1467,7 +1583,10 @@ function registerIpc(ctx) {
     keepDirect();
     return direct.get(made.id);
   };
-  handle('chat:start', (input) => startDirect(input || {}));
+  // `message`: the first message, written in the box before the tool was started
+  handle('chat:start', (input) =>
+    startDirect(input || {}, typeof input?.message === 'string' && input.message.trim() ? input.message : null),
+  );
   // pinned and named chats, and a conversation continued as a new one (chats-ipc.js)
   registerChatsIpc({
     handle,
@@ -1493,8 +1612,19 @@ function registerIpc(ctx) {
     return now;
   });
   // the model of a conversation, chosen among those the person's own tool offers; kept as their choice for the
-  // next conversation with that tool
-  handle('chat:model', async ({ id, model }) => {
+  // next conversation with that tool. A conversation over a terminal: only Codex takes a change in a running one,
+  // by its own `/model` line typed into its terminal when it is at rest (tool-models.js codexModelLine)
+  handle('chat:model', async ({ id, model, effort, fast }) => {
+    if (!direct.has(String(id))) {
+      const t = terminals.list().find((s) => s.id === String(id) && s.kind === 'agent');
+      if (!t?.running) throw new Error('This session has ended.');
+      if (t.agent !== 'codex') throw new Error('This tool takes a model only when it starts.');
+      if (t.activity === 'working') throw new Error('Wait until Codex has finished, or stop it, then choose.');
+      const line = codexModelLine({ model, effort, fast: fast === true });
+      if (!line) throw new Error('Codex did not take that.');
+      terminals.say(String(id), line);
+      return { typed: line };
+    }
     const now = await direct.setModel(String(id), model);
     store.set({ chatModels: { ...(store.get('chatModels') || {}), [now.agent]: now.wanted } });
     keepDirect();
@@ -1509,23 +1639,34 @@ function registerIpc(ctx) {
   });
   // more than one account of a coding tool (accounts.js): listed, added, chosen, taken out of the list
   handle('accounts:list', () => accounts.list());
-  handle('accounts:add', (input) => accounts.add(String(input?.tool), String(input?.name || '')));
-  handle('accounts:choose', (input) => accounts.choose(String(input?.tool), input?.id ? String(input.id) : null));
-  handle('accounts:remove', (id) => accounts.remove(String(id)));
+  let usageEpoch = 0;
+  const changedAccounts = (list) => {
+    usageEpoch++;
+    main.send('usage:changed', {});
+    return list;
+  };
+  handle('accounts:add', (input) => changedAccounts(accounts.add(String(input?.tool), String(input?.name || ''))));
+  handle('accounts:choose', (input) => changedAccounts(accounts.choose(String(input?.tool), input?.id ? String(input.id) : null)));
+  handle('accounts:remove', (id) => changedAccounts(accounts.remove(String(id))));
 
   // ── schedules: a message a tool is started on, in a folder, at set times (schedules.js) ───────────────────────
+  // what a run does (schedule-run.js): the tool started in the folder, or in a new branch folder; a trigger's run too
+  const scheduleRun = createScheduleRun({
+    addWorktree: (a) => workspaces.addWorktree(a),
+    startTool: (at, message) => startTerminal({ ...at, kind: 'agent' }, message),
+    installed: async (id) => (await detectAgents({ searchPath: await resolvePath() })).some((a) => a.id === id && a.installed),
+    nameOf: (id) => agentById(id)?.name || 'The coding tool',
+    onFolder: () => main.send('workspace:task', {}), // the list of folders is read again
+  });
+  const folderExists = (id) => Boolean(workspaces.byId(id) && fs.existsSync(workspaces.byId(id).dir));
+  const folderCanBranch = (id) => Boolean(workspaces.byId(id)?.repoDir && !workspaces.byId(id).remote);
+  const terminalIsOpen = (id) => terminals.list().some((t) => t.id === id);
   const schedules = createSchedules({
     store,
-    exists: (id) => Boolean(workspaces.byId(id) && fs.existsSync(workspaces.byId(id).dir)),
-    canBranch: (id) => Boolean(workspaces.byId(id)?.repoDir && !workspaces.byId(id).remote),
-    isOpen: (id) => terminals.list().some((t) => t.id === id),
-    run: createScheduleRun({
-      addWorktree: (a) => workspaces.addWorktree(a),
-      startTool: (at, message) => startTerminal({ ...at, kind: 'agent' }, message),
-      installed: async (id) => (await detectAgents({ searchPath: await resolvePath() })).some((a) => a.id === id && a.installed),
-      nameOf: (id) => agentById(id)?.name || 'The coding tool',
-      onFolder: () => main.send('workspace:task', {}), // the list of folders is read again
-    }),
+    exists: folderExists,
+    canBranch: folderCanBranch,
+    isOpen: terminalIsOpen,
+    run: scheduleRun,
     onRun: (s, last) => {
       const ws = workspaces.byId(s.workspaceId);
       main.send('terminal:started', { workspaceId: s.workspaceId, id: last.terminal || null, schedule: s.id });
@@ -1544,6 +1685,43 @@ function registerIpc(ctx) {
     },
   });
   ctx.schedules = schedules; // (what a run's tool comes to is heard where the terminals speak: index.js)
+  // ── triggers: a message a tool is started on when something happens (triggers.js), read at a modest pace from
+  // what the app already reads (trigger-sources.js); nothing listens on the network ───────────────────────────────
+  const triggers = createTriggers({
+    store,
+    exists: folderExists,
+    canBranch: folderCanBranch,
+    isOpen: terminalIsOpen,
+    sources: createTriggerSources({
+      workspaces,
+      openPullsOf,
+      pullOf,
+      connected: () => Boolean(key()),
+      listTasks: (query) => api.listTasks(query),
+      place: (id, rel) => files.place(id, rel, { root: true }),
+      filesOf: triggerFilesOf,
+    }),
+    run: (t, message) => scheduleRun({ ...t, message }),
+    onLooked: (t) => main.send('trigger:changed', { workspaceId: t.workspaceId }),
+    onFire: (t, last) => {
+      const ws = workspaces.byId(t.workspaceId);
+      main.send('terminal:started', { workspaceId: t.workspaceId, id: last.terminal || null, trigger: t.id });
+      main.send('trigger:changed', { workspaceId: t.workspaceId });
+      const tool = agentById(t.agent)?.name || 'The coding tool';
+      const title = last.state === 'started' ? `${tool} started on an event` : `An event could not start ${tool}`;
+      ctx.notices.tell({
+        title,
+        body: `${ws?.title || 'Orkosi'}: ${last.why || last.about || t.message.split('\n')[0].slice(0, 120)}`,
+        workspaceId: t.workspaceId,
+        onClick: () => {
+          main.focus();
+          ctx.setTab('build');
+          main.send('workspace:show', { workspaceId: last.folder || t.workspaceId, terminalId: last.terminal || null });
+        },
+      });
+    },
+  });
+  ctx.triggers = triggers;
   // ── one tool starts others, each in a branch and folder of its own (orchestrate.js) ───────────────────────────
   const orchestrator = createOrchestrator({
     workspaces,
@@ -1570,6 +1748,18 @@ function registerIpc(ctx) {
     await ctx.ptyReady;
     return schedules.runNow(String(id));
   });
+  handle('trig:list', (workspaceId) => triggers.list(String(workspaceId)));
+  handle('trig:add', async (input) => {
+    await ctx.ptyReady; // its first look follows at once, and may start the tool
+    return triggers.add(String(input?.workspaceId), input);
+  });
+  handle('trig:preview', (input) => triggers.preview(String(input?.workspaceId), input?.event));
+  handle('trig:turn', (input) => triggers.turn(String(input?.id), Boolean(input?.on)));
+  handle('trig:remove', (id) => triggers.remove(String(id)));
+  handle('trig:look', async (id) => {
+    await ctx.ptyReady;
+    return triggers.lookNow(String(id));
+  });
   // ── the folders this app made whose work is finished, removed together (cleanup.js) ─────────────────────────
   const cleanup = createCleanup({
     workspaces,
@@ -1585,6 +1775,7 @@ function registerIpc(ctx) {
       terminals.closeWorkspace(id);
       browserPane.closeAll(id);
       schedules.forget(id);
+      triggers.forget(id);
     },
   });
   handle('cleanup:look', () => cleanup.look());
@@ -1592,6 +1783,10 @@ function registerIpc(ctx) {
   const clock = setInterval(() => schedules.tick().catch(() => {}), 30000);
   clock.unref?.();
   ctx.ptyReady.then(() => schedules.tick()).catch(() => {}); // what came due while the app was closed
+  // the triggers' own clock: each source at its own pace (triggers.js EVERY_MS), looked at while the app is open
+  const eventClock = setInterval(() => triggers.tick().catch(() => {}), 15000);
+  eventClock.unref?.();
+  ctx.ptyReady.then(() => triggers.tick()).catch(() => {}); // what is there now is learnt first; nothing fires for it
   // the project's own setup script: shown to the person first (ws:setup), run in a terminal when they say so
   handle('ws:setup', (id) => workspaces.setupOf(id)?.script || null);
   handle('term:setup', async ({ workspaceId, cols, rows }) => {
@@ -1599,16 +1794,13 @@ function registerIpc(ctx) {
     const ws = workspaces.byId(workspaceId);
     const setup = ws && fs.existsSync(ws.dir) ? workspaces.setupOf(workspaceId) : null;
     if (!setup) throw new Error('This project has no setup script.');
-    if (process.platform === 'win32') throw new Error('Setup scripts run on macOS and Linux for now.');
     const file = writeSetupRunner({ script: setup.script, dir: path.join(app.getPath('userData'), 'setup') });
     return terminals.start({
       workspaceId,
       cwd: ws.dir,
       title: 'Setup',
       kind: 'shell',
-      file: 'bash',
-      args: [file],
-      env: await childEnv(setup.env),
+      ...setupInvocation(file, await childEnv(setup.env)),
       cols,
       rows,
     });
@@ -1668,7 +1860,14 @@ function registerIpc(ctx) {
   });
   // ── how much the coding tools were used on this computer, from their own files (usage.js) ────────────────────
   const usage = createUsage({ env: () => childEnv() });
-  handle('usage:read', (input) => usage.read({ days: Number(input?.days) || 30 }));
+  handle('usage:read', async (input) => {
+    const epoch = usageEpoch;
+    const result = await usage.read({ days: Number(input?.days) || 30 });
+    if (epoch !== usageEpoch) throw new Error('The coding account changed.');
+    return { ...result, claude: direct.report(accounts.current('claude')?.dir) };
+  });
+  // how much of each tool's plan is used, as the tools report it (limits.js): the status bar and its panel
+  handle('limits:read', (input) => ctx.limits.read({ fresh: input?.fresh === true }));
   // terminals that went on while the app was closed are in the list from the first time it is asked for
   handle('term:list', async (workspaceId) => {
     await ctx.ptyReady;
@@ -1683,21 +1882,27 @@ function registerIpc(ctx) {
       return true;
     }
     transcripts.forget(id);
+    remoteChats.forget(id);
     return terminals.close(id);
   });
   // the chat of a terminal: the tool's own conversation file read as messages; what is written there is typed
   // into the terminal, and the tool is stopped or answered with the keys of its own screen
-  /** The conversation file of a terminal: the one its tool named, else (Codex) the one found for its folder. */
+  /**
+   * The conversation file of a terminal: the one its tool named (Claude Code), else the one found where the tool
+   * keeps its files (Codex, Gemini CLI, Cursor Agent, opencode: sessions.js), else (another computer) the mirror
+   * of the file there (remote-chat.js).
+   */
   const chatFile = (id) => {
     const t = terminals.startOf(id);
     if (!t) return null;
-    const format = t.agent === 'codex' ? 'codex' : 'claude';
+    if (remoteChats.has(id)) return remoteChats.open(id) && remoteChats.fileOf(id);
+    const format = formatOf(t.agent);
     let file = terminals.transcriptOf(id);
-    if (!file && format === 'codex') {
+    if (!file && format !== 'claude') {
       const ws = workspaces.byId(t.workspaceId);
       // (looked for where that terminal's tool keeps its files: its account's folder, when it started with one)
-      const home = (t.account && accounts.byId(t.account)?.dir) || process.env.ORKOSI_DESKTOP_CODEX_HOME || undefined;
-      file = ws ? findCodexSession({ cwd: ws.dir, since: t.startedAt, home }) : null;
+      const home = (t.account && accounts.byId(t.account)?.dir) || undefined;
+      file = ws ? findSession(format, { cwd: ws.dir, since: t.startedAt, home }) : null;
       if (file) terminals.setTranscript(id, file);
     }
     if (file) transcripts.follow(id, file, format); // also a terminal that outlived the app: its file is named again
@@ -1705,12 +1910,17 @@ function registerIpc(ctx) {
   };
   handle('chat:open', (id) => {
     if (direct.has(id)) return direct.open(id);
-    chatFile(id);
+    if (remoteChats.has(id)) remoteChats.open(id);
+    else chatFile(id);
     return transcripts.open(id);
   });
   // asked again while a chat has nothing to show yet: a tool that does not name its file writes it a moment later
-  handle('chat:find', (id) => direct.has(id) || Boolean(chatFile(id)));
-  on('chat:close', (id) => (direct.has(id) ? undefined : transcripts.close(id)));
+  handle('chat:find', (id) => direct.has(id) || Boolean(remoteChats.has(id) ? remoteChats.fileOf(id) : chatFile(id)));
+  on('chat:close', (id) => {
+    if (direct.has(id)) return;
+    transcripts.close(id);
+    remoteChats.close(id);
+  });
   // the earlier conversations of a folder, read from the tools' own files (sessions.js): the list, one of them
   // read again, and (term:start with `session`) one continued by the tool itself
   const past = new Map(); // `${workspace}:${tool}:${conversation}` → its file, as the last list of the folder showed it
@@ -1750,7 +1960,7 @@ function registerIpc(ctx) {
     const file = pastFile(workspaceId, agent, id);
     if (!file) throw new Error('That conversation is no longer on this computer.');
     const key = `past:${workspaceId}:${agent}:${id}`;
-    transcripts.follow(key, file, agent === 'codex' ? 'codex' : 'claude');
+    transcripts.follow(key, file, formatOf(String(agent)));
     return { key, ...transcripts.open(key) };
   });
   on('past:close', (key) => {
@@ -1759,8 +1969,13 @@ function registerIpc(ctx) {
     transcripts.forget(key);
   });
   ctx.beforeMessage = require('./git-review-ipc').registerGitReview({ handle, git, workspaces, files, store, direct, terminals });
-  handle('chat:send', async ({ id, text }) => {
+  handle('chat:send', async ({ id, text, revision }) => {
+    const { messageText, verifyRevision } = require('./chat-input');
+    const verify = () => verifyRevision(direct.get(id) || terminals.list().find((t) => t.id === id), workspaces, revision);
+    messageText(text);
+    verify();
     await ctx.beforeMessage(id);
+    verify();
     if (!direct.has(id)) return terminals.say(id, text);
     direct.say(id, text);
     const at = direct.get(id);
@@ -1768,6 +1983,33 @@ function registerIpc(ctx) {
     keepDirect();
     return true;
   });
+  // what a paired phone or browser may do with the conversations of the shared folder (paired-computer.js,
+  // paired-chats.js): the tools of the folder as the window lists them, one read as the chat screen opens it, and
+  // an answer given the way chat:send gives it, with the note the conversation shows of where it came from
+  ctx.pairedChats = {
+    list: (workspaceId) => [...terminals.list(workspaceId), ...direct.list(workspaceId)],
+    open: (id) => {
+      if (direct.has(id)) return direct.open(id);
+      if (!chatFile(id)) return null;
+      const now = transcripts.open(id);
+      transcripts.close(id); // (one look, not a window that keeps watching)
+      return now;
+    },
+    say: async (id, text, note) => {
+      await ctx.beforeMessage(id);
+      if (direct.has(id)) {
+        direct.say(id, text, note);
+        keepDirect();
+        return true;
+      }
+      if (!terminals.say(id, text)) return false;
+      main.send('chat:items', {
+        id,
+        items: [{ kind: 'note', id: `from-${Date.now().toString(36)}`, at: new Date().toISOString(), text: note }],
+      });
+      return true;
+    },
+  };
   // a picture pasted into the chat: kept as a file of this app, its path written into the message (attachments.js)
   const attachments = createAttachments({ dir: path.join(app.getPath('userData'), 'attachments') });
   attachments.sweep();
@@ -1830,6 +2072,8 @@ function registerIpc(ctx) {
     setFileInFront,
     point: () => ctx.point(),
   });
+  // the page editor of a product: its page in the pane, a text changed in place (visual-editor.js)
+  registerVisualEditorIpc({ handle, pane: browserPane, main });
   handle('preview:tell', ({ terminal, note }) => {
     if (!pointed) throw new Error('Nothing of the page is chosen any more. Point at it again.');
     if (!terminals.startOf(terminal)) throw new Error('This session has ended.');
@@ -1851,6 +2095,18 @@ function registerIpc(ctx) {
   on('term:write', (id, data) => terminals.write(id, data));
   on('term:resize', (id, cols, rows) => terminals.resize(id, cols, rows));
   on('term:seen', (id) => (direct.has(id) ? direct.seen(id) : terminals.seen(id)));
+
+  // ── dictation: the system's own recogniser on this computer (speech.js); no microphone is drawn where there is none
+  const { createSpeech, helperPath } = require('./speech');
+  const speech = createSpeech({
+    helper: helperPath({ resourcesPath: app.isPackaged ? process.resourcesPath : null }),
+    standIn: Boolean(process.env.ORKOSI_DESKTOP_SPEECH_HELPER),
+    send: (channel, payload) => main.send(channel, payload),
+  });
+  ctx.speech = speech;
+  handle('speech:available', ({ lang } = {}) => speech.available(typeof lang === 'string' ? lang : null));
+  handle('speech:start', ({ id, lang } = {}) => speech.start({ id: String(id), lang: typeof lang === 'string' ? lang : null }));
+  handle('speech:stop', ({ id } = {}) => speech.stop({ id: id ? String(id) : undefined }));
 }
 
 module.exports = { registerIpc };

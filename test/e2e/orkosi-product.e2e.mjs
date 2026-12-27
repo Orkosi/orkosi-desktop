@@ -181,7 +181,7 @@ test('Product, Connections and Files as screens of the app', { timeout: 110000 }
     await dialog().getByLabel('Name').fill('menu.pdf');
     await yes('Rename');
     await place.getByRole('row', { name: /menu\.pdf/ }).click();
-    await place.getByRole('button', { name: 'Copy link' }).waitFor();
+    await place.getByRole('button', { name: 'Copy link', exact: true }).waitFor();
     await run.shot('file');
     await press('Delete');
     await yes('Delete file');

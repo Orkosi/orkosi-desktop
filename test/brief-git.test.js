@@ -23,7 +23,7 @@ const AS = ['-c', 'user.name=Seed', '-c', 'user.email=seed@example.test'];
 const long = (n) => Array.from({ length: n }, (_, i) => `Line ${i + 1}.`).join('\n');
 
 /** A product repository that tracks a skill of its own, and the app's workspaces on it. */
-function product() {
+function product(by) {
   const dir = tmp();
   const seed = path.join(dir, 'seed');
   fs.mkdirSync(path.join(seed, '.claude', 'skills', 'orkosi-launch-checklist'), { recursive: true });
@@ -44,6 +44,7 @@ function product() {
   const api = {
     take: async () => ({
       task_id: 7,
+      built_by: by,
       again,
       task: { id: 7, title: 'Opening hours' },
       repository: { full_name: 'Orkosi/product', clone_url: bare },
@@ -55,6 +56,7 @@ function product() {
   const workspaces = createWorkspaces({ api, git: createGit({ env: async () => process.env }), store, envId: () => 'dev' });
   return {
     bare,
+    api,
     workspaces,
     tell: (next) => {
       brief = next;
@@ -220,4 +222,36 @@ test('two products with the same repository name use independent checkouts, incl
   await assert.rejects(workspaces.handBack({ id: north.id }), /does not match/);
   assert.equal(sh(north.dir, 'status', '--porcelain'), 'M owner');
   for (const bare of Object.values(urls)) assert.equal(sh(bare, 'branch', '--list', 'own/*'), '');
+});
+
+test('one hand-back binds the local answer to the actual push and never carries the conversation', async () => {
+  const taken_at = '2026-12-26T14:00:00Z';
+  const { bare, workspaces, api } = product({ builder: 'own_tool', state: 'with_you', tool: 'Claude Code', rounds: 0, taken_at });
+  const { workspace: ws } = await workspaces.open({ taskId: 7, agent: 'claude' });
+  const observe = workspaces.answers.attach({ workspaceId: ws.id, cwd: ws.dir, agent: 'claude', sessionId: 'current' });
+  observe('sent');
+  fs.writeFileSync(path.join(ws.dir, 'hours.txt'), 'Nine to five');
+  sh(ws.dir, 'add', 'hours.txt');
+  sh(ws.dir, ...AS, 'commit', '-qm', 'Hours');
+  observe({
+    type: 'assistant',
+    session_id: 'current',
+    message: { model: 'claude-opus-4-6', content: [{ type: 'text', text: 'private' }] },
+  });
+  observe({
+    type: 'result',
+    session_id: 'current',
+    subtype: 'success',
+    is_error: false,
+    modelUsage: { 'claude-opus-4-6': { outputTokens: 20 } },
+  });
+  const calls = [];
+  api.handBack = async (...args) => {
+    calls.push(args);
+    return {};
+  };
+  await workspaces.handBack({ id: ws.id });
+  const head = sh(bare, 'rev-parse', 'refs/heads/own/task-7');
+  assert.deepEqual(calls, [[7, undefined, { task_id: 7, round: 1, taken_at, head, tool: 'Claude Code', label: 'Claude Opus 4.6' }]]);
+  assert.equal(await workspaces.answers.report(ws), undefined);
 });

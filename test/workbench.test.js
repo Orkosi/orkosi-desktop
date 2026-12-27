@@ -20,7 +20,8 @@ const { createGit } = require('../src/main/git');
 const { createPullRequests, summaryOf, reviewOf, openThreads, reviewMessage, checksMessage } = require('../src/main/pull-request');
 const { createTaskWatch, statusOf } = require('../src/main/task-watch');
 
-const tmp = () => fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-desktop-test-')));
+// (the native real path: on Windows the temporary folder is named in the short 8.3 form, which git never writes)
+const tmp = () => fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-desktop-test-')));
 const sh = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const title = (text, end = '\x07') => `\x1b]0;${text}${end}`;
 
@@ -211,7 +212,9 @@ test('the files of a workspace: the list, a file with what it was, a saved edit,
   await assert.rejects(files.write('w1', 'hours.md', 'same length', 'Sunday to Saturday\n'), { code: 'FILE_CONFLICT' });
   await assert.rejects(files.write('w1', 'hours.md', 'no snapshot'), { code: 'FILE_CONFLICT' });
   assert.equal(fs.readFileSync(path.join(repo, 'hours.md'), 'utf8'), 'Monday to Saturday\n');
-  assert.equal(fs.statSync(path.join(repo, 'hours.md')).mode & 0o777, 0o755, 'the file keeps its permissions');
+  // (a file's mode is a POSIX thing; Windows has none to keep)
+  if (process.platform !== 'win32')
+    assert.equal(fs.statSync(path.join(repo, 'hours.md')).mode & 0o777, 0o755, 'the file keeps its permissions');
   await files.write('w1', 'hours.md', 'é', 'Monday to Saturday\n');
   assert.equal(fs.readFileSync(path.join(repo, 'hours.md'), 'utf8'), 'é');
   await files.write('w1', 'hours.md', '', 'é');
@@ -438,6 +441,7 @@ test('open pull requests: read with the person’s own gh, and only a branch nam
       isDraft: true,
       url: 'https://github.com/example/my-site/pull/14',
       author: { login: 'ana' },
+      headRefOid: 'ABCDEF0123456789abcdef0123456789abcdef01',
     },
     { number: 15, title: 'From a copy', headRefName: 'main', baseRefName: 'main', isCrossRepository: true, url: 'javascript:alert(1)' },
     { number: 16, title: 'A name that is an option', headRefName: '--upload-pack=touch /tmp/x', baseRefName: 'main' },
@@ -446,8 +450,18 @@ test('open pull requests: read with the person’s own gh, and only a branch nam
   ];
   const found = pullsOf(raw);
   assert.deepEqual(found, [
-    { number: 14, title: raw[0].title, branch: 'feat/footer', base: 'main', cross: false, draft: true, by: 'ana', url: raw[0].url },
-    { number: 15, title: 'From a copy', branch: 'main', base: 'main', cross: true, draft: false, by: '', url: null },
+    {
+      number: 14,
+      title: raw[0].title,
+      branch: 'feat/footer',
+      base: 'main',
+      cross: false,
+      draft: true,
+      by: 'ana',
+      url: raw[0].url,
+      sha: 'abcdef0123456789abcdef0123456789abcdef01', // the commit at its head, as a trigger tells an update by it
+    },
+    { number: 15, title: 'From a copy', branch: 'main', base: 'main', cross: true, draft: false, by: '', url: null, sha: null },
   ]);
   assert.equal(
     pullMessageOf({ number: 3, title: 'A\x1b]0;title\x07 with\ttabs\nand \x1b[31mcolour' }),
@@ -472,7 +486,7 @@ test('open pull requests: read with the person’s own gh, and only a branch nam
   assert.equal((await issues.pulls('/site')).pulls.length, 2);
   assert.deepEqual(calls[0], [
     '/bin/gh',
-    'pr list --state open --limit 30 --json number,title,headRefName,baseRefName,isCrossRepository,isDraft,url,author',
+    'pr list --state open --limit 30 --json number,title,headRefName,baseRefName,isCrossRepository,isDraft,url,author,headRefOid',
     '/site',
   ]);
   Object.assign(answer, { err: new Error('exit 4'), stderr: 'To get started with GitHub CLI, please run:  gh auth login' });

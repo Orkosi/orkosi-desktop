@@ -5,11 +5,13 @@
 .chat-msg {
   position: relative;
 }
+/* shown on hover or focus at once, never half-drawn: a fading icon reads as a colour of its own */
 .chat-copy {
   width: 24px;
   height: 24px;
   opacity: 0;
-  transition: opacity 0.12s;
+  /* Appearing at partial opacity makes the copy icon unreadable on focus and hover. */
+  transition: none;
 }
 .chat-copy.is-done {
   color: var(--accent);

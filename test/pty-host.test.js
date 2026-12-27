@@ -9,6 +9,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const { removeFixture } = require('./fixtures/cleanup.cjs');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -46,14 +47,15 @@ test('a terminal goes on when the app leaves, and is found again with its screen
   let hostPid = null;
   t.after(() => {
     if (hostPid && alive(hostPid)) process.kill(hostPid); // this test's own process, by its id
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeFixture(dir);
   });
 
   const first = await connect(dir);
   assert.ok(first, 'the host starts and answers');
   hostPid = first.pid;
   assert.equal(readState(dir).pid, hostPid);
-  assert.equal(fs.statSync(path.join(dir, 'pty-host.json')).mode & 0o077, 0, 'only this user reads where the host is');
+  // (a file's mode is a POSIX thing; on Windows the person's own folders are theirs by the system's rights)
+  if (!isWindows) assert.equal(fs.statSync(path.join(dir, 'pty-host.json')).mode & 0o077, 0, 'only this user reads where the host is');
   assert.deepEqual(first.sessions, []);
 
   // the app's terminals, living in the host
@@ -69,7 +71,9 @@ test('a terminal goes on when the app leaves, and is found again with its screen
     env: { ...process.env, PS1: '$ ' },
   });
   assert.equal(terminals.kept(), 1);
-  terminals.write(made.id, 'echo first-$((40+2))\r');
+  // (a line the shell must work on before it answers, so the answer is told from the echo of what was typed: the
+  // arithmetic of a POSIX shell, an escaped character on cmd.exe)
+  terminals.write(made.id, isWindows ? 'echo first-^42\r' : 'echo first-$((40+2))\r');
   await until(() => seen.some((m) => m.channel === 'terminal:data' && m.data.includes('first-42')), 'the shell answers');
   const numbered = seen.filter((m) => m.channel === 'terminal:data').map((m) => m.n);
   assert.deepEqual(
@@ -116,7 +120,7 @@ test('a terminal goes on when the app leaves, and is found again with its screen
     { id: made.id, workspaceId: 'ws-1', kind: 'shell', running: true, sessionId: 'sess-1' },
   );
   assert.match((await reopened.replay(made.id)).data, /first-42/, 'the screen is back');
-  reopened.write(made.id, 'echo second-$((1+1))\r');
+  reopened.write(made.id, isWindows ? 'echo second-^2\r' : 'echo second-$((1+1))\r');
   await until(() => again.some((m) => m.channel === 'terminal:data' && m.data.includes('second-2')), 'the kept shell still answers');
 
   // a terminal whose workspace is gone is ended instead of listed
@@ -138,7 +142,7 @@ test('stop and quit ends every terminal and the host at once', async (t) => {
   let hostPid = null;
   t.after(() => {
     if (hostPid && alive(hostPid)) process.kill(hostPid);
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeFixture(dir);
   });
   const host = await connect(dir);
   hostPid = host.pid;
@@ -166,7 +170,7 @@ test('a wrong word is not let in, and a second host for the same folder steps as
   let hostPid = null;
   t.after(() => {
     if (hostPid && alive(hostPid)) process.kill(hostPid);
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeFixture(dir);
   });
   const host = await connect(dir);
   hostPid = host.pid;

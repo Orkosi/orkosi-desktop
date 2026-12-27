@@ -19,7 +19,8 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { BRIEF_FILE, MANIFEST_FILE, briefFiles, toldOf, declaredChecks, isBriefPath, briefOf } = require('./brief');
+const { setTimeout: sleep } = require('node:timers/promises');
+const { BRIEF_FILE, MANIFEST_FILE, briefParts, briefFiles, toldOf, declaredChecks, isBriefPath, briefOf } = require('./brief');
 const { repositoryId, repositoryFolder, checkOrigin } = require('./task-repository');
 const { pullRequestUrl } = require('./config');
 const { mergeRequestUrl } = require('./gitlab');
@@ -28,8 +29,23 @@ const { messageOf, pullMessageOf } = require('./issues');
 const { linearBriefOf, linearMessageOf, ISSUE_FILE } = require('./linear');
 const { secretFilesOf } = require('./own-secrets');
 const { gateSteps } = require('./gate');
+const { systemPath } = require('./git');
 
 const defaultRoot = (home = os.homedir()) => path.join(home, 'orkosi-workspaces');
+
+// SSH and the terminal host can still hold their working directory on Windows
+// for a moment after closing. Only remove an empty local placeholder, never its contents.
+async function forgetRemotePlace(dir) {
+  for (const delay of [0, 50, 100, 200, 400, 800, 1000]) {
+    if (delay) await sleep(delay);
+    try {
+      await fs.promises.rmdir(dir);
+      return;
+    } catch (error) {
+      if (!['EPERM', 'EBUSY', 'EACCES'].includes(error.code)) return;
+    }
+  }
+}
 
 /** A folder name out of a repository name: nothing that could leave the root. */
 const safeName = (value) =>
@@ -49,6 +65,7 @@ const safeName = (value) =>
  * }} deps
  */
 function createWorkspaces({ api, git, store, envId, scope = () => null }) {
+  const answers = require('./local-answer').localAnswers(git);
   const root = () => store.get('workspaceRoot') || defaultRoot();
   const all = () => /** @type {any[]} */ (store.get('workspaces') || []);
   /** The tasks of the Orkosi in use, and the folders of this computer (which belong to no stage). */
@@ -233,6 +250,8 @@ function createWorkspaces({ api, git, store, envId, scope = () => null }) {
       ...(previous || {}),
       id,
       kind: 'task',
+      revision: crypto.randomUUID(),
+      uiWork: briefParts(taken).lessons?.context || false,
       env: envId(),
       scope: owner,
       taskId: Number(taken.task_id ?? taskId),
@@ -265,6 +284,7 @@ function createWorkspaces({ api, git, store, envId, scope = () => null }) {
     // taken again after Orkosi sent it back: the tool goes on from what Orkosi kept of the first hand-back
     if (taken.again) await holdOrkosisCopy(ws, { quiet: true });
     ws.told = await writeBrief(ws, taken); // (what the tool was told, for the workspace's line: Told.jsx)
+    await answers.take(ws, taken);
     return { workspace: save(ws), again: Boolean(taken.again) };
   }
 
@@ -478,7 +498,11 @@ function createWorkspaces({ api, git, store, envId, scope = () => null }) {
     // both sides is the person's to settle
     let tree;
     try {
-      tree = (await git.run(['merge-tree', '--write-tree', `--merge-base=${from}`, copy, head], { cwd })).trim().split('\n')[0];
+      // If the retained commit has exactly the files of an ancestor of HEAD, applying HEAD's changes to those
+      // files is HEAD's tree. This also handles older Apple Git releases without merge-tree --merge-base.
+      tree = same
+        ? await sha(`${head}^{tree}`)
+        : (await git.run(['merge-tree', '--write-tree', `--merge-base=${from}`, copy, head], { cwd })).trim().split('\n')[0];
     } catch {
       return refuse();
     }
@@ -574,12 +598,16 @@ function createWorkspaces({ api, git, store, envId, scope = () => null }) {
     await git.run(['push', ...lease, '-u', 'origin', `HEAD:refs/heads/${ws.branch}`], { cwd: ws.dir, timeout: 300000 });
     onStep('Handing the task back');
     requireOwner(ws);
+    const report = await answers.report(ws);
+    requireOwner(ws);
     const answer = await api.handBack(
       ws.taskId,
       String(notes || '')
         .trim()
         .slice(0, 4000) || undefined,
+      report,
     );
+    answers.discard(id);
     save({ ...byId(id), state: 'handed_back', handedBackAt: new Date().toISOString(), commit: answer?.commit || null, replaced: null });
     return answer;
   }
@@ -589,6 +617,7 @@ function createWorkspaces({ api, git, store, envId, scope = () => null }) {
     const ws = must(id);
     requireOwner(ws);
     const answer = await api.giveBack(ws.taskId);
+    answers.discard(id);
     save({ ...ws, state: 'given_back' });
     return answer;
   }
@@ -611,14 +640,7 @@ function createWorkspaces({ api, git, store, envId, scope = () => null }) {
     }
     if (dry) return;
     if (ours && ws.repoDir) await git.run(['worktree', 'prune'], { cwd: ws.repoDir, allowFail: true });
-    if (ws.remote) {
-      // its place on this computer holds nothing of the person's: it goes when it is empty, and stays otherwise
-      try {
-        fs.rmdirSync(ws.dir);
-      } catch {
-        /* not empty, or gone already */
-      }
-    }
+    if (ws.remote) await forgetRemotePlace(ws.dir);
     store.set({ workspaces: all().filter((w) => w.id !== id) });
   }
 
@@ -655,7 +677,7 @@ function createWorkspaces({ api, git, store, envId, scope = () => null }) {
   async function addFolder(dir) {
     const picked = path.resolve(String(dir || ''));
     if (!fs.existsSync(picked) || !fs.statSync(picked).isDirectory()) throw new Error('That folder does not exist.');
-    const top = (await git.run(['rev-parse', '--show-toplevel'], { cwd: picked, allowFail: true })).trim();
+    const top = systemPath(await git.run(['rev-parse', '--show-toplevel'], { cwd: picked, allowFail: true }));
     const at = top || picked;
     return save({
       ...(byId(folderId(at)) || {}),
@@ -929,6 +951,7 @@ function createWorkspaces({ api, git, store, envId, scope = () => null }) {
   }
 
   return {
+    answers,
     root,
     list: mine,
     byId,

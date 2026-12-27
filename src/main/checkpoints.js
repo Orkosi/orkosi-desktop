@@ -25,6 +25,7 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { textAt, nameStatus } = require('./git-text');
+const { systemPath } = require('./git');
 
 const REFS = 'refs/worktree/orkosi/checkpoints';
 const MAX_FILE = 10 * 1024 * 1024; // an untracked file larger than this is not in a snapshot (the window says so)
@@ -86,7 +87,7 @@ function createCheckpoints({ git }) {
   /** The top of the working folder, and whether it has a commit yet. */
   async function repoOf(dir) {
     if (!dir || !fs.existsSync(dir)) throw new CheckpointError('This folder is no longer on this computer.', 'FOLDER_MISSING');
-    const top = (await run(dir, ['rev-parse', '--show-toplevel'])).trim();
+    const top = systemPath(await run(dir, ['rev-parse', '--show-toplevel']));
     if (!top) throw new CheckpointError('This folder is not a git repository, so no snapshot can be kept of it.', 'NOT_A_REPO');
     const head = (await run(top, ['rev-parse', '--verify', '--quiet', 'HEAD'])).trim() || null;
     return { top, head };

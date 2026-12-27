@@ -6,13 +6,14 @@
  *
  *   node --test test/e2e/sessions.e2e.mjs          SHOTS=<dir> keeps a screenshot of every step
  */
+import { readTurn } from './fixture-input.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { launch, close, hostGone } from './launch.mjs';
+import { launch, close, hostGone, removeFixture } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
 
 const OLD = '0f2a9c1e-5b7d-4e3a-9f10-aa11bb22cc33';
@@ -26,14 +27,14 @@ while [ $# -gt 0 ]; do case "$1" in --resume) S="$2"; R=1; shift;; esac; shift; 
 T="${projects}/$S.jsonl"
 mkdir -p "$(dirname "$T")"; [ -n "$R" ] || : > "$T"
 N=$(wc -l < "$T" | tr -d ' ')
-hook() { printf '{"hook_event_name":"%s","session_id":"%s","transcript_path":"%s"}' "$1" "$S" "$T" | sh "$ORKOSI_HOOK_SCRIPT"; }
+T_JSON="$(node -e 'process.stdout.write(JSON.stringify(require("node:path").resolve(process.argv[1])))' -- "$T")"
+hook() { printf '{"hook_event_name":"%s","session_id":"%s","transcript_path":%s}' "$1" "$S" "$T_JSON" | sh "$ORKOSI_HOOK_SCRIPT"; }
 rec() { N=$((N+1)); printf '{"type":"%s","uuid":"u-%s","timestamp":"%s","message":{"role":"%s","content":%s}}\n' "$1" "$N" "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" "$1" "$2" >> "$T"; }
 if [ -n "$R" ]; then echo "STAND-IN resumed $S"; else echo "STAND-IN new conversation"; fi
 hook SessionStart
-while IFS= read -r line; do
-  hook UserPromptSubmit
-  rec user "\"$line\""
-  rec assistant "[{\"type\":\"text\",\"text\":\"You said: $line\"}]"
+${readTurn}  hook UserPromptSubmit
+  rec user "$(node -e 'process.stdout.write(JSON.stringify(process.argv[1]))' -- "$line")"
+  rec assistant "$(node -e 'process.stdout.write(JSON.stringify([{type:"text",text:"You said: "+process.argv[1].split("\n")[0]}]))' -- "$line")"
   hook Stop
 done
 `;
@@ -119,10 +120,26 @@ test('an earlier conversation of a folder is found, read again and continued by 
     });
     await shell.click('.seg button:has-text("Chat")');
     await shell.waitForSelector('.chat:not([hidden]) .chat-msg.is-assistant:has-text("They are on the contact page now.")');
-    await shell.fill('.chat:not([hidden]) .chat-input', 'And the footer');
+    const followUp = 'And the footer\nKeep the existing text, including café and 𐐷.';
+    await shell.fill('.chat:not([hidden]) .chat-input', followUp);
     await shell.press('.chat:not([hidden]) .chat-input', 'Enter');
     await shell.waitForSelector('.chat:not([hidden]) .chat-msg.is-assistant:has-text("You said: And the footer")', { timeout: 20000 });
-    assert.match(fs.readFileSync(old, 'utf8'), /And the footer/, 'the same record went on');
+    const sent = fs
+      .readFileSync(old, 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line))
+      .filter((row) => row.type === 'user' && row.message.content.startsWith('And the footer'));
+    assert.equal(sent.length, 1, 'one turn on the same record');
+    const content = sent[0].message.content;
+    // The test can land before the optional guidance module. Exercise the
+    // same multiline terminal framing on both sides of that change.
+    if (fs.existsSync(new URL('../../src/main/ui-guidance.js', import.meta.url))) {
+      assert.ok(content.startsWith(followUp + '\n\n'));
+      assert.equal(content.split('## UI defaults v1').length, 2);
+      assert.equal(content.split('Design lessons (v1)').length, 2);
+    } else assert.equal(content, followUp);
+    assert.equal(content.includes('\x1b'), false);
     await shot('51-continued');
 
     // the conversation a terminal has open is shown there, never continued a second time beside itself
@@ -222,8 +239,23 @@ test('an earlier conversation of a folder is found, read again and continued by 
     await shell.waitForFunction((box) => document.querySelector(box).value === 'claude-work', account);
     const work = path.join(userData, 'accounts', 'claude-work');
     assert.equal(fs.statSync(work).isDirectory(), true);
-    assert.equal(fs.statSync(work).mode & 0o777, 0o700);
-    assert.match(await shell.innerText('.account:has-text("Claude Code") .account-where'), /accounts\/claude-work/);
+    if (process.platform === 'win32') {
+      // Windows reports 0666 for a writable directory. Its access rules come from the profile's inherited ACL.
+      fs.accessSync(work, fs.constants.R_OK | fs.constants.W_OK);
+      const inherited = execFileSync(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          '$acl = Get-Acl -LiteralPath $env:ORKOSI_TEST_FOLDER -ErrorAction Stop; ' +
+            '(-not $acl.AreAccessRulesProtected) -and (@($acl.Access | Where-Object { $_.IsInherited }).Count -gt 0)',
+        ],
+        { encoding: 'utf8', env: { ...process.env, ORKOSI_TEST_FOLDER: work } },
+      );
+      assert.equal(inherited.trim(), 'True', 'the account inherits the profile access rules');
+    } else assert.equal(fs.statSync(work).mode & 0o777, 0o700);
+    assert.equal(await shell.textContent('.account:has-text("Claude Code") .account-where .mono'), work);
     await shot('55-an-account-of-a-tool');
     // a name that is refused stays in the field, to be changed
     assert.equal(await shell.inputValue('[aria-label="A new account of Claude Code"]'), '');
@@ -236,7 +268,8 @@ test('an earlier conversation of a folder is found, read again and continued by 
     const under = await shell.evaluate(async () => {
       const ws = (await window.desktop.invoke('ws:list')).value[0].id;
       const plain = (await window.desktop.invoke('term:start', { workspaceId: ws, kind: 'shell' })).value;
-      window.desktop.send('term:write', plain.id, 'echo CFG=$(basename "$CLAUDE_CONFIG_DIR")\r');
+      // Node is on the isolated fixture path on every platform, including cmd.exe.
+      window.desktop.send('term:write', plain.id, `node -p "'CFG='+require('path').basename(process.env.CLAUDE_CONFIG_DIR)"\r`);
       let said = false;
       for (let i = 0; i < 150 && !said; i += 1) {
         said = JSON.stringify((await window.desktop.invoke('term:replay', plain.id)).value).includes('CFG=claude-work');
@@ -365,6 +398,6 @@ test('an earlier conversation of a folder is found, read again and continued by 
     await close(app);
     await standIn.close();
     await hostGone(userData);
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeFixture(dir);
   }
 });

@@ -22,7 +22,8 @@ const write = (dir, name, text) => fs.writeFileSync(path.join(dir, name), text);
 const read = (dir, name) => (fs.existsSync(path.join(dir, name)) ? fs.readFileSync(path.join(dir, name), 'utf8') : null);
 
 function repo(t) {
-  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-branches-')));
+  // (the native real path: on Windows the temporary folder is named in the short 8.3 form, which git never writes)
+  const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-branches-')));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const root = path.join(dir, 'site');
   const bare = path.join(dir, 'site.git');
@@ -46,6 +47,21 @@ function repo(t) {
   const git = createGit({ env: async () => process.env });
   return { dir, root, bare, branches: createBranches({ git }) };
 }
+
+test('a background status read leaves the index untouched while a coding tool works', async (t) => {
+  const { root } = repo(t);
+  const index = path.join(root, '.git', 'index');
+  const before = fs.readFileSync(index);
+  // Same content, different stat data. A normal status rewrites the cached entry.
+  const changed = new Date(Date.now() - 60000);
+  fs.utimesSync(path.join(root, 'README.md'), changed, changed);
+  const git = createGit({ env: async () => process.env });
+  assert.equal(await git.run(['status', '--porcelain'], { cwd: root }), '');
+  assert.deepEqual(fs.readFileSync(index), before);
+  write(root, 'README.md', '# New site\n');
+  assert.match(await git.run(['status', '--porcelain'], { cwd: root }), / M README.md/);
+  assert.deepEqual(fs.readFileSync(index), before);
+});
 
 test('the recent branches come out of git’s own log of checkouts, most recent first', () => {
   const reflog = [

@@ -1,0 +1,181 @@
+# A version tag (v0.16.0) builds every file of a release on GitHub's runners and puts them in a DRAFT release of
+# that tag, which Rui reads and publishes (docs/RELEASE.md, "Publishing a version").
+#
+# Each runner makes the files of its own system from one unpacked copy of the app (scripts/dist.mjs):
+#   - the Mac: the two disk images (Apple silicon and Intel), sealed with a local signature until there is a
+#     Developer ID (scripts/mac-signing.mjs);
+#   - Linux: the AppImage, the .deb and the .tar.gz, for x64 and arm64;
+#   - Windows: the one-click installer (.exe) and the .zip, for x64 and arm64.
+# The packers of the Linux and Windows installers are Intel programs, which is why they are made here and not on
+# the Apple silicon Mac that made the releases up to 0.15.3.
+#
+# The last job gathers them, adds what every link depends on (scripts/release-assets.mjs --complete: each file under
+# its name without the version, install.sh, install.ps1, Orkosi-icon.png, SHA256SUMS.txt) and writes the Homebrew
+# cask and the winget manifests of the version (scripts/packaging.mjs) as an artifact for Rui to publish
+# (packaging/README.md). A release that lacks one installer kind fails here, on purpose: the fixed names are what
+# the download page of orkosi.com, the README and the install scripts use.
+name: release
+on:
+  pull_request:
+    branches: [dev]
+    paths: ['.github/workflows/release.yml', 'scripts/dist.mjs', 'scripts/release-assets.mjs', 'electron-builder.yml']
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, system: mac, archs: 'arm64 x64', mode: '' }
+          - { os: ubuntu-24.04, system: linux, archs: 'x64 arm64', mode: '--also-archive' }
+          - { os: windows-latest, system: win, archs: 'x64 arm64', mode: '--also-archive' }
+    name: build (${{ matrix.system }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: The tag is the version of package.json
+        if: github.event_name == 'push'
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "package.json says $version, the tag is $GITHUB_REF_NAME"
+          test "v$version" = "$GITHUB_REF_NAME"
+      - run: npm run lint
+      - run: npm test
+      # the interface is built by dist itself; the installers of this system, and its archive from the same copy
+      - run: npm run dist -- ${{ matrix.system }} ${{ matrix.archs }} ${{ matrix.mode }}
+      - run: ls -l release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: files-${{ matrix.system }}
+          path: release/Orkosi-*
+          if-no-files-found: error
+          retention-days: 7
+
+  native:
+    name: Open installers (${{ matrix.os }})
+    permissions:
+      contents: read
+    needs: build
+    if: always() && !cancelled()
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, system: linux, arch: x64 }
+          - { os: ubuntu-24.04-arm, system: linux, arch: arm64 }
+          - { os: windows-latest, system: win, arch: x64 }
+          - { os: windows-11-arm, system: win, arch: arm64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: files-${{ matrix.system }}
+          path: release
+      - name: Install, open and remove the Debian package and open the AppImage
+        if: runner.os == 'Linux'
+        run: |
+          version=$(node -p "require('./package.json').version")
+          file="release/Orkosi-$version-linux-${{ matrix.arch }}"
+          pkg=$(dpkg-deb -f "$file.deb" Package)
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends "./$file.deb"
+          test "$(dpkg-query -W -f='${Version}' "$pkg")" = "$version"
+          export ORKOSI_DESKTOP_APP=/opt/Orkosi/orkosi
+          test -x "$ORKOSI_DESKTOP_APP"
+          xvfb-run -a node --test test/e2e/files.e2e.mjs
+          sudo dpkg --purge "$pkg"
+          test ! -e "$ORKOSI_DESKTOP_APP"
+          export ORKOSI_DESKTOP_APP="$PWD/$file.AppImage"
+          chmod +x "$ORKOSI_DESKTOP_APP"
+          APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a node --test test/e2e/files.e2e.mjs
+      - name: Install, open and remove the Windows executable
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          $installer = "release/Orkosi-$version-win-${{ matrix.arch }}.exe"
+          $run = Start-Process $installer -ArgumentList '/S' -Wait -PassThru
+          if ($run.ExitCode -ne 0) { throw "Installer exit $($run.ExitCode)" }
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs/orkosi-desktop'
+          $env:ORKOSI_DESKTOP_APP = Join-Path $dir 'Orkosi.exe'
+          if ((Get-Item $env:ORKOSI_DESKTOP_APP).VersionInfo.ProductVersion -ne $version) { throw 'Incorrect installed version' }
+          node --test test/e2e/files.e2e.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Installed app failed' }
+          $run = Start-Process (Join-Path $dir 'Uninstall Orkosi.exe') -ArgumentList '/S' -Wait -PassThru
+          if ($run.ExitCode -ne 0 -or (Test-Path $env:ORKOSI_DESKTOP_APP)) { throw 'Uninstall failed' }
+
+  release:
+    if: github.event_name == 'push'
+    needs: [build, native]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: files-*
+          path: release
+          merge-multiple: true
+      # every file under its fixed name, the install scripts, the icon, the checksums; refuses a release that lacks
+      # one of the twelve files
+      - run: npm run release:assets -- --complete
+      - name: The Homebrew cask and the winget manifests of this version
+        run: node scripts/packaging.mjs --version "${GITHUB_REF_NAME#v}" --sums release/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packaging-${{ github.ref_name }}
+          path: |
+            packaging/homebrew
+            packaging/winget
+            packaging/SHA256SUMS.txt
+          retention-days: 90
+      - name: The draft release of the tag, with every file
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd release && sha256sum --check SHA256SUMS.txt)
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --draft --title "Orkosi ${GITHUB_REF_NAME#v}" --generate-notes
+          fi
+          test "$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)" = true
+          cd release
+          mapfile -t assets < <(awk '{print $2}' SHA256SUMS.txt)
+          gh release upload "$GITHUB_REF_NAME" "${assets[@]}" SHA256SUMS.txt --clobber
+          gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[] | [.digest, .name] | @tsv' | sed 's/^sha256://' | awk '{print $1"  "$2}' | sort > "$RUNNER_TEMP/uploaded"
+          { cat SHA256SUMS.txt; sha256sum SHA256SUMS.txt; } | sort | diff -u - "$RUNNER_TEMP/uploaded"
+          gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' | sort

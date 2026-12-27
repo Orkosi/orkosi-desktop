@@ -58,6 +58,9 @@
 }
 
 /* ── the kit preview: the customer's brand lives only inside this frame ─────────────────────────────────────── */
+.em-split:has(.r2-frame-wrap) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 410px), 1fr));
+}
 .r2-frame-wrap {
   padding: 12px;
   background: var(--soft);

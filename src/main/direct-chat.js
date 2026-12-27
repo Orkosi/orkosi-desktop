@@ -1,5 +1,7 @@
 'use strict';
 
+const { providerMessage } = require('./ui-guidance');
+
 /**
  * direct-chat.js — a conversation with Claude Code without a terminal.
  *
@@ -20,10 +22,12 @@
 
 const crypto = require('node:crypto');
 const { itemsOf } = require('./transcript');
+const { titleOf, personWordsOf } = require('./chat-title');
 
 const MOST_LINE = 32 * 1024 * 1024; // a line longer than this is not a message of the tool
 const KEEP_ITEMS = 800;
 const STDERR_TAIL = 8 * 1024;
+const { safeModel, claudeReport } = require('./provider-report');
 const {
   MODES,
   effortOf,
@@ -49,7 +53,7 @@ const {
  *   now?: () => string,
  * }} deps
  */
-function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now = () => new Date().toISOString() }) {
+function createDirectChats({ verifyChat, emit, spawn, newId = () => crypto.randomUUID(), now = () => new Date().toISOString() }) {
   /** @type {Map<string, any>} */
   const sessions = new Map();
 
@@ -58,6 +62,8 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
     workspaceId: s.workspaceId,
     kind: 'agent',
     agent: s.agent,
+    revision: s.revision,
+    ...(s.uiWork ? { uiWork: s.uiWork } : {}),
     title: s.title,
     topic: s.topic || null,
     running: s.running,
@@ -68,12 +74,15 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
     direct: true,
     mode: s.mode,
     model: s.model || null,
+    execution: s.execution,
     // the models the person's own tool says it offers (its first answer), and the one chosen here
     models: s.models,
     wanted: s.wantModel || null,
     // how hard the tool thinks, among the levels its own answer names for the model in use (none: no choice shown)
     effort: s.wantEffort || null,
     efforts: effortsOf(s),
+    // whether the tool's fast mode can be turned on from here (its own answer; today it says it cannot over this channel)
+    fast: s.fast,
     session: s.sessionId,
     fork: s.fork,
     exitCode: s.exitCode ?? null,
@@ -101,9 +110,11 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
     emit('terminal:activity', {
       id: s.id,
       workspaceId: s.workspaceId,
+      agent: s.agent || null,
       activity: s.activity,
       why: s.why,
       ask: askNow(s),
+      execution: s.execution,
     });
   const setActivity = (s, activity, why = null) => {
     if (s.activity === activity && s.why === why) return;
@@ -142,7 +153,14 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       s.items.splice(0, s.items.length - KEEP_ITEMS);
       s.cutStart = true;
     }
-    emit('chat:items', { id: s.id, items: shown, usage: s.usage || null });
+    emit('chat:items', {
+      id: s.id,
+      items: shown,
+      usage: s.usage || null,
+      execution: s.execution,
+      workspaceId: s.workspaceId,
+      agent: s.agent,
+    });
   };
   const note = (s, text, error = false) =>
     push(s, [{ kind: error ? 'assistant' : 'note', id: `note-${(s.noteN += 1)}`, at: now(), text, ...(error ? { error: true } : {}) }]);
@@ -181,6 +199,30 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       return; // not a message of the tool (a line some hook printed)
     }
     if (!m || typeof m !== 'object') return;
+    if (m.type === 'rate_limit_event') {
+      // The per-account report and the live plan meter both need this event. Newer CLIs report
+      // several windows together and may omit the top-level utilization.
+      const info = m.rate_limit_info;
+      if (!info || typeof info !== 'object' || Array.isArray(info)) return;
+      const at = Date.parse(now());
+      const keep = (row) => {
+        if (row) (s.limits ??= new Map()).set(row.label, row);
+      };
+      keep(claudeReport(info, at));
+      for (const [rateLimitType, window] of Object.entries(info.unifiedWindows || {})) {
+        if (window && typeof window === 'object') keep(claudeReport({ ...window, rateLimitType }, at));
+      }
+      emit('chat:limits', { id: s.id, agent: s.agent, info, account: s.env?.ORKOSI_ACCOUNT_CLAUDE });
+      return;
+    }
+    if (m.type === 'assistant' && !m.error && !m.parent_tool_use_id && !m.isReplay && safeModel(m.message?.model)) {
+      s.execution = {
+        actual: m.message.model,
+        requested: safeModel(s.wantModel),
+        apiKey: ['user', 'project', 'org', 'temporary', 'ANTHROPIC_API_KEY'].includes(s.signIn),
+        at: Date.parse(now()),
+      };
+    }
     if (m.type === 'system') {
       if (m.subtype === 'init') {
         if (typeof m.model === 'string') s.model = m.model;
@@ -221,6 +263,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       return;
     }
     if (m.type === 'assistant' || m.type === 'user') {
+      if (m.type === 'assistant') s.observe?.(m);
       if (m.parent_tool_use_id) return;
       if (m.type === 'assistant') clearLive(s);
       const record = { ...m, timestamp: typeof m.timestamp === 'string' ? m.timestamp : now() };
@@ -230,6 +273,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       return;
     }
     if (m.type === 'result') {
+      s.observe?.(m);
       clearLive(s);
       s.asks.clear();
       // the tool's own figures for the whole run: what it cost so far, and how much its model can hold
@@ -361,24 +405,24 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
   };
 
   function launch(s, resume) {
-    const child = spawn(
-      s.file,
-      argsOf({
-        sessionId: s.sessionId,
-        resume,
-        fork: s.fork,
-        mode: s.mode,
-        model: s.wantModel,
-        effort: s.wantEffort,
-        mcpConfig: s.mcpConfig,
-      }),
-      {
-        cwd: s.cwd,
-        env: envOf(s.env),
-        stdio: ['pipe', 'pipe', 'pipe'],
-        windowsHide: true,
-      },
-    );
+    const args = argsOf({
+      sessionId: s.sessionId,
+      resume,
+      fork: s.fork,
+      mode: s.mode,
+      model: s.wantModel,
+      effort: s.wantEffort,
+      mcpConfig: s.mcpConfig,
+    });
+    // a .cmd / .bat shim (a tool installed with npm on Windows) only runs through the command interpreter, as in
+    // terminals.js; Node itself refuses to start one directly
+    const shim = process.platform === 'win32' && /\.(cmd|bat)$/i.test(s.file);
+    const child = spawn(shim ? process.env.COMSPEC || 'cmd.exe' : s.file, shim ? ['/d', '/s', '/c', s.file, ...args] : args, {
+      cwd: s.cwd,
+      env: envOf(s.env),
+      stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
     s.child = child;
     s.allowsFull = s.mode === 'full'; // what this program was started with: it cannot be given later
     s.running = true;
@@ -460,6 +504,9 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       if (s.wantEffort && s.models.length && !effortsOf(s).includes(s.wantEffort)) s.wantEffort = null;
       // the tool's commands with their words (the init line only has the names)
       if (Array.isArray(value?.commands)) s.commands = commandsOf(value.commands, s.commands);
+      // its fast mode: offered only when the tool names no reason it is shut over this channel
+      const reason = typeof value?.fast_mode_disabled_reason === 'string' ? value.fast_mode_disabled_reason : null;
+      s.fast = { available: s.models.some((m) => m.fast) && !reason && value?.fast_mode_state !== 'disabled', reason };
       // a tool whose own settings refuse full access starts in another mode and says so: the window shows what holds
       const held = typeof value?.current_permission_mode === 'string' ? value.current_permission_mode : null;
       if (s.mode === 'full' && held && held !== MODES.full) {
@@ -475,6 +522,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
         wanted: s.wantModel || null,
         effort: s.wantEffort || null,
         efforts: effortsOf(s),
+        fast: s.fast,
       });
       askContext(s);
     });
@@ -509,6 +557,8 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
   /** A conversation as this file keeps it; nothing is started yet. */
   function make(o) {
     const s = {
+      revision: o.revision,
+      uiWork: o.uiWork || false,
       id: o.id || `chat-${newId()}`,
       workspaceId: o.workspaceId,
       cwd: o.cwd,
@@ -523,6 +573,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       model: null,
       // what the tool said it offers the last time it ran here, so the choice can be seen before it runs again
       models: modelsOf(o.models),
+      fast: { available: false, reason: null },
       mcpConfig: o.mcpConfig || null,
       sessionId: o.sessionId || newId(),
       resumable: Boolean(o.sessionId && o.resume),
@@ -553,7 +604,10 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       allowsFull: false,
     };
     for (const item of s.items) if (item.id) s.seen.add(`${item.kind}:${item.id}`);
+    s.observe = o.answers?.attach(s);
     sessions.set(s.id, s);
+    // (told the way every change of its state is: a row drawn before it existed learns of it and of its tool)
+    tellActivity(s);
     return s;
   }
 
@@ -562,10 +616,11 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
      * A conversation in a folder. With `sessionId` and `resume` it continues one the tool already has.
      * @param {{ workspaceId: string, cwd: string, file: string, env: object, agent: string, title: string,
      *   mode?: string, model?: string|null, mcpConfig?: string|null, sessionId?: string|null, resume?: boolean,
-     *   fork?: boolean, items?: any[], topic?: string|null, id?: string }} o `fork`: the conversation is continued
+     *   answers?: object, fork?: boolean, items?: any[], topic?: string|null, id?: string }} o `fork`: the conversation is continued
      *   as a new one of the tool's own (argsOf), the first left as it was
      */
     start(o) {
+      verifyChat?.(o);
       const s = make(o);
       launch(s, s.resumable);
       return publicOf(s);
@@ -577,6 +632,17 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
     restore(o) {
       const s = make({ ...o, resume: true });
       return publicOf(s);
+    },
+    report(home) {
+      const rows = new Map();
+      let apiCost = null;
+      for (const s of sessions.values()) {
+        if (s.env?.ORKOSI_ACCOUNT_CLAUDE !== home) continue;
+        for (const row of s.limits?.values() || []) if (!rows.has(row.label) || row.at > rows.get(row.label).at) rows.set(row.label, row);
+        if (s.execution?.apiKey && Number.isFinite(s.cost)) apiCost = (apiCost ?? 0) + s.cost;
+      }
+      const windows = [...rows.values()];
+      return { windows, at: windows.length ? Math.max(...windows.map((w) => w.at)) : null, apiCost };
     },
     has: (id) => sessions.has(id),
     /** The commands the tool of a conversation said it offers (none until it has spoken). */
@@ -597,25 +663,35 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
         items: s.items.slice(),
         title: s.topic || null,
         usage: s.usage || null,
+        execution: s.execution,
         cutStart: s.cutStart,
         live: { ...s.live },
       };
     },
-    /** A message of the person. A conversation whose program ended is started again where it was. */
-    say(id, text) {
+    /**
+     * A message of the person. A conversation whose program ended is started again where it was. `mark`: where
+     * the message came from when not from this window (a paired phone or browser), shown in the conversation
+     * before it.
+     */
+    say(id, text, mark = null) {
       const s = sessions.get(id);
-      const said = String(text ?? '').trim();
+      const said = require('./chat-input').messageText(text);
       if (!s) throw new Error('This conversation is no longer open.');
-      if (!said) return;
+      if (!said.trim()) return;
+      verifyChat?.(s);
       if (!s.running) {
         s.closing = false;
         launch(s, s.started || s.resumable);
       }
+      s.observe?.('sent');
       if (!s.topic) {
-        s.topic = topicOf(said);
-        emit('terminal:topic', { id: s.id, workspaceId: s.workspaceId, topic: s.topic });
+        // a short title made from the first message the person wrote (chat-title.js), its first words when none
+        // can be made; a message a harness wrote in their place names nothing, the next one gets its turn
+        s.topic = titleOf(said) || (personWordsOf(said) ? topicOf(said) : null);
+        if (s.topic) emit('terminal:topic', { id: s.id, workspaceId: s.workspaceId, agent: s.agent || null, topic: s.topic });
       }
-      if (!write(s, userLine(said))) throw new Error('The message could not be given to Claude Code.');
+      if (!write(s, userLine(providerMessage(s.agent, said, s)))) throw new Error('The message could not be given to Claude Code.');
+      if (mark) note(s, short(String(mark), 200));
       s.resumable = true;
       if (!s.asks.size) setActivity(s, 'working');
     },
@@ -631,6 +707,20 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       const ask = s && typeof more.requestId === 'string' ? s.asks.get(more.requestId) : null;
       if (!ask) return false;
       if (!respond(s, ask, allow, more)) return false;
+      // a question with choices, answered: the conversation keeps a quiet line of what was chosen (the labels as
+      // the tool wrote them; the window takes the "(Recommended)" tail off when it draws the line)
+      if (ask.questions) {
+        const given = allow ? answersOf(ask, more.answers || {}) : {};
+        push(s, [
+          {
+            kind: 'chosen',
+            id: `chosen-${ask.requestId}`,
+            at: now(),
+            skipped: !allow,
+            answers: ask.questions.map((q) => ({ question: q.question, answer: given[q.question] || '' })),
+          },
+        ]);
+      }
       afterAsk(s);
       return true;
     },

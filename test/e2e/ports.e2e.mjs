@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { launch, close } from './launch.mjs';
+import { launch, close, removeFixture } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
 
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -104,7 +104,7 @@ test(
       if (site && site.exitCode === null && site.signalCode === null) site.kill('SIGKILL');
       await close(app);
       await standIn.close();
-      fs.rmSync(dir, { recursive: true, force: true });
+      removeFixture(dir);
     }
   },
 );

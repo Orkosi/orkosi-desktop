@@ -47,7 +47,7 @@ function messageOf(issue) {
 }
 
 const BRANCH = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,120}$/;
-const PULL_FIELDS = 'number,title,headRefName,baseRefName,isCrossRepository,isDraft,url,author';
+const PULL_FIELDS = 'number,title,headRefName,baseRefName,isCrossRepository,isDraft,url,author,headRefOid';
 
 /** What `gh pr list --json` answered, in the few facts the app shows. @param {any} list */
 function pullsOf(list) {
@@ -64,6 +64,7 @@ function pullsOf(list) {
       draft: Boolean(p.isDraft),
       by: String(p.author?.login || ''),
       url: /^https:\/\//.test(String(p.url)) ? String(p.url) : null,
+      sha: /^[0-9a-f]{40}$/i.test(String(p.headRefOid || '')) ? String(p.headRefOid).toLowerCase() : null, // the commit at its head: a trigger sees an update by it
     }));
 }
 

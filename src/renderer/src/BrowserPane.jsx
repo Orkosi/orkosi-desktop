@@ -6,7 +6,8 @@ import { Icon } from './icons.jsx';
 import './workspace-tools.css';
 
 // Electron draws the page in a separate native view. Hide it while a menu or dialog covers the workspace.
-function usePageBounds(id, covered) {
+// (also the page editor's: orkosi/screens/product/_visual.jsx draws a product's page the same way)
+export function usePageBounds(id, covered) {
   const host = useRef(null);
   useEffect(() => {
     if (!id || covered) return undefined;

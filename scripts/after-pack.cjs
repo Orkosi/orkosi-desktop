@@ -27,6 +27,8 @@ function linuxLauncher(dir, name) {
 exports.default = async function afterPack(context) {
   if (context.electronPlatformName === 'linux') linuxLauncher(context.appOutDir, context.packager.executableName);
   if (context.electronPlatformName !== 'win32') return;
+  // A Windows signing build uses the builder's native metadata editor before it signs.
+  if (context.packager.platformSpecificBuildOptions.signAndEditExecutable === true) return;
   const { NtExecutable, NtExecutableResource, Resource, Data } = await import('resedit');
   const info = context.packager.appInfo;
   const file = path.join(context.appOutDir, `${info.productFilename}.exe`);

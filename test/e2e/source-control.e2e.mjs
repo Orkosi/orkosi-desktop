@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { launch, close, hostGone } from './launch.mjs';
+import { launch, close, hostGone, removeFixture } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
 
 // `claude -p` answers once, from what it is given to read; without it, it stays and says back what it hears
@@ -29,8 +29,13 @@ if [ "$1" = "-p" ]; then
   fi
   exit 0
 fi
+stty -echo 2>/dev/null || true
 echo "STAND-IN TOOL"
-while IFS= read -r more; do echo "HEARD: $more"; done
+# Keep the failing line visible even on short terminals. The rest of the log fills several screens.
+while IFS= read -r more; do
+  printf '%s\\n' "$more" >> "$HERE/received"
+  case "$more" in *AssertionError:*) printf '\\nHEARD: %s\\n' "$more" ;; esac
+done
 `;
 
 const FAKE_GH = `#!/bin/sh
@@ -201,6 +206,8 @@ test(
         window.orkosiScreens().some((text) => text.includes('HEARD: AssertionError: the page has no Saturday')),
       );
 
+      assert.match(fs.readFileSync(path.join(bin, 'received'), 'utf8'), /AssertionError: the page has no Saturday/);
+
       // the review is answered from here
       await shell.click('.pull-thread button:has-text("Reply")');
       await shell.fill('[aria-label="Your reply"]', 'Added: 9 to 13.');
@@ -236,12 +243,14 @@ test(
       assert.deepEqual(errors, []);
     } catch (err) {
       await shot('failed').catch(() => {});
+      const tape = path.join(bin, 'received');
+      if (fs.existsSync(tape)) console.error('Tool input:', fs.readFileSync(tape, 'utf8').slice(-1700));
       throw err;
     } finally {
       await close(app);
       await standIn.close();
       assert.equal(await hostGone(userData), true, 'nothing keeps running after the app closed');
-      fs.rmSync(dir, { recursive: true, force: true });
+      removeFixture(dir);
     }
   },
 );

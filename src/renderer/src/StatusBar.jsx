@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './icons.jsx';
+import UsageMeter from './UsageMeter.jsx';
 import { call, desktop } from './desktop.js';
 
 const percent = (share) => `${Math.round((share || 0) * 100)}%`;
@@ -155,7 +156,8 @@ export default function StatusBar({ state, folder, onState, onWork, toast }) {
   const [ports, setPorts] = useState([]);
   const [update, setUpdate] = useState(null);
   const [hidden, setHidden] = useState(''); // the version whose notice was put away (kept by the app: updates.js)
-  const [open, setOpen] = useState(null); // 'computers' | 'ports' | null
+  const [self, setSelf] = useState(null); // whether this copy puts the newer version in place itself (self-update.js)
+  const [open, setOpen] = useState(null); // 'usage' | 'computers' | 'ports' | null
   const bar = useRef(null);
 
   // the coding tools: read again a moment after any of them says something
@@ -198,10 +200,12 @@ export default function StatusBar({ state, folder, onState, onWork, toast }) {
   useEffect(() => {
     const read = () =>
       call('updates:state')
-        .then((now) => (setUpdate(now?.found || null), setHidden(now?.dismissed || '')))
+        .then((now) => (setUpdate(now?.found || null), setHidden(now?.dismissed || ''), setSelf(now?.self || null)))
         .catch(() => {});
     read();
-    return desktop.on('update:ready', read);
+    const offReady = desktop.on('update:ready', read);
+    const offProgress = desktop.on('update:progress', setSelf);
+    return () => (offReady(), offProgress());
   }, []);
   useEffect(() => {
     if (!open) return undefined;
@@ -221,6 +225,11 @@ export default function StatusBar({ state, folder, onState, onWork, toast }) {
     setHidden(update.version);
     call('updates:dismiss', update.version).catch(() => {});
   };
+  // the download starts, and Settings opens on the Updates card where it is followed
+  const updateNow = () => {
+    call('updates:download').catch((err) => toast(err.message));
+    call('updates:open', 'settings').catch(() => {});
+  };
   return (
     <footer className="status-bar no-drag" ref={bar} aria-label="Status">
       <button type="button" className="status-item" title="The coding tools on this computer: open the work" onClick={onWork}>
@@ -231,6 +240,15 @@ export default function StatusBar({ state, folder, onState, onWork, toast }) {
         </span>
       </button>
       <span className="grow" />
+      <UsageMeter
+        open={open === 'usage'}
+        onToggle={() => toggle('usage')}
+        onClose={() => setOpen(null)}
+        onDetails={() => window.dispatchEvent(new Event('orkosi:usage'))}
+        state={state}
+        onState={onState}
+        toast={toast}
+      />
       <button
         type="button"
         className={`status-item ${awake ? 'is-on' : ''}`}
@@ -253,10 +271,14 @@ export default function StatusBar({ state, folder, onState, onWork, toast }) {
         type="button"
         className="status-item"
         aria-label="Computers"
+        aria-labelledby="machine-counts"
         aria-expanded={open === 'computers'}
         title="How busy this computer is, and the others you work on"
         onClick={() => toggle('computers')}
       >
+        <span hidden id="machine-counts">
+          Computers · CPU {machine ? percent(machine.cpu) : 'unavailable'} · {machine?.others?.length || 0} other computers
+        </span>
         <Icon name="activity" size={13} />
         <span>{machine ? percent(machine.cpu) : ''}</span>
         <Icon name="server" size={13} />
@@ -265,14 +287,16 @@ export default function StatusBar({ state, folder, onState, onWork, toast }) {
       <button
         type="button"
         className="status-item"
+        id="ports-toggle"
         aria-label="Ports"
+        aria-labelledby="ports-toggle port-count"
         aria-expanded={open === 'ports'}
         title="The ports the folder in front listens on"
         disabled={!folder}
         onClick={() => toggle('ports')}
       >
         <Icon name="plug" size={13} />
-        <span>{ports.length}</span>
+        <span id="port-count">{ports.length}</span>
       </button>
       {update && (
         <button
@@ -301,18 +325,35 @@ export default function StatusBar({ state, folder, onState, onWork, toast }) {
             </button>
           </header>
           <p>
-            Orkosi {update.version} is ready to download.{' '}
+            Orkosi {update.version} is{' '}
+            {self?.status === 'downloaded' ? 'downloaded' : self?.able ? 'ready to install' : 'ready to download'}.{' '}
             <button type="button" className="link" onClick={() => call('updates:open', 'notes')}>
               Release notes
             </button>
           </p>
           <p className="muted">
-            Your folders and conversations are kept: they are there when the new version opens. Close this one before you open the file.
+            {self?.able
+              ? 'Your folders and conversations are kept: they are there when Orkosi opens again as the new version.'
+              : 'Your folders and conversations are kept: they are there when the new version opens. Close this one before you open the file.'}
           </p>
           <div className="row end">
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => call('updates:open', 'download')}>
-              <Icon name="download" size={13} /> {update.download ? 'Download' : 'Open the release'}
-            </button>
+            {self?.status === 'downloaded' ? (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                onClick={() => call('updates:restart').catch((err) => toast(err.message))}
+              >
+                <Icon name="rotate-cw" size={13} /> Restart to update
+              </button>
+            ) : self?.able ? (
+              <button type="button" className="btn btn-primary btn-sm" onClick={updateNow}>
+                <Icon name="download" size={13} /> {self.status === 'downloading' ? 'Downloading…' : 'Update now'}
+              </button>
+            ) : (
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => call('updates:open', 'download')}>
+                <Icon name="download" size={13} /> {update.download ? 'Download' : 'Open the release'}
+              </button>
+            )}
           </div>
         </aside>
       )}

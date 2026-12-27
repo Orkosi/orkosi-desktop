@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import { execFileSync } from 'node:child_process';
-import { launch, close, hostGone } from './launch.mjs';
+import { launch, close, hostGone, removeFixture } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
 import { writeDirectTool } from './direct-tool.mjs';
 
@@ -47,7 +47,7 @@ async function folder(t) {
     await close(app);
     await hostGone(userData);
     await stand.close();
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeFixture(dir);
     assert.deepEqual(errors, []);
   });
   await app.evaluate(({ dialog }, picked) => {
@@ -193,7 +193,10 @@ test('Terminal follows a printed file location into the editor and can reopen th
   const { shell: s, app, shot } = await folder(t);
   await s.click('[aria-label="New terminal"]');
   await s.click('.term-pane:not([hidden]) .term-host');
-  await s.keyboard.type("clear; printf 'hours%s:12:2\\n' .md\n");
+  // the shell's prompt first: typed while it still starts, the keys mix with the answers to its own questions
+  await s.waitForFunction(() => window.orkosiScreens().some((text) => /[%$#>] ?$/.test(text)));
+  // Position the printed path at the first cell before hovering. The isolated Linux shell has no 'clear' utility.
+  await s.keyboard.type(process.platform === 'win32' ? 'cls & echo hours.md:12:^2\n' : "printf '\\033[2J\\033[Hhours%s:12:2\\n' .md\n");
   await s.waitForFunction(() => window.orkosiScreens().some((text) => text.includes('hours.md:12:2')));
   const screen = s.locator('.term-pane:not([hidden]) .xterm-screen');
   await screen.hover({ position: { x: 21, y: 9 } });

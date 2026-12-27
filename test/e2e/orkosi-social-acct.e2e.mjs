@@ -124,8 +124,14 @@ test('Social: the accounts, one post and the autopilot', { timeout: 240000 }, as
       .click();
     await place.getByRole('heading', { name: /New beans this week/ }).waitFor();
     await settled();
-    for (const words of ['Publish now', 'Edit', 'Move', 'Cancel it', 'Make a review link', 'Duplicate', 'Delete'])
+    for (const words of ['Publish now', 'Edit', 'Move', 'Cancel it', 'Make a review link', 'More'])
       await place.getByRole('button', { name: words, exact: true }).waitFor();
+    // (what is done seldom sits under More; the head keeps one filled button, the next real action)
+    await press('More');
+    for (const words of ['Duplicate', 'Delete']) await place.getByRole('menuitem', { name: words }).waitFor();
+    await shell.keyboard.press('Escape');
+    await place.getByRole('menu').waitFor({ state: 'detached' });
+    assert.equal(await place.locator('.ok-head .btn-primary').count(), 1, 'one filled button in the head of a post');
     await press('Make a review link');
     await modal.getByText(/review\/\d+\/k9s2/).waitFor();
     asked('POST /marketing/social/posts/1/approval-links');
@@ -161,12 +167,18 @@ test('Social: the accounts, one post and the autopilot', { timeout: 240000 }, as
     asked('POST /marketing/social/accounts/16/resume');
 
     // ── connecting Instagram: the network's own page opens in the browser; the app notices the account by itself ─
+    // Record the browser handoff without opening the test domain in the person's browser.
+    await run.app.evaluate(({ shell: system }) => {
+      globalThis.connectionLinks = [];
+      system.openExternal = async (url) => void globalThis.connectionLinks.push(url);
+    });
     await place.getByRole('region', { name: 'Instagram', exact: true }).getByRole('button', { name: 'Connect Instagram' }).click();
     await modal.getByText(/Orkosi never sees your password/).waitFor();
     await modal.getByRole('button', { name: /Continue in the browser/ }).click();
     asked('POST /white-label/links');
     await modal.getByText(/Finish in your browser/).waitFor();
     await look('connect-waiting');
+    assert.deepEqual(await run.app.evaluate(() => globalThis.connectionLinks), ['https://connect.orkosi.test/c/abc']);
     // (the stand-in answers "still signing in" once, then "completed": the second look, three seconds later, finds it)
     await says('Instagram is connected.');
     const looks = run.asked().filter((r) => /^GET \/white-label\/links\/link-\d+$/.test(r));

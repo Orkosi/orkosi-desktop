@@ -13,8 +13,10 @@ import path from 'node:path';
 import http from 'node:http';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { launch, close, hostGone } from './launch.mjs';
+import { launch, close, hostGone, removeFixture } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
+import { remotePath } from '../fixtures/posix-host.cjs';
+import { remoteEnvironment } from './remote-fixture.mjs';
 
 // (asked to carry a port, it does: a small program passes what comes to the port here on to the port "there")
 const fakeSsh = (home, log, relay) => `#!/bin/sh
@@ -22,9 +24,13 @@ carry=
 while [ $# -gt 0 ]; do case "$1" in -o) shift 2;; -t|-N) shift;; -L) carry="$2"; shift 2;; *) break;; esac; done
 host="$1"; shift
 echo "$host" >> "${log}"
-if [ -n "$carry" ]; then exec "${process.execPath}" "${relay}" "$carry"; fi
+if [ -n "$carry" ]; then
+  # The host:port pairs are a forwarding rule, not a path list for Git Bash to translate.
+  export MSYS2_ARG_CONV_EXCL=127.0.0.1:
+  exec "${remotePath(process.execPath)}" "${relay}" "$carry"
+fi
 if [ "$host" = "locked" ]; then echo "locked: Permission denied (publickey)." >&2; exit 255; fi
-export HOME="${home}" SHELL=/bin/sh PATH="${home}/bin:/usr/bin:/bin"
+${remoteEnvironment(home)}
 exec /bin/sh -c "$*"
 `;
 const FAKE_TOOL = `#!/bin/sh
@@ -57,15 +63,19 @@ test('a folder on another computer: found through ssh, its terminals and its cod
   fs.writeFileSync(
     relay,
     `const net = require('net');
-const [, here, , there] = process.argv[2].split(':').map(Number);
-net.createServer((from) => {
+const rule = process.argv[2];
+if (!/^127[.]0[.]0[.]1:[0-9]+:127[.]0[.]0[.]1:[0-9]+$/.test(rule)) throw new Error('Invalid SSH forwarding rule');
+const [, here, , there] = rule.split(':').map(Number);
+const listening = net.createServer((from) => {
   const to = net.connect(there, '127.0.0.1');
   from.pipe(to).pipe(from);
   for (const s of [from, to]) s.on('error', () => {});
-}).listen(here, '127.0.0.1');
+});
+// A new SSH connection may still be authenticating when the person opens the preview.
+setTimeout(() => listening.listen(here, '127.0.0.1', () => console.log('Forward listening: ' + rule)), 1250);
 `,
   );
-  fs.writeFileSync(path.join(bin, 'ssh'), fakeSsh(home, log, relay), { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'ssh'), fakeSsh(home, remotePath(log), remotePath(relay)), { mode: 0o755 });
   fs.writeFileSync(path.join(dir, 'ssh-config'), 'Host dev\n  HostName 10.0.0.4\nHost *\n  User me\n');
 
   const standIn = await startStandIn({ dir: path.join(dir, 'orkosi') });
@@ -93,24 +103,25 @@ net.createServer((from) => {
     await shell.click('.rail [aria-label="A folder on another computer"]');
     await shell.waitForSelector('#remote-hosts option', { state: 'attached' });
     assert.deepEqual(await shell.$$eval('#remote-hosts option', (els) => els.map((el) => el.value)), ['dev']);
-    assert.equal(await shell.isDisabled('.dialog button[type=submit]'), true);
+    const openFolder = shell.locator('.dialog:has(#remote-hosts) button[type=submit]');
+    assert.equal(await openFolder.isDisabled(), true);
 
     // a computer ssh cannot sign in to without asking: said, and nothing is kept
     await shell.fill('[aria-label="The other computer"]', 'locked');
-    await shell.click('.dialog button[type=submit]');
+    await openFolder.click();
     await shell.waitForSelector('.toast:has-text("ssh could not reach locked without asking for something")');
     // a name that would be an option of ssh never reaches it
     await shell.fill('[aria-label="The other computer"]', '-oProxyCommand=touch never');
-    await shell.click('.dialog button[type=submit]');
+    await openFolder.click();
     await shell.waitForSelector('.toast:has-text("Name the other computer as ssh knows it")');
 
     // the folder, named from the home there: found, and kept under where that computer says it is
     await shell.fill('[aria-label="The other computer"]', 'dev');
     await shell.fill('[aria-label="The folder there"]', '~/code/site');
     await shot('70-a-folder-on-another-computer');
-    await shell.click('.dialog button[type=submit]');
+    await openFolder.click();
     await shell.waitForFunction(() => document.querySelector('.ws .bar-title')?.textContent === 'site on dev');
-    assert.equal(await shell.textContent('.ws .ws-head .task-meta'), `dev:${site} · main`);
+    assert.equal(await shell.textContent('.ws .ws-head .task-meta'), `dev:${remotePath(site)} · main`);
     assert.equal(await shell.textContent('.rail .ws-row.is-active .task-meta'), 'On another computer');
     assert.match(await shell.innerText('[aria-label="On another computer"]'), /Coding tools found there: Claude Code\./);
     await shell.waitForSelector('[aria-label="On another computer"]:has-text("Nothing changed since the last commit.")');
@@ -141,7 +152,7 @@ net.createServer((from) => {
 
     // its coding tool runs there, in the folder; what is typed reaches it
     await shell.click('.ws button:has-text("Start Claude Code")');
-    await onScreen(`REMOTE CLAUDE in ${site} with 0 arguments`);
+    await onScreen(`REMOTE CLAUDE in ${remotePath(site)} with 0 arguments`);
     await shell.keyboard.type('hello there\n');
     await onScreen('REMOTE GOT: hello there');
     assert.equal(await shell.textContent('.tab.is-active .tab-words'), 'Claude Code');
@@ -152,7 +163,7 @@ net.createServer((from) => {
     await shell.waitForFunction(() => document.querySelectorAll('.ws .tab').length === 2);
     await shell.waitForFunction(() => window.orkosiScreens().some((text) => /\$\s*$/.test(text)), null, { timeout: 30000 });
     await shell.keyboard.type('echo "AT $(pwd) HOME $HOME"; echo http://localhost:4321/\n');
-    await onScreen(`AT ${site} HOME ${home}`);
+    await onScreen(`AT ${remotePath(site)} HOME ${remotePath(home)}`);
     await onScreen('http://localhost:4321/');
     // an address it prints is of that computer: no preview of this computer's is offered for it
     await shell.waitForTimeout(600);
@@ -178,7 +189,7 @@ net.createServer((from) => {
     await shell.click('.command-form button[type=submit]');
     await shell.click('button[aria-label="Run Where"]');
     await shell.waitForSelector('[role=dialog]', { state: 'detached' });
-    await onScreen(`KEPT RAN in ${site} of ${home} with it's quote`);
+    await onScreen(`KEPT RAN in ${remotePath(site)} of ${remotePath(home)} with it's quote`);
     await shell.waitForSelector('.tab:has-text("Where")');
 
     // a tool the app was not told is there is not started
@@ -252,6 +263,9 @@ net.createServer((from) => {
 
     // words are looked for in the files there (what git there knows and what is new), and a line found opens its file
     await shell.fill('[aria-label="Find a file there"]', 'on HOLIDAYS');
+    await shell.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve())));
+    assert.equal(await shell.inputValue('[aria-label="Find a file there"]'), 'on HOLIDAYS');
+    assert.equal(await shell.evaluate(() => window.orkosiScreens().some((text) => text.includes('on HOLIDAYS'))), false);
     await shell.waitForSelector('[aria-label="Lines found there"] .hit:has-text("index.html")');
     assert.match(await shell.innerText('[aria-label="Lines found there"]'), /index\.html:\d+\s+<p>Closed on Sundays<\/p> and on holidays/);
     assert.equal(await shell.locator('[aria-label="Lines found there"] .hit').count(), 1);
@@ -308,6 +322,7 @@ net.createServer((from) => {
       await shell.click('.port-bring button');
       await shell.waitForFunction(() => document.querySelector('[aria-label="A port of that computer"]').value === '');
       assert.equal(await shell.locator('[aria-label="Ports brought here"] .port-row').count(), 1);
+      // Open immediately, even though the relay may still be starting. The page must appear without a manual reload.
       const opened = app.waitForEvent('window');
       await shell.click('[aria-label="Ports brought here"] .port-open');
       const preview = await opened;
@@ -332,12 +347,15 @@ net.createServer((from) => {
     );
     try {
       const found = Number(String((await once(served.stdout, 'data'))[0]).trim());
+      if (process.platform === 'win32') fs.writeFileSync(path.join(home, 'server-cwd'), `p${served.pid}\nn${remotePath(site)}\n`);
       await shell.click('[aria-label="On another computer"] [aria-label="Look again"]');
       await shell.waitForSelector(`[aria-label="Ports that listen there"] .port-row:has-text("port ${found}")`, { timeout: 20000 });
       assert.equal(await shell.locator('[aria-label="Ports that listen there"] .port-row').count(), 1, 'only the programs of that folder');
       await shot('75-ports-found-there');
       await shell.click(`[aria-label="Bring port ${found} here"]`);
       await shell.waitForSelector(`[aria-label="Ports brought here"] .port-row:has-text("port ${found} there")`);
+      const local = Number(/localhost:(\d+)/.exec(await shell.innerText('[aria-label="Ports brought here"] .port-row'))[1]);
+      await onScreen(`Forward listening: 127.0.0.1:${local}:127.0.0.1:${found}`);
       // once here it is no longer offered
       await shell.waitForSelector('[aria-label="Ports that listen there"]', { state: 'detached' });
       await shell.click(`.tab:has-text("Port ${found}") .tab-x`);
@@ -348,7 +366,7 @@ net.createServer((from) => {
 
     // forgotten: its place on this computer goes, and nothing on the other computer is touched
     const kept = JSON.parse(fs.readFileSync(path.join(userData, 'settings.json'), 'utf8')).workspaces[0];
-    assert.deepEqual(kept.remote, { host: 'dev', dir: site, branch: 'main', tools: ['claude', 'amp'] });
+    assert.deepEqual(kept.remote, { host: 'dev', dir: remotePath(site), branch: 'main', tools: ['claude', 'amp'] });
     assert.deepEqual(fs.readdirSync(kept.dir), []);
     await shell.click('.ws [aria-label="More"]');
     await shell.click('.menu >> text=Remove from this list');
@@ -375,6 +393,6 @@ net.createServer((from) => {
     await close(app);
     await standIn.close();
     await hostGone(userData);
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeFixture(dir);
   }
 });

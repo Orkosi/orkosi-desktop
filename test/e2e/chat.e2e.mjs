@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { launch, close, hostGone } from './launch.mjs';
+import { launch, close, hostGone, removeFixture } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
 import { lowContrast, said as unreadable } from './contrast.mjs';
 
@@ -24,7 +24,8 @@ S=5e55104e-0000-4000-8000-00000000c4a7
 T="$(dirname "$0")/../transcripts/$S.jsonl"
 mkdir -p "$(dirname "$T")"; : > "$T"
 N=0
-hook() { printf '{"hook_event_name":"%s","session_id":"%s","transcript_path":"%s","tool_name":"%s","tool_input":{"command":"%s"}}' "$1" "$S" "$T" "$2" "$3" | sh "$ORKOSI_HOOK_SCRIPT"; }
+T_JSON="$(node -e 'process.stdout.write(JSON.stringify(require("node:path").resolve(process.argv[1])))' -- "$T")"
+hook() { printf '{"hook_event_name":"%s","session_id":"%s","transcript_path":%s,"tool_name":"%s","tool_input":{"command":"%s"}}' "$1" "$S" "$T_JSON" "$2" "$3" | sh "$ORKOSI_HOOK_SCRIPT"; }
 rec() { N=$((N+1)); printf '{"type":"%s","uuid":"u-%s","timestamp":"%s","message":{"role":"%s","model":"stand-in-1","usage":{"input_tokens":1200,"output_tokens":300},"content":%s}}\\n' "$1" "$N" "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" "$1" "$2" >> "$T"; }
 echo "STAND-IN CHAT TOOL ready"
 printf '\\033]0;✳ Opening hours of the shop\\007'
@@ -129,14 +130,24 @@ test(
       await shell.waitForSelector('.chat:not([hidden]) .chat-hello:has-text("What should Claude Code do here?")');
       assert.equal(await shell.isVisible('.term-pane:not(.chat)'), false, 'the terminal is not drawn while the chat is');
       await shot('40-chat-empty');
+      const composer = shell.locator('.chat:not([hidden]) .chat-input');
+      const oversized = '  ~~~~md\n```\nexample\n```\n~~~~\n'.padEnd(99999, 'x') + '👩🏽‍💻';
+      await composer.fill(oversized);
+      await composer.evaluate((el) => el.setSelectionRange(3, 12, 'backward'));
+      await composer.press('Enter');
+      await shell.waitForSelector('.toast-error:has-text("Message not sent")');
+      assert.equal(await composer.inputValue(), oversized);
+      assert.deepEqual(await composer.evaluate((el) => [el.selectionStart, el.selectionEnd, el.selectionDirection]), [3, 12, 'backward']);
+      await shell.click('.toast-error .toast-close');
 
       // a message is typed into the terminal; the tool's answer comes back out of its file
       await write('Add the opening hours');
       await shell.waitForSelector('.chat-msg.is-assistant:has-text("You said: Add the opening hours")', { timeout: 20000 });
       assert.deepEqual(await said('user'), ['Add the opening hours'], 'shown once: the message being sent became the one the tool read');
-      assert.equal(await shell.textContent('.chat-tool .chat-tool-name'), 'Thought');
-      await shell.click('.chat-tool .chat-tool-line');
-      assert.equal(await shell.textContent('.chat-tool .chat-code'), 'A simple request.');
+      // the thought is a quiet line with its time; the thought itself one press away
+      assert.equal(await shell.textContent('.chat-thought .chat-steps-words'), 'Thought briefly');
+      await shell.click('.chat-thought .chat-steps-line');
+      assert.equal((await shell.textContent('.chat-thought-body')).trim(), 'A simple request.');
       await shot('41-chat-answer');
 
       // the tool asks leave to run a command: said in the chat, answered there with the first choice of its prompt
@@ -144,15 +155,17 @@ test(
       await shell.waitForSelector('.chat-ask');
       assert.match(await shell.textContent('.chat-ask'), /Claude Code asks to use Bash: npm test/);
       // the ask is read from the terminal and the command's line from the tool's file: either may be drawn first
-      await shell.waitForSelector('.chat-tool:has-text("Bash") .pulse', { timeout: 20000 });
+      // (the call is said in words, never as the tool's name and its arguments)
+      await shell.waitForSelector('.chat-steps:has-text("Running npm test") .pulse', { timeout: 20000 });
       await shot('42-chat-asks');
       await shell.click('.chat-ask button:has-text("Allow once")');
       await shell.waitForSelector('.chat-msg.is-assistant:has-text("All 3 tests pass.")', { timeout: 20000 });
       assert.equal(await shell.textContent('.chat-msg.is-assistant strong'), '3 tests');
       await shell.waitForSelector('.chat-ask', { state: 'detached' });
-      await shell.click('.chat-tool:has-text("Bash") .chat-tool-line');
-      assert.equal(await shell.textContent('.chat-tool:has-text("Bash") .chat-result'), '3 tests passed');
-      assert.equal(await shell.isVisible('.chat-tool:has-text("Bash") .pulse'), false);
+      await shell.waitForSelector('.chat-steps:has-text("Ran npm test")');
+      await shell.click('.chat-steps:has-text("Ran npm test") .chat-steps-line');
+      assert.equal(await shell.textContent('.chat-steps:has-text("Ran npm test") .chat-result'), '3 tests passed');
+      assert.equal(await shell.isVisible('.chat-steps:has-text("Ran npm test") .pulse'), false);
       await shot('43-chat-allowed');
 
       // refused: the Escape key of the tool's own prompt
@@ -160,7 +173,7 @@ test(
       await shell.waitForSelector('.chat-ask');
       await shell.click('.chat-ask button:has-text("Refuse")');
       await shell.waitForSelector('.chat-msg.is-assistant:has-text("I did not run them.")', { timeout: 20000 });
-      assert.equal(await shell.isVisible('.chat-tool.is-error .chat-tool-failed'), true);
+      assert.equal(await shell.isVisible('.chat-steps .chat-tool-failed'), true);
       assert.deepEqual(await said('user'), ['Add the opening hours', 'Run the tests', 'Run the tests again']);
 
       // a note from the editor: the file and the line it is about go to the tool as a message
@@ -188,8 +201,9 @@ test(
       assert.equal((await said('user')).length, 4, 'choosing a file sent nothing');
       await shell.press('.chat:not([hidden]) .chat-input', 'Enter');
       await shell.waitForSelector('.chat-msg.is-assistant:has-text("You said: Look at @README.md")', { timeout: 20000 });
-      // what the tool says it holds of the conversation
-      assert.equal((await shell.textContent('.chat:not([hidden]) .chat-meta')).trim(), 'stand-in-1 · 2k tokens in the conversation');
+      // what the tool says it holds of the conversation; the model it named is on the model button of the box
+      assert.equal((await shell.textContent('.chat:not([hidden]) .chat-meta')).trim(), '2k tokens in the conversation');
+      assert.equal(await shell.getAttribute('.chat:not([hidden]) button.chat-model', 'data-model'), 'stand-in-1');
 
       // a pasted picture is kept as a file of the app and its path is written into the message
       await shell.evaluate(() => {
@@ -198,8 +212,15 @@ test(
         const el = document.querySelector('.chat:not([hidden]) .chat-input');
         el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
       });
-      await shell.waitForFunction(() => /pasted-\d+-1\.png $/.test(document.querySelector('.chat:not([hidden]) .chat-input').value));
-      const pasted = (await shell.inputValue('.chat:not([hidden]) .chat-input')).trim();
+      await shell.waitForFunction(() => document.querySelector('.chat:not([hidden]) .chat-input').value.includes('pasted-'));
+      // Backslashes, spaces and apostrophes make a single quoted shell argument necessary.
+      const word = await shell.inputValue('.chat:not([hidden]) .chat-input');
+      const pasted = word
+        .trim()
+        .replace(/^'(.*)'$/, '$1')
+        .replaceAll("'\\''", "'");
+      assert.match(path.basename(pasted), /^pasted-\d+-1\.png$/);
+      assert.equal(word, /^[\w@%+=:,./-]+$/.test(pasted) ? pasted + ' ' : "'" + pasted.replaceAll("'", "'\\''") + "' ");
       assert.ok(pasted.startsWith(path.join(userData, 'attachments')), 'in the app’s own data folder');
       assert.deepEqual([...fs.readFileSync(pasted)], [0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
       await shell.fill('.chat:not([hidden]) .chat-input', '');
@@ -237,7 +258,7 @@ test(
       await close(app);
       await standIn.close();
       await hostGone(userData);
-      fs.rmSync(dir, { recursive: true, force: true });
+      removeFixture(dir);
     }
   },
 );
@@ -248,7 +269,8 @@ if [ "$1" = "--version" ]; then echo "codex-cli 9.9.9 (stand-in)"; exit 0; fi
 D="$(dirname "$0")/../codex-home/sessions/$(date +%Y/%m/%d)"; mkdir -p "$D"
 T="$D/rollout-$(date +%Y-%m-%dT%H-%M-%S)-5e55104e.jsonl"
 now() { date -u +%Y-%m-%dT%H:%M:%S.000Z; }
-printf '{"type":"session_meta","timestamp":"%s","payload":{"id":"5e55104e","cwd":"%s"}}\n' "$(now)" "$PWD" > "$T"
+printf '{"type":"session_meta","timestamp":"%s","payload":{"id":"5e55104e","cwd":%s}}\n' "$(now)" "$(node -e 'process.stdout.write(JSON.stringify(process.cwd()))')" > "$T"
+printf '{"type":"turn_context","timestamp":"%s","payload":{"model":"gpt-stand-in"}}\n' "$(now)" >> "$T"
 echo "STAND-IN CODEX ready"
 N=0
 while IFS= read -r line; do
@@ -257,6 +279,7 @@ while IFS= read -r line; do
   printf '{"type":"event_msg","timestamp":"%s","payload":{"type":"user_message","message":"%s"}}\n' "$(now)" "$line" >> "$T"
   printf '{"type":"response_item","timestamp":"%s","payload":{"type":"function_call","name":"shell","call_id":"call_%s","arguments":"{\\"command\\":[\\"bash\\",\\"-lc\\",\\"npm test\\"]}"}}\n' "$(now)" "$N" >> "$T"
   printf '{"type":"response_item","timestamp":"%s","payload":{"type":"function_call_output","call_id":"call_%s","output":"3 tests passed"}}\n' "$(now)" "$N" >> "$T"
+  printf '{"type":"event_msg","timestamp":"%s","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":500}},"rate_limits":{"plan_type":"pro"}}}\n' "$(now)" >> "$T"
   printf '{"type":"event_msg","timestamp":"%s","payload":{"type":"agent_message","message":"Codex heard: %s"}}\n' "$(now)" "$line" >> "$T"
 done
 `;
@@ -308,16 +331,19 @@ test('Codex’s conversation is a chat too: its session file is found by the fol
     await shell.waitForSelector('.chat-msg.is-assistant:has-text("Codex heard: Add the opening hours")', { timeout: 20000 });
     const users = await shell.$$eval('.chat-msg.is-user', (els) => els.map((el) => el.textContent.trim()));
     assert.deepEqual(users, ['Add the opening hours'], 'Codex writes a message twice in its file: it is shown once');
-    assert.equal(await shell.textContent('.chat-tool .chat-tool-name'), 'shell');
-    assert.equal(await shell.textContent('.chat-tool .chat-tool-what'), 'npm test');
-    await shell.click('.chat-tool .chat-tool-line');
+    assert.equal(await shell.textContent('.chat-steps .chat-steps-words'), 'Ran npm test');
+    await shell.click('.chat-steps .chat-steps-line');
     assert.equal(await shell.textContent('.chat-tool .chat-result'), '3 tests passed');
+    const billing = shell.locator('.chat:not([hidden]) .chat-billing');
+    assert.equal(await billing.innerText(), 'Context gpt-stand-in · Billing unavailable');
+    assert.equal(await shell.locator('.chat:not([hidden]) .chat-cost').count(), 0);
+    assert.equal(await shell.locator('.chat:not([hidden]) .chat-ring').count(), 0);
     if (shots) await shell.screenshot({ path: path.join(shots, '45-chat-codex.png') });
     assert.deepEqual(errors, []);
   } finally {
     await close(app);
     await standIn.close();
     await hostGone(userData);
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeFixture(dir);
   }
 });

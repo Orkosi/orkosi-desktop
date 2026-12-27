@@ -22,7 +22,9 @@ test('find in a terminal: opened with the keys, counted, gone through, closed', 
     // printed by a program, so the words are in the output and not in what was typed (nor in the file's name)
     await shell.click('.term-pane:not([hidden]) .term-host');
     await shell.keyboard.type(
-      `clear; for n in 1 2 3; do printf 'pel%s number %s\\n' ican $n; done; printf 'PEL%s\\nlast li%s\\n' ICAN ne\n`,
+      process.platform === 'win32'
+        ? 'cls & echo pel^ican number 1& echo pel^ican number 2& echo pel^ican number 3& echo PEL^ICAN& echo last li^ne\n'
+        : `clear; for n in 1 2 3; do printf 'pel%s number %s\\n' ican $n; done; printf 'PEL%s\\nlast li%s\\n' ICAN ne\n`,
     );
     await onScreen('last line');
 
@@ -57,7 +59,7 @@ test('find in a terminal: opened with the keys, counted, gone through, closed', 
     // Escape closes it, and what is typed goes to the terminal again
     await shell.press('.term-find input', 'Escape');
     await shell.waitForSelector('.term-find', { state: 'detached' });
-    await shell.keyboard.type("printf 'back in the ter%s\\n' minal\n");
+    await shell.keyboard.type(process.platform === 'win32' ? 'echo back in the ter^minal\n' : "printf 'back in the ter%s\\n' minal\n");
     await onScreen('back in the terminal');
 
     // the menu opens it as well, on the terminal in front

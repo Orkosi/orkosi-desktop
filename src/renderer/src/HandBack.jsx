@@ -69,7 +69,7 @@ export function HandBack({ workspace, status, tool = null, onDone, onAsked = nul
   };
   const submit = (event) => {
     event.preventDefault();
-    if (busy) return;
+    if (busy || mainDisabled) return;
     if (failed && tool && !anyway) give();
     else if (!running || anyway) send();
   };
@@ -91,6 +91,11 @@ export function HandBack({ workspace, status, tool = null, onDone, onAsked = nul
         The branch <span className="mono">{workspace.branch}</span> is sent to the product&apos;s repository, then Orkosi runs its checks,
         reviews the work and ships it.
       </p>
+      {checks.error && (
+        <p className="warn" role="alert">
+          Could not load the checks. Close this window and try again.
+        </p>
+      )}
       <ChecksBlock declared={checks.declared} run={run} loaded={checks.loaded} onStop={checks.stop} />
       {run && !run.running && run.summary.couldNot > 0 && !failed && (
         <p className="muted">A check that could not run here does not hold the hand-back: Orkosi runs it after.</p>

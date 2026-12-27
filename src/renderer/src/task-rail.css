@@ -1,0 +1,27 @@
+/* Keep the window toolbar above the task header rather than beside its actions. */
+.app.task-compact .content {
+  padding-top: 42px;
+}
+.app.task-compact.no-rail .content .ok-place > .bar {
+  padding-inline: 12px;
+}
+.app.task-compact .ok-crumb > :not(strong) {
+  display: none;
+}
+.app.task-compact:not(.no-rail) .rail {
+  width: 100%;
+}
+.app.task-compact:not(.no-rail) .content {
+  display: none;
+}
+.app.task-compact .rail-scroll {
+  scroll-padding-block: 8px;
+}
+.app.task-compact .rail {
+  overflow-y: auto;
+}
+@media (max-height: 440px) {
+  .app.task-compact .rail-scroll {
+    min-height: 118px;
+  }
+}

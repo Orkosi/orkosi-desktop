@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { Icon } from './icons.jsx';
 import { call } from './desktop.js';
 import { Dialog } from './Dialogs.jsx';
+import { MicButton } from './Dictation.jsx';
 
 /**
  * @param {{ products: any[], product: string, here?: boolean, canBuildHere?: boolean, toolName?: string,
@@ -58,7 +59,10 @@ export default function NewTask({ products, product, here = false, canBuildHere 
         </select>
       </label>
       <label className="field">
-        <span>What should be done</span>
+        <span className="field-label">
+          What should be done
+          <MicButton value={title} onChange={setTitle} toast={toast} what="the title" size={12} />
+        </span>
         <input
           className="input"
           autoFocus
@@ -70,7 +74,10 @@ export default function NewTask({ products, product, here = false, canBuildHere 
         />
       </label>
       <label className="field">
-        <span>The details (optional)</span>
+        <span className="field-label">
+          The details (optional)
+          <MicButton value={description} onChange={setDescription} toast={toast} what="the details" size={12} />
+        </span>
         <textarea
           className="input"
           rows={5}

@@ -90,3 +90,24 @@ test('a body in another shape is an older server too; a failed read keeps what i
   assert.equal(cold.get().absent, false);
   assert.equal((await cold.load({ force: true })).plan.slug, 'free');
 });
+
+test('late answers and refusals cannot replace a different account or its pending read', async () => {
+  const { createPlanLimitsStore } = await load();
+  for (const refuse of [true, false]) {
+    const first = Promise.withResolvers(),
+      second = Promise.withResolvers();
+    const { read, asked } = server([first.promise, second.promise]);
+    const store = createPlanLimitsStore(read);
+    const old = store.load();
+    store.reset();
+    const current = store.load();
+    if (refuse) first.reject({ status: 404 });
+    else first.resolve(PAID);
+    assert.equal(await old, null);
+    assert.equal(store.get().answer, undefined);
+    assert.equal(store.load(), current);
+    second.resolve(FREE);
+    assert.equal((await current).plan.slug, 'free');
+    assert.equal(asked.length, 2);
+  }
+});

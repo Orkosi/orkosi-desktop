@@ -71,6 +71,7 @@ function createHost({ dir, version = '0', pty = () => require('@lydell/node-pty'
   /** @type {Set<import('node:net').Socket>} */
   const clients = new Set();
   let idleTimer = null;
+  let closed = false;
 
   const describe = (s) => ({ id: s.id, meta: s.meta, cols: s.cols, rows: s.rows, alive: s.alive, exitCode: s.exitCode, pid: s.pid });
   const send = (socket, msg) => {
@@ -97,7 +98,7 @@ function createHost({ dir, version = '0', pty = () => require('@lydell/node-pty'
   /** Nobody is connected: ended terminals have no reader, and with none alive there is nothing to keep. */
   function settle() {
     clearTimeout(idleTimer);
-    if (clients.size > 0) return;
+    if (closed || clients.size > 0) return;
     idleTimer = setTimeout(() => {
       if (clients.size > 0) return;
       for (const s of [...sessions.values()]) if (!s.alive) forget(s.id);
@@ -127,7 +128,10 @@ function createHost({ dir, version = '0', pty = () => require('@lydell/node-pty'
     const s = {
       id,
       proc,
-      pid: proc.pid,
+      // ConPTY sets the child pid asynchronously when its pipes are connected.
+      get pid() {
+        return proc.pid;
+      },
       meta: msg.meta || {},
       cols,
       rows,
@@ -251,6 +255,8 @@ function createHost({ dir, version = '0', pty = () => require('@lydell/node-pty'
       });
     },
     close() {
+      if (closed) return;
+      closed = true;
       clearTimeout(idleTimer);
       for (const id of [...sessions.keys()]) forget(id);
       for (const c of clients) c.destroy();
@@ -274,20 +280,44 @@ if (require.main === module) {
     process.exit(2);
   }
   const versionAt = process.argv.indexOf('--version-of-app');
+  // its own errors, kept beside the app's log in the data folder (the home folder written as ~), for the export
+  const { createLogFile } = require('./log-file');
+  const home = os.homedir();
+  const log = createLogFile({
+    dir: path.join(dir, 'logs'),
+    name: 'terminals',
+    maxBytes: 256 * 1024,
+    keep: 2,
+    clean: (text) => (home.length > 3 ? text.split(home).join('~') : text),
+  });
+  const said = (err) => ({
+    message: err?.message || String(err),
+    stack: typeof err?.stack === 'string' ? err.stack.split('\n').slice(0, 14).join('\n') : null,
+  });
+  process.on('uncaughtException', (err) => {
+    log.write({ level: 'error', source: 'terminals', message: 'The terminals’ process stopped on an error.', detail: said(err) });
+    process.stderr.write(`pty-host: ${err?.message || err}\n`);
+    process.exit(1);
+  });
+  process.on('unhandledRejection', (reason) =>
+    log.write({ level: 'error', source: 'terminals', message: 'An unanswered error.', detail: said(reason) }),
+  );
+  log.write({ level: 'info', source: 'terminals', message: 'The terminals’ process started.', detail: { pid: process.pid } });
+  function finish() {
+    host.close();
+    if (process.platform !== 'win32') process.exit(0);
+    // ConPTY asks a helper process to end all the programs on the console. Exit naturally
+    // after that child and the streams finish. Bound a stuck helper beyond its own 5s deadline.
+    setTimeout(() => process.exit(0), 6000).unref();
+  }
   const host = createHost({
     dir,
     version: versionAt > 0 ? process.argv[versionAt + 1] : '0',
-    onIdle: () => {
-      host.close();
-      process.exit(0);
-    },
+    onIdle: finish,
   });
   // the app that started it may be gone: its signals are not this process's
   process.on('SIGHUP', () => {});
-  process.on('SIGTERM', () => {
-    host.close();
-    process.exit(0);
-  });
+  process.on('SIGTERM', finish);
   // one host per data folder: when one already answers there, this one has nothing to do
   const probe = net.connect(endpointOf(dir));
   const start = () => {

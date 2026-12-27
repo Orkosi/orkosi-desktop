@@ -148,7 +148,7 @@ export function Chart({ series, kind = 'line', height, spark = false, format = (
  * A share of a whole as a bar: `<Meter value={320} of={1000} />`. Without a limit (`of` not above nought) there is
  * no bar: an empty bar would say "nothing used" of something that has no limit or was not measured.
  */
-export function Meter({ value, of, tone }) {
+export function Meter({ value, of, tone, label, valueText }) {
   const limit = Number(of);
   if (!(limit > 0)) return null;
   const part = Math.max(0, Math.min(1, (Number(value) || 0) / limit));
@@ -156,6 +156,8 @@ export function Meter({ value, of, tone }) {
     <span
       className={`ok-meter ${tone ? `is-${tone}` : part > 0.9 ? 'is-bad' : part > 0.7 ? 'is-warn' : ''}`}
       role="meter"
+      aria-label={label}
+      aria-valuetext={valueText}
       aria-valuenow={Math.round(part * 100)}
       aria-valuemin={0}
       aria-valuemax={100}

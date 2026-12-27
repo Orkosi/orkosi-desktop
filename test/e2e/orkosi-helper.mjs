@@ -17,26 +17,38 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { launch, close } from './launch.mjs';
+import { launch, close, removeFixture } from './launch.mjs';
 import { startStandIn, PERSON } from './stand-in.mjs';
 
 /** Submit the stand-in account on the app's sign-in screen. The caller still checks its own destination. */
 export async function signInFixture(shell) {
-  await shell.fill('.signin input[name="email"]', PERSON.email);
-  await shell.fill('.signin input[name="password"]', PERSON.password);
-  // Submit from the field before a native focus change can modify the fixture.
-  // orkosi.e2e.mjs separately exercises clicking the button and a refused password.
-  await shell.press('.signin input[name="password"]', 'Enter');
+  // One renderer turn keeps native focus changes and concurrent keyboard input out of
+  // a fixture login. The auth suite exercises the visible fields and submit button separately.
+  await shell.locator('.signin form:has(input[name="password"])').evaluate(
+    (form, { email, password }) => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      for (const [name, value] of Object.entries({ email, password })) {
+        const field = form.elements.namedItem(name);
+        set.call(field, value);
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      return Promise.resolve().then(() => form.requestSubmit());
+    },
+    { email: PERSON.email, password: PERSON.password },
+  );
   const home = '.rail [data-nav-id="g-home"]';
   await shell.waitForSelector(`${home}, .signin-error`);
   assert.equal(await shell.isVisible(home), true, 'The fixture account must reach Home after signing in');
 }
 
 /**
- * @param {{ name: string, role?: 'owner'|'admin'|'member'|'viewer', before?: (standIn: Awaited<ReturnType<typeof startStandIn>>) => void }} opts
+ * @param {{ name: string, role?: 'owner'|'admin'|'member'|'viewer', before?: (standIn: Awaited<ReturnType<typeof startStandIn>>) => void, args?: string[], env?: (dir: string) => Record<string, string>, opens?: 'chat'|'terminal' }} opts
  * `before`: what the stand-in's state is before the app starts (a workspace on the free plan: `s.api.state.fp.on = true`).
+ * `args`: more for the app's command line (a link that opens the app).
+ * `env`: more of the app's surroundings, from the run's folder (a stand-in coding tool: `ORKOSI_DESKTOP_TOOL_PATH`);
+ * `opens`: how that tool opens, as `launch` takes it (a terminal unless the run is about a chat of the app).
  */
-export async function signedIn({ name, role = 'owner', before }) {
+export async function signedIn({ name, role = 'owner', before, args = [], env, opens }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `orkosi-desktop-${name}-`));
   const shots = process.env.SHOTS || null;
   if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -45,10 +57,13 @@ export async function signedIn({ name, role = 'owner', before }) {
   const { app, shell } = await launch({
     userData: path.join(dir, 'profile'),
     account: true,
+    args,
+    ...(opens ? { opens } : {}),
     env: {
       ORKOSI_DESKTOP_ORIGIN: standIn.origin,
       ORKOSI_DESKTOP_WORKSPACES: path.join(dir, 'workspaces'),
-      ...(role === 'owner' || role === 'admin' ? {} : { ORKOSI_DESKTOP_NO_CONNECT: '1' }),
+      ...(role === 'owner' || role === 'admin' ? {} : { ORKOSI_DESKTOP_SKIP_DEVICE_KEY: '1' }),
+      ...(env ? env(dir) : {}),
     },
   });
   const errors = [];
@@ -56,7 +71,8 @@ export async function signedIn({ name, role = 'owner', before }) {
   const done = async () => {
     await close(app);
     await standIn.close();
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+    // Chromium can retain a profile handle briefly even after the window has closed on Windows.
+    removeFixture(dir);
   };
   try {
     await shell.waitForSelector('.signin');
@@ -72,6 +88,8 @@ export async function signedIn({ name, role = 'owner', before }) {
     dir,
     /** Opens a page by its group and its id in the bar, and waits until what it reads has arrived. */
     async open(groupId, pageId) {
+      // An occluded Electron window on a hosted Mac can stop producing frames between tests.
+      if (process.platform === 'darwin' && process.env.GITHUB_ACTIONS) await shell.bringToFront();
       await shell.click(`.rail [data-nav-id="${groupId}"]`);
       // (from the Build place the pages of the group are drawn once Orkosi's place is in front)
       await shell.waitForSelector('.ok-place');

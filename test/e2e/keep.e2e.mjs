@@ -12,12 +12,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { launch, close, hostPid, hostGone } from './launch.mjs';
+import { launch, close, removeFixture, hostPid, hostGone } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
 
 const FAKE_TOOL = `#!/bin/sh
 if [ "$1" = "--version" ]; then echo "9.9.9 (stand-in)"; exit 0; fi
-echo $$ > .tool.pid
+if test -f /proc/$$/winpid; then cat /proc/$$/winpid > .tool.pid; else echo $$ > .tool.pid; fi
 echo "STAND-IN TOOL started"
 say() { printf '{"hook_event_name":"%s","session_id":"sess-77","tool_name":"%s"}' "$1" "$2" | sh "$ORKOSI_HOOK_SCRIPT"; }
 say SessionStart
@@ -88,7 +88,7 @@ test('terminals go on while the app is closed and are back when it opens', { tim
     await first.shell.waitForFunction(() => window.orkosiScreens().length === 2);
     await sleep(800); // the shell's own start-up
     await first.shell.click('.term-pane:not([hidden]) .term-host');
-    await first.shell.keyboard.type('echo kept-$((20+3))\n');
+    await first.shell.keyboard.type(process.platform === 'win32' ? 'echo kept-^23\n' : 'echo kept-$((20+3))\n');
     await onScreen(first.shell, 'kept-23');
 
     host = hostPid(userData);
@@ -132,7 +132,7 @@ test('terminals go on while the app is closed and are back when it opens', { tim
 
     // they still answer, and nothing is written twice
     await second.shell.click('.term-pane:not([hidden]) .term-host');
-    await second.shell.keyboard.type('echo again-$((3+4))\n');
+    await second.shell.keyboard.type(process.platform === 'win32' ? 'echo again-^7\n' : 'echo again-$((3+4))\n');
     await onScreen(second.shell, 'again-7');
     const shellScreen = (await second.shell.evaluate(() => window.orkosiScreens())).find((text) => text.includes('again-7'));
     assert.equal(shellScreen.split('kept-23').length - 1, 1, 'the answer is on the screen once, not once more for the redraw');
@@ -165,5 +165,5 @@ test('terminals go on while the app is closed and are back when it opens', { tim
   }
   assert.ok(ended, 'the terminals’ own process ended with the app');
   assert.ok(!alive(toolPid), 'and so did the coding tool');
-  fs.rmSync(dir, { recursive: true, force: true });
+  removeFixture(dir);
 });

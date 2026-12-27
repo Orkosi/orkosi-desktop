@@ -13,14 +13,14 @@
  */
 
 const MOST_MESSAGES = 50;
-const MOST_TEXT = 100000;
+const { messageText } = require('./chat-input');
 const SENDING_MS = 2000;
 
 /**
  * @param {{
  *   store: { get(key: string): any, set(patch: object): any },
  *   beforeSend?: (id: string) => Promise<void>,
- *   send: (id: string, text: string) => boolean|Promise<boolean>,
+ *   send: (id: string, text: string, revision?: string) => boolean|Promise<boolean>,
  *   working: (id: string) => boolean,
  *   emit: (channel: string, payload: any) => void,
  *   now?: () => string,
@@ -42,7 +42,7 @@ function createChatQueue({ store, beforeSend, send, working, emit, now = () => n
         ? q.list
             .filter((m) => m && typeof m.text === 'string' && m.text.trim())
             .slice(0, MOST_MESSAGES)
-            .map((m) => ({ id: typeof m.id === 'string' ? m.id : idOf(), text: m.text.slice(0, MOST_TEXT), at: String(m.at || now()) }))
+            .map((m) => ({ id: typeof m.id === 'string' ? m.id : idOf(), text: m.text, revision: m.revision, at: String(m.at || now()) }))
         : [];
       if (list.length) queues.set(id, { list, held: 'restart', sending: 0 });
     }
@@ -66,7 +66,7 @@ function createChatQueue({ store, beforeSend, send, working, emit, now = () => n
     emit('chat:queue', publicOf(id));
     return publicOf(id);
   };
-  const clean = (text) => String(text ?? '').trim();
+  const clean = messageText;
 
   // Checkpoints can take seconds. Share one preparation per chat and select the message only
   // when the checkpoint finishes, so edits, removals, reordering and stops all take effect.
@@ -82,7 +82,7 @@ function createChatQueue({ store, beforeSend, send, working, emit, now = () => n
         const first = q.list[0];
         q.sending = Date.now();
         q.dispatching = first.id;
-        const sent = await send(id, first.text);
+        const sent = await send(id, messageText(first.text), first.revision);
         if (!sent) return failed();
         if (queues.get(id) === q) {
           q.list.shift();
@@ -98,10 +98,10 @@ function createChatQueue({ store, beforeSend, send, working, emit, now = () => n
       });
     return q.pending;
 
-    function failed() {
+    function failed(err) {
       q.sending = 0;
       if (queues.get(id) === q && q.list.length && !q.held) {
-        q.held = 'failed';
+        q.held = err?.code === 'STALE_TASK' ? 'stale' : err?.code === 'INPUT_REFUSED' ? 'invalid' : 'failed';
         changed(id);
       }
       return false;
@@ -116,25 +116,26 @@ function createChatQueue({ store, beforeSend, send, working, emit, now = () => n
   const api = {
     list: (id) => publicOf(id),
     /** One more message at the end of the queue. */
-    add(id, text) {
+    add(id, text, revision) {
       const words = clean(text);
-      if (!words) throw new Error('Write something first.');
+      if (!words.trim()) throw new Error('Write something first.');
       const q = entry(id);
       if (q.list.length >= MOST_MESSAGES) throw new Error(`The queue holds ${MOST_MESSAGES} messages at most.`);
-      q.list.push({ id: idOf(), text: words.slice(0, MOST_TEXT), at: now() });
+      q.list.push({ id: idOf(), text: words, revision, at: now() });
       const out = changed(id);
       // (the tool had already finished: the message goes at once)
       if (!q.held && !working(id)) kick(id);
       return out;
     },
-    edit(id, messageId, text) {
+    edit(id, messageId, text, revision) {
       const words = clean(text);
-      if (!words) throw new Error('A message cannot be empty; remove it instead.');
+      if (!words.trim()) throw new Error('A message cannot be empty; remove it instead.');
       const q = queues.get(id);
       const m = q?.list.find((x) => x.id === messageId);
       if (!m) throw new Error('That message was already sent.');
       editable(q, messageId);
-      m.text = words.slice(0, MOST_TEXT);
+      m.text = words;
+      m.revision = revision;
       return changed(id);
     },
     remove(id, messageId) {

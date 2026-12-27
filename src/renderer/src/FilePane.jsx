@@ -102,7 +102,8 @@ export default function FilePane({
     editor.current = made;
     notes.show(made);
     if (file.line) made.goTo(file.line, file.column);
-    made.focus();
+    // Opening a file can finish after the person has started naming a different item.
+    if (!document.activeElement?.closest('.tree-naming')) made.focus();
     return () => {
       notes.show(null);
       made.destroy();
@@ -205,7 +206,7 @@ export default function FilePane({
     const words = asking.words.trim();
     if (!words || !tool) return;
     try {
-      await call('chat:send', { id: tool.id, text: `In ${file.path}, ${asking.lines}: ${words}` });
+      await call('chat:send', { id: tool.id, revision: tool.revision, text: `In ${file.path}, ${asking.lines}: ${words}` });
       toast(`Sent to ${tool.name}.`, 'ok');
       setAsking(null);
     } catch (err) {

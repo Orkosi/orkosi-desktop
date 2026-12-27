@@ -9,6 +9,7 @@
 const path = require('node:path');
 const { BrowserWindow, Menu, shell, nativeTheme } = require('electron');
 const { isLocalAddress } = require('./config');
+const { loadForwardedPreview } = require('./forwarded-preview');
 const { pickScript, factsOf, clipOf } = require('./point');
 
 const isMac = process.platform === 'darwin';
@@ -137,8 +138,8 @@ function openPreview(url, from = null, onPoint = null) {
 let preview = null;
 let previewFrom = null; // the folder whose terminal the page was opened from
 let onPreviewPoint = null; // what "Point at something" in the page's own menu does (ipc.js)
-/** @param {string} url @param {{ workspaceId: string }|null} [from] @param {(() => void)|null} [onPoint] */
-function openPreviewWindow(url, from = null, onPoint = null) {
+/** @param {string} url @param {{ workspaceId: string }|null} [from] @param {(() => void)|null} [onPoint] @param {(() => boolean)|null} [forwarding] */
+function openPreviewWindow(url, from = null, onPoint = null, forwarding = null) {
   if (!isLocalAddress(url)) return openOutside(url);
   previewFrom = from || previewFrom;
   onPreviewPoint = onPoint || onPreviewPoint;
@@ -180,7 +181,8 @@ function openPreviewWindow(url, from = null, onPoint = null) {
       previewFrom = null;
     });
   }
-  preview.loadURL(url.replace('//0.0.0.0', '//localhost'));
+  if (forwarding) void loadForwardedPreview(preview, url, forwarding);
+  else preview.loadURL(url.replace('//0.0.0.0', '//localhost'));
   preview.show();
   preview.focus();
   return undefined;

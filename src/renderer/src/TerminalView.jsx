@@ -2,7 +2,7 @@
  * TerminalView.jsx — draws one terminal of the app (main/terminals.js holds the real one). Keys go to the process,
  * its output comes back; a terminal drawn again (another tab, a reloaded window) first replays what was kept.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { createLinkProvider, hoverWords } from './terminal-links.js';
@@ -20,7 +20,15 @@ window.orkosiScreens = () =>
   [...open.values()].map((t) => {
     const lines = [];
     const buffer = t.buffer.active;
-    for (let i = 0; i < buffer.length; i += 1) lines.push(buffer.getLine(i)?.translateToString(true) || '');
+    // A soft wrap belongs to the same logical line. Preserve a final space in a full row,
+    // but strip the blank cells after the last word of the line.
+    for (let i = 0; i < buffer.length; i += 1) {
+      const row = buffer.getLine(i);
+      if (!row) continue;
+      const text = row.translateToString(!buffer.getLine(i + 1)?.isWrapped);
+      if (row.isWrapped && lines.length) lines[lines.length - 1] += text;
+      else lines.push(text);
+    }
     return lines.join('\n').trimEnd();
   });
 
@@ -71,7 +79,7 @@ export default function TerminalView({ id, active, focused = active, place = 0, 
     term.current?.focus();
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const t = new Terminal({
       fontFamily: '"JetBrains Mono Variable", "JetBrains Mono", Menlo, Consolas, monospace',
       fontSize: textSize,
@@ -200,9 +208,12 @@ export default function TerminalView({ id, active, focused = active, place = 0, 
     };
   }, [id]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!active) return;
-    requestAnimationFrame(() => {
+    // Focus during activation, before the screen is visible. A later fit must never
+    // redirect another field's keystrokes to the shell after an editor closes.
+    if (focused && !findOpen.current) term.current?.focus();
+    const frame = requestAnimationFrame(() => {
       // a terminal closed meanwhile, or one whose pane has no size yet, has nothing to fit or paint
       const t = term.current;
       if (!t || !host.current || host.current.offsetWidth === 0 || host.current.offsetHeight === 0) return;
@@ -213,8 +224,8 @@ export default function TerminalView({ id, active, focused = active, place = 0, 
       } catch {
         /* not laid out yet */
       }
-      if (focused && !findOpen.current) t.focus();
     });
+    return () => cancelAnimationFrame(frame);
   }, [active, focused]);
 
   // the padding lives on the pane: xterm paints its own element edge to edge

@@ -1,0 +1,76 @@
+/* store.css — what the Store adds to the communications kit; `.st-` is its own. */
+
+/* the pictures a product has, in the form: each with its remove */
+.st-pictures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.st-picture {
+  position: relative;
+  display: inline-flex;
+}
+.st-picture .icon-btn {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 22px;
+  height: 22px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+}
+.st-pending {
+  margin: 0;
+  font-size: 12px;
+}
+
+/* an order: its history line, its lines, the buyer */
+.st-history {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+.st-lines {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.st-lines td {
+  padding: 5px 0;
+  border-top: 1px solid var(--border);
+  vertical-align: top;
+}
+.st-lines td:last-child {
+  text-align: right;
+  white-space: nowrap;
+}
+.st-lines tr.is-total td {
+  font-weight: 600;
+}
+.st-lines .muted {
+  font-size: 12px;
+}
+.st-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+.st-block h3 {
+  margin: 0 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.st-block p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.st-amount {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.st-amount .ok-field {
+  max-width: 220px;
+}

@@ -1,0 +1,309 @@
+/* model-picker.css — the model button in the message box and its panel (ModelPicker.jsx). Colours are the tokens
+   of styles.css; the marks of the tools are ToolIcon's. */
+.chat-form-row .chat-model {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  max-width: 260px;
+  padding: 0 8px 0 7px;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.chat-form-row .chat-model:hover,
+.chat-form-row .chat-model[aria-expanded='true'] {
+  background: var(--hover);
+}
+.chat-form-row .chat-model:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.chat-model .tool-icon {
+  flex: none;
+}
+.chat-model-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-model-effort {
+  color: var(--muted);
+  font-weight: 400;
+}
+.chat-model-fast {
+  color: var(--warn);
+}
+.chat-model > .px-icon:last-child {
+  color: var(--muted);
+}
+
+/* ── the panel ─────────────────────────────────────────────────────────────────────────────────────────────── */
+.menu.model-panel {
+  display: flex;
+  flex-direction: column;
+  width: 440px;
+  max-width: calc(100vw - 48px);
+  max-height: var(--room, 80vh); /* the room over (or under) the button: a long list scrolls inside it */
+  padding: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  text-align: left; /* (the box of a folder with no conversation stands in a centred page) */
+}
+/* a short window with more room under the button than over it: the panel opens downwards */
+.menu.model-panel.is-down {
+  top: calc(100% + 4px);
+  bottom: auto;
+}
+.model-search-row,
+.model-foot {
+  flex: none;
+}
+.model-search-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+}
+.model-search {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+}
+.model-search::placeholder {
+  color: var(--muted);
+}
+.model-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 320px;
+}
+.model-rail {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 52px;
+  padding: 8px 6px;
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+}
+.model-rail-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+.model-rail-tool:hover {
+  background: var(--hover);
+}
+.model-rail-tool.is-on {
+  background: var(--nav-active);
+}
+.model-rail-tool:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.model-list {
+  flex: 1;
+  min-width: 0;
+  padding: 6px;
+  overflow-y: auto;
+}
+.model-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.model-row.is-at {
+  background: var(--hover);
+}
+.model-row-mark {
+  flex: none;
+}
+.model-row-words {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.model-row-name {
+  font-size: 13.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.model-row-words small {
+  color: var(--muted);
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.model-row-tick {
+  flex: none;
+  color: var(--text);
+}
+.model-none,
+.model-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.model-line {
+  padding-top: 4px;
+}
+
+/* ── the foot: how hard it thinks, and Fast ─────────────────────────────────────────────────────────────────── */
+.model-foot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 52px;
+  padding: 0 14px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+.model-foot .grow {
+  flex: 1;
+}
+.model-level-word {
+  flex: none;
+  min-width: 68px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.model-slider {
+  --thumb: 16px;
+  position: relative;
+  display: block;
+  flex: none;
+  width: 190px;
+  height: 28px;
+}
+.model-range {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+}
+.model-range::-webkit-slider-runnable-track {
+  height: 6px;
+  margin-top: 11px;
+  border-radius: 999px;
+  background: var(--nav-active);
+}
+.model-range::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: calc((6px - var(--thumb)) / 2);
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  background: var(--text);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+}
+.model-range:focus-visible {
+  outline: 0;
+}
+.model-range:focus-visible::-webkit-slider-thumb {
+  box-shadow:
+    0 0 0 2px var(--card),
+    0 0 0 4px var(--primary);
+}
+.model-dots {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--thumb) / 2);
+  right: calc(var(--thumb) / 2);
+  display: flex;
+  justify-content: space-between;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.model-dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--muted);
+  opacity: 0.6;
+}
+.model-dots i.is-on {
+  opacity: 0;
+}
+.menu .model-fast {
+  flex: none;
+  width: auto; /* (a button of a menu is a full line otherwise) */
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.model-fast:hover {
+  background: var(--hover);
+}
+.model-fast.is-on {
+  border-color: color-mix(in srgb, var(--warn) 50%, transparent);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: var(--warn);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .menu.model-panel {
+    animation: model-panel-in 0.12s ease-out;
+  }
+  .model-row,
+  .model-rail-tool,
+  .model-fast {
+    transition: background-color 0.1s;
+  }
+}
+@keyframes model-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

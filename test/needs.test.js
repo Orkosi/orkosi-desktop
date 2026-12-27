@@ -37,6 +37,27 @@ test('a task that waits: what it asks, its choices, and what kind of answer move
   );
   assert.deepEqual(optionsOf([{ id: 'x', label: 'X' }]), [{ id: 'x', label: 'X' }]);
   assert.deepEqual(optionsOf('not json'), []);
+  // the shape the service sends ([{ id, label, recommended, free_text }], a description when it has one): the
+  // marks stay, so the window can draw the recommended answer and keep the words box for a choice that asks
+  // for them; anything else on an option is left behind
+  assert.deepEqual(
+    optionsOf([
+      {
+        id: 'use_checklist',
+        label: 'Keep the firm rule (recommended)',
+        recommended: true,
+        description: ' What the build would do.\n',
+        weight: 3,
+      },
+      { id: 'change_request', label: 'Tell me exactly what you mean', free_text: true },
+      { id: 'stop', label: 'Stop', recommended: false, free_text: 'yes', description: '' },
+    ]),
+    [
+      { id: 'use_checklist', label: 'Keep the firm rule (recommended)', recommended: true, description: 'What the build would do.' },
+      { id: 'change_request', label: 'Tell me exactly what you mean', free_text: true },
+      { id: 'stop', label: 'Stop' },
+    ],
+  );
   // work that waits for a yes has no choices; a blocked reason is what it says when it has no question
   const yes = needOf(
     row({

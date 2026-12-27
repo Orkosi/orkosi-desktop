@@ -365,3 +365,11 @@ test('a new account is told of the free plan only while the list says it is open
   // open, but no free row to speak of
   assert.equal(freeOffer({ data: [rows[1]], meta: { free_plan: { open: true } } }), null);
 });
+
+test('invalid usage is unavailable instead of becoming a measured zero', async () => {
+  const { limitsAnswer, shareOf } = await load();
+  for (const used of [' ', false, [], {}]) {
+    const report = limitsAnswer({ plan: { name: 'Test' }, limits: [{ key: 'messages', figure: 50, used }] });
+    assert.equal(shareOf(report.limits[0]), null);
+  }
+});

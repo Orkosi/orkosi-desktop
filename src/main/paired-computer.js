@@ -2,11 +2,14 @@
 
 // The remote device never supplies a path, executable, arguments or terminal input.
 // Only a repository selected on this computer is eligible. An interactive local
-// decision is required for every test run, even after connection approval.
+// decision is required for every test run, even after connection approval. The one
+// text a device may send is an answer into a conversation of the coding tool that
+// waits for one, and only while the person allows it here (paired-chats.js).
 const fs = require('node:fs');
 const path = require('node:path');
 const { stripVTControlCharacters } = require('node:util');
 const { startTest, stopTest, stopWarning } = require('./paired-run');
+const { createPairedChats, isChatAction } = require('./paired-chats');
 
 // Porcelain includes staged, unstaged and untracked paths, even before the
 // first commit. Neither view depends on HEAD or sends any file content.
@@ -35,8 +38,9 @@ function excerpt(text) {
   return notice + (nextLine && nextLine < tail.length ? tail.slice(nextLine) : tail);
 }
 
-function createPairHost({ workspaces, session, git, now = Date.now, launch = startTest }) {
+function createPairHost({ workspaces, session, git, now = Date.now, launch = startTest, chats = null }) {
   let current = null;
+  const paired = chats ? createPairedChats(chats) : null;
   const who = () => {
     const user = session.user();
     if (!session.signedIn() || !(user?.id ?? user?.userId)) return null;
@@ -154,7 +158,11 @@ function createPairHost({ workspaces, session, git, now = Date.now, launch = sta
     }
     return pair;
   }
-  async function execute(pair, action, allowed) {
+  async function execute(pair, action, allowed, more = {}) {
+    if (isChatAction(action)) {
+      if (!paired) throw new Error('Unknown action.');
+      return paired.run(pair.id, action, { chat: more.chat, text: more.text, device: pair.device });
+    }
     if (reads.has(action)) {
       const args = reads.get(action);
       const text = await git.run(['--no-pager', '-c', 'core.fsmonitor=false', '-c', 'color.ui=false', ...args], {
@@ -199,15 +207,22 @@ function createPairHost({ workspaces, session, git, now = Date.now, launch = sta
     if (!valid(pair) || claim.action !== action) return;
     pair.commandId = id;
     async function complete() {
-      let text;
+      // (the claim is the one word on what was asked: the conversation and the answer come from it, never from a poll)
+      let result;
       try {
-        text = alreadyRunning ? 'Tests are already running.' : await execute(pair, action, op === 'accept');
+        result = alreadyRunning
+          ? 'Tests are already running.'
+          : await execute(pair, action, op === 'accept', { chat: claim.chat, text: claim.text });
       } catch {
-        text = 'This action could not be completed. Check the folder on your computer.';
+        result = 'This action could not be completed. Check the folder on your computer.';
       }
       if (!valid(pair) || pair.commandId !== id) return;
-      const result = await send(pair, 'finish', { id, text: excerpt(text) });
-      if (pair.commandId === id && !result.interrupted) pair.last = action;
+      const out = typeof result === 'string' ? { text: result } : result;
+      const rows = Array.isArray(out.chats)
+        ? out.chats.map((row) => ({ ...row, title: excerpt(row.title).slice(0, 120), question: excerpt(row.question).slice(0, 500) }))
+        : null;
+      const receipt = await send(pair, 'finish', { id, text: excerpt(out.text), ...(rows ? { chats: rows } : {}) });
+      if (pair.commandId === id && !receipt.interrupted) pair.last = action;
     }
     // Leave the next poll free to receive Stop during a slow Git read.
     // The relay serializes claims. A replaced read may never publish over Stop.

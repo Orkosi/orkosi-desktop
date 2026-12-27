@@ -155,6 +155,7 @@ function createForges({ bitbucket, azure, gitea, connected }) {
       by: p.by || '',
       url: p.url,
       host: forge.name,
+      sha: p.sha || null, // the commit at its head: a trigger sees an update by it
       ...(forge.host === 'gitea' ? { head: p.head } : {}),
       ...(forge.host === 'azure' ? { repoId: p.repoId, project: forge.project } : {}),
     };

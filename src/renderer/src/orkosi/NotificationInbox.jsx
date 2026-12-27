@@ -72,9 +72,13 @@ export default function NotificationInbox({ unread, onClose }) {
       return { items, total: Number(result.page?.total ?? result.meta?.total ?? items.length) };
     },
     [filters, index],
-    { every: 30000 },
+    { every: 30000, live: 'notification' },
   );
-  const questions = useLoad(async () => listOf(await api.get('/notifications/waiting')), [], { skip: !pin, every: 30000 });
+  const questions = useLoad(async () => listOf(await api.get('/notifications/waiting')), [], {
+    skip: !pin,
+    every: 30000,
+    live: 'notification',
+  });
   const total = read.data?.total;
   const reload = () => {
     unread.reload(true);

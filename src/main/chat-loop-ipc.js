@@ -33,7 +33,9 @@ function registerChatLoopIpc({ ctx, handle, direct, terminals, workspaces, store
     return tool?.activity === 'working' || (tool?.activity === 'waiting' && tool.why === 'asks');
   };
   /** One message given to the tool of a chat, the way chat:send does it. */
-  const send = (id, text) => {
+  const verify = (id, revision) => require('./chat-input').verifyRevision(toolOf(id), workspaces, revision);
+  const send = (id, text, revision) => {
+    verify(id, revision);
     if (direct.has(id)) {
       direct.say(id, text);
       const at = direct.get(id);
@@ -55,8 +57,9 @@ function registerChatLoopIpc({ ctx, handle, direct, terminals, workspaces, store
     const op = String(input?.op || 'list');
     if (!id) throw new Error('Which chat?');
     if (op === 'list') return queue.list(id);
-    if (op === 'add') return queue.add(id, input.text);
-    if (op === 'edit') return queue.edit(id, String(input.messageId || ''), input.text);
+    if (['add', 'edit', 'release', 'send-now'].includes(op)) verify(id, input.revision);
+    if (op === 'add') return queue.add(id, input.text, input.revision);
+    if (op === 'edit') return queue.edit(id, String(input.messageId || ''), input.text, input.revision);
     if (op === 'remove') return queue.remove(id, String(input.messageId || ''));
     if (op === 'move') return queue.move(id, String(input.messageId || ''), Number(input.by) || 1);
     if (op === 'hold') return queue.hold(id);

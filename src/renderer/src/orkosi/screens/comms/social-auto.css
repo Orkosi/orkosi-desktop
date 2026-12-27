@@ -252,11 +252,17 @@
   font-weight: 500;
 }
 .sa-week .chip {
+  background: var(--card);
+  color: var(--text);
   gap: 4px;
   padding-right: 5px;
 }
-.sa-week .chip:hover {
-  color: var(--text);
+.sa-week .chip:disabled {
+  opacity: 1;
+  color: var(--muted);
+}
+.sa-week .chip:enabled:hover {
+  background: var(--hover);
   border-color: var(--text);
 }
 .sa-add {

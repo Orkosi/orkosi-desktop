@@ -43,6 +43,21 @@ exit 0
 `;
 
 /**
+ * Claude Code gives its status line, after each answer, what it knows of the session, among it the share of the
+ * five-hour and the seven-day limit used (limits.js). This script posts that to the app and prints nothing, so no
+ * line is drawn in the terminal. It is given to a session only when the person has no status line of their own.
+ */
+const STATUSLINE_SCRIPT = `#!/bin/sh
+# Orkosi for desktop: tells the app how much of the plan Claude Code says is used. Safe to delete.
+[ -n "$ORKOSI_HOOK_PORT" ] || exit 0
+curl -s -o /dev/null --connect-timeout 0.5 --max-time 1.5 -X POST \\
+  -H "Content-Type: application/json" -H "Authorization: Bearer $ORKOSI_HOOK_TOKEN" \\
+  -H "X-Orkosi-Terminal: $ORKOSI_TERMINAL_ID" --data-binary @- \\
+  "http://127.0.0.1:$ORKOSI_HOOK_PORT/statusline" 2>/dev/null
+exit 0
+`;
+
+/**
  * The same post, as a Node script for a computer without `sh` and `curl` (Windows): run by the app's own runtime
  * (`process.execPath` as plain Node, the way the terminals' process is started: pty-client.js). The event comes on
  * its standard input, or as its last argument (Codex's notify). It ends well whatever happened.
@@ -92,10 +107,11 @@ function hookCommandOf({ platform, script, nodeScript, execPath }) {
 
 /**
  * Writes the scripts and the settings file into the app's own data folder.
- * @param {string} dir @param {{ platform?: string, execPath?: string }} [opts]
- * @returns {{ script: string, nodeScript: string, hookCommand: string, claudeSettings: string }}
+ * @param {string} dir @param {{ platform?: string, execPath?: string, ownStatusLine?: boolean }} [opts]
+ *   `ownStatusLine`: the person has a status line of their own in Claude Code's settings; it is left in place
+ * @returns {{ script: string, nodeScript: string, hookCommand: string, claudeSettings: string, statusLine: boolean }}
  */
-function installHookFiles(dir, { platform = process.platform, execPath = process.execPath } = {}) {
+function installHookFiles(dir, { platform = process.platform, execPath = process.execPath, ownStatusLine = false } = {}) {
   fs.mkdirSync(dir, { recursive: true });
   const script = path.join(dir, 'agent-hook.sh');
   fs.writeFileSync(script, HOOK_SCRIPT, { mode: 0o700 });
@@ -109,9 +125,25 @@ function installHookFiles(dir, { platform = process.platform, execPath = process
       [{ ...(WITH_MATCHER.has(name) ? { matcher: '*' } : {}), hooks: [{ type: 'command', ...entry, timeout: 5 }] }],
     ]),
   );
+  // the share of the plan used, as the tool tells its status line (sh and curl: not on Windows for now)
+  const status = path.join(dir, 'agent-statusline.sh');
+  fs.writeFileSync(status, STATUSLINE_SCRIPT, { mode: 0o700 });
+  fs.chmodSync(status, 0o700);
+  const statusLine = platform !== 'win32' && !ownStatusLine;
+  const settings = { hooks, ...(statusLine ? { statusLine: { type: 'command', command: `sh ${JSON.stringify(status)}` } } : {}) };
   const claudeSettings = path.join(dir, 'claude-hooks.json');
-  fs.writeFileSync(claudeSettings, `${JSON.stringify({ hooks }, null, 2)}\n`, { mode: 0o600 });
-  return { script, nodeScript, hookCommand: entry.command, claudeSettings };
+  fs.writeFileSync(claudeSettings, `${JSON.stringify(settings, null, 2)}\n`, { mode: 0o600 });
+  return { script, nodeScript, hookCommand: entry.command, claudeSettings, statusLine };
+}
+
+/** Whether Claude Code's own settings on this computer name a status line (then the app adds none). */
+function hasOwnStatusLine(home) {
+  try {
+    const settings = JSON.parse(fs.readFileSync(path.join(home, 'settings.json'), 'utf8'));
+    return Boolean(settings && typeof settings === 'object' && settings.statusLine);
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -156,10 +188,12 @@ function statusOf(payload) {
 /**
  * The listener the script posts to. Loopback only, one token per run of the app.
  * @param {{ onEvent: (terminalId: string, payload: any) => void,
- *   onAsk?: null | ((terminalId: string, args: string[]) => Promise<{ ok: boolean, text: string }>) }} deps
+ *   onAsk?: null | ((terminalId: string, args: string[]) => Promise<{ ok: boolean, text: string }>),
+ *   onStatusLine?: null | ((terminalId: string, payload: any) => void) }} deps
+ *   `onStatusLine`: what Claude Code gave the status line of a terminal (the share of the plan used: limits.js)
  * @returns {Promise<{ port: number, token: string, close: () => void }>}
  */
-function createHookServer({ onEvent, onAsk = null, port = 0, token = crypto.randomBytes(24).toString('hex') }) {
+function createHookServer({ onEvent, onAsk = null, onStatusLine = null, port = 0, token = crypto.randomBytes(24).toString('hex') }) {
   const server = http.createServer((req, res) => {
     const end = (status) => {
       res.writeHead(status, { 'Content-Type': 'application/json' });
@@ -167,7 +201,8 @@ function createHookServer({ onEvent, onAsk = null, port = 0, token = crypto.rand
     };
     const terminalId = String(req.headers['x-orkosi-terminal'] || '');
     const asks = req.url === '/do' && Boolean(onAsk); // the command of a terminal (orchestrate.js), answered in words
-    if (req.method !== 'POST' || (req.url !== '/hook' && !asks)) return end(404);
+    const status = req.url === '/statusline';
+    if (req.method !== 'POST' || (req.url !== '/hook' && !asks && !status)) return end(404);
     if (req.headers.authorization !== `Bearer ${token}` || !/^[\w-]{8,64}$/.test(terminalId)) return end(403);
     let size = 0;
     const chunks = [];
@@ -191,7 +226,9 @@ function createHookServer({ onEvent, onAsk = null, port = 0, token = crypto.rand
       }
       end(200); // the tool is answered before anything is done with the event
       try {
-        onEvent(terminalId, JSON.parse(Buffer.concat(chunks).toString('utf8')));
+        const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        if (status) onStatusLine?.(terminalId, payload);
+        else onEvent(terminalId, payload);
       } catch {
         /* not an event */
       }
@@ -219,4 +256,4 @@ function createHookServer({ onEvent, onAsk = null, port = 0, token = crypto.rand
   });
 }
 
-module.exports = { CLAUDE_EVENTS, HOOK_NODE_SCRIPT, hookCommandOf, installHookFiles, statusOf, createHookServer };
+module.exports = { CLAUDE_EVENTS, HOOK_NODE_SCRIPT, hookCommandOf, installHookFiles, hasOwnStatusLine, statusOf, createHookServer };
