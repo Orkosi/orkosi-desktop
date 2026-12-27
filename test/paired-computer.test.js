@@ -60,7 +60,7 @@ async function fixture(t, launch, revoke, runGit, chats = null) {
   });
   t.after(() => {
     host.close();
-    fs.rmSync(dir, { force: true, recursive: true });
+    fs.rmSync(dir, { force: true, recursive: true, maxRetries: 10, retryDelay: 100 });
   });
   const go = (op, id, owner = 'page') => host.control({ op, id, owner });
   const start = await go('start', 'local');
@@ -201,7 +201,8 @@ test('a closing desktop IPC pipe ends the whole approved test after the parent d
   });
   t.after(() => {
     if (!parent.killed) parent.kill();
-    fs.rmSync(dir, { recursive: true, force: true });
+    // Windows can still hold the project's working directory briefly after the child has exited.
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   });
   const pid = await runningTest(dir);
   parent.kill('SIGKILL');

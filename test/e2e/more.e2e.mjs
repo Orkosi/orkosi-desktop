@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import http from 'node:http';
-import { launch, close, hostGone } from './launch.mjs';
+import { launch, close, hostGone, removeFixture } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
 
 const OLDER = '0f2a9c1e-5b7d-4e3a-9f10-aa11bb22cc01';
@@ -523,6 +523,6 @@ test('another coding tool, a kept command, a find in earlier conversations, usag
     await standIn.close();
     await linear.close();
     await hostGone(userData);
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeFixture(dir);
   }
 });

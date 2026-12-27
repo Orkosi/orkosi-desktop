@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { launch, close } from './launch.mjs';
+import { launch, close, removeFixture } from './launch.mjs';
 import { startStandIn, PERSON } from './stand-in.mjs';
 
 /** Submit the stand-in account on the app's sign-in screen. The caller still checks its own destination. */
@@ -72,7 +72,7 @@ export async function signedIn({ name, role = 'owner', before, args = [], env, o
     await close(app);
     await standIn.close();
     // Chromium can retain a profile handle briefly even after the window has closed on Windows.
-    await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 });
+    removeFixture(dir);
   };
   try {
     await shell.waitForSelector('.signin');
