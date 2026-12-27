@@ -99,6 +99,7 @@ test('the isolated SSH shell discovers the same Git branch and Gemini transcript
   const { createHash } = require('node:crypto');
   const { remotePath } = require('./fixtures/posix-host.cjs');
   const { forSh, createRemote } = require('../src/main/remote');
+  const { remoteChatLine } = require('../src/main/remote-chat');
   const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi ssh-')));
   t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
   const bin = path.join(root, 'bin');
@@ -110,6 +111,7 @@ test('the isolated SSH shell discovers the same Git branch and Gemini transcript
   fs.writeFileSync(
     path.join(bin, 'ssh'),
     `#!/bin/sh
+if [ "$1" = --echo-args ]; then shift; printf '%s\\000' "$@"; exit; fi
 while [ "$1" = -o ]; do shift 2; done
 shift
 ${remoteEnvironment(home)}
@@ -130,7 +132,11 @@ exec /bin/sh -c "$*"
   const data = JSON.stringify({ projectHash: hash }) + '\n';
   const file = path.join(dir, 'session-example.jsonl');
   fs.writeFileSync(file, data);
-  const part = await remote.chatPiece('host', folder, 'gemini', { since: Date.now() });
+  const since = Date.now();
+  const command = forSh(remoteChatLine({ dir: folder, agent: 'gemini', since }));
+  const argv = ['-o', 'BatchMode=yes', 'host', command, '', '"two words" \\ end\nsecond line'];
+  assert.equal(execFileSync(ssh, ['--echo-args', ...argv], { env, encoding: 'utf8' }), argv.join('\0') + '\0');
+  const part = await remote.chatPiece('host', folder, 'gemini', { since });
   assert.equal(part.file, remotePath(file));
   assert.equal(part.bytes.toString(), data);
 });

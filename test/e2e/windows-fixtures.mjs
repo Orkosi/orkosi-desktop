@@ -23,8 +23,24 @@ export function windowsFixtures(bin, git = gitCmd(process.env)) {
   const launcher = path.join(bin, 'fixture-shell.exe');
   if (!fs.existsSync(launcher)) {
     const source = path.join(bin, 'fixture-shell.cs');
-    // Keep quoting in the Windows runtime. Skip the executable name in the raw command line,
-    // preserving quoted paths and empty arguments exactly as the caller supplied them.
+    // The Windows and MSYS runtimes split a raw command line differently. Have .NET decode
+    // argv once, then let Git Bash rebuild it without parsing command text. The prefix also
+    // preserves empty arguments, which Windows would otherwise remove from the environment.
+    fs.writeFileSync(
+      path.join(bin, 'fixture-shell.sh'),
+      `#!/bin/sh
+i=0
+while [ "$i" -lt "$ORKOSI_FIXTURE_ARGC" ]; do
+  key=ORKOSI_FIXTURE_ARG_$i
+  arg=\${!key}
+  set -- "$@" "\${arg#x}"
+  unset "$key"
+  i=$((i + 1))
+done
+unset ORKOSI_FIXTURE_ARGC
+exec /bin/sh -- "$@"
+`,
+    );
     fs.writeFileSync(
       source,
       String.raw`
@@ -32,14 +48,15 @@ using System;
 using System.IO;
 using System.Diagnostics;
 class FixtureShell {
-  static int Main() {
+  static int Main(string[] args) {
     string script = Path.ChangeExtension(System.Reflection.Assembly.GetExecutingAssembly().Location, null);
-    string line = Environment.CommandLine.TrimStart();
-    int end = line.StartsWith("\"") ? line.IndexOf('"', 1) + 1 : line.IndexOf(' ');
-    string tail = end < 0 ? "" : line.Substring(end);
+    string wrapper = Path.Combine(Path.GetDirectoryName(script), "fixture-shell.sh");
     var info = new ProcessStartInfo(@"${sh.replaceAll('"', '""')}");
     info.UseShellExecute = false;
-    info.Arguments = "-- \"" + script.Replace('\\', '/') + "\"" + tail;
+    info.Arguments = "-- \"" + wrapper.Replace('\\', '/') + "\" \"" + script.Replace('\\', '/') + "\"";
+    info.EnvironmentVariables["ORKOSI_FIXTURE_ARGC"] = args.Length.ToString();
+    for (int i = 0; i < args.Length; i++)
+      info.EnvironmentVariables["ORKOSI_FIXTURE_ARG_" + i] = "x" + args[i];
     info.EnvironmentVariables["PATH"] = @"${path.resolve(git, '..', 'usr', 'bin').replaceAll('"', '""')};" + Environment.GetEnvironmentVariable("PATH");
     using (var proc = Process.Start(info)) { proc.WaitForExit(); return proc.ExitCode; }
   }
