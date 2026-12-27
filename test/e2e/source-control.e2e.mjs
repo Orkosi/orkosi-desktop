@@ -30,7 +30,11 @@ if [ "$1" = "-p" ]; then
   exit 0
 fi
 echo "STAND-IN TOOL"
-while IFS= read -r more; do echo "HEARD: $more"; done
+# Keep the failing line visible even on short terminals. The rest of the log fills several screens.
+while IFS= read -r more; do
+  printf '%s\\n' "$more" >> "$HERE/received"
+  case "$more" in *AssertionError:*) echo "HEARD: $more" ;; esac
+done
 `;
 
 const FAKE_GH = `#!/bin/sh
@@ -200,6 +204,8 @@ test(
       await shell.waitForFunction(() =>
         window.orkosiScreens().some((text) => text.includes('HEARD: AssertionError: the page has no Saturday')),
       );
+
+      assert.match(fs.readFileSync(path.join(bin, 'received'), 'utf8'), /AssertionError: the page has no Saturday/);
 
       // the review is answered from here
       await shell.click('.pull-thread button:has-text("Reply")');

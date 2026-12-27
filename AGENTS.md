@@ -103,7 +103,8 @@ terminals, branches in folders of their own, a chat with the coding tool, commit
   hand-back and after each turn of the tool, with what fails given back to it for up to two rounds
   (`src/main/own-checks.js`), files that look like secrets stop the hand-back (`src/main/own-secrets.js`), and what a
   computer lacks is said before the task is taken (`src/main/ready.js`). On Windows the Claude Code hooks run in
-  PowerShell with the app's own runtime; that path is untested on a Windows computer.
+  PowerShell with the app's own runtime. The Windows unit suite runs the generated PowerShell command with
+  Node and a local hook server. Project setup and archive scripts use Git Bash on Windows.
 - Inside a terminal of the app, `orkosi-desktop` (also `$ORKOSI_DESKTOP_CLI`) lets the tool at work start other
   tools in folders of their own, wait for them and read what they came to. `orkosi-desktop help` lists it.
 - Without the app, an assistant reaches Orkosi through its connector or its REST API:

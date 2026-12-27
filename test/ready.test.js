@@ -348,29 +348,47 @@ test('the hook files written per system: the settings carry the right command, a
   assert.match(HOOK_NODE_SCRIPT, /process\.argv\[process\.argv\.length - 1\]/, 'Codex’s notify gives the event as the last argument');
 });
 
-test('the Node hook script posts a stdin event to the app, and ends well without the app', async () => {
+test('the Node hook script posts a stdin event to the app, and ends well without the app', async (t) => {
   const { createHookServer } = require('../src/main/agent-hooks');
   const got = [];
   const server = await createHookServer({ onEvent: (terminalId, payload) => got.push([terminalId, payload.hook_event_name]) });
+  t.after(() => server.close());
   const dir = tmp();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const files = installHookFiles(path.join(dir, 'hooks'), { platform: 'win32', execPath: process.execPath });
-  const { execFileSync } = require('node:child_process');
+  const { execFile } = require('node:child_process');
   const env = {
     ...process.env,
     ORKOSI_HOOK_PORT: String(server.port),
     ORKOSI_HOOK_TOKEN: server.token,
     ORKOSI_TERMINAL_ID: 'term-0001-abcd',
   };
-  execFileSync(process.execPath, [files.nodeScript], { env, input: '{"hook_event_name":"Stop"}', timeout: 10000 });
-  execFileSync(process.execPath, [files.nodeScript, '{"type":"agent-turn-complete"}'], { env, timeout: 10000 });
-  await new Promise((r) => setTimeout(r, 100));
+  // Keep the server responsive while the command posts. A synchronous child would
+  // block the server until the hook had already timed out.
+  const run = (file, args, data = '', vars = env) =>
+    new Promise((resolve, reject) => {
+      const child = execFile(file, args, { env: vars, timeout: 10000 }, (err) => (err ? reject(err) : resolve()));
+      child.stdin.end(data);
+    });
+  await run(process.execPath, [files.nodeScript], '{"hook_event_name":"Stop"}');
+  await run(process.execPath, [files.nodeScript, '{"type":"agent-turn-complete"}']);
   assert.deepEqual(got, [
     ['term-0001-abcd', 'Stop'],
     ['term-0001-abcd', undefined],
   ]);
+  if (process.platform === 'win32') {
+    // Exercise the entry actually handed to Claude Code, including a space and apostrophe.
+    const windows = installHookFiles(path.join(dir, "O'Neil hooks"), { execPath: process.execPath });
+    const settings = JSON.parse(fs.readFileSync(windows.claudeSettings, 'utf8'));
+    const hook = settings.hooks.UserPromptSubmit[0].hooks[0];
+    assert.equal(hook.shell, 'powershell');
+    await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', hook.command], '{"hook_event_name":"UserPromptSubmit"}');
+    assert.deepEqual(got[2], ['term-0001-abcd', 'UserPromptSubmit']);
+  }
   // no port: nothing is posted, exit 0
-  execFileSync(process.execPath, [files.nodeScript], { env: { ...env, ORKOSI_HOOK_PORT: '' }, input: '{}', timeout: 10000 });
-  server.close();
+  const count = got.length;
+  await run(process.execPath, [files.nodeScript], '{}', { ...env, ORKOSI_HOOK_PORT: '' });
+  assert.equal(got.length, count);
 });
 
 test('the keep-awake decision: a task being built holds unless turned off; any tool holds only when asked for', () => {

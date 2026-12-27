@@ -510,7 +510,8 @@ What the Build place does today:
   terminal is back, screen and all, when the app opens again
 - a project's own setup script (`orca.yaml`) runs in a terminal when the person says so, and the untracked files
   it names (`.worktreeinclude`) come along into a new branch folder; its clean-up script (`scripts.archive`) is
-  shown before a branch folder is removed and runs first when the person leaves it ticked
+  shown before a branch folder is removed and runs first when the person leaves it ticked. On Windows, both
+  commands use Git Bash from the Git for Windows installation on your PATH
 - what changed, file by file, in the app's own editor: the change drawn in place (the lines it replaced above the
   new ones), editable, saved with the usual keys, an uncommitted change taken back; the pane follows a file the
   tool keeps writing
