@@ -302,7 +302,10 @@ function createGitLab({ find, env, run = execFile, now = () => Date.now() }) {
         const pipeline = mr?.head_pipeline ?? mr?.pipeline;
         let failing = [];
         if (FAILED.has(String(pipeline?.status || '').toLowerCase()) && Number.isInteger(pipeline?.id)) {
-          const jobs = await api(dir, project, `pipelines/${pipeline.id}/jobs?scope[]=failed&per_page=20`).catch(() => []);
+          // Encode the brackets of GitLab’s array parameter, including when a Windows CLI
+          // interprets literal brackets in its arguments as a wildcard.
+          const query = new URLSearchParams({ 'scope[]': 'failed', per_page: '20' });
+          const jobs = await api(dir, project, `pipelines/${pipeline.id}/jobs?${query}`).catch(() => []);
           failing = (Array.isArray(jobs) ? jobs : []).map((j) => oneLine(j?.name).slice(0, 80)).filter(Boolean);
         }
         return labSummaryOf(mr, [...new Set(failing)]);

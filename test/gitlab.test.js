@@ -109,15 +109,14 @@ test('what a pipeline and a merge request say, in the words of a pull request', 
   assert.equal(labSummaryOf({ iid: 3, web_url: 'javascript:alert(1)' }).url, null, 'only a web address is ever opened');
 });
 
-// (the stand-in glab is a POSIX shell script: on Windows there is no sh to run it)
-const needsSh = { skip: process.platform === 'win32' && 'the stand-in glab is a POSIX shell script, which Windows cannot run' };
-
-test('glab is asked as GitLab is read: issues, merge requests, the one of a branch, its review; and one is opened', needsSh, async () => {
+test('glab is asked as GitLab is read: issues, merge requests, the one of a branch, its review; and one is opened', async () => {
   const dir = tmp();
   const bin = path.join(dir, 'bin');
   fs.mkdirSync(bin);
-  const file = path.join(bin, 'glab');
-  fs.writeFileSync(file, FAKE_GLAB, { mode: 0o755 });
+  const { windowsFixtures } = await import('./e2e/windows-fixtures.mjs');
+  fs.writeFileSync(path.join(bin, 'glab'), FAKE_GLAB, { mode: 0o755 });
+  windowsFixtures(bin);
+  const file = path.join(bin, process.platform === 'win32' ? 'glab.exe' : 'glab');
   let there = true;
   let clock = 1000000;
   const gitlab = createGitLab({ find: async () => (there ? file : null), env: async () => process.env, now: () => clock });
@@ -212,6 +211,10 @@ test('glab is asked as GitLab is read: issues, merge requests, the one of a bran
 
   // now the branch has one: its state, what its pipeline says and which jobs failed
   const mr = await gitlab.of(dir, project, 'feat/hours');
+  assert.ok(
+    asked().includes('gitlab.com api projects/example%2Fmy-site/pipelines/77/jobs?scope%5B%5D=failed&per_page=20'),
+    asked().join('\n'),
+  );
   assert.deepEqual(mr, {
     available: true,
     found: true,
