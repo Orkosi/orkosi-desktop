@@ -191,7 +191,7 @@ test('the plan meter: each tool’s share as the tool reports it, the panel, the
     assert.match(rows[1].replace(/\s+/g, ' '), /^Codex · Pro in 6d 16h 36%$/);
     assert.match(rows[2].replace(/\s+/g, ' '), /^Cursor Agent · Pro not reported · Turn on$/);
     assert.match(rows[3].replace(/\s+/g, ' '), /^Gemini CLI not reported$/);
-    assert.equal(await shell.evaluate(() => document.activeElement.classList.contains('usage-row')), true);
+    assert.equal(await shell.evaluate(() => document.activeElement.matches('.usage-row.is-picked')), true);
     assert.equal(
       await shell.getAttribute(`${panel} .usage-row:has-text("Cursor Agent")`, 'aria-label'),
       'Cursor Agent, Pro: not reported; a switch below turns it on',
@@ -287,6 +287,11 @@ test('the plan meter: each tool’s share as the tool reports it, the panel, the
     assert.equal(settings().cursorUsageFromCursor, false);
     await shell.waitForSelector(`${meter}:not(:has-text("12%"))`);
     assert.equal(cursorSite.seen.length, 1);
+    await shell.keyboard.press('Escape');
+    await shell.waitForSelector(panel, { state: 'detached' });
+    await shell.keyboard.press('Enter');
+    await shell.waitForSelector(panel);
+    assert.match(await shell.evaluate(() => document.activeElement.textContent), /Cursor Agent/);
     await shell.click(`${panel} .usage-row:has-text("Claude Code")`);
     assert.match((await shell.innerText(detail)).replace(/\s+/g, ' '), /^Claude Code/);
 

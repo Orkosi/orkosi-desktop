@@ -7,7 +7,7 @@
  * words, never shown with a guessed percent. A narrow bar shows the tool nearest its limit and how many have one.
  * (After the usage meter of Orca's status bar: stablyai/orca, MIT: NOTICE.md.)
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from './icons.jsx';
 import { ToolIcon } from './ToolIcon.jsx';
 import { Switch } from './SettingRow.jsx';
@@ -174,21 +174,23 @@ export default function UsageMeter({ open, onToggle, onClose, onDetails, state, 
     ];
     return () => (clearInterval(again), clearTimeout(timer), off.forEach((stop) => stop()));
   }, [load]);
-  // open: read again, keep "in 6d 16h" and "2 min ago" moving, give the first row the keyboard; closed: the
-  // keyboard goes back to the bar
-  useEffect(() => {
-    if (open) {
-      load();
-      const tick = setInterval(() => setNow(Date.now()), 30000);
+  // Put the keyboard on the selected row before the first paint. A timer can
+  // miss the first arrow key, or take focus back after the user has moved it.
+  const hasTools = Boolean(read?.tools?.length);
+  useLayoutEffect(() => {
+    if (open && hasTools) {
       wasOpen.current = true;
-      setTimeout(() => panel.current?.querySelector('.usage-row.is-picked, .usage-row')?.focus(), 0);
-      return () => clearInterval(tick);
-    }
-    if (wasOpen.current) {
+      panel.current?.querySelector('.usage-row.is-picked')?.focus();
+    } else if (!open && wasOpen.current) {
       wasOpen.current = false;
       trigger.current?.focus();
     }
-    return undefined;
+  }, [open, hasTools]);
+  useEffect(() => {
+    if (!open) return undefined;
+    load();
+    const tick = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(tick);
   }, [open, load]);
   useEffect(() => {
     const media = window.matchMedia(NARROW);
