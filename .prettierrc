@@ -3,5 +3,7 @@
   "trailingComma": "all",
   "printWidth": 140,
   "arrowParens": "always",
-  "overrides": [{ "files": "src/main/{design-lessons,visible-guidance,automatic-guidance,visitor-intent}.cjs", "options": { "printWidth": 120 } }]
+  "overrides": [
+    { "files": "src/main/{design-lessons,visible-guidance,automatic-guidance,visitor-intent}.cjs", "options": { "printWidth": 120 } }
+  ]
 }
