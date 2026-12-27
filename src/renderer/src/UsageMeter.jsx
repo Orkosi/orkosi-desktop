@@ -132,14 +132,22 @@ export default function UsageMeter({ open, onToggle, onClose, onDetails, state, 
   const panel = useRef(null);
   const wasOpen = useRef(false);
   const wantSwitch = useRef(false);
+  const request = useRef(0);
 
   const load = useCallback(
     (fresh = false) => {
+      const latest = ++request.current;
       setBusy(true);
       return call('limits:read', { fresh })
-        .then((r) => (setRead(r), setNow(Date.now())))
-        .catch((err) => fresh && toast(err.message))
-        .finally(() => setBusy(false));
+        .then((r) => {
+          if (request.current !== latest) return;
+          setRead(r);
+          setNow(Date.now());
+        })
+        .catch((err) => fresh && request.current === latest && toast(err.message))
+        .finally(() => {
+          if (request.current === latest) setBusy(false);
+        });
     },
     [toast],
   );
@@ -153,7 +161,17 @@ export default function UsageMeter({ open, onToggle, onClose, onDetails, state, 
       clearTimeout(timer);
       timer = setTimeout(() => load(), 1500);
     };
-    const off = [desktop.on('chat:turn', soon), desktop.on('terminal:activity', soon), desktop.on('chat:limits', soon)];
+    const changed = () => {
+      clearTimeout(timer);
+      setRead(null);
+      load();
+    };
+    const off = [
+      desktop.on('chat:turn', soon),
+      desktop.on('terminal:activity', soon),
+      desktop.on('chat:limits', soon),
+      desktop.on('usage:changed', changed),
+    ];
     return () => (clearInterval(again), clearTimeout(timer), off.forEach((stop) => stop()));
   }, [load]);
   // open: read again, keep "in 6d 16h" and "2 min ago" moving, give the first row the keyboard; closed: the

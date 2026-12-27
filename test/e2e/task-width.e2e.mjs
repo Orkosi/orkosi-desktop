@@ -49,7 +49,8 @@ test('task actions and navigation share a narrow window without trapping keyboar
         else
           await app.evaluate(({ BrowserWindow }) => {
             const win = BrowserWindow.getAllWindows()[0];
-            win.setSize(960, 740);
+            // The native frame takes part of the window width on Windows. Set the actual page area.
+            win.setContentSize(960, 740);
             win.webContents.setZoomFactor(2);
           });
         await shell.waitForSelector('.task-compact.no-rail');

@@ -196,11 +196,15 @@ test('another coding tool, a kept command, a find in earlier conversations, usag
     await shell.click('button[aria-label="Build"]');
 
     // started on a message it cannot be given as it starts: typed into its terminal once it is there
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1024, 600));
     await shell.click('.ws:visible [aria-label="On a schedule"]');
     await shell.fill('.dialog textarea', 'Write the footer of the site');
     await shell.selectOption('.dialog [aria-label="Coding tool"]', 'amp');
+    await shell.locator('.dialog button[type=submit]').scrollIntoViewIfNeeded();
+    await shot('schedule-actions');
     await shell.click('.dialog button[type=submit]');
     await shell.waitForSelector('.dialog .sched');
+    await shot('schedule-small');
     await shell.click('.dialog .sched button:has-text("Run now")');
     await shell.waitForFunction(() => window.orkosiScreens().some((text) => text.includes('AMP GOT: Write the footer of the site')), null, {
       timeout: 30000,
@@ -388,6 +392,8 @@ test('another coding tool, a kept command, a find in earlier conversations, usag
     ]);
     assert.equal((await shell.textContent('[role=dialog]')).includes('SECRET'), false);
     await shot('69-skills-and-servers');
+    await shell.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).scrollIntoViewIfNeeded();
+    await shot('kit-actions');
     await shell.click('[role=dialog] button:has-text("Close")');
     await gone();
 

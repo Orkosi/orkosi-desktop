@@ -159,7 +159,7 @@ where:
 | Job         | What it checks                                                                                                                                                        |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `quality`   | Lint, formatting, unit tests, UI build and four Electron suites on Ubuntu                                                                                             |
-| `source`    | Unit tests and UI build on Windows x64, Intel macOS and Ubuntu x64, then every Electron suite split across three runners per system                                   |
+| `source`    | Unit tests and UI build on Windows x64, Intel macOS and Ubuntu x64, then every Electron suite split across six runners per system                                     |
 | `installed` | Download the public release, check the script in the branch, build the proposed revision and exercise its installed app on Windows x64 and ARM64 and Intel macOS      |
 | `linux`     | Verify both install scripts against the published archive, protect user files during removal, then build, install and run all Electron suites on Ubuntu x64 and ARM64 |
 

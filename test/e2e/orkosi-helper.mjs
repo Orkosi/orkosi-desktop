@@ -71,7 +71,8 @@ export async function signedIn({ name, role = 'owner', before, args = [], env, o
   const done = async () => {
     await close(app);
     await standIn.close();
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+    // Chromium can retain a profile handle briefly even after the window has closed on Windows.
+    await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 });
   };
   try {
     await shell.waitForSelector('.signin');
@@ -87,6 +88,8 @@ export async function signedIn({ name, role = 'owner', before, args = [], env, o
     dir,
     /** Opens a page by its group and its id in the bar, and waits until what it reads has arrived. */
     async open(groupId, pageId) {
+      // An occluded Electron window on a hosted Mac can stop producing frames between tests.
+      if (process.platform === 'darwin' && process.env.GITHUB_ACTIONS) await shell.bringToFront();
       await shell.click(`.rail [data-nav-id="${groupId}"]`);
       // (from the Build place the pages of the group are drawn once Orkosi's place is in front)
       await shell.waitForSelector('.ok-place');

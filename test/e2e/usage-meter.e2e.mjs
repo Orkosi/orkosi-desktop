@@ -321,6 +321,13 @@ test('the plan meter: each tool’s share as the tool reports it, the panel, the
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1280, 800));
     await shell.waitForSelector(`${meter}:has-text("31%")`);
 
+    // An account switch hides the previous share immediately, even while the original chat remains open.
+    const add = await shell.evaluate(() => window.desktop.invoke('accounts:add', { tool: 'claude', name: 'Other' }));
+    assert.equal(add.ok, true);
+    await shell.waitForSelector(`${meter}:has-text("36%"):not(:has-text("31%"))`, { timeout: 5000 });
+    const restore = await shell.evaluate(() => window.desktop.invoke('accounts:choose', { tool: 'claude', id: null }));
+    assert.equal(restore.ok, true);
+    await shell.waitForSelector(`${meter}:has-text("31%")`, { timeout: 5000 });
     assert.deepEqual(errors, []);
   } finally {
     await close(app);

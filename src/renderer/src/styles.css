@@ -766,6 +766,9 @@ textarea.input {
 }
 /* a form or a short list; "mid" two panes or a long list; "wide" a board or a log. The height follows the content. */
 .dialog {
+  /* Native window frames and zoom can leave less space than a complete form. */
+  overflow: auto;
+  overscroll-behavior: contain;
   width: 560px;
   max-width: 100%;
   max-height: 100%;
@@ -776,6 +779,9 @@ textarea.input {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: 10px;
+}
+.dialog > :is(.scheds, .sched-mode, .row.end) {
+  flex-shrink: 0;
 }
 .dialog-mid {
   width: 760px;

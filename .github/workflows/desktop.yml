@@ -37,10 +37,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        arch: [x64, arm64]
+        part: [1, 2, 3]
         include:
           - { os: ubuntu-24.04, arch: x64 }
           - { os: ubuntu-24.04-arm, arch: arm64 }
-    name: Linux install (${{ matrix.arch }})
+    name: Linux install (${{ matrix.arch }} ${{ matrix.part }}/3)
     runs-on: ${{ matrix.os }}
     timeout-minutes: 75
     steps:
@@ -125,12 +127,12 @@ jobs:
           node -p "require('./package.json').version" > release/VERSION
           sh scripts/install.sh --no-open | tee branch-install.log
           grep -F "Orkosi $(cat release/VERSION) is in " branch-install.log
-      - name: Whole Linux suite against this revision's installation
+      - name: Linux suite against this revision's installation
         env:
           ORKOSI_DESKTOP_APP: ${{ env.ORKOSI_INSTALLED_APP }}
         run: |
           test -x "$ORKOSI_DESKTOP_APP"
-          xvfb-run -a node test/e2e/run-platform.mjs
+          xvfb-run -a node test/e2e/run-platform.mjs ${{ matrix.part }} 3
       - name: Remove this revision's installation
         if: always() && steps.candidate.outcome == 'success'
         run: |
@@ -139,17 +141,17 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: e2e-linux-installed-${{ matrix.arch }}
+          name: e2e-linux-installed-${{ matrix.arch }}-${{ matrix.part }}
           path: e2e-results/
 
-  # One third of the tests per runner. Each starts in a fresh process with a hard deadline.
+  # One sixth of the tests per runner. Each starts in a fresh process with a hard deadline.
   source:
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-15-intel, ubuntu-24.04]
-        part: [1, 2, 3]
-    name: source (${{ matrix.os }} ${{ matrix.part }}/3)
+        part: [1, 2, 3, 4, 5, 6]
+    name: source (${{ matrix.os }} ${{ matrix.part }}/6)
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:
@@ -172,7 +174,7 @@ jobs:
       - name: Real app tests from source
         if: ${{ !cancelled() }}
         run: |
-          args=(node test/e2e/run-platform.mjs ${{ matrix.part }} 3)
+          args=(node test/e2e/run-platform.mjs ${{ matrix.part }} 6)
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a "${args[@]}"; else "${args[@]}"; fi
       - uses: actions/upload-artifact@v4
         if: always()
