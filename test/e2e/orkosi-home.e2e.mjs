@@ -9,10 +9,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { ME } from './api/core.mjs';
 import { signedIn } from './orkosi-helper.mjs';
 
 test('Home: tasks, the overview, the mission, the journey and the widgets', { timeout: 240000 }, async () => {
-  const run = await signedIn({ name: 'home' });
+  const run = await signedIn({
+    name: 'home',
+    before: ({ api }) => {
+      api.state.me = { ...api.state.me, companies: ME.companies.map((c) => ({ ...c, is_test_fleet: c.id === ME.active_tenant_id })) };
+    },
+  });
   const { shell } = run;
   const state = run.standIn.api.state;
   const taskOf = (id) => state.homeTasks.find((t) => t.id === String(id));
@@ -122,7 +128,8 @@ test('Home: tasks, the overview, the mission, the journey and the widgets', { ti
     await press('New task', tasks);
     const dialog = shell.locator('.dialog');
     await dialog.getByLabel('What needs to be done?').fill('Add opening hours to the home page');
-    await dialog.getByText('Between 140 and 900 credits').waitFor();
+    await dialog.getByText('This is a test workspace.').waitFor();
+    await dialog.getByText('Between 140 and 900 credits, billed on what it actually uses.', { exact: true }).waitFor();
     await yes('Submit task');
     await dialog.getByText('Task #501 already asks for this.').waitFor();
     await dialog.getByLabel('What needs to be done?').fill('Show the tide times by the door');

@@ -91,7 +91,7 @@ export async function startStandIn({ dir, role = 'owner', product = {} }) {
     ...(api.state.me || {}),
     tenant_role: role,
     effective_role: role,
-    companies: ME.companies.map((c) => (c.id === ORG ? { ...c, role } : c)),
+    companies: (api.state.me?.companies || ME.companies).map((c) => (c.id === ORG ? { ...c, role } : c)),
   });
   const bare = makeRepository(dir, product);
   const calls = [];
@@ -408,8 +408,10 @@ export async function startStandIn({ dir, role = 'owner', product = {} }) {
     if (route === 'POST /api/v1/public/tasks') {
       const title = String(body?.title || '').trim();
       if (!title) return refuse(400, 'VALIDATION_ERROR', 'title is required');
-      if (body?.product_slug !== 'harbor-cafe') return refuse(404, 'PRODUCT_NOT_FOUND', 'Product not found');
-      const like = tasks.find((t) => t.title === title && !['done', 'cancelled'].includes(t.status));
+      if (!api.state.products.some((p) => p.slug === body?.product_slug)) return refuse(404, 'PRODUCT_NOT_FOUND', 'Product not found');
+      const like = tasks.find(
+        (t) => t.product_slug === body.product_slug && t.title === title && !['done', 'cancelled'].includes(t.status),
+      );
       if (like)
         return refuse(409, 'DUPLICATE_TASK', `A very similar open task already exists for this product: #${like.id} "${like.title}".`);
       const made = {
@@ -418,7 +420,7 @@ export async function startStandIn({ dir, role = 'owner', product = {} }) {
         description: String(body?.description || ''),
         // (the real server hands a new task to its own builder at once: a run about that sets `startsAtOnce`)
         status: api.state.startsAtOnce ? 'in_progress' : 'todo',
-        product_slug: 'harbor-cafe',
+        product_slug: body.product_slug,
         priority: 'medium',
         type: 'feature',
         output_type: body?.output_type || 'code',

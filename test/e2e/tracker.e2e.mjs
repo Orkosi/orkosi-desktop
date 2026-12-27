@@ -67,7 +67,7 @@ const serve = `const server = require('node:http').createServer((req, res) => {
 server.listen(0,'127.0.0.1',() => console.log(server.address().port));`;
 
 test(
-  'local build, iterative edit, preview data after restart and hand-back',
+  'new product, local build, iterative edit, preview data after restart and hand-back',
   { skip: process.platform === 'win32', timeout: 120000 },
   async () => {
     const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-tracker-')));
@@ -94,14 +94,27 @@ test(
       const { shell } = run;
       await signInFixture(shell);
       await shell.waitForSelector('.rail .task-line');
+      await shell.click('.rail .nav-product');
+      await shell.click('.ok-menu [role=menuitem]:has-text("New product")');
+      await shell.getByRole('button', { name: /Describe it in one sentence/ }).click();
+      await shell.getByLabel('In your own words').fill('Build an issue tracker for a small team to log and close bugs.');
+      await shell.getByRole('button', { name: 'Continue', exact: true }).click();
+      await shell.getByLabel('Name', { exact: true }).fill('Tracker');
+      await shell.getByLabel('Description').fill('Create, close and reopen issues in a shared list.');
+      await shell.getByRole('button', { name: 'Start building', exact: true }).click();
+      await shell.locator('.dialog').getByRole('button', { name: 'Start building', exact: true }).click();
+      await shell.getByText('Tracker is being set up.').first().waitFor();
+      await shell.click('.rail .nav-product');
+      await shell.click('.ok-menu [role=menuitemradio]:has-text("Tracker")');
+      await shell.waitForSelector('.rail .nav-product:has-text("Tracker")');
       await shell.click('.rail .nav-actions >> text=New task');
       await shell.fill('[aria-label="Title of the task"]', 'Build an issue tracker');
       await shell.check('[aria-label="New task"] input[type=radio][value=here]');
       await shell.click('[aria-label="New task"] button:has-text("Create and build here")');
       await shell.waitForSelector(row);
       const task = stand.tasks.at(-1);
-      assert.equal(task.product_slug, 'harbor-cafe');
-      const folder = path.join(workspaces, 'custom', repositoryFolder(task.product_slug, stand.bare), 'task-' + task.id);
+      assert.equal(task.product_slug, 'tracker');
+      const folder = path.join(workspaces, 'custom', repositoryFolder('harbor-cafe', stand.bare), 'task-' + task.id);
       await shell.waitForFunction(() => window.orkosiScreens().some((t) => t.includes('TRACKER READY') && t.includes('MCP configured')));
       site = spawn(process.execPath, ['-e', serve], { cwd: folder, stdio: ['ignore', 'pipe', 'inherit'] });
       await once(site.stdout, 'data');
@@ -134,7 +147,7 @@ test(
         /<h1>Team issues/,
       );
     } finally {
-      if (site && site.exitCode === null) site.kill();
+      if (site?.pid && site.exitCode === null) site.kill();
       await close(run.app);
       await stand.close();
       removeFixture(dir);
