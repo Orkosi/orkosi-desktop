@@ -343,6 +343,11 @@ function start() {
       verifyChat,
       spawn,
       emit: (channel, payload) => {
+        if (channel === 'chat:limits') {
+          // Keep the tool's raw report and its account path in the main process.
+          if (limits.heard(payload.info, undefined, payload.account)) main?.send(channel, { id: payload.id });
+          return;
+        }
         main?.send(channel, payload);
         if (channel === 'terminal:activity') {
           badge();
@@ -357,8 +362,6 @@ function start() {
         }
         // what the person's tool says it offers is kept, so the choice is there before the tool runs again
         if (channel === 'terminal:models') ctx?.keepModels?.(payload);
-        // how much of its plan the tool says is used (limits.js): the status bar reads it
-        if (channel === 'chat:limits') limits.heard(payload.info);
         // a conversation the tool no longer had got a new id as its program ended: the kept list follows
         if (channel === 'terminal:exit' && direct.has(payload.id)) ctx?.keepDirect?.();
         // a conversation started as a fork got its own id from the tool: kept under it, and recorded as a fork
@@ -464,7 +467,11 @@ function start() {
     createHookServer({
       port: store.get('hookPort'),
       token: store.secret('hookToken') || undefined,
-      onStatusLine: (terminalId, payload) => limits.heardStatusLine(payload),
+      onStatusLine: (terminalId, payload) => {
+        const account = terminals.startOf(terminalId)?.account;
+        const home = account && accounts.byId(account)?.dir;
+        if (!account || home) limits.heardStatusLine(payload, undefined, home);
+      },
       // the command a coding tool runs in its terminal to start others (orchestrate.js); wired with the window
       onAsk: (terminalId, args) =>
         ctx?.orchestrate ? ctx.orchestrate(terminalId, args) : { ok: false, text: 'Orkosi for desktop is still starting. Ask again.' },

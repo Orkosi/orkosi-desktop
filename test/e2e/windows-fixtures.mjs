@@ -4,8 +4,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { gitCmd } from '../fixtures/posix-host.cjs';
 
-export function windowsFixtures(bin, git) {
+export function windowsFixtures(bin, git = gitCmd(process.env)) {
+  if (process.platform !== 'win32') return;
+  if (!git) throw new Error('Tests with shell fixtures need Git for Windows');
   const sh = path.resolve(git, '..', 'bin', 'sh.exe');
   const scripts = fs
     .readdirSync(bin)

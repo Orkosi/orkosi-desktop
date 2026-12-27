@@ -30,6 +30,8 @@ test('a provider fixture cannot discover an unrelated provider or inherit its lo
     CODEX_HOME: other,
     CLAUDE_CONFIG_DIR: other,
     ORKOSI_DESKTOP_TOOL_PATH: other,
+    APPIMAGE: other,
+    APPIMAGE_EXTRACT_AND_RUN: '1',
   };
   const env = { ORKOSI_DESKTOP_TOOL_PATH: [bin, other].join(path.delimiter) };
   const fixture = fixtureEnv(profile, env, host);
@@ -38,6 +40,11 @@ test('a provider fixture cannot discover an unrelated provider or inherit its lo
   assert.ok(fixture.HOME.startsWith(profile + path.sep));
   assert.equal(fixture.PATH, fixture.ORKOSI_DESKTOP_TOOL_PATH);
   for (const key of ['OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'CODEX_HOME', 'CLAUDE_CONFIG_DIR']) assert.equal(fixture[key], undefined);
+  assert.equal(fixture.APPIMAGE, undefined);
+  assert.equal(fixture.APPIMAGE_EXTRACT_AND_RUN, process.platform === 'linux' ? '1' : undefined);
+  if (process.platform === 'linux') {
+    assert.ok(which('ss', fixture.PATH) || which('lsof', fixture.PATH), 'port discovery needs a system listener utility');
+  }
   assert.deepEqual(fixtureEnv(profile, env, host), fixture);
   assert.throws(() => fixtureEnv(profile, {}, { ORKOSI_DESKTOP_DEV_URL: 'https://localhost.invalid' }), /loopback/);
   assert.equal(
@@ -62,4 +69,25 @@ test('save dialogs use a temporary fixture folder and reject unrelated or linked
   fs.symlinkSync(root, link, 'junction');
   t.after(() => fs.unlinkSync(link));
   assert.throws(() => fixtureEnv(profile, { ORKOSI_DESKTOP_SAVE_DIR: link }, {}), /temporary test folder/);
+});
+
+test('a tool installed after onboarding starts receives input, quoted arguments and Git', async (t) => {
+  const { fixtureEnv } = await import('./e2e/fixture-env.mjs');
+  const { windowsFixtures } = await import('./e2e/windows-fixtures.mjs');
+  const { spawnSync } = require('node:child_process');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi new tool-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const bin = path.join(root, 'bin');
+  fs.mkdirSync(bin);
+  const env = fixtureEnv(path.join(root, 'profile'), { ORKOSI_DESKTOP_TOOL_PATH: bin });
+  assert.equal(which('claude', env.PATH), null);
+  fs.writeFileSync(path.join(bin, 'claude'), '#!/bin/sh\nread -r line\nprintf "%s|%s|%s\\n" "$1" "$2" "$line"\ngit --version\n', {
+    mode: 0o755,
+  });
+  windowsFixtures(bin);
+  const file = which('claude', env.PATH);
+  assert.ok(file, 'stand-in located through the original PATH');
+  const child = spawnSync(file, ['hello world', ''], { cwd: root, env, input: 'received\n', encoding: 'utf8' });
+  assert.equal(child.status, 0, child.stderr || child.error?.message);
+  assert.match(child.stdout, /^hello world\|\|received\r?\ngit version /);
 });

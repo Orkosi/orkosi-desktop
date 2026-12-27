@@ -36,10 +36,12 @@ const MB = 1048576;
 const NO_CODES = /ERR_|net::|\b\d{3}\b|sha512|ECONN/;
 
 /** Where electron-updater keeps a downloaded file on this system (it names the folder after the feed file). */
-function cacheBase() {
-  if (process.platform === 'win32') return process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
-  if (process.platform === 'darwin') return path.join(os.homedir(), 'Library', 'Caches');
-  return process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.cache');
+function cacheBase(userData) {
+  // Electron inherits the test profile's HOME and LOCALAPPDATA, never the developer's cache.
+  const home = path.join(userData, 'fixture-home');
+  if (process.platform === 'win32') return home;
+  if (process.platform === 'darwin') return path.join(home, 'Library', 'Caches');
+  return path.join(home, '.cache');
 }
 
 /**
@@ -128,13 +130,14 @@ function place() {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-desktop-e2e-')));
   const shots = process.env.SHOTS || null;
   if (shots) fs.mkdirSync(shots, { recursive: true });
+  const userData = path.join(dir, 'profile');
   const cacheName = `orkosi-desktop-e2e-${path.basename(dir).slice(-6)}`;
   return {
     dir,
     shots,
-    userData: path.join(dir, 'profile'),
+    userData,
     cacheName,
-    cacheDir: path.join(cacheBase(), cacheName),
+    cacheDir: path.join(cacheBase(userData), cacheName),
     env: (more = {}) => ({
       ORKOSI_DESKTOP_WORKSPACES: path.join(dir, 'workspaces'),
       ORKOSI_DESKTOP_TOOL_PATH: ['/usr/bin', '/bin'].join(path.delimiter),

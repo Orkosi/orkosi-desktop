@@ -44,8 +44,11 @@ $env:ORKOSI_OPEN = 'no'; irm https://github.com/Orkosi/orkosi-desktop/releases/l
 ```
 
 It unpacks the app into `%LOCALAPPDATA%\Programs\Orkosi` and adds it to the Start menu. `$env:ORKOSI_DIR` and
-`$env:ORKOSI_VERSION` are its `--dir` and `--version`. `install.ps1` has not been run on a Windows computer yet:
-read what it prints, and when it fails, download the `.zip` from the release and unpack it instead.
+`$env:ORKOSI_VERSION` choose a destination and a release. The Windows runners check both x64 and ARM64.
+Use a dedicated empty folder. Starting with the 0.16.0 script, a script installation records the file list
+in `.orkosi-install`. To remove one, run `.\install.ps1 -Uninstall` with the same destination. It preserves
+settings and refuses a folder containing extra files or links. If a legacy folder cannot be verified,
+leave it intact and install in a new folder. Use Windows Settings for the standalone `.exe` installer.
 
 To check an install without opening the app:
 
@@ -192,6 +195,11 @@ folders, of the terminals, of the chat or of the files extends one of the end-to
 
 Test runs set `ORKOSI_DESKTOP_USER_DATA` (their own profile, no keychain, no quit question),
 `ORKOSI_DESKTOP_ORIGIN` (the stand-in), `ORKOSI_DESKTOP_WORKSPACES` and `ORKOSI_DESKTOP_TOOL_PATH`.
+
+For one suite per process with per-file TAP output in `e2e-results/`, run `node test/e2e/run-platform.mjs`.
+Append `1 3` for the first of three groups. Set `ORKOSI_DESKTOP_APP` to the installed executable to run against
+it. On a headless Linux machine use `xvfb-run -a`. Windows tests with shell fixtures use Git for Windows and
+the system .NET Framework compiler. See [the build matrix](docs/RELEASE.md#the-builds-github-can-make).
 
 ### Orca
 

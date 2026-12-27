@@ -53,6 +53,8 @@ function createGit({ env, bin = 'git' }) {
    */
   async function run(args, { cwd, timeout = 120000, allowFail = false, env: extra = {} } = {}) {
     const childEnv = { ...(await env()), GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'auto', LC_ALL: 'C', ...extra };
+    // A background status refresh should never take the index lock while the person's tool commits.
+    if (args[0] === 'status') childEnv.GIT_OPTIONAL_LOCKS = '0';
     return new Promise((resolve, reject) => {
       execFile(bin, args, { cwd, timeout, env: childEnv, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }, (err, stdout, stderr) => {
         if (!err) return resolve(String(stdout));

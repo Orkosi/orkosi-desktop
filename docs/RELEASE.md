@@ -20,10 +20,14 @@ The installers are made by GitHub's runners on a version tag (`.github/workflows
 where the `--also-archive` mode is used: each runner's archive and installers hold the same files.
 
 The Windows installer is electron-builder's one-click NSIS: for the person alone (no administrator right), into
-`%LOCALAPPDATA%\Programs\Orkosi`, the same folder `install.ps1` uses, with a Start menu entry and an uninstaller
+`%LOCALAPPDATA%\Programs\orkosi-desktop`, with a Start menu entry and an uninstaller
 that leaves the person's folders and settings. The `.deb` installs to `/opt/Orkosi` and gives the sandbox helper
-its rights; the AppImage runs from wherever it is put. None of the three has been built or run yet: the first tag
-after 0.15.3 is their first run.
+its rights. The AppImage runs from wherever it is put. Use Windows Settings to remove the NSIS installation.
+A ZIP installed by `install.ps1` has its own folder, `%LOCALAPPDATA%\Programs\Orkosi` by default.
+Remove a ZIP installation before switching to NSIS. Use the same script with `-Uninstall` and the same
+`ORKOSI_DIR`. The script inventories the installed names under `.orkosi-install`. Any additional file,
+missing entry or reparse point blocks removal. An older installation without an inventory can be upgraded
+only if its names match those in the verified new archive. Otherwise keep it and choose a new destination.
 
 The Windows program gets its icon and name from `scripts/after-pack.cjs` (plain JavaScript), not from
 electron-builder's Windows tool, so it is the same on every build computer.
@@ -110,7 +114,6 @@ where:
   never published. Not run: Windows, a Mac with an Intel processor, and the whole suite on a Linux desktop
   (GitHub's Ubuntu runner ran lint, format, the unit tests and four real-app suites on the release commit), so the
   Linux run owed since 0.13.7 is still owed.
-- Linux on Intel or AMD: by `test/install.test.js` acting as that system only.
 - 0.16.0, on an Apple silicon Mac, in two stages. First, on the source, after the twelve feature branches: 943 unit
   tests, then the whole suite (82 suites, 148 tests) in the light and the dark look with the contrast read, every
   screen readable in both looks. In the run with the machine shared, 143 of 148 passed in each look; every one that
@@ -141,30 +144,43 @@ where:
   itself hides behind a switch that is off, and Analytics, Experiments), each a screen to draw. Not run: Windows,
   Linux and an Intel Mac; the sixteen features' own unproven points are listed in the pull request that brought
   them.
-- `install.ps1` was not run at all: no Windows computer and no PowerShell were at hand. `docs/ci/ci.yml` runs it on
-  GitHub's Windows runner once it is switched on.
+- The [first cross-platform checks](https://github.com/Orkosi/orkosi-desktop/actions/runs/52112842445)
+  verified the public 0.15.3 downloads on an Intel Mac, Windows x64 and ARM64, and Ubuntu x64 and ARM64.
+  Both Windows machines also installed the 0.16.0 ZIP. Their tests then stopped when Git refused the
+  Windows null device as its configuration file. The tests now use a dedicated empty configuration.
+  The Linux [packaging job](https://github.com/Orkosi/orkosi-desktop/actions/runs/52112842462/job/161139609058)
+  built both architectures of the archive, AppImage and Debian package. Packaging alone does not confirm
+  that an installed app launches. Read the corresponding native jobs below before releasing.
 
 ## The builds GitHub can make
 
-Two GitHub Actions workflows live in `.github/workflows/` (workflow files can be pushed from the Mac that made the
-releases: `desktop.yml` landed first):
+[Desktop checks](../.github/workflows/desktop.yml) run on pull requests and pushes to `main`.
 
-- `desktop.yml`: on every pull request and every push to `main`, the lint, the format, the tests and four real-app
-  suites on a Linux runner; the pull request `ci/windows-intel-mac-runs` adds the source and the published release
-  on Windows and on an Intel Mac. `docs/ci/ci.yml` is the older draft of the same and is kept until that lands.
-- `release.yml`: on a version tag, each system's runner (a Mac, Ubuntu, Windows) runs the lint and the unit tests,
-  checks the tag is `v` + the version of `package.json`, and builds its own files from one unpacked copy
-  (`npm run dist -- <system> <archs> --also-archive`): the two disk images; the AppImage, the `.deb` and the
-  `.tar.gz` for x64 and arm64; the `.exe` and the `.zip` for x64 and arm64. A last job gathers them, runs
-  `release:assets --complete` (which fails the release when one of the twelve is missing), writes the Homebrew cask
-  and the winget manifests of the version as the artifact `packaging-v<version>` (`packaging/README.md`), and puts
-  everything in a **draft** release of the tag. Nothing is public until Rui reads the draft and publishes it. The
-  end-to-end suites are not run there (they are the pull-request workflow's); `test/release-workflow.test.js` holds
-  what the file promises.
+| Job         | What it checks                                                                                                                                                        |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `quality`   | Lint, formatting, unit tests, UI build and four Electron suites on Ubuntu                                                                                             |
+| `source`    | Unit tests and UI build on Windows x64, Intel macOS and Ubuntu x64, then every Electron suite split across three runners per system                                   |
+| `installed` | Download the public release, check the script in the branch, build the proposed revision and exercise its installed app on Windows x64 and ARM64 and Intel macOS      |
+| `linux`     | Verify both install scripts against the published archive, protect user files during removal, then build, install and run all Electron suites on Ubuntu x64 and ARM64 |
 
-`release.yml` has not run yet: no tag has been pushed since it was written. The first run is the first time the
-Windows and Linux installers exist, so that release is read file by file before it is published (the `.exe`
-opened on a Windows computer, the `.deb` installed on Ubuntu, the AppImage run) and what was seen is written here.
+The installed smoke tests cover files, onboarding, paired computers and the task brief. The suite runner
+(`node test/e2e/run-platform.mjs`) records one TAP file per suite in `e2e-results/`. A failed suite does
+not prevent later suites in its group from running. On Windows, shell fixtures run in Git for Windows.
+Individual tests for OS-specific facilities still apply only on supported systems. The local port list,
+for example, uses `ss` or `lsof` on Linux and `lsof` on macOS.
+
+[Release](../.github/workflows/release.yml) runs for version tags and for changes to the packaging workflow,
+distribution scripts or builder configuration in pull requests to `dev`. Each builder checks its source and
+produces its platform's files. The Windows and Linux builders use `--also-archive` to package the same app
+into each format. Native x64 and ARM64 jobs install, open and remove the Windows executable or Debian package
+and launch the AppImage with `APPIMAGE_EXTRACT_AND_RUN=1`. Each launch exercises the file editor.
+
+Only a tag matching the version of `package.json` can create the draft. The final job requires the build and
+installer checks, gathers the files and runs `npm run release:assets -- --complete`. That checks the required
+installers and writes the archives' fixed names, update feeds and checksums. The job compares uploaded asset
+names and digests against the local manifest. The Homebrew cask and winget manifests are a separate
+`packaging-v<version>` artifact ([publishing instructions](../packaging/README.md)).
+Rui reviews and publishes the draft. Pull requests cannot create or change a release.
 
 ## Signing: what each system asks for
 
@@ -188,8 +204,8 @@ None of this exists yet; until it does every system warns once on first open.
      stapled to the app and to the `.dmg`, so both open without a refusal and without a network.
      `spctl --assess --type open --context context:primary-signature -v release/Orkosi-<version>-arm64.dmg`
      answers "accepted, source=Notarized Developer ID".
-- **Windows**: a code-signing certificate (OV or EV, or Azure Trusted Signing). Set `win.signAndEditExecutable`
-  back only if the build runs on Windows; otherwise sign the `.exe` after `after-pack.cjs` has written it.
+- **Windows** supports a signing certificate on a Windows runner. See [Signing a tag](SIGNING.md) for both Windows
+  and macOS. Each platform can require verified signatures independently.
 - **Linux**: nothing to sign. The `.deb` installs the sandbox helper with the rights it needs. An unpacked
   `.tar.gz` on a system that does not let such a program build its sandbox (Ubuntu 24.04 and later) stopped before
   it showed anything, up to 0.13.2. From 0.13.3 `orkosi` is a small launcher (`build/linux-launcher.sh`, put in

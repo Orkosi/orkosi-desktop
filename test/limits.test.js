@@ -672,3 +672,18 @@ test('Cursor is asked only behind its switch, paced; a refusal and a strange ans
     quiet.forEach((back) => back());
   }
 });
+
+test('switching Claude accounts hides the previous limits even when the previous chat keeps reporting', async () => {
+  const env = {};
+  const limits = createLimits({ env: () => env, which: (bin) => (bin === 'claude' ? '/bin/claude' : null) });
+  const shown = async () => (await limits.read()).tools.find((row) => row.tool === 'claude').windows.map((w) => w.used);
+  limits.heard({ rateLimitType: 'five_hour', utilization: 0.31 });
+  assert.deepEqual(await shown(), [31]);
+  env.ORKOSI_ACCOUNT_CLAUDE = 'work';
+  assert.deepEqual(await shown(), []);
+  limits.heard({ rateLimitType: 'five_hour', utilization: 0.4 });
+  limits.heardStatusLine({ rate_limits: { seven_day: { used_percentage: 12 } } }, undefined, 'work');
+  assert.deepEqual(await shown(), [12]);
+  delete env.ORKOSI_ACCOUNT_CLAUDE;
+  assert.deepEqual(await shown(), [40]);
+});

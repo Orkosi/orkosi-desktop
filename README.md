@@ -112,9 +112,9 @@ review sends back comes back to the same folder with the reason.
 | Linux, Intel or AMD                   | [Orkosi-linux-x64.tar.gz](https://github.com/Orkosi/orkosi-desktop/releases/latest/download/Orkosi-linux-x64.tar.gz)     |
 | Linux, ARM                            | [Orkosi-linux-arm64.tar.gz](https://github.com/Orkosi/orkosi-desktop/releases/latest/download/Orkosi-linux-arm64.tar.gz) |
 
-From the first release built on GitHub's runners (the one after 0.15.3) every release also has an **installer**
-for Windows and Linux, under names that never change too, on the
-[releases page](https://github.com/Orkosi/orkosi-desktop/releases/latest):
+For a Windows installer or a Linux package, look for your processor on the
+[releases page](https://github.com/Orkosi/orkosi-desktop/releases/latest). These extra files are built by
+GitHub Actions. If they're missing from the published release, use the archive above.
 
 | Your computer         | Installer                                               |
 | --------------------- | ------------------------------------------------------- |
@@ -136,9 +136,16 @@ curl -fsSL https://github.com/Orkosi/orkosi-desktop/releases/latest/download/ins
 irm https://github.com/Orkosi/orkosi-desktop/releases/latest/download/install.ps1 | iex
 ```
 
-`sh -s -- --help` after the pipe lists the options of `install.sh`: another folder (`--dir`), one version
-(`--version 0.13.2`), a dry run, and `--uninstall`. The scripts are [`scripts/install.sh`](scripts/install.sh) and
-[`scripts/install.ps1`](scripts/install.ps1); read them before you run them.
+Read [install.sh](scripts/install.sh) or [install.ps1](scripts/install.ps1) before running it. Use a dedicated
+folder and quit the app before upgrading or removing it.
+
+- On macOS and Linux, `sh -s -- --help` after the pipe lists the options. Use `--dry-run` to preview a download,
+  `--dir <folder>` to choose a destination, `--version <version>` to choose a release, or `--uninstall` to remove it.
+- On Windows, use `$env:ORKOSI_DIR` and `$env:ORKOSI_VERSION` to choose a folder and version. To remove an app
+  installed by the 0.16.0 PowerShell script, save that script and run `.\install.ps1 -Uninstall` with the same
+  destination. It checks the folder against its inventory and stops if files have changed names or been added.
+  Your settings stay on the computer. For an `.exe` installation use Windows Settings → Apps → Installed apps.
+  The script and the installer use different folders. Remove the older copy before switching methods.
 
 **From a clone** (to read or change the code): see [Run it](#run-it).
 
@@ -159,12 +166,10 @@ Homebrew (`brew install --cask orkosi/tap/orkosi`) and winget (`winget install O
 Every release also has each file under its name with the version, and a `SHA256SUMS.txt` to check any of them
 against, on the [releases page](https://github.com/Orkosi/orkosi-desktop/releases/latest).
 
-Each release is run end to end as an installed app on a Mac with Apple silicon, and `install.sh` is run for real
-there. From 0.13.3 the same is done on Linux (Ubuntu 24.04 on ARM): the one-command install for real, the app
-started, and the tests and end-to-end runs. The Intel Mac and Windows files are built from the same source and
-checked file by file, and are not run on their systems before a release; `install.ps1` has not been run on Windows
-yet.
-[docs/RELEASE.md](docs/RELEASE.md) says what was run where.
+The [desktop checks](https://github.com/Orkosi/orkosi-desktop/actions/workflows/desktop.yml) run the
+download scripts on Intel Macs, Windows and Linux, including ARM64 Windows and Linux. They build and exercise
+the proposed revision separately so you can see which version each check covers.
+[Release notes](docs/RELEASE.md) describe the Apple silicon runs and the checks for each installer.
 
 ## Use Orkosi from your agent
 
@@ -761,13 +766,11 @@ needs, what was run where, what signing needs and how a release is published.
 
 ## Not there yet
 
-- The installers are not signed yet, so the app does not update itself: it says when a newer version is out, says
-  why in one line, and offers the file for your computer (the installer, or the archive if that is how you
-  installed it). The update path is built (Settings, Updates: "Download and install", then "Restart to update") and
-  waits for a signed Mac build, the Windows installer and the Linux AppImage in a release
-  ([`docs/RELEASE.md`](docs/RELEASE.md), "Updates").
-- The Windows and Linux installers have not been built yet: the first release after 0.15.3 is the first one GitHub's
-  runners make. Homebrew and winget are prepared under `packaging/` and not published.
+- A Mac needs a Developer ID signature and notarization for automatic updates. The current Mac builds have
+  a local seal. Windows builds also lack a publisher certificate. Use the download link when Settings cannot
+  offer an in-place update. Windows updates use the installer, Linux updates use the AppImage, and archives
+  require a fresh download. See [Updates](docs/RELEASE.md#updates).
+- Homebrew and winget files are prepared under `packaging/`. They still need to be published.
 - Dictation by voice works on a Mac (the system's own recogniser, on the computer). Windows and Linux show no
   microphone until a recogniser that keeps the sound on the computer is built for them.
 - A chat of the app (without a terminal) exists for Claude Code. Codex, Gemini CLI, Cursor Agent and opencode are

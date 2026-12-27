@@ -200,8 +200,19 @@ function createDirectChats({ verifyChat, emit, spawn, newId = () => crypto.rando
     }
     if (!m || typeof m !== 'object') return;
     if (m.type === 'rate_limit_event') {
-      const row = claudeReport(m.rate_limit_info, Date.parse(now()));
-      if (row) (s.limits ??= new Map()).set(row.label, row);
+      // The per-account report and the live plan meter both need this event. Newer CLIs report
+      // several windows together and may omit the top-level utilization.
+      const info = m.rate_limit_info;
+      if (!info || typeof info !== 'object' || Array.isArray(info)) return;
+      const at = Date.parse(now());
+      const keep = (row) => {
+        if (row) (s.limits ??= new Map()).set(row.label, row);
+      };
+      keep(claudeReport(info, at));
+      for (const [rateLimitType, window] of Object.entries(info.unifiedWindows || {})) {
+        if (window && typeof window === 'object') keep(claudeReport({ ...window, rateLimitType }, at));
+      }
+      emit('chat:limits', { id: s.id, agent: s.agent, info, account: s.env?.ORKOSI_ACCOUNT_CLAUDE });
       return;
     }
     if (m.type === 'assistant' && !m.error && !m.parent_tool_use_id && !m.isReplay && safeModel(m.message?.model)) {
@@ -259,12 +270,6 @@ function createDirectChats({ verifyChat, emit, spawn, newId = () => crypto.rando
       if (m.type === 'assistant' && m.error) record.isApiErrorMessage = true;
       push(s, itemsOf(record));
       if (m.type === 'user' && s.activity !== 'working' && !s.asks.size) setActivity(s, 'working');
-      return;
-    }
-    if (m.type === 'rate_limit_event') {
-      // how much of the plan is used, as the tool itself says it after an answer (limits.js keeps the newest)
-      if (m.rate_limit_info && typeof m.rate_limit_info === 'object')
-        emit('chat:limits', { id: s.id, agent: s.agent, info: m.rate_limit_info });
       return;
     }
     if (m.type === 'result') {

@@ -7,7 +7,7 @@ import path from 'node:path';
 // A test that installs one fake must never discover the other providers from the developer's PATH.
 // Project only the utilities needed by the fixtures. In particular, do not add the whole npm bin.
 const commands =
-  'awk basename bash cat chmod cp curl cut date dd dirname echo env find git grep head kill ls mkdir mktemp mv printf ps pwd readlink rm sed sh sleep sort stty tail tee test touch id tr uname wc which xargs zsh'.split(
+  'awk basename bash cat chmod cp curl cut date dd dirname echo env find git grep head kill ls lsof mkdir mktemp mv printf ps pwd readlink rm sed sh sleep sort ss stty tail tee test touch id tr uname wc which xargs zsh'.split(
     ' ',
   );
 
@@ -21,6 +21,9 @@ export function fixtureEnv(userData, env, host = process.env) {
   }
   // xvfb-run writes its display cookie outside the fixture home.
   if (process.platform === 'linux' && host.DISPLAY && host.XAUTHORITY) result.XAUTHORITY = host.XAUTHORITY;
+  // The runner starts the AppImage without a FUSE mount. Forward only that opt-in,
+  // never APPIMAGE itself or the build host's environment.
+  if (process.platform === 'linux' && host.APPIMAGE_EXTRACT_AND_RUN === '1') result.APPIMAGE_EXTRACT_AND_RUN = '1';
   // Download tests create a fresh destination before launch to avoid a native save dialog.
   const save = env.ORKOSI_DESKTOP_SAVE_DIR ?? host.ORKOSI_DESKTOP_SAVE_DIR;
   if (save) {

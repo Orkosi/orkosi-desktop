@@ -15,6 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { launch, close } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
+import { windowsFixtures } from './windows-fixtures.mjs';
 import { signInFixture } from './orkosi-helper.mjs';
 import { signedIn } from './orkosi-helper.mjs';
 
@@ -108,6 +109,7 @@ test('a new computer: the steps to a first task built here, each checked against
 
     // the tool is installed (here: a stand-in), "Look again" finds it, and the tasks that can be built are offered
     fs.writeFileSync(path.join(bin, 'claude'), FAKE_TOOL, { mode: 0o755 });
+    windowsFixtures(bin); // the executable is installed after this app has already started
     await shell.click('[data-step="tool"] button:has-text("Look again")');
     await shell.waitForSelector('[data-step="tool"].is-done');
     assert.match(

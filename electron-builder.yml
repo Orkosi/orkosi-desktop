@@ -91,8 +91,8 @@ win:
   signAndEditExecutable: false
 afterPack: scripts/after-pack.cjs
 nsis:
-  # one click, for this person only (no administrator right), into %LOCALAPPDATA%\Programs\Orkosi: the same place
-  # scripts/install.ps1 uses, so either way of installing takes the place of the other
+  # A one-click, per-user NSIS install uses the package name as its folder (Programs\orkosi-desktop).
+  # The PowerShell script manages an independent ZIP installation in Programs\Orkosi.
   oneClick: true
   perMachine: false
   shortcutName: Orkosi

@@ -260,6 +260,7 @@ const EVENTS = [
   'usage:changed',
   'chat:live',
   'chat:turn',
+  'chat:limits',
   'chat:queue',
   'workspace:show',
   'workspace:task',

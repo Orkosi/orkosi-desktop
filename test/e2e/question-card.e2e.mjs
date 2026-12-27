@@ -103,6 +103,8 @@ test(
       // Enter takes the recommended choice: the card goes, a quiet line stays, and the tool got its own label whole
       await shell.keyboard.press('Enter');
       await shell.waitForSelector(`${chat} .chat-chosen:has-text("You chose: Blue")`);
+      // Recording the answer and closing the card arrive as separate events.
+      await shell.waitForSelector(card, { state: 'detached' });
       assert.equal(await shell.locator(card).count(), 0);
       await shell.waitForSelector(`${chat} .chat-msg.is-assistant:has-text("You chose: Blue (Recommended)")`);
       await shell.waitForSelector(`${row} .row-state.is-asks`, { state: 'detached' });

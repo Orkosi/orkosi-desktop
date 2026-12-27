@@ -167,7 +167,7 @@ test('a task is taken, built in its own folder and handed back', { timeout: 1800
     assert.match(brief, /Never push to: dev, main/);
     // (the tool is already at work in the folder: whatever it has changed by now, the brief is not among it)
     assert.doesNotMatch(
-      execFileSync('git', ['status', '--porcelain', '--ignored=no'], { cwd: folder, encoding: 'utf8' }),
+      execFileSync('git', ['--no-optional-locks', 'status', '--porcelain', '--ignored=no'], { cwd: folder, encoding: 'utf8' }),
       /\.orkosi/,
       'the brief is never part of a commit',
     );
@@ -175,9 +175,14 @@ test('a task is taken, built in its own folder and handed back', { timeout: 1800
     await shot('04-workspace');
 
     // the person's coding tool starts on the brief by itself, in a terminal of the folder: no second press
-    await shell.waitForFunction(() => window.orkosiScreens().some((text) => text.includes('WORK COMMITTED')), null, {
-      timeout: 30000,
-    });
+    try {
+      await shell.waitForFunction(() => window.orkosiScreens().some((text) => text.includes('WORK COMMITTED')), null, {
+        timeout: 30000,
+      });
+    } catch (error) {
+      const terminal = await shell.evaluate(() => window.orkosiScreens().join('\n'));
+      throw new Error('The stand-in tool did not finish its commit. Terminal output:\n' + terminal, { cause: error });
+    }
     const screen = await shell.evaluate(() => window.orkosiScreens().join('\n'));
     assert.match(screen, /STAND-IN TOOL started in task-501 on own\/task-501/);
     assert.match(screen, /brief: # Task 501/);

@@ -105,7 +105,8 @@ jobs:
           version=$(node -p "require('./package.json').version")
           file="release/Orkosi-$version-linux-${{ matrix.arch }}"
           pkg=$(dpkg-deb -f "$file.deb" Package)
-          sudo dpkg -i "$file.deb"
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends "./$file.deb"
           test "$(dpkg-query -W -f='${Version}' "$pkg")" = "$version"
           export ORKOSI_DESKTOP_APP=/opt/Orkosi/orkosi
           test -x "$ORKOSI_DESKTOP_APP"
@@ -123,7 +124,7 @@ jobs:
           $installer = "release/Orkosi-$version-win-${{ matrix.arch }}.exe"
           $run = Start-Process $installer -ArgumentList '/S' -Wait -PassThru
           if ($run.ExitCode -ne 0) { throw "Installer exit $($run.ExitCode)" }
-          $dir = Join-Path $env:LOCALAPPDATA 'Programs/Orkosi'
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs/orkosi-desktop'
           $env:ORKOSI_DESKTOP_APP = Join-Path $dir 'Orkosi.exe'
           if ((Get-Item $env:ORKOSI_DESKTOP_APP).VersionInfo.ProductVersion -ne $version) { throw 'Incorrect installed version' }
           node --test test/e2e/files.e2e.mjs

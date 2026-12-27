@@ -863,3 +863,17 @@ test('only an identified API key can contribute to the tool-reported API estimat
     chats.close(id);
   }
 });
+
+test('one multi-window Claude report updates both the plan meter and the originating account', () => {
+  const { chats, started, of } = standIn();
+  const { id } = chats.start({ ...START, env: { ORKOSI_ACCOUNT_CLAUDE: 'work' } });
+  const info = { unifiedWindows: { five_hour: { utilization: 0.31 }, seven_day: { utilization: 0.09 } } };
+  started[0].child.says({ type: 'rate_limit_event', rate_limit_info: info }, { type: 'rate_limit_event', rate_limit_info: null });
+  assert.deepEqual(of('chat:limits'), [{ id, agent: 'claude', info, account: 'work' }]);
+  assert.deepEqual(
+    chats.report('work').windows.map((w) => w.percent),
+    [31, 9],
+  );
+  assert.deepEqual(chats.report('personal').windows, []);
+  chats.close(id);
+});

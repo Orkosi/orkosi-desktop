@@ -65,7 +65,9 @@ test('the files are gathered, every installer kind is required, and the draft re
       ['win', 'arm64'],
     ],
   );
-  assert.match(runs(native), /dpkg -i/);
+  assert.ok(runs(native).includes('sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends "./$file.deb"'));
+  assert.ok(runs(native).includes('dpkg-query -W'));
+  assert.ok(runs(native).includes('sudo dpkg --purge "$pkg"'));
   assert.match(runs(native), /APPIMAGE_EXTRACT_AND_RUN/);
   assert.match(runs(native), /Uninstall Orkosi.exe/);
   assert.equal(runs(native).match(/node --test test\/e2e\/files.e2e.mjs/g).length, 3);

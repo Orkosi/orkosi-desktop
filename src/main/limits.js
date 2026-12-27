@@ -327,19 +327,26 @@ function createLimits({
   cursorToken = null,
   platform = process.platform,
 } = {}) {
-  const claude = new Map(); // window id → { ...window, at, source }: the newest word on each of Claude's windows
-  let claudeReached = false;
+  // A chat started before an account change still reports to the original account.
+  const claudeAccounts = new Map();
+  const claudeOf = (home) => {
+    const key = home || '';
+    if (!claudeAccounts.has(key)) claudeAccounts.set(key, { windows: new Map(), reached: false });
+    return claudeAccounts.get(key);
+  };
   let cursor = { plan: null, at: 0 }; // what Cursor Agent's `about` named, and when
   let cursorSite = { info: null, at: 0 }; // what Cursor's own site answered, and when
   const asked = { claude: { at: 0, error: null }, cursor: { at: 0, error: null } };
 
-  const keepClaude = (info, at, source) => {
+  const keepClaude = (info, at, source, home) => {
     if (!info) return false;
+    const account = claudeOf(home);
+    const claude = account.windows;
     for (const w of info.windows) {
       const had = claude.get(w.id);
       if (!had || at >= had.at) claude.set(w.id, { ...w, at, source });
     }
-    claudeReached = info.reached;
+    account.reached = info.reached;
     return true;
   };
   const fresh = (windows, t) => windows.filter((w) => !(w.resetsAt && w.resetsAt < t));
@@ -401,12 +408,12 @@ function createLimits({
 
   return {
     /** Claude Code's `rate_limit_event`, heard on the stream of a chat of this app. */
-    heard(info, at = now()) {
-      return keepClaude(claudeEventOf(info), at, 'claude');
+    heard(info, at = now(), home) {
+      return keepClaude(claudeEventOf(info), at, 'claude', home);
     },
     /** What Claude Code gave the status line of a terminal started here. */
-    heardStatusLine(json, at = now()) {
-      return keepClaude(claudeStatusLineOf(json), at, 'claude');
+    heardStatusLine(json, at = now(), home) {
+      return keepClaude(claudeStatusLineOf(json), at, 'claude', home);
     },
     /**
      * @param {{ fresh?: boolean }} [input] `fresh`: the person pressed refresh (a network address is still paced)
@@ -421,7 +428,11 @@ function createLimits({
       const tools = [];
 
       // Claude Code: what it reported here, and Anthropic's own answer when the person turned that on
-      const askC = store.get(ASKS.claude.setting) === true;
+      const home = e.ORKOSI_ACCOUNT_CLAUDE;
+      const account = claudeOf(home);
+      const claude = account.windows;
+      // The optional keychain query is for the computer's default sign-in only.
+      const askC = !home && store.get(ASKS.claude.setting) === true;
       if (askC && found.claude) await askClaude(force);
       const kept = fresh([...claude.values()], t).sort((a, b) => (a.id === 'five_hour' ? -1 : b.id === 'five_hour' ? 1 : 0));
       if (found.claude || claude.size) {
@@ -438,9 +449,9 @@ function createLimits({
             })),
             readAt,
             source: kept.some((w) => w.source === 'anthropic') ? 'anthropic' : kept.length ? 'claude' : null,
-            reached: claudeReached && kept.some((w) => w.reached),
+            reached: account.reached && kept.some((w) => w.reached),
             why: kept.length ? null : claude.size ? WHY.expired('Claude Code') : WHY.claude,
-            ask: askOf('claude', askC),
+            ask: home ? null : askOf('claude', askC),
           }),
         );
       }

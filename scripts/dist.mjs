@@ -26,6 +26,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { builderArgs, macSigning, says } from './mac-signing.mjs';
+import { signingArgs } from './release-signing.mjs';
 import { normalName } from './release-assets.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -117,7 +118,21 @@ const files = () => (fs.existsSync(release) ? fs.readdirSync(release).filter((n)
 
 // the Mac build: with the Developer ID of this computer, and Apple's check, when they are there (mac-signing.mjs)
 const signing = system === 'mac' ? macSigning() : { identity: null, profile: '', notary: false };
-const signArgs = builderArgs(signing.identity, signing.notary);
+const extraSigning = signingArgs(system, signing);
+const signArgs = [...builderArgs(signing.identity, signing.notary), ...extraSigning];
+function checkWindowsSignature(file) {
+  if (system !== 'win' || !extraSigning.length) return;
+  run(
+    'powershell.exe',
+    [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      "if ((Get-AuthenticodeSignature -LiteralPath $env:ORKOSI_VERIFY_FILE).Status -ne 'Valid') { throw 'Signature verification failed' }",
+    ],
+    { env: { ...process.env, ORKOSI_VERIFY_FILE: file } },
+  );
+}
 // (electron-builder's notary step reads the profile's name from here)
 const signEnv = signing.notary ? { ...process.env, APPLE_KEYCHAIN_PROFILE: signing.profile } : process.env;
 if (system === 'mac') console.log(says(signing));
@@ -141,12 +156,17 @@ for (const arch of archs) {
           fs.readdirSync(unpacked).find((n) => n.endsWith('.app')),
         )
       : unpacked;
+  if (system === 'win') checkWindowsSignature(path.join(unpacked, 'Orkosi.exe'));
   // 2. the local seal, when there is no Developer ID: Apple silicon runs nothing without one, and a broken one
   //    stops the app from opening. With a Developer ID electron-builder signed the app in step 1 (and Apple checked it).
   if (system === 'mac') {
     if (process.platform !== 'darwin') throw new Error('The Mac installer is built on a Mac (its seal is made by macOS).');
     if (!signing.identity) run('codesign', ['--force', '--deep', '--sign', '-', app]);
     run('codesign', ['--verify', '--deep', '--strict', app]);
+    if (signing.notary) {
+      run('xcrun', ['stapler', 'validate', app]);
+      run('spctl', ['--assess', '--type', 'execute', '--verbose', app]);
+    }
   }
   const each = (full) => lowDisk && process.env.ORKOSI_DIST_EACH && run('sh', ['-c', process.env.ORKOSI_DIST_EACH, 'dist-each', full]);
   // 3a. the app as it is, in one archive
@@ -202,6 +222,7 @@ for (const arch of archs) {
         fs.renameSync(full, path.join(release, name));
         full = path.join(release, name);
       }
+      if (name.endsWith('.exe')) checkWindowsSignature(full);
       // the disk image itself is signed and checked too, and carries Apple's answer: it opens with no network
       if (system === 'mac' && name.endsWith('.dmg') && signing.identity) {
         run('codesign', ['--force', '--timestamp', '--sign', signing.identity.name, full]);

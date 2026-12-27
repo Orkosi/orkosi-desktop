@@ -48,6 +48,21 @@ function repo(t) {
   return { dir, root, bare, branches: createBranches({ git }) };
 }
 
+test('a background status read leaves the index untouched while a coding tool works', async (t) => {
+  const { root } = repo(t);
+  const index = path.join(root, '.git', 'index');
+  const before = fs.readFileSync(index);
+  // Same content, different stat data. A normal status rewrites the cached entry.
+  const changed = new Date(Date.now() - 60000);
+  fs.utimesSync(path.join(root, 'README.md'), changed, changed);
+  const git = createGit({ env: async () => process.env });
+  assert.equal(await git.run(['status', '--porcelain'], { cwd: root }), '');
+  assert.deepEqual(fs.readFileSync(index), before);
+  write(root, 'README.md', '# New site\n');
+  assert.match(await git.run(['status', '--porcelain'], { cwd: root }), / M README.md/);
+  assert.deepEqual(fs.readFileSync(index), before);
+});
+
 test('the recent branches come out of git’s own log of checkouts, most recent first', () => {
   const reflog = [
     'commit: x',
