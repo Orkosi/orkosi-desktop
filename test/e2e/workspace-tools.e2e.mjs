@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import { execFileSync } from 'node:child_process';
-import { launch, close, hostGone } from './launch.mjs';
+import { launch, close, hostGone, removeFixture } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
 import { writeDirectTool } from './direct-tool.mjs';
 
@@ -47,7 +47,7 @@ async function folder(t) {
     await close(app);
     await hostGone(userData);
     await stand.close();
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeFixture(dir);
     assert.deepEqual(errors, []);
   });
   await app.evaluate(({ dialog }, picked) => {

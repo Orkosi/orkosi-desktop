@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { launch, close, hostGone } from './launch.mjs';
+import { launch, close, hostGone, removeFixture } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
 
 // a stand-in coding tool that does as it is told: "work" (then says it finished), "ask" (then waits for a yes)
@@ -95,7 +95,7 @@ export async function startInFolders() {
       await close(app);
       await hostGone(userData);
       await standIn.close();
-      fs.rmSync(dir, { recursive: true, force: true });
+      removeFixture(dir);
     },
   };
 }

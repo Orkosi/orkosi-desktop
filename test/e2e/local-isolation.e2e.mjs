@@ -20,7 +20,7 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 // No live accounts, PATH probes, remote services or real provider tools.
 test('an isolated run cannot boot the provider, hooks, connector or restored sessions', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-isolation-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const profile = path.join(dir, 'profile'),
     project = path.join(dir, 'project'),
     bin = path.join(dir, 'bin');

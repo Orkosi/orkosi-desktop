@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { launch, close, hostGone, root } from './launch.mjs';
+import { launch, close, hostGone, root, removeFixture } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
 
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -351,6 +351,6 @@ test('files: a picture, a page and a table are shown; a file is made, renamed an
     await close(app);
     await standIn.close();
     await hostGone(userData);
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeFixture(dir);
   }
 });

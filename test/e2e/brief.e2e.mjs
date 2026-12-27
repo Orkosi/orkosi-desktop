@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { launch, close } from './launch.mjs';
+import { launch, close, removeFixture } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
 import { signInFixture } from './orkosi-helper.mjs';
 
@@ -183,7 +183,7 @@ test(
     } finally {
       await close(app);
       await standIn.close();
-      fs.rmSync(dir, { recursive: true, force: true });
+      removeFixture(dir);
     }
   },
 );

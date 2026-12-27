@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { launch, close, hostGone } from './launch.mjs';
+import { launch, close, hostGone, removeFixture } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
 import { writeDirectTool } from './direct-tool.mjs';
 import { writeSpeechStandIn, speechStarts } from './speech-stand-in.mjs';
@@ -166,7 +166,7 @@ test(
       await close(app);
       await standIn.close();
       await hostGone(userData);
-      fs.rmSync(dir, { recursive: true, force: true });
+      removeFixture(dir);
     }
   },
 );
@@ -240,7 +240,7 @@ test('the New task dialog: a microphone on the title and on the details; one lis
     await close(app);
     await standIn.close();
     await hostGone(userData);
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeFixture(dir);
   }
 });
 
@@ -270,6 +270,6 @@ test('a computer without a recogniser shows no microphone', { timeout: 120000 },
     await close(app);
     await standIn.close();
     await hostGone(userData);
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeFixture(dir);
   }
 });

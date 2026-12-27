@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { launch, close, hostGone } from './launch.mjs';
+import { launch, close, hostGone, removeFixture } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
 import { writeDirectTool, directNotes } from './direct-tool.mjs';
 import { writeModelTools, modelToolStarts } from './model-tools.mjs';
@@ -284,6 +284,6 @@ test('the model picker: the tools of this computer, their own models, one messag
     if (run) await close(run.app);
     await standIn.close();
     await hostGone(userData);
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeFixture(dir);
   }
 });

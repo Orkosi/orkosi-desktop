@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { launch, close, hostGone } from './launch.mjs';
+import { launch, close, hostGone, removeFixture } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
 
 // `claude -p` answers once, from what it is given to read; without it, it stays and says back what it hears
@@ -250,7 +250,7 @@ test(
       await close(app);
       await standIn.close();
       assert.equal(await hostGone(userData), true, 'nothing keeps running after the app closed');
-      fs.rmSync(dir, { recursive: true, force: true });
+      removeFixture(dir);
     }
   },
 );
