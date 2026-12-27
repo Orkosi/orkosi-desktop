@@ -1,5 +1,7 @@
 'use strict';
 
+const { providerMessage } = require('./ui-guidance');
+
 /**
  * direct-chat.js — a conversation with Claude Code without a terminal.
  *
@@ -25,6 +27,7 @@ const { titleOf, personWordsOf } = require('./chat-title');
 const MOST_LINE = 32 * 1024 * 1024; // a line longer than this is not a message of the tool
 const KEEP_ITEMS = 800;
 const STDERR_TAIL = 8 * 1024;
+const { safeModel, claudeReport } = require('./provider-report');
 const {
   MODES,
   effortOf,
@@ -50,7 +53,7 @@ const {
  *   now?: () => string,
  * }} deps
  */
-function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now = () => new Date().toISOString() }) {
+function createDirectChats({ verifyChat, emit, spawn, newId = () => crypto.randomUUID(), now = () => new Date().toISOString() }) {
   /** @type {Map<string, any>} */
   const sessions = new Map();
 
@@ -59,6 +62,8 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
     workspaceId: s.workspaceId,
     kind: 'agent',
     agent: s.agent,
+    revision: s.revision,
+    ...(s.uiWork ? { uiWork: s.uiWork } : {}),
     title: s.title,
     topic: s.topic || null,
     running: s.running,
@@ -69,6 +74,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
     direct: true,
     mode: s.mode,
     model: s.model || null,
+    execution: s.execution,
     // the models the person's own tool says it offers (its first answer), and the one chosen here
     models: s.models,
     wanted: s.wantModel || null,
@@ -108,6 +114,8 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       activity: s.activity,
       why: s.why,
       ask: askNow(s),
+      agent: s.agent,
+      execution: s.execution,
     });
   const setActivity = (s, activity, why = null) => {
     if (s.activity === activity && s.why === why) return;
@@ -146,7 +154,14 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       s.items.splice(0, s.items.length - KEEP_ITEMS);
       s.cutStart = true;
     }
-    emit('chat:items', { id: s.id, items: shown, usage: s.usage || null });
+    emit('chat:items', {
+      id: s.id,
+      items: shown,
+      usage: s.usage || null,
+      execution: s.execution,
+      workspaceId: s.workspaceId,
+      agent: s.agent,
+    });
   };
   const note = (s, text, error = false) =>
     push(s, [{ kind: error ? 'assistant' : 'note', id: `note-${(s.noteN += 1)}`, at: now(), text, ...(error ? { error: true } : {}) }]);
@@ -185,6 +200,19 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
       return; // not a message of the tool (a line some hook printed)
     }
     if (!m || typeof m !== 'object') return;
+    if (m.type === 'rate_limit_event') {
+      const row = claudeReport(m.rate_limit_info, Date.parse(now()));
+      if (row) (s.limits ??= new Map()).set(row.label, row);
+      return;
+    }
+    if (m.type === 'assistant' && !m.error && !m.parent_tool_use_id && !m.isReplay && safeModel(m.message?.model)) {
+      s.execution = {
+        actual: m.message.model,
+        requested: safeModel(s.wantModel),
+        apiKey: ['user', 'project', 'org', 'temporary', 'ANTHROPIC_API_KEY'].includes(s.signIn),
+        at: Date.parse(now()),
+      };
+    }
     if (m.type === 'system') {
       if (m.subtype === 'init') {
         if (typeof m.model === 'string') s.model = m.model;
@@ -523,6 +551,8 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
   /** A conversation as this file keeps it; nothing is started yet. */
   function make(o) {
     const s = {
+      revision: o.revision,
+      uiWork: o.uiWork || false,
       id: o.id || `chat-${newId()}`,
       workspaceId: o.workspaceId,
       cwd: o.cwd,
@@ -583,6 +613,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
      *   as a new one of the tool's own (argsOf), the first left as it was
      */
     start(o) {
+      verifyChat?.(o);
       const s = make(o);
       launch(s, s.resumable);
       return publicOf(s);
@@ -594,6 +625,17 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
     restore(o) {
       const s = make({ ...o, resume: true });
       return publicOf(s);
+    },
+    report(home) {
+      const rows = new Map();
+      let apiCost = null;
+      for (const s of sessions.values()) {
+        if (s.env?.ORKOSI_ACCOUNT_CLAUDE !== home) continue;
+        for (const row of s.limits?.values() || []) if (!rows.has(row.label) || row.at > rows.get(row.label).at) rows.set(row.label, row);
+        if (s.execution?.apiKey && Number.isFinite(s.cost)) apiCost = (apiCost ?? 0) + s.cost;
+      }
+      const windows = [...rows.values()];
+      return { windows, at: windows.length ? Math.max(...windows.map((w) => w.at)) : null, apiCost };
     },
     has: (id) => sessions.has(id),
     /** The commands the tool of a conversation said it offers (none until it has spoken). */
@@ -614,6 +656,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
         items: s.items.slice(),
         title: s.topic || null,
         usage: s.usage || null,
+        execution: s.execution,
         cutStart: s.cutStart,
         live: { ...s.live },
       };
@@ -625,9 +668,10 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
      */
     say(id, text, mark = null) {
       const s = sessions.get(id);
-      const said = String(text ?? '').trim();
+      const said = require('./chat-input').messageText(text);
       if (!s) throw new Error('This conversation is no longer open.');
-      if (!said) return;
+      if (!said.trim()) return;
+      verifyChat?.(s);
       if (!s.running) {
         s.closing = false;
         launch(s, s.started || s.resumable);
@@ -638,7 +682,7 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
         s.topic = titleOf(said) || (personWordsOf(said) ? topicOf(said) : null);
         if (s.topic) emit('terminal:topic', { id: s.id, workspaceId: s.workspaceId, agent: s.agent || null, topic: s.topic });
       }
-      if (!write(s, userLine(said))) throw new Error('The message could not be given to Claude Code.');
+      if (!write(s, userLine(providerMessage(s.agent, said, s)))) throw new Error('The message could not be given to Claude Code.');
       if (mark) note(s, short(String(mark), 200));
       s.resumable = true;
       if (!s.asks.size) setActivity(s, 'working');

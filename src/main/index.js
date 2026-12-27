@@ -54,6 +54,18 @@
  */
 
 const fs = require('node:fs');
+// This must precede normal startup, including protocol registration and the
+// single-instance handoff. No IPC surface or provider environment is created.
+const { isolatedLaunch, isolatedPreflight, refusal } = require('./local-isolation');
+if (isolatedLaunch(process.env)) {
+  // No host adapter is available. Even an unexpected positive result must
+  // never fall through to ordinary Desktop initialization.
+  const decision = isolatedPreflight();
+  require('node:fs').writeSync(2, refusal + (decision.allowed === false ? ' Subscription usage is unverified.' : '') + '\n');
+  require('electron').app.exit(78);
+  return;
+}
+
 const path = require('node:path');
 const { app, Menu, Notification, Tray, nativeImage, safeStorage, shell, dialog, nativeTheme, powerSaveBlocker } = require('electron');
 const { APP_SCHEME, environment, apiBase } = require('./config');
@@ -293,7 +305,9 @@ function start() {
     let tray = null;
     // the terminals' own process: found or started while the window opens, never waited for longer than a moment
     let host = null;
+    const verifyChat = (session) => require('./chat-input').verifyRevision(session, workspaces, session.revision);
     const terminals = createTerminals({
+      verifyChat,
       host: () => host,
       emit: (channel, payload) => {
         main?.send(channel, payload);
@@ -326,6 +340,7 @@ function start() {
     }
     // a conversation with Claude Code without a terminal (direct-chat.js): counted and said like a terminal's tool
     const direct = createDirectChats({
+      verifyChat,
       spawn,
       emit: (channel, payload) => {
         main?.send(channel, payload);

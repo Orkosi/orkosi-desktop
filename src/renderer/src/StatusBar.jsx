@@ -271,10 +271,14 @@ export default function StatusBar({ state, folder, onState, onWork, toast }) {
         type="button"
         className="status-item"
         aria-label="Computers"
+        aria-labelledby="machine-counts"
         aria-expanded={open === 'computers'}
         title="How busy this computer is, and the others you work on"
         onClick={() => toggle('computers')}
       >
+        <span hidden id="machine-counts">
+          Computers · CPU {machine ? percent(machine.cpu) : 'unavailable'} · {machine?.others?.length || 0} other computers
+        </span>
         <Icon name="activity" size={13} />
         <span>{machine ? percent(machine.cpu) : ''}</span>
         <Icon name="server" size={13} />
@@ -283,14 +287,16 @@ export default function StatusBar({ state, folder, onState, onWork, toast }) {
       <button
         type="button"
         className="status-item"
+        id="ports-toggle"
         aria-label="Ports"
+        aria-labelledby="ports-toggle port-count"
         aria-expanded={open === 'ports'}
         title="The ports the folder in front listens on"
         disabled={!folder}
         onClick={() => toggle('ports')}
       >
         <Icon name="plug" size={13} />
-        <span>{ports.length}</span>
+        <span id="port-count">{ports.length}</span>
       </button>
       {update && (
         <button

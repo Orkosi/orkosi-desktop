@@ -5,7 +5,7 @@
  * steps still open, the account and the app's settings. Beside it the place in front: the work on this computer, a
  * page of Orkosi as a screen of the app, or the settings. Nothing of a website is shown anywhere.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { hasUnsavedFiles, unsavedDrafts } from './unsaved.js';
 import { Dialog } from './Dialogs.jsx';
 import { Icon, Mark } from './icons.jsx';
@@ -26,6 +26,7 @@ import { createNoticeBox } from './toasts.js';
 import { cutClass, useCutEdges } from './cut-edges.js';
 import { useAppLinks } from './AppLink.jsx';
 import './orkosi/orkosi.css';
+import { useTaskRail } from './task-rail';
 
 const kept = (name, fallback) => {
   try {
@@ -45,11 +46,13 @@ function ProductMark({ product, origin }) {
   if (!product) return <Mark size={20} />;
   if (!url || broken)
     return (
-      <span className="nav-mark-letter">
-        {String(product.name || '?')
+      <span
+        className="nav-mark-letter"
+        aria-hidden="true"
+        data-initial={String(product.name || '?')
           .slice(0, 1)
           .toUpperCase()}
-      </span>
+      />
     );
   return <img className="nav-mark" src={url} alt="" onError={() => setBroken(true)} />;
 }
@@ -170,11 +173,13 @@ function Account({ me, onWorkspace, onPage, onSignOut }) {
         className="nav-row nav-account"
         aria-haspopup="menu"
         aria-expanded={open}
+        id="account-toggle"
         aria-label="Account"
+        aria-labelledby="account-words account-toggle"
         onClick={() => setOpen(!open)}
       >
-        <span className="nav-mark-letter">{String(name).slice(0, 1).toUpperCase()}</span>
-        <span className="nav-who">
+        <span className="nav-mark-letter" aria-hidden="true" data-initial={String(name).slice(0, 1).toUpperCase()} />
+        <span className="nav-who" id="account-words">
           <span>{name}</span>
           <span className="muted">{active?.name || me?.email || ''}</span>
         </span>
@@ -351,9 +356,9 @@ export default function App() {
         }),
     );
   }, [toast]);
+  // Clear the previous identity before child effects start a shared limits read.
+  useLayoutEffect(() => resetPlanLimits(), [signedIn, stageKey, workspaceId, me?.id]);
   useEffect(() => {
-    // (another person, workspace or stage: what was known of the plan's limits is theirs, not this one's)
-    resetPlanLimits();
     if (!signedIn || !stageKey) {
       setProducts([]);
       return;
@@ -414,8 +419,8 @@ export default function App() {
   const [footSlot, setFootSlot] = useState(null); // where the steps still open are told, at the foot of the bar
 
   // the left bar can be put away; the icons over it stay
-  const [railHidden, setRailHidden] = useState(() => kept('orkosi:rail-hidden', false));
-  const toggleRail = useCallback(
+  const [preferredHidden, setRailHidden] = useState(() => kept('orkosi:rail-hidden', false));
+  const togglePreference = useCallback(
     () =>
       setRailHidden((hidden) => {
         keep('orkosi:rail-hidden', !hidden);
@@ -423,6 +428,12 @@ export default function App() {
       }),
     [],
   );
+  const {
+    compact,
+    button,
+    toggle: toggleRail,
+    hidden: railHidden,
+  } = useTaskRail(signedIn && state?.tab === 'orkosi' && at.page === 'tasks' ? at : null, preferredHidden, togglePreference);
   // (its shortcut is the View menu's, the person's own when they chose one: keys.js)
   useEffect(() => desktop.on('menu:action', (action) => action === 'toggle-rail' && toggleRail()), [toggleRail]);
 
@@ -578,7 +589,7 @@ export default function App() {
   };
 
   return (
-    <div className={`app has-status is-${state.platform} ${railHidden ? 'no-rail' : ''}`}>
+    <div className={`app has-status is-${state.platform} ${compact ? 'task-compact' : ''} ${railHidden ? 'no-rail' : ''}`}>
       <div className="rail-icons" role="toolbar" aria-label="The window">
         <button
           type="button"
@@ -586,6 +597,7 @@ export default function App() {
           aria-label={railHidden ? 'Show the left bar' : 'Hide the left bar'}
           aria-pressed={!railHidden}
           title={railHidden ? 'Show the left bar' : 'Hide the left bar'}
+          ref={button}
           onClick={toggleRail}
         >
           <Icon name="panel-left" />
@@ -682,13 +694,19 @@ export default function App() {
             <button
               type="button"
               className={`nav-row ${state.tab === 'settings' ? 'is-active' : ''}`}
+              id="settings-toggle"
               aria-label="App settings"
+              aria-labelledby={state.environment.id !== 'production' ? 'settings-toggle settings-stage' : undefined}
               aria-current={state.tab === 'settings' ? 'page' : undefined}
               onClick={() => setTab('settings')}
             >
               <Icon name="cog" />
               <span className="nav-words">App settings</span>
-              {state.environment.id !== 'production' && <span className="chip chip-warn">{state.environment.label}</span>}
+              {state.environment.id !== 'production' && (
+                <span className="chip chip-warn" id="settings-stage">
+                  {state.environment.label}
+                </span>
+              )}
             </button>
           </div>
         </div>

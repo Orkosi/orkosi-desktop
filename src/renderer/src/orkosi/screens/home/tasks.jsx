@@ -11,6 +11,7 @@
  *   POST   /api/tasks/followups/create-all { product_slug }
  */
 import { useEffect, useState } from 'react';
+import { TaskMark, taskRun } from '../../../TaskExecution.jsx';
 import { api, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { Badge, Empty, Icon, Load, Page, Panel, SearchBox, Table, Tabs, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
@@ -146,10 +147,13 @@ function List({ filters, onFilter, layout, onLayout, offset, onOffset, onOpen, o
       label: 'Task',
       render: (t) => (
         <span className="hm-task">
-          <span className="hm-task-title">{t.title}</span>
+          <span className="hm-task-title">
+            <TaskMark task={t} /> {t.title}
+          </span>
           <span className="muted hm-small">
             {[
               `#${t.id}`,
+              taskRun(t),
               t.identity?.type_label || typeWord(t.output_type),
               filters.all && (t.product?.name || t.product_slug),
               t.presentation?.reason || t.progress?.step_label || t.outcome_line,

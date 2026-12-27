@@ -129,6 +129,15 @@ test(
       await shell.waitForSelector('.chat:not([hidden]) .chat-hello:has-text("What should Claude Code do here?")');
       assert.equal(await shell.isVisible('.term-pane:not(.chat)'), false, 'the terminal is not drawn while the chat is');
       await shot('40-chat-empty');
+      const composer = shell.locator('.chat:not([hidden]) .chat-input');
+      const oversized = '  ~~~~md\n```\nexample\n```\n~~~~\n'.padEnd(99999, 'x') + '👩🏽‍💻';
+      await composer.fill(oversized);
+      await composer.evaluate((el) => el.setSelectionRange(3, 12, 'backward'));
+      await composer.press('Enter');
+      await shell.waitForSelector('.toast-error:has-text("Message not sent")');
+      assert.equal(await composer.inputValue(), oversized);
+      assert.deepEqual(await composer.evaluate((el) => [el.selectionStart, el.selectionEnd, el.selectionDirection]), [3, 12, 'backward']);
+      await shell.click('.toast-error .toast-close');
 
       // a message is typed into the terminal; the tool's answer comes back out of its file
       await write('Add the opening hours');
@@ -253,6 +262,7 @@ D="$(dirname "$0")/../codex-home/sessions/$(date +%Y/%m/%d)"; mkdir -p "$D"
 T="$D/rollout-$(date +%Y-%m-%dT%H-%M-%S)-5e55104e.jsonl"
 now() { date -u +%Y-%m-%dT%H:%M:%S.000Z; }
 printf '{"type":"session_meta","timestamp":"%s","payload":{"id":"5e55104e","cwd":"%s"}}\n' "$(now)" "$PWD" > "$T"
+printf '{"type":"turn_context","timestamp":"%s","payload":{"model":"gpt-stand-in"}}\n' "$(now)" >> "$T"
 echo "STAND-IN CODEX ready"
 N=0
 while IFS= read -r line; do
@@ -261,6 +271,7 @@ while IFS= read -r line; do
   printf '{"type":"event_msg","timestamp":"%s","payload":{"type":"user_message","message":"%s"}}\n' "$(now)" "$line" >> "$T"
   printf '{"type":"response_item","timestamp":"%s","payload":{"type":"function_call","name":"shell","call_id":"call_%s","arguments":"{\\"command\\":[\\"bash\\",\\"-lc\\",\\"npm test\\"]}"}}\n' "$(now)" "$N" >> "$T"
   printf '{"type":"response_item","timestamp":"%s","payload":{"type":"function_call_output","call_id":"call_%s","output":"3 tests passed"}}\n' "$(now)" "$N" >> "$T"
+  printf '{"type":"event_msg","timestamp":"%s","payload":{"type":"token_count","info":{"total_token_usage":{"total_tokens":500}},"rate_limits":{"plan_type":"pro"}}}\n' "$(now)" >> "$T"
   printf '{"type":"event_msg","timestamp":"%s","payload":{"type":"agent_message","message":"Codex heard: %s"}}\n' "$(now)" "$line" >> "$T"
 done
 `;
@@ -315,6 +326,10 @@ test('Codex’s conversation is a chat too: its session file is found by the fol
     assert.equal(await shell.textContent('.chat-steps .chat-steps-words'), 'Ran npm test');
     await shell.click('.chat-steps .chat-steps-line');
     assert.equal(await shell.textContent('.chat-tool .chat-result'), '3 tests passed');
+    const billing = shell.locator('.chat:not([hidden]) .chat-billing');
+    assert.equal(await billing.innerText(), 'Context gpt-stand-in · Billing unavailable');
+    assert.equal(await shell.locator('.chat:not([hidden]) .chat-cost').count(), 0);
+    assert.equal(await shell.locator('.chat:not([hidden]) .chat-ring').count(), 0);
     if (shots) await shell.screenshot({ path: path.join(shots, '45-chat-codex.png') });
     assert.deepEqual(errors, []);
   } finally {

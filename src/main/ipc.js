@@ -1291,6 +1291,8 @@ function registerIpc(ctx) {
     const made = terminals.start({
       ...common,
       ...(await remote.tool(host, dir, tool.bin, launch.args)),
+      revision: ws.revision,
+      uiWork: launch.uiWork,
       title: tool.name,
       kind: 'agent',
       agent: tool.id,
@@ -1361,6 +1363,7 @@ function registerIpc(ctx) {
     // a conversation that is continued keeps the model it had: the tool is given one only for a new one
     const wanted = resume || chosen ? { model: null, effort: null, fast: false } : startWith(workspaceId, tool.id, { model, effort, fast });
     const launch = launchOf(tool.id, {
+      uiWork: ws.uiWork,
       file: found.path,
       model: wanted.model,
       effort: wanted.effort,
@@ -1381,6 +1384,8 @@ function registerIpc(ctx) {
     });
     const made = terminals.start({
       workspaceId,
+      revision: ws.revision,
+      uiWork: launch.uiWork,
       cwd: ws.dir,
       title: account ? `${tool.name} · ${account.name}` : tool.name,
       kind: 'agent',
@@ -1418,6 +1423,8 @@ function registerIpc(ctx) {
     const open = direct.list().map((c) => ({
       id: c.id,
       workspaceId: c.workspaceId,
+      revision: c.revision,
+      ...(c.uiWork ? { uiWork: c.uiWork } : {}),
       agent: c.agent,
       title: c.title,
       topic: c.topic,
@@ -1486,6 +1493,8 @@ function registerIpc(ctx) {
       toRestore.delete(c.id);
       if (!found?.installed || direct.has(c.id)) continue;
       direct.restore({
+        revision: c.revision,
+        uiWork: c.uiWork || ws.uiWork,
         id: String(c.id),
         workspaceId: ws.id,
         cwd: ws.dir,
@@ -1541,6 +1550,8 @@ function registerIpc(ctx) {
     const startEffort = asked.model ? asked.effort : keptEffort(tool.id, startModel);
     const made = direct.start({
       workspaceId,
+      revision: ws.revision,
+      uiWork: ws.uiWork,
       cwd: ws.dir,
       file: found.path,
       env: await childEnv(await commandEnv()),
@@ -1624,9 +1635,15 @@ function registerIpc(ctx) {
   });
   // more than one account of a coding tool (accounts.js): listed, added, chosen, taken out of the list
   handle('accounts:list', () => accounts.list());
-  handle('accounts:add', (input) => accounts.add(String(input?.tool), String(input?.name || '')));
-  handle('accounts:choose', (input) => accounts.choose(String(input?.tool), input?.id ? String(input.id) : null));
-  handle('accounts:remove', (id) => accounts.remove(String(id)));
+  let usageEpoch = 0;
+  const changedAccounts = (list) => {
+    usageEpoch++;
+    main.send('usage:changed', {});
+    return list;
+  };
+  handle('accounts:add', (input) => changedAccounts(accounts.add(String(input?.tool), String(input?.name || ''))));
+  handle('accounts:choose', (input) => changedAccounts(accounts.choose(String(input?.tool), input?.id ? String(input.id) : null)));
+  handle('accounts:remove', (id) => changedAccounts(accounts.remove(String(id))));
 
   // ── schedules: a message a tool is started on, in a folder, at set times (schedules.js) ───────────────────────
   // what a run does (schedule-run.js): the tool started in the folder, or in a new branch folder; a trigger's run too
@@ -1842,7 +1859,12 @@ function registerIpc(ctx) {
   });
   // ── how much the coding tools were used on this computer, from their own files (usage.js) ────────────────────
   const usage = createUsage({ env: () => childEnv() });
-  handle('usage:read', (input) => usage.read({ days: Number(input?.days) || 30 }));
+  handle('usage:read', async (input) => {
+    const epoch = usageEpoch;
+    const result = await usage.read({ days: Number(input?.days) || 30 });
+    if (epoch !== usageEpoch) throw new Error('The coding account changed.');
+    return { ...result, claude: direct.report(accounts.current('claude')?.dir) };
+  });
   // how much of each tool's plan is used, as the tools report it (limits.js): the status bar and its panel
   handle('limits:read', (input) => ctx.limits.read({ fresh: input?.fresh === true }));
   // terminals that went on while the app was closed are in the list from the first time it is asked for
@@ -1946,8 +1968,13 @@ function registerIpc(ctx) {
     transcripts.forget(key);
   });
   ctx.beforeMessage = require('./git-review-ipc').registerGitReview({ handle, git, workspaces, files, store, direct, terminals });
-  handle('chat:send', async ({ id, text }) => {
+  handle('chat:send', async ({ id, text, revision }) => {
+    const { messageText, verifyRevision } = require('./chat-input');
+    const verify = () => verifyRevision(direct.get(id) || terminals.list().find((t) => t.id === id), workspaces, revision);
+    messageText(text);
+    verify();
     await ctx.beforeMessage(id);
+    verify();
     if (!direct.has(id)) return terminals.say(id, text);
     direct.say(id, text);
     const at = direct.get(id);

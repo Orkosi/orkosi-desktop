@@ -117,7 +117,7 @@ test('a message goes in as one line; what the tool says comes out as the chat’
   assert.deepEqual(child.written[1], {
     type: 'user',
     session_id: '',
-    message: { role: 'user', content: [{ type: 'text', text: 'Add the opening hours' }] },
+    message: { role: 'user', content: [{ type: 'text', text: '  Add the opening hours  ' }] },
     parent_tool_use_id: null,
   });
   assert.equal(of('terminal:topic')[0].topic, 'Add the opening hours');
@@ -731,4 +731,104 @@ test('a recommended choice: the tool gets its own label back whole, tail include
   const before = of('chat:items').length;
   chats.answer(id, true, { requestId: 'r3' });
   assert.equal(of('chat:items').length, before);
+});
+
+test('Claude receives UI defaults once in each relevant stream-json turn without rewriting the topic', () => {
+  const { defaults } = require('../src/main/ui-guidance');
+  const { chats, started, of } = standIn();
+  const { id } = chats.start(START);
+  const first = 'Let customers book a lesson';
+  chats.say(id, first);
+  chats.say(id, 'Move it below the total');
+  chats.say(id, 'Add a database index');
+  const inputs = started[0].child.written.slice(1).map((l) => l.message.content[0].text);
+  const { selectLessons, parseContext } = require('../src/main/design-lessons.cjs');
+  const firstLesson = selectLessons({ query: first }).brief;
+  const follow = 'Move it below the total';
+  const next = selectLessons({ ...parseContext(firstLesson), query: follow }).brief;
+  assert.deepEqual(inputs, [
+    [first, defaults(), firstLesson].join('\n\n'),
+    [follow, defaults(), next].join('\n\n'),
+    'Add a database index',
+  ]);
+  assert.equal(of('terminal:topic')[0].topic, first);
+});
+
+test('Claude receives the connected task pointer once and retains the UI context for an edit', () => {
+  const { FIRST_MESSAGE } = require('../src/main/agents');
+  const { defaults } = require('../src/main/ui-guidance');
+  const { chats, started } = standIn();
+  const { id } = chats.start({ ...START, uiWork: true });
+  chats.say(id, FIRST_MESSAGE);
+  chats.say(id, 'Move it after the price');
+  const inputs = started[0].child.written.slice(1).map((l) => l.message.content[0].text);
+  const query = 'Move it after the price';
+  assert.deepEqual(inputs, [
+    FIRST_MESSAGE,
+    [query, defaults(), require('../src/main/design-lessons.cjs').selectLessons({ query }).brief].join('\n\n'),
+  ]);
+});
+
+test('Claude stream input carries distinct business lessons per conversation, including edits', () => {
+  const { selectLessons } = require('../src/main/design-lessons.cjs');
+  const { defaults } = require('../src/main/ui-guidance');
+  const { chats, started } = standIn();
+  const queries = [
+    'Build a home page where a shopper can buy shoes',
+    'Build the seller dashboard for a marketplace for used cars',
+    'Create onboarding for an admin using accounting software',
+    'Add a section for a reader of our city guide website',
+  ];
+  const ids = queries.map((query, i) => {
+    const { id } = chats.start({ ...START, workspaceId: 'project-' + i });
+    chats.say(id, query);
+    return id;
+  });
+  for (const [i, id] of ids.entries()) {
+    const query = queries[i];
+    const { typeId, role, surface, brief } = selectLessons({ query });
+    const follow = 'Edit the button';
+    chats.say(id, follow);
+    const next = selectLessons({ typeId, role, surface, query: follow });
+    const inputs = started[i].child.written.slice(1).map((l) => l.message.content[0].text);
+    assert.deepEqual(inputs, [[query, defaults(), brief].join('\n\n'), [follow, defaults(), next.brief].join('\n\n')]);
+    assert.deepEqual(chats.get(id).uiWork, { typeId, role, surface: 'component' });
+  }
+});
+
+test('reports the answer rather than the requested alias and scopes rate windows to the tool account', () => {
+  const { chats, started } = standIn();
+  const { id } = chats.start({ ...START, env: { ORKOSI_ACCOUNT_CLAUDE: 'work' }, model: 'sonnet' });
+  const { child } = started[0];
+  child.says(
+    { type: 'system', subtype: 'init', model: 'other', apiKeySource: 'none' },
+    { type: 'rate_limit_event', rate_limit_info: { rateLimitType: 'five_hour', utilization: 0.3 } },
+    assistant('a1', [{ type: 'text', text: 'Done' }]),
+  );
+  assert.equal(chats.get(id).execution.actual, 'claude-x');
+  assert.equal(chats.get(id).execution.requested, 'sonnet');
+  assert.equal(chats.get(id).execution.apiKey, false);
+  assert.equal(chats.open(id).execution.actual, 'claude-x');
+  assert.equal(chats.report('work').windows[0].percent, 30);
+  assert.deepEqual(chats.report('personal').windows, []);
+  chats.close(id);
+});
+
+test('only an identified API key can contribute to the tool-reported API estimate', () => {
+  for (const [source, expected] of [
+    ['none', null],
+    ['unknown', null],
+    ['ANTHROPIC_API_KEY', 0.02],
+  ]) {
+    const { chats, started } = standIn();
+    const { id } = chats.start({ ...START, env: { ORKOSI_ACCOUNT_CLAUDE: 'work' } });
+    started[0].child.says({ type: 'system', subtype: 'init', apiKeySource: source }, assistant('a1', [{ type: 'text', text: 'Done' }]), {
+      type: 'result',
+      subtype: 'success',
+      total_cost_usd: 0.02,
+    });
+    assert.equal(chats.report('work').apiCost, expected);
+    assert.equal(chats.report('other').apiCost, null);
+    chats.close(id);
+  }
 });

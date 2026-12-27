@@ -115,7 +115,7 @@ function registerSessionIpc({
   }
 
   // (a test run that only looks at screens asks for no key: every key made is one more in the workspace's list)
-  const noKey = Boolean(process.env.ORKOSI_DESKTOP_USER_DATA && process.env.ORKOSI_DESKTOP_NO_CONNECT);
+  const noKey = Boolean(process.env.ORKOSI_DESKTOP_USER_DATA && process.env.ORKOSI_DESKTOP_SKIP_DEVICE_KEY);
 
   /** After any sign-in: who it is, and this computer's key (a failure of the second is not a failed sign-in). */
   async function arrived(result) {

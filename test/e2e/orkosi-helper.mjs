@@ -53,7 +53,7 @@ export async function signedIn({ name, role = 'owner', before, args = [], env, o
     env: {
       ORKOSI_DESKTOP_ORIGIN: standIn.origin,
       ORKOSI_DESKTOP_WORKSPACES: path.join(dir, 'workspaces'),
-      ...(role === 'owner' || role === 'admin' ? {} : { ORKOSI_DESKTOP_NO_CONNECT: '1' }),
+      ...(role === 'owner' || role === 'admin' ? {} : { ORKOSI_DESKTOP_SKIP_DEVICE_KEY: '1' }),
       ...(env ? env(dir) : {}),
     },
   });

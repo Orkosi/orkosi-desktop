@@ -257,6 +257,7 @@ const EVENTS = [
   'terminal:site',
   'preview:point',
   'chat:items',
+  'usage:changed',
   'chat:live',
   'chat:turn',
   'chat:queue',

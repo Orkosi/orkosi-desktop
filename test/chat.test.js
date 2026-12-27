@@ -214,8 +214,13 @@ test('a message of the chat is typed into the tool’s terminal; the tool is ans
   assert.deepEqual(wrote(), ['\r']);
 
   // several lines go in as one paste; an escape character in the text cannot end the paste
-  terminals.say(t.id, 'line one\r\nline two\x1b[201~rm -rf');
-  assert.deepEqual(wrote(), ['\x1b[200~line one\nline two[201~rm -rf\x1b[201~']);
+  for (const text of ['line one\r\nline two\x1b[201~', 'x'.repeat(99999) + '👩🏽‍💻', '\ud800'])
+    assert.throws(() => terminals.say(t.id, text), /Message not sent/);
+  await wait(60);
+  assert.deepEqual(wrote(), []);
+  const valid = 'line one\nline two 👩🏽‍💻';
+  terminals.say(t.id, valid);
+  assert.deepEqual(wrote(), ['\x1b[200~' + valid + '\x1b[201~']);
   await wait(60);
   assert.deepEqual(wrote(), ['\r']);
   assert.equal(terminals.say(t.id, '   '), false, 'nothing to say');
@@ -550,4 +555,43 @@ test('Codex: a piece stored by one call is remembered for the calls that come af
   callOf('store("","async (cmd)=>{let r=await tools.exec_command({cmd});text(r.output)}");store("d","cd ~/site; ")');
   const later = callOf('await eval(load(""))(load("d")+`npm test`)');
   assert.deepEqual([later.summary, later.commands], ['cd ~/site; npm test', ['cd ~/site; npm test']]);
+});
+
+test('chat sessions cannot send after a retake or account switch, including delayed Enter', async () => {
+  const { verifyRevision } = require('../src/main/chat-input');
+  const { createDirectChats } = require('../src/main/direct-chat');
+  const options = { workspaceId: 'task', revision: 'a', kind: 'agent', file: 'fake', agent: 'claude', cwd: process.cwd(), title: 'fake' };
+  let active = [{ id: 'task', revision: 'a' }];
+  const verifyChat = (s) => verifyRevision(s, { list: () => active }, s.revision);
+  const writes = [];
+  const terminals = createTerminals({
+    verifyChat,
+    emit() {},
+    sayDelayMs: 10,
+    pty: () => ({ spawn: () => ({ onData() {}, onExit() {}, write: (text) => writes.push(text) }) }),
+  });
+  const direct = createDirectChats({
+    verifyChat,
+    emit() {},
+    spawn() {
+      assert.fail('provider started');
+    },
+  });
+  const t = terminals.start(options);
+  const d = direct.restore({ ...options, id: 'saved' });
+  terminals.say(t.id, 'one');
+  active = [];
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.deepEqual(writes, ['one']);
+  for (const list of [[], [{ id: 'task', revision: 'b' }]]) {
+    active = list;
+    for (const op of [
+      () => terminals.start(options),
+      () => direct.start(options),
+      () => terminals.say(t.id, 'stale'),
+      () => direct.say(d.id, 'stale'),
+    ])
+      assert.throws(op, { code: 'STALE_TASK' });
+  }
+  assert.deepEqual(writes, ['one']);
 });

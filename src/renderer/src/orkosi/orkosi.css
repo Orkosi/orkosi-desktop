@@ -1231,6 +1231,9 @@ img.ok-picture {
   color: var(--muted);
   font-size: 12px;
 }
+.nav-mark-letter::before {
+  content: attr(data-initial);
+}
 .nav-mark-letter {
   width: 20px;
   height: 20px;

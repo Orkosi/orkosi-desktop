@@ -285,7 +285,54 @@ test('another coding tool, a kept command, a find in earlier conversations, usag
     assert.match(await shell.textContent('.rail .used-strip .used-tool[data-tool="claude"]'), bothToday ? /^2[.,]3\s?\S+$/ : /^40$/);
     assert.equal(await shell.locator('.rail .used-strip .tool-icon').count(), 1);
     await shot('64-used-today');
+    const sessionDir = path.join(dir, 'codex-home', 'sessions', ...now.toISOString().slice(0, 10).split('-'));
+    fs.mkdirSync(sessionDir, { recursive: true });
+    const record = (age) =>
+      fs.writeFileSync(
+        path.join(sessionDir, 'rollout-test.jsonl'),
+        JSON.stringify({
+          type: 'event_msg',
+          timestamp: new Date(Date.now() - age).toISOString(),
+          payload: {
+            type: 'token_count',
+            rate_limits: {
+              plan_type: 'pro',
+              primary: { window_minutes: 300, used_percent: 13, resets_at: Math.floor(Date.now() / 1000) + 7200 },
+              secondary: { window_minutes: 10080, used_percent: 34 },
+            },
+          },
+        }) + '\n',
+      );
+    record(0);
+    await shell.locator('.rail .used-strip').press('Enter');
+    const panel = shell.getByRole('dialog', { name: 'Provider usage' });
+    await panel.getByRole('button', { name: /Codex/ }).press('Space');
+    await panel.getByText('13% used').waitFor();
+    assert.doesNotMatch(await panel.innerText(), /subscription/i);
+    assert.match(await panel.innerText(), /On-demand cost unavailable/);
+    await shell.emulateMedia({ colorScheme: 'dark' });
+    if (shots) await panel.screenshot({ path: path.join(shots, '64a-provider-dark.png') });
+    const screen = await shell.context().newCDPSession(shell);
+    await screen.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 760, deviceScaleFactor: 1, mobile: false });
+    assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= 375));
+    if (shots) await panel.screenshot({ path: path.join(shots, '64d-narrow.png') });
+    await screen.send('Emulation.clearDeviceMetricsOverride');
+    await screen.detach();
+    await panel.getByRole('button', { name: /Cursor/ }).click();
+    await panel.getByText(/Check usage in Cursor/).waitFor();
+    await shell.emulateMedia({ colorScheme: 'light' });
+    if (shots) await panel.screenshot({ path: path.join(shots, '64b-cursor-light.png') });
+    await panel.getByRole('button', { name: /Codex/ }).click();
+    record(3600000);
+    await panel.getByRole('button', { name: 'Refresh usage' }).click();
+    await panel.getByText('Stale · 13% used').waitFor();
+    if (shots) await panel.screenshot({ path: path.join(shots, '64c-stale.png') });
+    await panel.getByRole('button', { name: 'Manage accounts' }).click();
+    await panel.getByRole('heading', { name: 'Accounts of a coding tool' }).waitFor();
+    await shell.keyboard.press('Escape');
+    await panel.waitFor({ state: 'hidden' });
     await shell.click('.rail .used-strip');
+    await panel.getByRole('button', { name: 'Usage details & history' }).click();
     await shell.waitForSelector('.usage-table[aria-label="In all"] tbody tr');
     await shell.click('[role=dialog] button:has-text("Close")');
     await gone();

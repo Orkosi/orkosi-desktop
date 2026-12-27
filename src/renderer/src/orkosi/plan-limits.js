@@ -33,7 +33,10 @@ const TITLES = {
   free_day_stop: 'Free use today',
 };
 
-const num = (v) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+const num = (v) => {
+  if (typeof v === 'string' && v.trim()) v = Number(v);
+  return Number.isFinite(v) ? v : null;
+};
 const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : '');
 const wordsOf = (key) => {
   const s = String(key || '').replace(/[_-]+/g, ' ');

@@ -84,6 +84,15 @@ test('Claude Code as a chat of the app: no terminal, answered in the chat, kept 
     });
     assert.deepEqual(await said(shell, 'user'), ['Add the opening hours']);
     assert.deepEqual(await said(shell, 'assistant'), ['You said: Add the opening hours']);
+    // Read the first focused frame, before a fade could finish.
+    await shell.mouse.move(0, 0);
+    const copy = shell.locator(`${chat} .chat-msg.is-user .chat-msg-copy`);
+    const opacity = await copy.evaluate((button) => {
+      button.focus();
+      return getComputedStyle(button).opacity;
+    });
+    assert.equal(opacity, '1', 'Copy this message is fully visible on focus');
+    await shell.focus(`${chat} .chat-input`);
     assert.equal(await shell.locator(`${chat} .is-live`).count(), 0, 'what was being written is the message now');
     await shell.waitForSelector('.tab .tab-words:has-text("Add the opening hours")');
     await shell.waitForSelector(`${chat} .chat-ring[title*="stand-in-1"]`);
@@ -245,6 +254,14 @@ test('Claude Code as a chat of the app: no terminal, answered in the chat, kept 
     assert.equal(notes.starts[1].session, started.session);
     assert.equal(notes.starts[1].args[notes.starts[1].args.indexOf('--permission-mode') + 1], 'plan');
     assert.equal(notes.starts[1].args[notes.starts[1].args.indexOf('--model') + 1], 'stand-in-small');
+    const report = second.shell.locator('.rail .ws-row.is-active .ws-execution');
+    // The stand-in streams the whole UI guidance word by word before sending the model report.
+    await report.filter({ hasText: 'Used stand-in-1' }).waitFor({ timeout: 45000 });
+    assert.match(await report.innerText(), /Local · Used stand-in-1 · Requested stand-in-small · Billing unavailable/);
+    await second.shell.getByText(/Served stand-in-1 · Requested stand-in-small · Billing unavailable/).waitFor({ timeout: 5000 });
+    await second.shell.keyboard.press('Tab');
+    await second.shell.locator('.rail .ws-row.is-active').focus();
+    assert.ok(await report.evaluate((el) => el.scrollWidth <= el.clientWidth));
     if (shots) await second.shell.screenshot({ path: path.join(shots, 'd6-again.png') });
 
     // closed: its program ends and it is not there the next time

@@ -19,6 +19,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { StringDecoder } = require('node:string_decoder');
+const { safeModel } = require('./provider-report');
 const { createCodexDecoder } = require('./transcript-codex');
 const { createGeminiDecoder } = require('./transcript-gemini');
 const { createCursorReader } = require('./transcript-cursor');
@@ -324,7 +325,7 @@ function createTranscripts({ emit, everyMs = 400, files = fs, onTitle = () => {}
           // (a record that only names the model, as Codex's turn context does, keeps the last figures)
           f.usage = {
             tokens: item.tokens ?? f.usage?.tokens ?? null,
-            model: item.model || f.usage?.model || null,
+            model: safeModel(item.model) || f.usage?.model || null,
             window: item.window || (item.tokens == null ? f.usage?.window : null) || null,
             effort: item.effort || (item.tokens == null ? f.usage?.effort : null) || null,
           };
@@ -376,7 +377,8 @@ function createTranscripts({ emit, everyMs = 400, files = fs, onTitle = () => {}
       const had = f.usage;
       const added = look(id);
       const title = named(id, f, was);
-      if (added.length || title !== was || f.usage !== had) emit('chat:items', { id, items: added, title, usage: f.usage });
+      if (added.length || title !== was || f.usage !== had)
+        emit('chat:items', { source: f.format, id, items: added, title, usage: f.usage });
     }
     if (!shown && timer) {
       clearInterval(timer);
@@ -395,7 +397,16 @@ function createTranscripts({ emit, everyMs = 400, files = fs, onTitle = () => {}
       Object.assign(f, fresh(format), { file });
       if (f.shown > 0) {
         const items = look(id);
-        emit('chat:items', { id, reset: true, known: true, items, title: named(id, f, null), usage: f.usage, cutStart: f.cutStart });
+        emit('chat:items', {
+          source: f.format,
+          id,
+          reset: true,
+          known: true,
+          items,
+          title: named(id, f, null),
+          usage: f.usage,
+          cutStart: f.cutStart,
+        });
       }
       return true;
     },

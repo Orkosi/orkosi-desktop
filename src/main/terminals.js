@@ -1,5 +1,7 @@
 'use strict';
 
+const { providerMessage } = require('./ui-guidance');
+
 /**
  * terminals.js — the terminals of the Build tab. Each is a real pseudo-terminal (node-pty) running either a coding
  * tool or the person's shell in a workspace folder. The window only draws it (xterm.js): bytes go both ways over
@@ -28,7 +30,7 @@ const defaultShell = () =>
  * @param {{ emit: (channel: string, payload: any) => void, pty?: () => any, host?: () => any,
  *   onWaiting?: (session: any) => void, quietMs?: number, sayDelayMs?: number }} deps
  */
-function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = () => {}, quietMs = 6000, sayDelayMs = 500 }) {
+function createTerminals({ verifyChat, emit, pty = loadPty, host = () => null, onWaiting = () => {}, quietMs = 6000, sayDelayMs = 500 }) {
   const hosted = () => (host()?.connected() ? host() : null);
   /** @type {Map<string, any>} */
   const sessions = new Map();
@@ -36,6 +38,7 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
   const describe = (s) => ({
     id: s.id,
     workspaceId: s.workspaceId,
+    revision: s.revision,
     title: s.title,
     kind: s.kind,
     agent: s.agent,
@@ -66,6 +69,8 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
     agent,
     file,
     args = [],
+    revision,
+    uiWork = false,
     env,
     cols = 100,
     rows = 30,
@@ -73,6 +78,7 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
     forward = null,
     account = null,
   }) {
+    if (kind === 'agent') verifyChat?.({ workspaceId, revision });
     const brings = forward ? { port: Number(forward.port), local: Number(forward.local) } : null;
     let command = file || defaultShell();
     let argv = file ? args : isWindows ? [] : ['-l'];
@@ -87,6 +93,8 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
     const proc = (home ? home.pty : pty()).spawn(command, argv, {
       // what the terminals' own process remembers of a terminal, for the app that opens again
       meta: {
+        revision,
+        ...(uiWork ? { uiWork } : {}),
         workspaceId,
         title,
         kind,
@@ -105,6 +113,8 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
       env: { ...env, TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'OrkosiDesktop', ORKOSI_TERMINAL_ID: id },
     });
     const session = {
+      revision,
+      uiWork,
       id,
       workspaceId,
       title,
@@ -210,6 +220,8 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
       }
       const session = {
         id: k.id,
+        revision: meta.revision,
+        uiWork: meta.uiWork || false,
         workspaceId: meta.workspaceId,
         title: meta.title || 'Terminal',
         kind: meta.kind === 'agent' ? 'agent' : 'shell',
@@ -385,16 +397,25 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
      */
     say(id, text) {
       const s = sessions.get(id);
-      const words = [...String(text || '').replace(/\r\n?/g, '\n')]
-        .filter((ch) => ch === '\n' || ch === '\t' || (ch >= ' ' && ch !== '\u007f'))
-        .join('')
-        .slice(0, 100000);
-      if (!s?.running || !words.trim()) return false;
+      const input = require('./chat-input').messageText(text);
+      if (!s?.running || !input.trim()) return false;
+      if (s.kind === 'agent') verifyChat?.(s);
+      const previous = s.uiWork;
+      const words = providerMessage(s.agent, input, s);
+      if (s.uiWork !== previous) s.home?.setMeta(s.id, { uiWork: s.uiWork });
       // a short line is typed as it is; anything longer, or with line breaks, goes in as one paste. Enter is a
       // write of its own a moment later: in the same write a tool may take it for part of the paste.
       const paste = words.includes('\n') || Buffer.byteLength(words) > 512;
       this.write(id, paste ? `\x1b[200~${words}\x1b[201~` : words);
-      const enter = setTimeout(() => this.write(id, '\r'), sayDelayMs);
+      const enter = setTimeout(() => {
+        if (sessions.get(id) !== s || !s.running) return;
+        try {
+          if (s.kind === 'agent') verifyChat?.(s);
+        } catch {
+          return;
+        }
+        this.write(id, '\r');
+      }, sayDelayMs);
       enter.unref?.();
       return true;
     },
@@ -403,6 +424,7 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
      * something and then nothing for a moment), or after `mostMs` whatever it shows.
      */
     sayAtRest(id, text, { restMs = 1500, mostMs = 20000, everyMs = 200 } = {}) {
+      require('./chat-input').messageText(text);
       const began = Date.now();
       const timer = setInterval(() => {
         const s = sessions.get(id);
@@ -410,7 +432,11 @@ function createTerminals({ emit, pty = loadPty, host = () => null, onWaiting = (
         const atRest = s.lastOutput > 0 && Date.now() - s.lastOutput >= restMs;
         if (!atRest && Date.now() - began < mostMs) return undefined;
         clearInterval(timer);
-        return this.say(id, text);
+        try {
+          return this.say(id, text);
+        } catch (error) {
+          if (error.code !== 'STALE_TASK') throw error;
+        }
       }, everyMs);
       timer.unref?.();
     },

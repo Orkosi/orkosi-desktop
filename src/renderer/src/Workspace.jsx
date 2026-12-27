@@ -479,6 +479,7 @@ export default function Workspace({
       // the tool at work is told the command exists; what it does with it is in its own terminal, in front of the person
       call('chat:send', {
         id: askTool.id,
+        revision: askTool.revision,
         text: 'You can hand parts of this work to other coding tools, each in a branch and folder of its own, and read what they come to. Run "$ORKOSI_DESKTOP_CLI" help in this terminal and follow it.',
       })
         .then(() => toast(`Said to ${askTool.name}.`, 'ok'))
