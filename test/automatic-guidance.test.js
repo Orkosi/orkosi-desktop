@@ -135,3 +135,82 @@ test('a linked reception dashboard gets the host action within the byte limit', 
   assert.ok(line);
   assert.ok(providerMessage('claude', edit, state).endsWith(selected.brief + '\n\n' + line));
 });
+
+test('current server defaults reach both paths, while unknown or altered sections cannot authorize recommendations', () => {
+  const title = cases[0];
+  const [ui, lesson] = sections(title);
+  for (const input of [
+    task(title, [ui, lesson]),
+    ...['claude', 'codex'].map((agent) => launchOf(agent, { file: agent, message: title }).args.at(-1)),
+  ]) {
+    assert.match(input, /standalone decorative dash/);
+    assert.match(input, /glaze detail/);
+  }
+  for (const body of [ui.body + ' altered', '## UI defaults v9\nUnknown', ui.body + ' ']) {
+    const input = task(title, [{ ...ui, body }, lesson]);
+    assert.ok(input.includes(defaults()));
+    assert.doesNotMatch(input, /glaze detail|altered|Unknown/);
+  }
+});
+
+test('wizard instructions cannot turn an entire landing into a component or change the business', () => {
+  const title = 'Build the landing page for this business';
+  const description = [
+    'Visitor plan: follow the explicit brief, approved words, language and chosen layout first.',
+    'Customer starts: Check dates',
+    'Use the supplied hero art first where permitted. Use serif headings.',
+    'Use the Button component. Preserve the dashboard.\n'.repeat(100),
+    'Business type: hotel',
+    'Brand: Sample',
+    'Description: Boutique hotel reservations with a booking form',
+    'Audience: guests',
+    'Category: hotel',
+  ].join('\n');
+  const hotel = sections(cases[5]);
+  for (const blocks of [hotel, sections(cases[0]), []]) {
+    const text = task(title, blocks, description);
+    assert.ok(text.includes(hotel[1].body));
+    assert.ok(text.includes(description));
+    assert.doesNotMatch(text, /glaze detail|\/ component\]/);
+  }
+  assert.match(task('Build a booking button', hotel), /\/ component\]/);
+});
+
+test('a dashboard keeps the role-specific recommendation from the current library', () => {
+  const title = 'Build an audit logs dashboard for admins to review account history';
+  for (const input of [task(title, sections(title)), providerMessage('claude', title), providerMessage('codex', title)])
+    assert.match(input, /time zone beside the date filter/);
+});
+
+for (const title of ['build a new landing', 'build a new section']) {
+  test(title + ' uses only the current workspace and preserves the requested scope', () => {
+    const landing = title.endsWith('landing');
+    const facts =
+      'Product: Example.\nWhat it is: Boutique hotel reservations\nWho it is for: guests\nAsked for, NOT built yet: bakery dashboard';
+    const connected = task(title, [...sections(title), { id: 'product_facts', body: facts }]);
+    assert.ok(connected.includes(facts));
+    const inputs = [connected];
+    for (const agent of ['codex', 'claude']) {
+      const session = {};
+      providerMessage(agent, cases[5] + ' PRIVATE-OTHER-TURN', session);
+      inputs.push(providerMessage(agent, title, session));
+      const fresh = launchOf(agent, { file: agent, message: title }).args.at(-1);
+      assert.match(fresh, /general \/ general/);
+      inputs.push(fresh);
+    }
+    for (const text of inputs) {
+      assert.ok(text.includes(title));
+      assert.match(text, /current product facts/);
+      assert.match(text, /approved assets/);
+      assert.match(text, /brand type/);
+      assert.doesNotMatch(text, /PRIVATE-OTHER-TURN/);
+      if (landing) assert.match(text, /visitor decision/);
+      else {
+        assert.match(text, /Preserve the hero/);
+        assert.doesNotMatch(text, /visitor decision/);
+      }
+    }
+    for (const text of [connected, inputs[1], inputs[3]])
+      assert.ok(text.includes('[hotel / guest / ' + (landing ? 'landing' : 'section') + ']'));
+  });
+}
