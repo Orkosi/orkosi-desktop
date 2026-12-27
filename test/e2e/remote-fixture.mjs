@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { remotePath } from '../fixtures/posix-host.cjs';
+import { remotePath, gitCmd } from '../fixtures/posix-host.cjs';
 
 // On Windows the stand-in ssh runs under Git Bash. Give the other computer a private login shell
 // so /etc/profile does not substitute the Windows user's HOME or PATH, or change its working folder.
@@ -9,8 +9,10 @@ export function remoteEnvironment(home) {
   const posix = remotePath(home);
   if (process.platform !== 'win32') return `export HOME="${posix}" SHELL=/bin/sh PATH="${posix}/bin:/usr/bin:/bin"`;
   const write = (name, body) => fs.writeFileSync(path.join(home, 'bin', name), '#!/bin/sh\n' + body + '\n', { mode: 0o755 });
+  // Keep the login wrapper out of PATH so 'sh -c' reads the SSH command in Git's shell directly.
+  fs.mkdirSync(path.join(home, 'login'), { recursive: true });
   write(
-    'sh',
+    '../login/sh',
     `export PS1='$ '
 case "$1" in
   -lic) shift; exec /bin/sh -ic "$@" ;;
@@ -37,5 +39,8 @@ echo 'Pages wired down: 0'`,
   *) "${netstat}" -ano -p tcp | awk '$1 == "TCP" && $4 == "LISTENING" { gsub(/[^0-9]/,"",$5); print "p"$5; print "cnode"; print "n"$2 }' ;;
 esac`,
   );
-  return `export HOME="${posix}" SHELL="${posix}/bin/sh" PATH="${posix}/bin:/usr/bin:/bin:/mingw64/bin:/clangarm64/bin"`;
+  // Use the same Git that initialized the project, including installations where /mingw64 is absent.
+  const git = gitCmd(process.env);
+  if (!git) throw new Error('Tests with shell fixtures need Git for Windows');
+  return `export HOME="${posix}" SHELL="${posix}/login/sh" PATH="${posix}/bin:/usr/bin:/bin:${remotePath(git)}"`;
 }

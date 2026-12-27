@@ -13,7 +13,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { launch, close, hostGone } from './launch.mjs';
+import { launch, close, hostGone, removeFixture } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
 import { remotePath } from '../fixtures/posix-host.cjs';
 import { remoteEnvironment } from './remote-fixture.mjs';
@@ -382,6 +382,6 @@ net.createServer((from) => {
     await close(app);
     await standIn.close();
     await hostGone(userData);
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeFixture(dir);
   }
 });

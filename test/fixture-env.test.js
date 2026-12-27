@@ -91,3 +91,46 @@ test('a tool installed after onboarding starts receives input, quoted arguments 
   assert.equal(child.status, 0, child.stderr || child.error?.message);
   assert.match(child.stdout, /^hello world\|\|received\r?\ngit version /);
 });
+
+test('the isolated SSH shell discovers the same Git branch and Gemini transcript as the app', async (t) => {
+  const { fixtureEnv } = await import('./e2e/fixture-env.mjs');
+  const { remoteEnvironment } = await import('./e2e/remote-fixture.mjs');
+  const { execFileSync } = require('node:child_process');
+  const { createHash } = require('node:crypto');
+  const { remotePath } = require('./fixtures/posix-host.cjs');
+  const { forSh, createRemote } = require('../src/main/remote');
+  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi ssh-')));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
+  const bin = path.join(root, 'bin');
+  const home = path.join(root, 'home');
+  const site = path.join(home, 'site');
+  const folder = remotePath(site);
+  for (const dir of [bin, path.join(home, 'bin'), site]) fs.mkdirSync(dir, { recursive: true });
+  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: site });
+  fs.writeFileSync(
+    path.join(bin, 'ssh'),
+    `#!/bin/sh
+while [ "$1" = -o ]; do shift 2; done
+shift
+${remoteEnvironment(home)}
+exec /bin/sh -c "$*"
+`,
+    { mode: 0o755 },
+  );
+  const env = fixtureEnv(path.join(root, 'profile'), { ORKOSI_DESKTOP_TOOL_PATH: bin });
+  const ssh = which('ssh', env.PATH);
+  assert.equal(path.dirname(ssh), bin);
+  const remote = createRemote({ find: async () => ssh, env: async () => env });
+  const probe = (line) => execFileSync(ssh, ['host', forSh(line)], { env, encoding: 'utf8' }).trim();
+  assert.equal(probe('cd ~/site && git symbolic-ref --short HEAD'), 'main');
+  assert.deepEqual(await remote.check('host', '~/site'), { host: 'host', dir: folder, branch: 'main' });
+  const hash = createHash('sha256').update(folder).digest('hex');
+  const dir = path.join(home, '.gemini', 'tmp', hash, 'chats');
+  fs.mkdirSync(dir, { recursive: true });
+  const data = JSON.stringify({ projectHash: hash }) + '\n';
+  const file = path.join(dir, 'session-example.jsonl');
+  fs.writeFileSync(file, data);
+  const part = await remote.chatPiece('host', folder, 'gemini', { since: Date.now() });
+  assert.equal(part.file, remotePath(file));
+  assert.equal(part.bytes.toString(), data);
+});

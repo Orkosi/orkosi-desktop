@@ -71,6 +71,16 @@ export async function launch({ userData, stage = 'dev', env = {}, opens = 'termi
       if (!shell) await new Promise((r) => setTimeout(r, 100));
     }
     if (!shell) throw new Error('The window of the app did not open.');
+    if (process.platform === 'win32') {
+      // An unattended Windows desktop can occlude the app between launches. Keep drawing frames
+      // so Playwright can check changes in layout and stability before delivering each real click.
+      const window = await app.browserWindow(shell);
+      try {
+        await window.evaluate((win) => win.webContents.setBackgroundThrottling(false));
+      } finally {
+        await window.dispose();
+      }
+    }
     await shell.waitForSelector('.rail, .signin');
     // SCHEME=dark: the pictures of a run are taken in the dark look (the test driver shows pages in the light one)
     if (process.env.SCHEME) await shell.emulateMedia({ colorScheme: process.env.SCHEME === 'dark' ? 'dark' : 'light' });
