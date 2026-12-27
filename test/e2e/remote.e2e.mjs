@@ -93,22 +93,23 @@ net.createServer((from) => {
     await shell.click('.rail [aria-label="A folder on another computer"]');
     await shell.waitForSelector('#remote-hosts option', { state: 'attached' });
     assert.deepEqual(await shell.$$eval('#remote-hosts option', (els) => els.map((el) => el.value)), ['dev']);
-    assert.equal(await shell.isDisabled('.dialog button[type=submit]'), true);
+    const openFolder = shell.locator('.dialog:has(#remote-hosts) button[type=submit]');
+    assert.equal(await openFolder.isDisabled(), true);
 
     // a computer ssh cannot sign in to without asking: said, and nothing is kept
     await shell.fill('[aria-label="The other computer"]', 'locked');
-    await shell.click('.dialog button[type=submit]');
+    await openFolder.click();
     await shell.waitForSelector('.toast:has-text("ssh could not reach locked without asking for something")');
     // a name that would be an option of ssh never reaches it
     await shell.fill('[aria-label="The other computer"]', '-oProxyCommand=touch never');
-    await shell.click('.dialog button[type=submit]');
+    await openFolder.click();
     await shell.waitForSelector('.toast:has-text("Name the other computer as ssh knows it")');
 
     // the folder, named from the home there: found, and kept under where that computer says it is
     await shell.fill('[aria-label="The other computer"]', 'dev');
     await shell.fill('[aria-label="The folder there"]', '~/code/site');
     await shot('70-a-folder-on-another-computer');
-    await shell.click('.dialog button[type=submit]');
+    await openFolder.click();
     await shell.waitForFunction(() => document.querySelector('.ws .bar-title')?.textContent === 'site on dev');
     assert.equal(await shell.textContent('.ws .ws-head .task-meta'), `dev:${site} · main`);
     assert.equal(await shell.textContent('.rail .ws-row.is-active .task-meta'), 'On another computer');
