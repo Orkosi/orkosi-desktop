@@ -50,7 +50,7 @@ const PROBLEM = Object.freeze({
 const signedOf = (text) => /^Authority=Developer ID Application: /m.test(String(text || ''));
 
 /** The app bundle of a Mac program: `…/Orkosi.app/Contents/MacOS/Orkosi` → `…/Orkosi.app`. */
-const bundleOf = (exe) => path.resolve(exe, '..', '..', '..');
+const bundleOf = (exe) => path.posix.resolve(exe, '..', '..', '..');
 
 /** What `codesign` says of a bundle (it writes on stderr; a copy with no seal at all answers with an error). */
 const codesignOf = (bundle) =>
@@ -80,7 +80,7 @@ async function abilityOf({ platform, exe, env = {}, codesign = codesignOf, exist
   }
   if (platform === 'win32') {
     // the installer leaves its uninstaller beside the program; the archive has none
-    const able = exists(path.join(path.dirname(exe), 'Uninstall Orkosi.exe'));
+    const able = exists(path.win32.join(path.win32.dirname(exe), 'Uninstall Orkosi.exe'));
     return { able, why: able ? null : WHY.win32, kind: 'nsis', feed: null };
   }
   if (platform === 'linux') {

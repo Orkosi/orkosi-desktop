@@ -13,6 +13,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const { remotePath, posixShell } = require('./fixtures/posix-host.cjs');
 
 const { createGeminiDecoder, findGeminiSession, geminiProjectDirs, projectHash } = require('../src/main/transcript-gemini');
 const {
@@ -447,14 +448,16 @@ test('a store is followed by transcript.js like a file: the chat is told what wa
 
 test('on another computer: one sh line finds the tool’s file there and hands over what it gained; the pieces fill a mirror here', async () => {
   const home = tmp();
-  const site = path.join(home, 'code', 'site');
-  fs.mkdirSync(site, { recursive: true });
+  const cwd = path.join(home, 'code', 'site');
+  const site = remotePath(cwd);
+  fs.mkdirSync(cwd, { recursive: true });
   const since = Date.now() - 60000;
   // (the other computer's shell: its home, and none of the tool folders this computer's own session may name)
-  const env = { ...process.env, HOME: home };
+  const env = { ...process.env, HOME: remotePath(home) };
   delete env.CLAUDE_CONFIG_DIR;
   delete env.CODEX_HOME;
-  const run = (line) => execFileSync('/bin/sh', ['-c', line], { env, encoding: 'buffer', cwd: site });
+  const shell = posixShell();
+  const run = (line) => execFileSync(shell, ['-c', 'PATH=/usr/bin:/bin; ' + line], { env, encoding: 'buffer', cwd });
 
   // Claude Code there: the newest file of the project's folder written since the start
   const projects = path.join(home, '.claude', 'projects', site.replace(/[^a-zA-Z0-9]/g, '-'));
@@ -465,13 +468,13 @@ test('on another computer: one sh line finds the tool’s file there and hands o
   const live = path.join(projects, 'live.jsonl');
   fs.writeFileSync(live, '{"type":"user","uuid":"u1","message":{"role":"user","content":"héllo"}}\n');
   let got = remoteChatOf(run(remoteChatLine({ dir: site, agent: 'claude', since })));
-  assert.equal(got.file, live);
+  assert.equal(got.file, remotePath(live));
   assert.equal(got.size, fs.statSync(live).size);
   assert.equal(got.bytes.toString('utf8'), fs.readFileSync(live, 'utf8'));
   // the next look names the file and reads from where it was: only what was added
   fs.appendFileSync(live, '{"type":"assistant","uuid":"u2","message":{"role":"assistant","content":[{"type":"text","text":"hi"}]}}\n');
-  const more = remoteChatOf(run(remoteChatLine({ dir: site, agent: 'claude', since, file: live, offset: got.bytes.length })));
-  assert.equal(more.file, live);
+  const more = remoteChatOf(run(remoteChatLine({ dir: site, agent: 'claude', since, file: remotePath(live), offset: got.bytes.length })));
+  assert.equal(more.file, remotePath(live));
   assert.match(more.bytes.toString('utf8'), /^\{"type":"assistant"/);
   assert.equal(more.bytes.length, fs.statSync(live).size - got.bytes.length);
   // nothing written since the start: no file
@@ -499,7 +502,7 @@ test('on another computer: one sh line finds the tool’s file there and hands o
   const codex = path.join(day, 'rollout-b.jsonl');
   fs.writeFileSync(codex, `${JSON.stringify({ type: 'session_meta', payload: { id: 'b', cwd: site } })}\n`);
   got = remoteChatOf(run(remoteChatLine({ dir: site, agent: 'codex', since })));
-  assert.equal(got.file, codex);
+  assert.equal(got.file, remotePath(codex));
   // Gemini CLI there: the session whose first line carries the hash of the folder's path
   const chats = path.join(home, '.gemini', 'tmp', 'site', 'chats');
   fs.mkdirSync(chats, { recursive: true });
@@ -510,13 +513,17 @@ test('on another computer: one sh line finds the tool’s file there and hands o
   const gem = path.join(chats, 'session-2026-12-22T10-01-mine.jsonl');
   fs.writeFileSync(gem, `${JSON.stringify({ sessionId: 'y', projectHash: projectHash(site) })}\n`);
   got = remoteChatOf(run(remoteChatLine({ dir: site, agent: 'gemini', since })));
-  assert.equal(got.file, gem);
+  assert.equal(got.file, remotePath(gem));
   // a file named back to that computer is a plain path, never words its shell reads
   assert.equal(cleanPath("/tmp/it's"), null);
   assert.equal(cleanPath('/tmp/a b.jsonl'), '/tmp/a b.jsonl');
   assert.equal(cleanPath('relative.jsonl'), null);
   assert.deepEqual(remoteChatOf(Buffer.from('a login banner\n')), { file: null, size: 0, bytes: Buffer.alloc(0) });
-  assert.deepEqual(remoteChatOf(Buffer.from(`banner\norkosi-chat:${live}\n`)), { file: live, size: 0, bytes: Buffer.alloc(0) });
+  assert.deepEqual(remoteChatOf(Buffer.from(`banner\norkosi-chat:${remotePath(live)}\n`)), {
+    file: remotePath(live),
+    size: 0,
+    bytes: Buffer.alloc(0),
+  });
 
   // the mirror: each piece is appended, the chat follows the mirror, and the terminal's end stops the looks
   const pieces = [];
@@ -552,7 +559,7 @@ test('on another computer: one sh line finds the tool’s file there and hands o
   running = false;
   await remoteChats.look('t1');
   assert.equal(fs.readFileSync(mirror, 'utf8'), fs.readFileSync(live, 'utf8'), 'the piece added went into the mirror');
-  assert.equal(pieces[1].at.file, live, 'the second look names the file: no search');
+  assert.equal(pieces[1].at.file, remotePath(live), 'the second look names the file: no search');
   assert.equal(followed.length, 1, 'followed once');
   remoteChats.forget('t1');
   await new Promise((r) => setTimeout(r, 50));

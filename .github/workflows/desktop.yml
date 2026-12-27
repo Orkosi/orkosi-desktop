@@ -95,7 +95,7 @@ jobs:
           sh scripts/install.sh --uninstall --dir "$RUNNER_TEMP/orkosi-again"
           test ! -e "$RUNNER_TEMP/orkosi-again" && test ! -e "$ORKOSI_INSTALL_BIN/orkosi"
       - name: The uninstall takes only the app's own files
-        if: always()
+        if: env.ORKOSI_INSTALLED_APP != ''
         run: |
           app="$HOME/.local/share/orkosi-desktop"
           test -d "$app"
@@ -108,12 +108,15 @@ jobs:
           test "$(cat "$HOME/.local/share/thesis.txt")" = 'years of work'
           test "$(cat "$HOME/.local/share/notes-beside-the-app.txt")" = 'mine'
           # and a file a stranger put inside the app's folder stops the uninstall, as test/install.test.js shows
+          export ORKOSI_INSTALL_BIN="$RUNNER_TEMP/orkosi-kept-bin"
+          export ORKOSI_INSTALL_MENU="$RUNNER_TEMP/orkosi-kept-menu"
           sh scripts/install.sh --no-open --dir "$RUNNER_TEMP/orkosi-kept" >/dev/null
           echo 'mine' > "$RUNNER_TEMP/orkosi-kept/notes"
           if sh scripts/install.sh --uninstall --dir "$RUNNER_TEMP/orkosi-kept"; then echo 'the uninstall must refuse a folder with a stranger''s file'; exit 1; fi
           test "$(cat "$RUNNER_TEMP/orkosi-kept/notes")" = 'mine'
 
       - name: Build this revision, install the archive and confirm its version
+        id: candidate
         env:
           ORKOSI_INSTALL_FROM: ${{ github.workspace }}/release
         run: |
@@ -129,7 +132,7 @@ jobs:
           test -x "$ORKOSI_DESKTOP_APP"
           xvfb-run -a node test/e2e/run-platform.mjs
       - name: Remove this revision's installation
-        if: always()
+        if: always() && steps.candidate.outcome == 'success'
         run: |
           sh scripts/install.sh --uninstall
           test ! -e "$HOME/.local/share/orkosi-desktop"
@@ -273,14 +276,17 @@ jobs:
           sh scripts/install.sh --no-open --dir "$RUNNER_TEMP/orkosi"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$RUNNER_TEMP/orkosi/Orkosi.app/Contents/Info.plist")" = "$(cat release/VERSION)"
       - name: Install this revision from its archive
+        id: candidate
         if: runner.os == 'Windows'
         env:
           ORKOSI_INSTALL_FROM: ${{ github.workspace }}/release
-          ORKOSI_DIR: ${{ runner.temp }}/orkosi
+          ORKOSI_DIR: ${{ runner.temp }}/orkosi-again
           ORKOSI_OPEN: 'no'
         run: |
           ./scripts/install.ps1
-          if ((Get-Item $env:ORKOSI_DESKTOP_APP).VersionInfo.ProductVersion -ne (Get-Content release/VERSION)) { throw 'Incorrect installed version' }
+          $exe = Join-Path $env:ORKOSI_DIR 'Orkosi.exe'
+          if ((Get-Item $exe).VersionInfo.ProductVersion -ne (Get-Content release/VERSION)) { throw 'Incorrect installed version' }
+          "ORKOSI_DESKTOP_APP=$exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
       - name: Exercise the installed application
         shell: bash
         run: |
@@ -288,6 +294,15 @@ jobs:
             --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=tap --test-reporter-destination="installed-${{ matrix.system }}.tap" \
             test/e2e/{files,onboarding,paired-computer,brief}.e2e.mjs
+      - name: Uninstall this revision and preserve files beside it
+        if: always() && steps.candidate.outcome == 'success'
+        env:
+          ORKOSI_DIR: ${{ runner.temp }}/orkosi-again
+        run: |
+          $sibling = Join-Path $env:RUNNER_TEMP 'keep-this.txt'
+          Set-Content -LiteralPath $sibling -Value 'preserved'
+          ./scripts/install.ps1 -Uninstall
+          if ((Test-Path $env:ORKOSI_DIR) -or (Get-Content $sibling) -ne 'preserved') { throw 'Removal did not preserve the expected files' }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

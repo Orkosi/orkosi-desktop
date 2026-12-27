@@ -48,7 +48,7 @@ async function completeRelease(t, version = '9.9.9') {
   for (const name of ['resources.pak', 'icudtl.dat', 'resources/pty-host/pty-host.js']) fs.writeFileSync(path.join(inner, name), 'sample');
   fs.writeFileSync(path.join(inner, 'orkosi'), '#!/bin/sh\necho "stand-in orkosi"\n', { mode: 0o755 });
   fs.writeFileSync(path.join(inner, 'resources', 'app.asar'), 'not a real archive');
-  execFileSync('tar', [
+  execFileSync(posix ? 'tar' : path.join(process.env.SystemRoot, 'System32', 'tar.exe'), [
     '-czf',
     path.join(release, `Orkosi-${version}-linux-x64.tar.gz`),
     '-C',

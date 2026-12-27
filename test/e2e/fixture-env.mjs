@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { gitCmd } from '../fixtures/posix-host.cjs';
 import { windowsFixtures } from './windows-fixtures.mjs';
 import os from 'node:os';
 import path from 'node:path';
@@ -59,9 +60,7 @@ export function fixtureEnv(userData, env, host = process.env) {
       result.ComSpec = path.join(system, 'cmd.exe');
       result.PATHEXT = '.COM;.EXE;.BAT;.CMD';
     }
-    const git = [...(host.PATH || '').split(path.delimiter), path.join(host.ProgramFiles || 'C:\\Program Files', 'Git', 'cmd')].find(
-      (dir) => /[\\/]Git[\\/]cmd[\\/]?$/i.test(dir) && fs.existsSync(path.join(dir, 'git.exe')),
-    );
+    const git = gitCmd(host);
     if (git) {
       search.push(git);
       if (search.includes(bin) && fs.existsSync(bin)) windowsFixtures(bin, git);

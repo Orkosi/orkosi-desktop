@@ -48,10 +48,10 @@ async function standInWindowsRelease(t, { version = '9.9.9', arch = windowsArch 
 }
 
 /** One run of install.ps1 on this Windows computer, into folders under `home` (the Start menu folder among them). */
-function installWindows(release, home, env = {}) {
+function installWindows(release, home, env = {}, args = []) {
   const appData = path.join(home, 'AppData', 'Roaming');
   fs.mkdirSync(path.join(appData, 'Microsoft', 'Windows', 'Start Menu', 'Programs'), { recursive: true });
-  return spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-File', path.join(root, 'scripts', 'install.ps1')], {
+  return spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-File', path.join(root, 'scripts', 'install.ps1'), ...args], {
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -212,9 +212,20 @@ test(
     assert.match(refused.stderr + refused.stdout, /holds something else/);
     assert.equal(fs.readFileSync(path.join(mine, 'thesis.txt'), 'utf8'), 'years of work');
 
+    const ownFile = path.join(app, 'resources', 'notes.txt');
+    fs.writeFileSync(ownFile, 'keep this');
+    const remove = () => installWindows(release, home, {}, ['-Uninstall']);
+    assert.notEqual(remove().status, 0, 'uninstall refuses an extra file');
+    assert.notEqual(installWindows(release, home).status, 0, 'upgrade refuses an extra file');
+    assert.equal(fs.readFileSync(ownFile, 'utf8'), 'keep this');
+    fs.unlinkSync(ownFile);
+    const removed = remove();
+    assert.equal(removed.status, 0, removed.stderr);
+    assert.ok(!fs.existsSync(app));
+    assert.ok(!fs.existsSync(path.join(home, 'AppData', 'Roaming', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Orkosi.lnk')));
+
     // a download that does not match its checksum installs nothing
     fs.appendFileSync(path.join(release, `Orkosi-win-${windowsArch}.zip`), 'changed on the way');
-    fs.rmSync(app, { recursive: true, force: true });
     const bad = installWindows(release, home);
     assert.notEqual(bad.status, 0);
     assert.match(bad.stderr + bad.stdout, /does not match its checksum/);

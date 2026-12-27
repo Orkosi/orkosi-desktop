@@ -70,9 +70,70 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  native:
+    name: Open installers (${{ matrix.os }})
+    permissions:
+      contents: read
+    needs: build
+    if: always() && !cancelled()
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, system: linux, arch: x64 }
+          - { os: ubuntu-24.04-arm, system: linux, arch: arm64 }
+          - { os: windows-latest, system: win, arch: x64 }
+          - { os: windows-11-arm, system: win, arch: arm64 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: files-${{ matrix.system }}
+          path: release
+      - name: Install, open and remove the Debian package and open the AppImage
+        if: runner.os == 'Linux'
+        run: |
+          version=$(node -p "require('./package.json').version")
+          file="release/Orkosi-$version-linux-${{ matrix.arch }}"
+          pkg=$(dpkg-deb -f "$file.deb" Package)
+          sudo dpkg -i "$file.deb"
+          test "$(dpkg-query -W -f='${Version}' "$pkg")" = "$version"
+          export ORKOSI_DESKTOP_APP=/opt/Orkosi/orkosi
+          test -x "$ORKOSI_DESKTOP_APP"
+          xvfb-run -a node --test test/e2e/files.e2e.mjs
+          sudo dpkg --purge "$pkg"
+          test ! -e "$ORKOSI_DESKTOP_APP"
+          export ORKOSI_DESKTOP_APP="$PWD/$file.AppImage"
+          chmod +x "$ORKOSI_DESKTOP_APP"
+          APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a node --test test/e2e/files.e2e.mjs
+      - name: Install, open and remove the Windows executable
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $version = node -p "require('./package.json').version"
+          $installer = "release/Orkosi-$version-win-${{ matrix.arch }}.exe"
+          $run = Start-Process $installer -ArgumentList '/S' -Wait -PassThru
+          if ($run.ExitCode -ne 0) { throw "Installer exit $($run.ExitCode)" }
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs/Orkosi'
+          $env:ORKOSI_DESKTOP_APP = Join-Path $dir 'Orkosi.exe'
+          if ((Get-Item $env:ORKOSI_DESKTOP_APP).VersionInfo.ProductVersion -ne $version) { throw 'Incorrect installed version' }
+          node --test test/e2e/files.e2e.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Installed app failed' }
+          $run = Start-Process (Join-Path $dir 'Uninstall Orkosi.exe') -ArgumentList '/S' -Wait -PassThru
+          if ($run.ExitCode -ne 0 -or (Test-Path $env:ORKOSI_DESKTOP_APP)) { throw 'Uninstall failed' }
+
   release:
     if: github.event_name == 'push'
-    needs: build
+    needs: [build, native]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

@@ -53,7 +53,22 @@ test('each system builds its own files from one copy: installers and the archive
 
 test('the files are gathered, every installer kind is required, and the draft release gets the fixed names', () => {
   const release = workflow.jobs.release;
-  assert.deepEqual(release.needs, 'build');
+  assert.deepEqual(release.needs, ['build', 'native']);
+  const native = workflow.jobs.native;
+  assert.equal(native.needs, 'build');
+  assert.deepEqual(
+    native.strategy.matrix.include.map(({ system, arch }) => [system, arch]),
+    [
+      ['linux', 'x64'],
+      ['linux', 'arm64'],
+      ['win', 'x64'],
+      ['win', 'arm64'],
+    ],
+  );
+  assert.match(runs(native), /dpkg -i/);
+  assert.match(runs(native), /APPIMAGE_EXTRACT_AND_RUN/);
+  assert.match(runs(native), /Uninstall Orkosi.exe/);
+  assert.equal(runs(native).match(/node --test test\/e2e\/files.e2e.mjs/g).length, 3);
   const download = release.steps.find((s) => /download-artifact/.test(s.uses || ''));
   assert.deepEqual([download.with.pattern, download.with.path, download.with['merge-multiple']], ['files-*', 'release', true]);
   const text = runs(release);

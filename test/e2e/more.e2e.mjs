@@ -219,7 +219,8 @@ test('another coding tool, a kept command, a find in earlier conversations, usag
     ]);
     assert.equal(await shell.isDisabled('.command-form button[type=submit]'), true);
     await shell.fill('[aria-label="Name of the command"]', 'Say hello');
-    await shell.fill('[aria-label="The command"]', 'echo HELLO-$((40+2))');
+    const greeting = process.platform === 'win32' ? 'echo HELLO-^42' : 'echo HELLO-$((40+2))';
+    await shell.fill('[aria-label="The command"]', greeting);
     await shell.click('.command-form button[type=submit]');
     await shell.waitForSelector('[aria-label="Kept commands"] .command:has-text("Say hello")');
     await shot('62-commands');
@@ -237,7 +238,7 @@ test('another coding tool, a kept command, a find in earlier conversations, usag
     const kept = JSON.parse(fs.readFileSync(path.join(userData, 'settings.json'), 'utf8')).commands;
     assert.deepEqual(
       Object.entries(kept).map(([project, list]) => [project, list.map((c) => [c.name, c.line])]),
-      [[repo, [['Say hello', 'echo HELLO-$((40+2))']]]],
+      [[repo, [['Say hello', greeting]]]],
     );
     // the window names a command; it never sends a line to run
     const refused = await shell.evaluate(async () => {

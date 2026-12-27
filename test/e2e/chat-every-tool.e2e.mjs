@@ -17,6 +17,7 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { launch, close, hostGone, root } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
+import { remotePath } from '../fixtures/posix-host.cjs';
 import { lowContrast, said as unreadable } from './contrast.mjs';
 
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -71,7 +72,7 @@ while IFS= read -r line; do echo "PLAIN GOT: $line"; done
  */
 const fakeCursor = (home, program) => `#!/bin/sh
 if [ "$1" = "--version" ]; then echo "cursor-agent 2026.12.23 (stand-in)"; exit 0; fi
-exec ${JSON.stringify(process.execPath)} ${JSON.stringify(program)} ${JSON.stringify(home)}
+exec ${JSON.stringify(remotePath(process.execPath))} ${JSON.stringify(remotePath(program))} ${JSON.stringify(remotePath(home))}
 `;
 const CURSOR_PROGRAM = `
 const path = require('node:path');
@@ -123,7 +124,7 @@ rl.on('line', (line) => {
 /** A stand-in opencode: a shell script that starts Node on a program which writes its database the way opencode does. */
 const fakeOpencode = (home, program) => `#!/bin/sh
 if [ "$1" = "--version" ]; then echo "opencode 1.2.3 (stand-in)"; exit 0; fi
-exec ${JSON.stringify(process.execPath)} ${JSON.stringify(program)} ${JSON.stringify(home)}
+exec ${JSON.stringify(remotePath(process.execPath))} ${JSON.stringify(remotePath(program))} ${JSON.stringify(remotePath(home))}
 `;
 const OPENCODE_PROGRAM = `
 const path = require('node:path');
@@ -232,7 +233,7 @@ test(
     fs.mkdirSync(bin);
     const repo = makeRepo(dir, 'my-site');
     const home = path.join(dir, 'gemini-home');
-    fs.writeFileSync(path.join(bin, 'gemini'), fakeGemini(home, sha256(repo)), { mode: 0o755 });
+    fs.writeFileSync(path.join(bin, 'gemini'), fakeGemini(remotePath(home), sha256(repo)), { mode: 0o755 });
     fs.writeFileSync(path.join(bin, 'aider'), FAKE_PLAIN, { mode: 0o755 });
     const t = await open({ dir, bin, repo, env: { ORKOSI_DESKTOP_GEMINI_HOME: home } });
     const { shell } = t;
@@ -416,11 +417,13 @@ test(
     git(site, 'add', '-A');
     git(site, '-c', 'user.name=Ana', '-c', 'user.email=ana@example.test', 'commit', '-q', '-m', 'the site');
     // the tools there: Gemini CLI writes its file in the home there; Cursor Agent is a terminal program here
-    fs.writeFileSync(path.join(home, 'bin', 'gemini'), fakeGemini(path.join(home, '.gemini'), sha256(site)), { mode: 0o755 });
+    fs.writeFileSync(path.join(home, 'bin', 'gemini'), fakeGemini(remotePath(path.join(home, '.gemini')), sha256(remotePath(site))), {
+      mode: 0o755,
+    });
     fs.writeFileSync(path.join(home, 'bin', 'cursor-agent'), FAKE_PLAIN.replace('PLAIN TOOL', 'REMOTE CURSOR'), { mode: 0o755 });
     const bin = path.join(dir, 'bin');
     fs.mkdirSync(bin);
-    fs.writeFileSync(path.join(bin, 'ssh'), fakeSsh(home), { mode: 0o755 });
+    fs.writeFileSync(path.join(bin, 'ssh'), fakeSsh(remotePath(home)), { mode: 0o755 });
     fs.writeFileSync(path.join(dir, 'ssh-config'), 'Host dev\n  HostName 10.0.0.4\n');
     const t = await open({ dir, bin, repo: null, env: { ORKOSI_DESKTOP_SSH_CONFIG: path.join(dir, 'ssh-config') } });
     const { shell } = t;
@@ -438,7 +441,7 @@ test(
       // Gemini CLI there: its file there is read into the chat here, piece by piece, through the same ssh
       await shell.selectOption('select[aria-label="Coding tool"]', 'gemini');
       await shell.click('.ws button:has-text("Start Gemini CLI")');
-      await onScreen(shell, `STAND-IN GEMINI ready in ${site}`);
+      await onScreen(shell, `STAND-IN GEMINI ready in ${remotePath(site)}`);
       await shell.waitForSelector(`${chat} .chat-hello:has-text("What should Gemini CLI do here?")`, { timeout: 15000 });
       assert.equal(await shell.getAttribute('.seg button:has-text("Chat")', 'aria-pressed'), 'true');
       await t.write('Add the opening hours');

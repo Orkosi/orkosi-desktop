@@ -9,7 +9,8 @@ const { createLogFile, fileNames, MOST_LINE } = require('../src/daemon/log-file'
 
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-log-'));
 
-test('a log is lines of JSON with their time, cleaned before they land, and never bigger than its cap', () => {
+test('a log is lines of JSON with their time, cleaned before they land, and never bigger than its cap', (t) => {
+  const writes = t.mock.method(fs, 'appendFileSync');
   const dir = temp();
   let tick = 0;
   const log = createLogFile({
@@ -27,7 +28,11 @@ test('a log is lines of JSON with their time, cleaned before they land, and neve
   assert.equal(log.write({ level: 'info', source: 'app', message: 'started with secret-abc' }), true);
   const first = JSON.parse(fs.readFileSync(log.file, 'utf8').trim());
   assert.deepEqual(first, { at: '2025-12-29T09:20:01.000Z', level: 'info', source: 'app', message: 'started with [redacted]' });
-  assert.equal(fs.statSync(log.file).mode & 0o777, 0o600);
+  // Windows exposes the writable bit but not POSIX owner permissions. Verify
+  // the creation request on all platforms and the permissions the OS exposes.
+  assert.equal(writes.mock.calls[0].arguments[2].mode, 0o600);
+  if (process.platform === 'win32') fs.accessSync(log.file, fs.constants.R_OK | fs.constants.W_OK);
+  else assert.equal(fs.statSync(log.file).mode & 0o777, 0o600);
   // many lines: the file turns over, the older ones shift, the one past `keep` goes
   for (let i = 0; i < 40; i += 1) log.write({ level: 'error', source: 'app', message: `line ${i} ${'x'.repeat(40)}` });
   const files = log.files();
