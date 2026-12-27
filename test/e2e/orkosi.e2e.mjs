@@ -179,3 +179,47 @@ test('Provider handoff recovers from a failed open and a cancelled attempt befor
     removeFixture(dir);
   }
 });
+
+test('Provider timeout, retry, cold callback, second factor and signed-in restart', { timeout: 120000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-desktop-return-'));
+  const stand = await startStandIn({ dir });
+  const fixture = {
+    userData: path.join(dir, 'profile'),
+    account: true,
+    env: { ORKOSI_DESKTOP_ORIGIN: stand.origin, ORKOSI_DESKTOP_WORKSPACES: path.join(dir, 'workspaces') },
+  };
+  let run = await launch({ ...fixture, env: { ...fixture.env, ORKOSI_DESKTOP_TEST_AUTH_MS: '400' } });
+  const intercept = () =>
+    run.app.evaluate(({ shell }) => {
+      globalThis.opens = [];
+      shell.openExternal = async (url) => void globalThis.opens.push(new URL(url).searchParams.get('app'));
+    });
+  try {
+    await intercept();
+    await run.shell.click('text=Continue with Google');
+    await run.shell.waitForSelector('.signin-error:has-text("took too long")');
+    await close(run.app);
+    run = await launch(fixture);
+    await intercept();
+    await run.shell.click('text=Continue with GitHub');
+    await run.shell.click('text=Try again in the browser');
+    const attempts = await run.app.evaluate(() => globalThis.opens);
+    assert.equal(attempts.length, 2);
+    assert.notEqual(attempts[0], attempts[1]);
+    stand.api.state.browserChallenge = attempts[1];
+    stand.api.state.browserMfa = true;
+    await close(run.app);
+    run = await launch({ ...fixture, args: ['orkosi://auth/callback?code=' + 'a'.repeat(64)] });
+    await run.shell.fill('.signin input[aria-label="Code"]', '123456');
+    await run.shell.click('.signin button[type="submit"]');
+    await run.shell.waitForSelector('[data-screen="welcome"]');
+    await close(run.app);
+    run = await launch(fixture);
+    await run.shell.waitForSelector('.rail [data-nav-id="g-home"]');
+    assert.equal(stand.keys.length, 1);
+  } finally {
+    await close(run.app);
+    await stand.close();
+    removeFixture(dir);
+  }
+});

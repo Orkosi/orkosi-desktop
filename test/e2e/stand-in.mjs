@@ -273,6 +273,7 @@ export async function startStandIn({ dir, role = 'owner', product = {} }) {
       delete api.state.browserChallenge;
       if (!expected || body.code !== 'a'.repeat(64) || createHash('sha256').update(body.verifier).digest('base64url') !== expected)
         return refuse(401, 'EXPIRED', 'Start again.');
+      if (api.state.browserMfa) return json(200, { data: { mfa_required: true, mfa_token: 'mfa_challenge_1' } });
       return json(200, { data: { ...open(), user: me() } });
     }
     if (route === 'POST /api/auth/login') {

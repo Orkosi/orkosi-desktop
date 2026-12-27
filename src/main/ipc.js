@@ -379,6 +379,7 @@ function registerIpc(ctx) {
   });
 
   // ── the person's Orkosi session, and this computer's key made with it (session-ipc.js) ─────────────────────────
+  handle('session:provider-ready', () => ctx.readyForSignIn());
   const sessionIpc = registerSessionIpc({
     stopSharing: pairing.close,
     handle,
