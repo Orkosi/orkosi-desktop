@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { removeFixture } from '../fixtures/cleanup.cjs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
@@ -20,7 +21,7 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 // No live accounts, PATH probes, remote services or real provider tools.
 test('an isolated run cannot boot the provider, hooks, connector or restored sessions', (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-isolation-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  t.after(() => removeFixture(dir));
   const profile = path.join(dir, 'profile'),
     project = path.join(dir, 'project'),
     bin = path.join(dir, 'bin');

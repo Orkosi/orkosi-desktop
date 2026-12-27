@@ -117,10 +117,7 @@ export async function close(app) {
   }
 }
 
-// ConPTY's last handles can outlive its process briefly. Never suppress a cleanup failure.
-export function removeFixture(dir) {
-  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
-}
+export { removeFixture } from '../fixtures/cleanup.cjs';
 
 const alive = (pid) => {
   try {

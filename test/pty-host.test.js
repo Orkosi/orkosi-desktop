@@ -9,6 +9,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const { removeFixture } = require('./fixtures/cleanup.cjs');
 const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -46,7 +47,7 @@ test('a terminal goes on when the app leaves, and is found again with its screen
   let hostPid = null;
   t.after(() => {
     if (hostPid && alive(hostPid)) process.kill(hostPid); // this test's own process, by its id
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeFixture(dir);
   });
 
   const first = await connect(dir);
@@ -141,7 +142,7 @@ test('stop and quit ends every terminal and the host at once', async (t) => {
   let hostPid = null;
   t.after(() => {
     if (hostPid && alive(hostPid)) process.kill(hostPid);
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeFixture(dir);
   });
   const host = await connect(dir);
   hostPid = host.pid;
@@ -169,7 +170,7 @@ test('a wrong word is not let in, and a second host for the same folder steps as
   let hostPid = null;
   t.after(() => {
     if (hostPid && alive(hostPid)) process.kill(hostPid);
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeFixture(dir);
   });
   const host = await connect(dir);
   hostPid = host.pid;

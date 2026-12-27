@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const { removeFixture } = require('./fixtures/cleanup.cjs');
 const os = require('node:os');
 const path = require('node:path');
 const { createPairHost, excerpt } = require('../src/main/paired-computer');
@@ -60,7 +61,7 @@ async function fixture(t, launch, revoke, runGit, chats = null) {
   });
   t.after(() => {
     host.close();
-    fs.rmSync(dir, { force: true, recursive: true, maxRetries: 10, retryDelay: 100 });
+    removeFixture(dir);
   });
   const go = (op, id, owner = 'page') => host.control({ op, id, owner });
   const start = await go('start', 'local');
@@ -202,7 +203,7 @@ test('a closing desktop IPC pipe ends the whole approved test after the parent d
   t.after(() => {
     if (!parent.killed) parent.kill();
     // Windows can still hold the project's working directory briefly after the child has exited.
-    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    removeFixture(dir);
   });
   const pid = await runningTest(dir);
   parent.kill('SIGKILL');
