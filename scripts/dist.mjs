@@ -170,7 +170,8 @@ for (const arch of archs) {
   }
   const each = (full) => lowDisk && process.env.ORKOSI_DIST_EACH && run('sh', ['-c', process.env.ORKOSI_DIST_EACH, 'dist-each', full]);
   // 3a. the app as it is, in one archive
-  if (archive || alsoArchive) {
+  // The Mac target list already creates the update ZIP. Never build it twice with --also-archive.
+  if (archive || (alsoArchive && system !== 'mac')) {
     needFree(180, 'Packing the archive');
     const name = `Orkosi-${appVersion}-${system}-${arch}`;
     if (system === 'mac') {
