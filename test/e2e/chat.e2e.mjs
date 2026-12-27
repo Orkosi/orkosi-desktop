@@ -24,7 +24,8 @@ S=5e55104e-0000-4000-8000-00000000c4a7
 T="$(dirname "$0")/../transcripts/$S.jsonl"
 mkdir -p "$(dirname "$T")"; : > "$T"
 N=0
-hook() { printf '{"hook_event_name":"%s","session_id":"%s","transcript_path":"%s","tool_name":"%s","tool_input":{"command":"%s"}}' "$1" "$S" "$T" "$2" "$3" | sh "$ORKOSI_HOOK_SCRIPT"; }
+T_JSON="$(node -e 'process.stdout.write(JSON.stringify(require("node:path").resolve(process.argv[1])))' -- "$T")"
+hook() { printf '{"hook_event_name":"%s","session_id":"%s","transcript_path":%s,"tool_name":"%s","tool_input":{"command":"%s"}}' "$1" "$S" "$T_JSON" "$2" "$3" | sh "$ORKOSI_HOOK_SCRIPT"; }
 rec() { N=$((N+1)); printf '{"type":"%s","uuid":"u-%s","timestamp":"%s","message":{"role":"%s","model":"stand-in-1","usage":{"input_tokens":1200,"output_tokens":300},"content":%s}}\\n' "$1" "$N" "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" "$1" "$2" >> "$T"; }
 echo "STAND-IN CHAT TOOL ready"
 printf '\\033]0;✳ Opening hours of the shop\\007'
@@ -261,7 +262,7 @@ if [ "$1" = "--version" ]; then echo "codex-cli 9.9.9 (stand-in)"; exit 0; fi
 D="$(dirname "$0")/../codex-home/sessions/$(date +%Y/%m/%d)"; mkdir -p "$D"
 T="$D/rollout-$(date +%Y-%m-%dT%H-%M-%S)-5e55104e.jsonl"
 now() { date -u +%Y-%m-%dT%H:%M:%S.000Z; }
-printf '{"type":"session_meta","timestamp":"%s","payload":{"id":"5e55104e","cwd":"%s"}}\n' "$(now)" "$PWD" > "$T"
+printf '{"type":"session_meta","timestamp":"%s","payload":{"id":"5e55104e","cwd":%s}}\n' "$(now)" "$(node -e 'process.stdout.write(JSON.stringify(process.cwd()))')" > "$T"
 printf '{"type":"turn_context","timestamp":"%s","payload":{"model":"gpt-stand-in"}}\n' "$(now)" >> "$T"
 echo "STAND-IN CODEX ready"
 N=0

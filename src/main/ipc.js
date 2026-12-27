@@ -65,7 +65,7 @@ const { openOutside, openPreview, openPreviewWindow, pointInPreview, pointingInP
 const { registerBrowserIpc } = require('./browser-ipc');
 const { registerVisualEditorIpc } = require('./visual-editor-ipc');
 const { messageOf: pointMessageOf } = require('./point');
-const { writeSetupRunner, issueCommandOf } = require('./setup');
+const { writeSetupRunner, issueCommandOf, setupInvocation } = require('./setup');
 const { findSession, formatOf } = require('./sessions');
 const { createRemoteChats } = require('./remote-chat');
 const { spawn, execFile } = require('node:child_process');
@@ -651,19 +651,18 @@ function registerIpc(ctx) {
   // (ws:archive), run before the removal only when they said so; when it fails the folder stays
   handle('ws:archive', (id) => workspaces.archiveOf(id)?.script || null);
   const runArchive = async (archive) => {
-    if (process.platform === 'win32') return;
     const file = writeSetupRunner({
       script: archive.script,
       dir: path.join(app.getPath('userData'), 'setup'),
       name: 'archive-run.sh',
       done: 'Clean-up finished.',
     });
-    const env = await childEnv(archive.env);
+    const runner = setupInvocation(file, await childEnv(archive.env));
     await new Promise((resolve, reject) => {
       execFile(
-        'bash',
-        [file],
-        { cwd: archive.dir, env, timeout: 120000, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 },
+        runner.file,
+        runner.args,
+        { cwd: archive.dir, env: runner.env, timeout: 120000, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 },
         (err, out, said) => {
           if (!err) return resolve();
           const last = `${out || ''}\n${said || ''}`
@@ -1794,16 +1793,13 @@ function registerIpc(ctx) {
     const ws = workspaces.byId(workspaceId);
     const setup = ws && fs.existsSync(ws.dir) ? workspaces.setupOf(workspaceId) : null;
     if (!setup) throw new Error('This project has no setup script.');
-    if (process.platform === 'win32') throw new Error('Setup scripts run on macOS and Linux for now.');
     const file = writeSetupRunner({ script: setup.script, dir: path.join(app.getPath('userData'), 'setup') });
     return terminals.start({
       workspaceId,
       cwd: ws.dir,
       title: 'Setup',
       kind: 'shell',
-      file: 'bash',
-      args: [file],
-      env: await childEnv(setup.env),
+      ...setupInvocation(file, await childEnv(setup.env)),
       cols,
       rows,
     });

@@ -93,7 +93,7 @@ for a in "$@"; do
   if [ $first = 1 ]; then first=0; else printf ',' >> "$N"; fi
   printf '"%s"' "$(printf '%s' "$a" | sed 's/\\\\/\\\\\\\\/g; s/"/\\\\"/g')" >> "$N"
 done
-printf '],"cwd":"%s"}\\n' "$PWD" >> "$N"
+printf '],"cwd":%s}\\n' "$(node -e 'process.stdout.write(JSON.stringify(process.cwd()))')" >> "$N"
 echo "STAND-IN CURSOR AGENT ready"
 cat
 `;

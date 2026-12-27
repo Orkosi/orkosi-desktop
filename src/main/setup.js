@@ -16,6 +16,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const YAML = require('yaml');
+const { which } = require('./shell-env');
 
 const MAX_FILE = 256 * 1024;
 
@@ -116,4 +117,21 @@ function writeSetupRunner({ script, dir, name = 'setup-run.sh', done = 'Setup fi
   return file;
 }
 
-module.exports = { projectOf, setupScriptOf, issueCommandOf, includedPaths, copyIncluded, writeSetupRunner };
+/**
+ * A project script always runs under Bash. On Windows choose the Bash shipped with the
+ * selected Git installation, avoiding the unrelated Windows System32 WSL launcher.
+ */
+function setupInvocation(file, env, { platform = process.platform, find = which, exists = fs.existsSync } = {}) {
+  if (platform !== 'win32') return { file: 'bash', args: [file], env };
+  const git = find('git', env.PATH);
+  const root = git && path.win32.resolve(path.win32.dirname(git), '..');
+  const bash = root && path.win32.join(root, 'bin', 'bash.exe');
+  if (!bash || !exists(bash)) throw new Error('Install Git for Windows with Git Bash to run this project’s script.');
+  return {
+    file: bash,
+    args: [file.replaceAll('\\', '/')],
+    env: { ...env, PATH: path.win32.join(root, 'usr', 'bin') + ';' + env.PATH },
+  };
+}
+
+module.exports = { projectOf, setupScriptOf, issueCommandOf, includedPaths, copyIncluded, writeSetupRunner, setupInvocation };

@@ -955,3 +955,19 @@ test('a branch that exists already, and a pull request, are opened as they are i
   assert.equal(fs.existsSync(path.join(dir, 'workspaces', 'local', 'my-site', 'feat-gone')), false);
   assert.equal(workspaces.list().length, 3);
 });
+
+test('setup and archive run the chosen Git installation’s Bash on Windows, even with spaces in the file name', () => {
+  const { setupInvocation } = require('../src/main/setup');
+  const env = { PATH: 'C:\\Program Files\\Git\\cmd', PROJECT: 'example' };
+  const windows = { platform: 'win32', find: (name, dir) => path.win32.join(dir, name + '.exe') };
+  const file = 'D:\\My folder\\archive-run.sh';
+  const bash = 'C:\\Program Files\\Git\\bin\\bash.exe';
+  assert.deepEqual(setupInvocation(file, env, { ...windows, exists: (name) => name === bash }), {
+    file: bash,
+    args: ['D:/My folder/archive-run.sh'],
+    env: { ...env, PATH: 'C:\\Program Files\\Git\\usr\\bin;' + env.PATH },
+  });
+  assert.throws(() => setupInvocation(file, env, { ...windows, exists: () => false }), /Git Bash/);
+  assert.throws(() => setupInvocation(file, env, { ...windows, find: () => null }), /Git Bash/);
+  assert.deepEqual(setupInvocation('/setup.sh', env, { platform: 'linux' }), { file: 'bash', args: ['/setup.sh'], env });
+});

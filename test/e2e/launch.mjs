@@ -1,6 +1,7 @@
 // launch.mjs — starts the real app for a test run: its own data folder (never the person's), the stage asked for.
 import { _electron as electron } from 'playwright-core';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fixtureEnv } from './fixture-env.mjs';
@@ -11,6 +12,12 @@ const { GIT_ISOLATION } = createRequire(import.meta.url)('../git-isolation.cjs')
 
 // The fixture repositories created by a spec and the app reading them must agree on line endings and paths.
 Object.assign(process.env, GIT_ISOLATION);
+// Windows often hands out an 8.3 user name in TEMP. Git and the app both expand it before
+// deriving workspace IDs and transcript hashes, so fixtures must use that same spelling.
+if (process.platform === 'win32') {
+  const temp = fs.realpathSync.native(os.tmpdir());
+  Object.assign(process.env, { TEMP: temp, TMP: temp });
+}
 export const root = path.resolve(import.meta.dirname, '..', '..');
 
 /**

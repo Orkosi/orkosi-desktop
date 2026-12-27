@@ -30,7 +30,8 @@ S=5e55104e-0000-4000-8000-00000000c4a7
 T="$(dirname "$0")/../transcripts/$S.jsonl"; mkdir -p "$(dirname "$T")"; : > "$T"
 A="$(dirname "$0")/../answers"
 now() { date -u +%Y-%m-%dT%H:%M:%S.000Z; }
-hook() { printf '{"hook_event_name":"%s","session_id":"%s","transcript_path":"%s"}' "$1" "$S" "$T" | sh "$ORKOSI_HOOK_SCRIPT"; }
+T_JSON="$(node -e 'process.stdout.write(JSON.stringify(require("node:path").resolve(process.argv[1])))' -- "$T")"
+hook() { printf '{"hook_event_name":"%s","session_id":"%s","transcript_path":%s}' "$1" "$S" "$T_JSON" | sh "$ORKOSI_HOOK_SCRIPT"; }
 play() { while IFS= read -r l || [ -n "$l" ]; do case "$l" in '#sleep '*) sleep "\${l#\\#sleep }";; *) printf '%s\\n' "$l" | sed "s/@T@/$(now)/g; s/@N@/$N/g" >> "$T";; esac; done < "$1"; }
 echo "STAND-IN CHAT TOOL ready"
 hook SessionStart
@@ -51,7 +52,7 @@ T="$D/rollout-$(date +%Y-%m-%dT%H-%M-%S)-5e55104e.jsonl"
 A="$(dirname "$0")/../answers"
 now() { date -u +%Y-%m-%dT%H:%M:%S.000Z; }
 play() { while IFS= read -r l || [ -n "$l" ]; do case "$l" in '#sleep '*) sleep "\${l#\\#sleep }";; *) printf '%s\\n' "$l" | sed "s/@T@/$(now)/g; s/@N@/$N/g" >> "$T";; esac; done < "$1"; }
-printf '{"type":"session_meta","timestamp":"%s","payload":{"id":"5e55104e","cwd":"%s"}}\\n' "$(now)" "$PWD" > "$T"
+printf '{"type":"session_meta","timestamp":"%s","payload":{"id":"5e55104e","cwd":%s}}\\n' "$(now)" "$(node -e 'process.stdout.write(JSON.stringify(process.cwd()))')" > "$T"
 echo "STAND-IN CODEX ready"
 N=0
 ${readTurn}

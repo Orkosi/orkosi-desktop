@@ -398,7 +398,7 @@ test(
 const fakeSsh = (home) => `#!/bin/sh
 while [ $# -gt 0 ]; do case "$1" in -o) shift 2;; -t|-N) shift;; *) break;; esac; done
 host="$1"; shift
-export HOME="${home}" SHELL=/bin/sh PATH="${home}/bin:/usr/bin:/bin"
+export HOME="${home}" SHELL=/bin/sh PATH="${home}/bin:/usr/bin:/bin${process.platform === 'win32' ? ':/mingw64/bin:/clangarm64/bin' : ''}"
 unset CLAUDE_CONFIG_DIR CODEX_HOME
 exec /bin/sh -c "$*"
 `;

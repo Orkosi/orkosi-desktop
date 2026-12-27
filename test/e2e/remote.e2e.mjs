@@ -25,7 +25,7 @@ host="$1"; shift
 echo "$host" >> "${log}"
 if [ -n "$carry" ]; then exec "${remotePath(process.execPath)}" "${relay}" "$carry"; fi
 if [ "$host" = "locked" ]; then echo "locked: Permission denied (publickey)." >&2; exit 255; fi
-export HOME="${home}" SHELL=/bin/sh PATH="${home}/bin:/usr/bin:/bin"
+export HOME="${home}" SHELL=/bin/sh PATH="${home}/bin:/usr/bin:/bin${process.platform === 'win32' ? ':/mingw64/bin:/clangarm64/bin' : ''}"
 exec /bin/sh -c "$*"
 `;
 const FAKE_TOOL = `#!/bin/sh

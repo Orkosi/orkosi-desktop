@@ -27,7 +27,8 @@ while [ $# -gt 0 ]; do case "$1" in --resume) S="$2"; R=1; shift;; esac; shift; 
 T="${projects}/$S.jsonl"
 mkdir -p "$(dirname "$T")"; [ -n "$R" ] || : > "$T"
 N=$(wc -l < "$T" | tr -d ' ')
-hook() { printf '{"hook_event_name":"%s","session_id":"%s","transcript_path":"%s"}' "$1" "$S" "$T" | sh "$ORKOSI_HOOK_SCRIPT"; }
+T_JSON="$(node -e 'process.stdout.write(JSON.stringify(require("node:path").resolve(process.argv[1])))' -- "$T")"
+hook() { printf '{"hook_event_name":"%s","session_id":"%s","transcript_path":%s}' "$1" "$S" "$T_JSON" | sh "$ORKOSI_HOOK_SCRIPT"; }
 rec() { N=$((N+1)); printf '{"type":"%s","uuid":"u-%s","timestamp":"%s","message":{"role":"%s","content":%s}}\n' "$1" "$N" "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" "$1" "$2" >> "$T"; }
 if [ -n "$R" ]; then echo "STAND-IN resumed $S"; else echo "STAND-IN new conversation"; fi
 hook SessionStart
