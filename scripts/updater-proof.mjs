@@ -56,11 +56,14 @@ const file = path.resolve('../candidate', name);
 const { sha256 } = candidate[system];
 assert.match(sha256, /^[a-f0-9]{64}$/);
 
-async function verify(filename) {
+async function digest(filename) {
   assert.ok(fs.lstatSync(filename).isFile());
   const hash = createHash('sha256');
   for await (const chunk of fs.createReadStream(filename)) hash.update(chunk);
-  assert.equal(hash.digest('hex'), sha256, 'Installer does not match the pinned candidate.');
+  return hash.digest('hex');
+}
+async function verify(filename) {
+  assert.equal(await digest(filename), sha256, 'Installer does not match the pinned candidate.');
 }
 await verify(file);
 
@@ -151,9 +154,79 @@ async function serveRelease() {
   };
 }
 
-function started(v) {
-  const log = path.join(userData, 'logs', 'app.log');
-  return fs.existsSync(log) && read(log).includes('Orkosi for desktop ' + v + ' started.');
+const log = path.join(userData, 'logs', 'app.log');
+const appLog = () => (fs.existsSync(log) ? read(log) : '');
+const started = (v) => appLog().includes('Orkosi for desktop ' + v + ' started.');
+const quit = () => appLog().includes('"message":"Quit."');
+const productVersion = () => powershell('(Get-Item -LiteralPath $env:PROOF_FILE).VersionInfo.ProductVersion', exe);
+
+async function restartAndCheck({ app, shell, restart }) {
+  const child = app.process();
+  const events = [];
+  app.on('console', (msg) => {
+    if (/^upgrade: (before-quit|will-quit|quit|before-quit-for-update|error [A-Z0-9_]+)$/.test(msg.text())) events.push(msg.text());
+  });
+  child.stderr.on('data', (chunk) => {
+    if (/Waiting for the debugger to disconnect/.test(String(chunk))) events.push('debugger waiting');
+  });
+  // Observe only. The installer, its arguments and its quit path must be the application's.
+  const kind = await app.evaluate(({ app: a, autoUpdater }) => {
+    const installer = a.orkosiSelfUpdate.installer;
+    installer.on('error', (error) => console.log('upgrade: error ' + (/^[A-Z0-9_]+$/.test(error?.code) ? error.code : 'UNKNOWN')));
+    for (const event of ['before-quit', 'will-quit', 'quit']) a.once(event, () => console.log('upgrade: ' + event));
+    autoUpdater?.once('before-quit-for-update', () => console.log('upgrade: before-quit-for-update'));
+    return installer.constructor.name;
+  });
+  console.log('The downloaded file matches the release. Requesting restart through ' + kind + '.');
+  const gone = () => child.exitCode !== null || child.signalCode !== null;
+  try {
+    await restart.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    await restart.click({ timeout: 15000 }).catch((err) => {
+      if (!shell.isClosed()) throw err;
+    });
+    const limit = Date.now() + 120000;
+    while (Date.now() < limit && !(gone() && quit() && started(version))) {
+      // Only after Electron has already committed to quitting and closed its window can the
+      // driver release a lingering debugger. Never let the test initiate the upgrade itself.
+      if (quit() && shell.isClosed() && !gone() && events.includes('debugger waiting')) {
+        await delay(500);
+        if (!gone()) await app.close();
+      }
+      await delay(250);
+    }
+    assert.ok(quit(), 'The baseline did not report shutdown.');
+    assert.ok(gone(), 'The baseline process did not exit.');
+    assert.ok(started(version), 'The candidate did not restart into the same profile.');
+  } catch (error) {
+    // Limit output to test lifecycle, native error codes and package metadata.
+    let state;
+    if (!gone() && !shell.isClosed())
+      state = await Promise.race([
+        app
+          .evaluate(({ app: a }) => ({
+            status: a.orkosiSelfUpdate.state().status,
+            installCalled: a.orkosiSelfUpdate.installer.quitAndInstallCalled,
+          }))
+          .catch(() => null),
+        delay(1500, null),
+      ]);
+    const binary = await digest(exe).catch(() => null);
+    const errors = (appLog().match(/"level":"error"/g) || []).length;
+    console.log('Restart diagnostics', {
+      kind,
+      events,
+      exitCode: child.exitCode,
+      signal: child.signalCode,
+      shellClosed: shell.isClosed(),
+      quit: quit(),
+      restarted: started(version),
+      errors,
+      state,
+      binary,
+      product: win && binary ? productVersion() : undefined,
+    });
+    throw error;
+  }
 }
 
 async function upgrade(old, release) {
@@ -199,22 +272,12 @@ async function upgrade(old, release) {
     release.check();
     const cached = await app.evaluate(({ app: a }) => a.orkosiSelfUpdate.installer.installerPath);
     await verify(cached);
-    console.log('The downloaded file matches the release. Requesting restart.');
-    await Promise.all([
-      app.waitForEvent('close', { timeout: 120000 }),
-      restart.click().catch((err) => {
-        if (!shell.isClosed()) throw err;
-      }),
-    ]);
+    await restartAndCheck({ app, shell, restart });
   } finally {
     if (!shell.isClosed()) await close(app);
   }
 
-  // Never start the replacement ourselves. Its own startup must write to the same profile.
-  const limit = Date.now() + 120000;
-  while (!started(version) && Date.now() < limit) await delay(500);
-  assert.ok(started(version), 'The candidate did not restart into the same profile.');
-  if (win) assert.equal(powershell('(Get-Item -LiteralPath $env:PROOF_FILE).VersionInfo.ProductVersion', exe), version);
+  if (win) assert.equal(productVersion(), version);
   else await verify(exe);
   const saved = JSON.parse(read(settings));
   assert.equal(saved.marker, marker);
