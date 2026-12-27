@@ -165,8 +165,10 @@ where:
   Intel macOS and both Windows architectures, and the installed Linux tests on both architectures.
   An Apple silicon Mac ran 1,088 applicable unit tests and all 163 source end-to-end tests, including
   the website task contract. Its installer checked the disk image against the release checksum and
-  installed a locally sealed copy in a separate folder. The Mac builds still lack Developer ID
-  notarization and the Windows installers have no publisher signature.
+  installed a locally sealed copy in a separate folder. The final Mac files were rebuilt from the same
+  application code using Developer ID signing. Apple accepted both apps and both disk images. The apps
+  inside the images and update archives passed Gatekeeper and stapled ticket checks. Windows installers
+  still have no publisher signature.
 
 ## The builds GitHub can make
 

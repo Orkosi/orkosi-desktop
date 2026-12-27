@@ -149,12 +149,15 @@ folder and quit the app before upgrading or removing it.
 
 **From a clone** (to read or change the code): see [Run it](#run-it).
 
-The builds carry no publisher certificate yet, so a downloaded file makes each system ask once on the first open:
+**Opening a download**
 
-- **Mac**: open the `.dmg` and drag Orkosi to Applications. Open it, close the message that macOS cannot check the
-  app, then press Open Anyway in System Settings, Privacy and Security.
-- **Windows**: open the `.exe` (it installs for you alone, no administrator right) or unpack the `.zip` and run
-  `Orkosi.exe`; either way choose "More info", then "Run anyway" the first time.
+- **Mac** — Quit the older copy. Download the latest disk image for your processor, drag Orkosi to
+  Applications and open it from there. Tech Seed AI Lda signed the 0.16.0 Mac downloads and Apple notarized
+  them. If macOS cannot verify a copy, stop and check the version and checksum. Older images such as 0.15.3
+  need to be replaced with a fresh download. Leave macOS security settings enabled.
+- **Windows** — The installer is for the current user. For the ZIP, extract the entire folder before
+  opening `Orkosi.exe`. The 0.16.0 Windows files are unsigned. If Windows blocks the app, stop and
+  check with your administrator or wait for a signed version.
 - **Linux**: install the `.deb` (`sudo apt install ./Orkosi-linux-x64.deb`), make the `.AppImage` executable and
   run it, or unpack the `.tar.gz` and run `./orkosi` in the folder. On a system that does not let an unpacked
   program build its sandbox (Ubuntu 24.04 and later) the unpacked app starts without it and prints the one command
@@ -767,10 +770,9 @@ needs, what was run where, what signing needs and how a release is published.
 
 ## Not there yet
 
-- A Mac needs a Developer ID signature and notarization for automatic updates. The current Mac builds have
-  a local seal. Windows builds also lack a publisher certificate. Use the download link when Settings cannot
-  offer an in-place update. Windows updates use the installer, Linux updates use the AppImage, and archives
-  require a fresh download. See [Updates](docs/RELEASE.md#updates).
+- Earlier Mac versions such as 0.15.3 require a manual upgrade. The first signed Mac release is 0.16.0.
+  Windows builds still need a publisher certificate. Windows updates use the installer, Linux updates use
+  the AppImage, and archives require a fresh download. See [Updates](docs/RELEASE.md#updates).
 - Homebrew and winget files are prepared under `packaging/`. They still need to be published.
 - Dictation by voice works on a Mac (the system's own recogniser, on the computer). Windows and Linux show no
   microphone until a recogniser that keeps the sound on the computer is built for them.
