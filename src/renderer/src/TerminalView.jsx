@@ -20,7 +20,15 @@ window.orkosiScreens = () =>
   [...open.values()].map((t) => {
     const lines = [];
     const buffer = t.buffer.active;
-    for (let i = 0; i < buffer.length; i += 1) lines.push(buffer.getLine(i)?.translateToString(true) || '');
+    // A soft wrap belongs to the same logical line. Preserve a final space in a full row,
+    // but strip the blank cells after the last word of the line.
+    for (let i = 0; i < buffer.length; i += 1) {
+      const row = buffer.getLine(i);
+      if (!row) continue;
+      const text = row.translateToString(!buffer.getLine(i + 1)?.isWrapped);
+      if (row.isWrapped && lines.length) lines[lines.length - 1] += text;
+      else lines.push(text);
+    }
     return lines.join('\n').trimEnd();
   });
 

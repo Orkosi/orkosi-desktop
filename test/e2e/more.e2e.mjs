@@ -187,6 +187,7 @@ test('another coding tool, a kept command, a find in earlier conversations, usag
     await shell.fill('[aria-label="Linear key"]', `lin_api_${'zz99'.repeat(8)}`);
     await shell.click('[aria-label="Linear"] button:has-text("Connect")');
     await shell.waitForSelector('.toast:has-text("Linear does not accept this key")');
+    await shell.locator('.toast:has-text("Linear does not accept this key") .toast-close').click();
     await shell.fill('[aria-label="Linear key"]', LINEAR_KEY);
     await shell.click('[aria-label="Linear"] button:has-text("Connect")');
     await shell.waitForSelector('[aria-label="Linear"]:has-text("Connected as Ana Silva")');

@@ -18,6 +18,7 @@ if (process.platform === 'win32') {
   const temp = fs.realpathSync.native(os.tmpdir());
   Object.assign(process.env, { TEMP: temp, TMP: temp });
 }
+const windowsRuns = new WeakMap();
 export const root = path.resolve(import.meta.dirname, '..', '..');
 
 /**
@@ -62,6 +63,7 @@ export async function launch({ userData, stage = 'dev', env = {}, opens = 'termi
   // the app's own window, by its address
   const isShell = (page) =>
     /\/renderer\/index\.html$/.test(page.url().split(/[?#]/)[0]) || page.url().startsWith(process.env.ORKOSI_DESKTOP_DEV_URL || '\0');
+  if (process.platform === 'win32' && env.ORKOSI_DESKTOP_QUIT !== 'keep') windowsRuns.set(app, userData);
   let shell = null;
   try {
     for (let i = 0; i < 300 && !shell; i += 1) {
@@ -87,6 +89,10 @@ export async function launch({ userData, stage = 'dev', env = {}, opens = 'termi
 
 /** Closes the app, and ends its process when it does not close by itself (a failed run must still say why). */
 export async function close(app) {
+  // Windows locks an executable and its working folder until the process actually exits.
+  // Read the host PID before shutdown removes its state file.
+  const profile = windowsRuns.get(app);
+  const pid = profile && hostPid(profile);
   const done = app.close().catch(() => {});
   let timer;
   const late = new Promise((resolve) => {
@@ -94,6 +100,16 @@ export async function close(app) {
   });
   if ((await Promise.race([done, late])) === 'late') app.process().kill('SIGKILL');
   clearTimeout(timer);
+  if (pid) {
+    const end = Date.now() + 8000;
+    while (alive(pid) && Date.now() < end) await new Promise((resolve) => setTimeout(resolve, 50));
+    if (alive(pid)) throw new Error('The Windows terminal host did not finish shutting down.');
+  }
+}
+
+// ConPTY's last handles can outlive its process briefly. Never suppress a cleanup failure.
+export function removeFixture(dir) {
+  fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 }
 
 const alive = (pid) => {

@@ -239,8 +239,23 @@ test('an earlier conversation of a folder is found, read again and continued by 
     await shell.waitForFunction((box) => document.querySelector(box).value === 'claude-work', account);
     const work = path.join(userData, 'accounts', 'claude-work');
     assert.equal(fs.statSync(work).isDirectory(), true);
-    assert.equal(fs.statSync(work).mode & 0o777, 0o700);
-    assert.match(await shell.innerText('.account:has-text("Claude Code") .account-where'), /accounts\/claude-work/);
+    if (process.platform === 'win32') {
+      // Windows reports 0666 for a writable directory. Its access rules come from the profile's inherited ACL.
+      fs.accessSync(work, fs.constants.R_OK | fs.constants.W_OK);
+      const inherited = execFileSync(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-Command',
+          '$acl = Get-Acl -LiteralPath $env:ORKOSI_TEST_FOLDER -ErrorAction Stop; ' +
+            '(-not $acl.AreAccessRulesProtected) -and (@($acl.Access | Where-Object { $_.IsInherited }).Count -gt 0)',
+        ],
+        { encoding: 'utf8', env: { ...process.env, ORKOSI_TEST_FOLDER: work } },
+      );
+      assert.equal(inherited.trim(), 'True', 'the account inherits the profile access rules');
+    } else assert.equal(fs.statSync(work).mode & 0o777, 0o700);
+    assert.equal(await shell.textContent('.account:has-text("Claude Code") .account-where .mono'), work);
     await shot('55-an-account-of-a-tool');
     // a name that is refused stays in the field, to be changed
     assert.equal(await shell.inputValue('[aria-label="A new account of Claude Code"]'), '');
@@ -253,7 +268,8 @@ test('an earlier conversation of a folder is found, read again and continued by 
     const under = await shell.evaluate(async () => {
       const ws = (await window.desktop.invoke('ws:list')).value[0].id;
       const plain = (await window.desktop.invoke('term:start', { workspaceId: ws, kind: 'shell' })).value;
-      window.desktop.send('term:write', plain.id, 'echo CFG=$(basename "$CLAUDE_CONFIG_DIR")\r');
+      // Node is on the isolated fixture path on every platform, including cmd.exe.
+      window.desktop.send('term:write', plain.id, `node -p "'CFG='+require('path').basename(process.env.CLAUDE_CONFIG_DIR)"\r`);
       let said = false;
       for (let i = 0; i < 150 && !said; i += 1) {
         said = JSON.stringify((await window.desktop.invoke('term:replay', plain.id)).value).includes('CFG=claude-work');

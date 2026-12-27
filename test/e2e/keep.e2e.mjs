@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { launch, close, hostPid, hostGone } from './launch.mjs';
+import { launch, close, removeFixture, hostPid, hostGone } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
 
 const FAKE_TOOL = `#!/bin/sh
@@ -165,5 +165,5 @@ test('terminals go on while the app is closed and are back when it opens', { tim
   }
   assert.ok(ended, 'the terminals’ own process ended with the app');
   assert.ok(!alive(toolPid), 'and so did the coding tool');
-  fs.rmSync(dir, { recursive: true, force: true });
+  removeFixture(dir);
 });

@@ -151,8 +151,15 @@ test('Home: tasks, the overview, the mission, the journey and the widgets', { ti
     await tasks.getByRole('region', { name: 'Queued' }).getByText('Show the tide times by the door').waitFor();
     await run.shot('board');
     const stopped = tasks.getByRole('region', { name: 'Stopped' });
-    // Drop inside the column heading area, away from a native scrollbar and any task cards below it.
-    await tasks.getByRole('button', { name: /Show the tide times/ }).dragTo(stopped, { steps: 24, targetPosition: { x: 32, y: 20 } });
+    const card = tasks.getByRole('button', { name: /Show the tide times/ });
+    // Keep both ends of the native drag in the viewport, including on narrow Windows runners.
+    const board = tasks.locator('.hm-board');
+    const scale = await board.evaluate((el) => Math.min(1, el.clientWidth / (el.scrollWidth + 32)));
+    const zoom = (factor) =>
+      run.app.evaluate(({ BrowserWindow }, n) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(n), factor);
+    if (scale < 1) await zoom(scale);
+    await card.dragTo(stopped.locator('header'), { steps: 24 });
+    if (scale < 1) await zoom(1);
     await yes('Cancel task');
     await said('Moved.');
     assert.equal(made.status, 'cancelled');

@@ -50,9 +50,14 @@ export function Board({ tasks, counts, canMove, onOpen, onMove }) {
             onDragOver={(e) => {
               if (!takes) return;
               e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
               setOver(s.id);
             }}
-            onDrop={() => drop(s.id)}
+            onDrop={(e) => {
+              if (!takes) return;
+              e.preventDefault();
+              drop(s.id);
+            }}
           >
             <header>
               <Badge tone={s.tone}>{s.label}</Badge>
@@ -64,7 +69,12 @@ export function Board({ tasks, counts, canMove, onOpen, onMove }) {
                 type="button"
                 className="hm-card"
                 draggable={canMove}
-                onDragStart={() => setHeld(t)}
+                onDragStart={(e) => {
+                  // Give the native drag a payload. Only the card held in this board can be moved.
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('application/x-orkosi-task', String(t.id));
+                  setHeld(t);
+                }}
                 onDragEnd={() => setHeld(null)}
                 onClick={() => onOpen(Number(t.id))}
               >

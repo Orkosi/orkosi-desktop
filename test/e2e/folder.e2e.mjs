@@ -178,13 +178,12 @@ test('any folder: a branch in its own folder, a tool that waits is shown, the wo
 
     // the coding tool works there, then waits
     await shell.click('button:has-text("Start Claude Code")');
-    await shell.waitForFunction(() => window.orkosiScreens().some((text) => text.includes('STAND-IN TOOL')), null, {
-      timeout: 30000,
-    });
-    // its settings file, and no first message
-    assert.match(
-      await shell.evaluate(() => window.orkosiScreens().join('\n')),
-      /STAND-IN TOOL started in feat-hours on feat\/hours with 2 arguments/,
+    // Wait for the complete line, even when the terminal gets it in separate writes or wraps it on screen.
+    // The two arguments name the settings file. There is no first message.
+    await shell.waitForFunction(
+      (line) => window.orkosiScreens().some((text) => text.split('\n').includes(line)),
+      'STAND-IN TOOL started in feat-hours on feat/hours with 2 arguments',
+      { timeout: 30000 },
     );
     assert.equal(fs.existsSync(path.join(folder, '.orkosi')), false, 'a folder of the person’s own gets no brief');
 

@@ -38,6 +38,9 @@ function writeCursorStore(dir, { cwd, name = 'New Agent', messages, createdAtMs 
   fs.mkdirSync(dir, { recursive: true });
   const db = new DatabaseSync(path.join(dir, 'store.db'));
   try {
+    // The app may be reading while a reply is saved. Publish each update atomically and
+    // wait for a read lock to clear, as a real provider does.
+    db.exec('PRAGMA busy_timeout = 5000; BEGIN IMMEDIATE;');
     db.exec(
       'CREATE TABLE IF NOT EXISTS blobs (id TEXT PRIMARY KEY, data BLOB); CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)',
     );
@@ -58,6 +61,7 @@ function writeCursorStore(dir, { cwd, name = 'New Agent', messages, createdAtMs 
       '0',
       Buffer.from(JSON.stringify(meta), 'utf8').toString('hex'),
     );
+    db.exec('COMMIT');
   } finally {
     db.close();
   }
@@ -84,6 +88,9 @@ function writeOpencodeDb(file, { session, messages }) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
   try {
+    // The app may be reading while a reply is saved. Publish each update atomically and
+    // wait for a read lock to clear, as a real provider does.
+    db.exec('PRAGMA busy_timeout = 5000; BEGIN IMMEDIATE;');
     db.exec(TABLES);
     db.prepare('INSERT OR REPLACE INTO project (id, worktree, time_created, time_updated) VALUES (?, ?, ?, ?)').run(
       session.project_id,
@@ -116,6 +123,7 @@ function writeOpencodeDb(file, { session, messages }) {
       for (const p of m.parts || [])
         putPart.run(m.id, session.id, p.ordinal, p.type, p.call_id ?? null, m.time_created, m.time_created, JSON.stringify(p.data));
     }
+    db.exec('COMMIT');
   } finally {
     db.close();
   }

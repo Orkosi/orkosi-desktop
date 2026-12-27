@@ -15,7 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { launch, close, hostGone, root } from './launch.mjs';
+import { launch, close, removeFixture, hostGone, root } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
 import { remotePath } from '../fixtures/posix-host.cjs';
 import { remoteEnvironment } from './remote-fixture.mjs';
@@ -202,18 +202,21 @@ async function open({ dir, bin, repo, env = {} }) {
     await shell.press(`${chat} .chat-input`, 'Enter');
   };
   const failed = async (name) => {
-    if (!shots) return;
-    await shot(`${name}-failed`).catch(() => {});
     const seen = await shell
       .evaluate(() => `${document.querySelector('.ws')?.innerText}\n----\n${window.orkosiScreens().join('\n')}`)
       .catch(() => 'no page');
+    // The scripts and workspace contain only fixture data. Show the terminal's own diagnostics
+    // in the CI log even when screenshots are disabled.
+    console.error(`${name}: ${seen.slice(-2400)}`);
+    if (!shots) return;
+    await shot(`${name}-failed`).catch(() => {});
     fs.writeFileSync(path.join(shots, `${name}-failed.txt`), seen);
   };
   const done = async () => {
     await close(app);
     await standIn.close();
     await hostGone(userData);
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeFixture(dir);
   };
   return { app, shell, errors, shot, readable, said, write, failed, done, userData };
 }
