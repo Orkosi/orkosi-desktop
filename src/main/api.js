@@ -75,6 +75,8 @@ function createApi({ base, key, fetch: fetchImpl = fetch, userAgent = 'orkosi-de
     listProducts: async () => data(await request('GET', `/products${query({ limit: 100 })}`)) || [],
     listTasks: async ({ product, status, limit = 100 } = {}) =>
       data(await request('GET', `/tasks${query({ product_slug: product, status, limit })}`)) || [],
+    integrationStatus: async (taskId) => data(await request('GET', `/tasks/${id(taskId)}/integrations/status`)),
+    integrationCall: async (taskId, body) => data(await request('POST', `/tasks/${id(taskId)}/integrations/call`, body)),
     getTask: async (taskId) => data(await request('GET', `/tasks/${id(taskId)}`)),
     /**
      * A new task of a product, through the one door every task is created by. A refusal comes back in the door's own

@@ -419,6 +419,25 @@ export async function startStandIn({ dir, role = 'owner', product = {} }) {
       tasks.push(made);
       return json(201, { data: shown(made) });
     }
+    const bridge = /^\/tasks\/(\d+)\/integrations\/(status|call)$/.exec(rest);
+    if (bridge) {
+      const held = tasks.find((t) => t.id === bridge[1]);
+      if (held?.own?.state !== 'with_you') return refuse(403, 'TASK_NOT_HELD', 'Task not held.');
+      const allowed = api.state.mcp?.[held.product_slug] || [];
+      if (bridge[2] === 'status')
+        return json(200, {
+          data: {
+            task_id: Number(held.id),
+            enabled: true,
+            connected: allowed.map((s) => ({ provider: s.slug, actions: s.actions.map((a) => a.name) })),
+          },
+        });
+      if (!allowed.some((s) => s.slug === body.provider)) return refuse(422, 'NOT_CONNECTED', 'Server disconnected.');
+      if (body.action === 'describe')
+        return json(200, { data: { result: { actions: [{ name: 'echo', input_schema: { required: ['text'] } }] } } });
+      if (body.action !== 'echo') return refuse(422, 'NOT_APPROVED', 'Tool not approved.');
+      return json(200, { data: { result: { untrusted_content: [{ text: body.input.text }] } } });
+    }
     const match = /^\/tasks\/(\d+)(?:\/(take|hand-back|give-back|report|decide))?$/.exec(rest);
     const task = match && tasks.find((t) => t.id === match[1]);
     if (!match || !task) return refuse(404, 'NOT_FOUND', 'Task not found');
