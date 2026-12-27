@@ -114,7 +114,7 @@ function briefParts(taken) {
   }
   const task = taken.task || {};
   const guidance = taskGuidance(task, sections);
-  const { request, lessons } = guidance ? taskLessons(task, sections, brief.sections) : { request: task, lessons: null };
+  const { request, lessons } = guidance ? taskLessons(task, sections, brief.sections, slug) : { request: task, lessons: null };
   return { sections, skills, guidance, lessons, request };
 }
 

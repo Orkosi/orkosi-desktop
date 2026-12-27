@@ -31,6 +31,7 @@ function replaceDefaults(text) {
 }
 // Release choice only. Offline tests enable a disposable copy of this module.
 const reviewedDelivery = false;
+const visitorPin = 'a23706a02c8ef466d711cdc60d6b51f2a318b9a97d27b56fd93ea1b770e43dd2';
 const automaticPin = 'eb89ea477ea2e661e4fed03fa9ee80a01615dce23313d1015cffcf8c114fd7a3';
 const selectorPin = 'c96486ca24070ceac471498a2af045a6348f3a9030ca6ac938024176cdc356bc';
 const guidancePin = '5deb20eacb808a0533307d86c9cbe970a69853073e15e8ec62d7f99e6a19c4a9';
@@ -250,7 +251,16 @@ function lessons(query, previous, supplied) {
   return { context: { typeId, role, surface }, brief: same ? match : brief };
 }
 
-// Mirror the platform's firstPageQuery and landingLesson. The wizard describes
+function visitorSelector() {
+  try {
+    if (pinned('./visitor-intent.cjs', visitorPin) && pinned('./design-lessons.cjs', selectorPin)) return require('./visitor-intent.cjs');
+  } catch {
+    // A missing optional resource must leave ordinary guidance available.
+  }
+  return null;
+}
+
+// Mirror the platform's firstPageQuery and selectFor. The wizard describes
 // controls and example industries before the owner's business fields.
 function wizardLesson({ title, description }, supplied) {
   if (
@@ -261,12 +271,12 @@ function wizardLesson({ title, description }, supplied) {
     return null;
   const start = description.lastIndexOf('\nBrand: ');
   const fields = start < 0 ? [] : description.slice(start).split(/\r?\n(?=[A-Z][^:\r\n]{0,40}: )/);
-  const query = ['Description', 'Audience', 'Category']
-    .map((name) => fields.find((part) => part.startsWith(name + ': '))?.slice(name.length + 2) || '')
-    .map((part) => part.replace(/https?:\/\/\S+/gi, ' ').slice(0, 1200))
-    .join(' ');
-  const { selectLessons, parseContext, matchedBrief } = require('./design-lessons.cjs');
-  const { typeId, role } = selectLessons({ query });
+  const field = (name) => fields.find((part) => part.startsWith(name + ': '))?.slice(name.length + 2) || '';
+  const catalogue = require('./design-lessons.cjs');
+  const { selectLessons, parseContext, matchedBrief } = catalogue;
+  const identity = { desc: field('Description'), audience: field('Audience'), category: field('Category') };
+  const hint = visitorSelector()?.identityLesson(identity, 'landing', catalogue);
+  const { typeId, role } = selectLessons({ query: '', typeId: hint?.typeId, role: hint?.role, surface: 'landing' });
   const context = { typeId, role, surface: 'landing' };
   const known = parseContext(supplied);
   const same = known.typeId === typeId && known.role === role && known.surface === 'landing';
@@ -286,18 +296,43 @@ function scopeNote(query) {
   if (!match) return '';
   const focus = /^section$/i.test(match[1])
     ? 'Add one missing piece of evidence or useful next step in the existing page rhythm. Preserve the hero, navigation, routes and surrounding sections.'
-    : 'Compose the first view around one visitor decision. Show the real offer, a focal subject with a deliberate mobile crop and a working guest action. Verify the destination.';
+    : 'Compose the first view around one visitor decision. Show the real offer, a focal subject with a deliberate mobile crop and a working action only when permitted. Verify the destination and access requirements.';
   return (
-    'Use the current product facts, page and approved assets in this workspace. Follow explicit scope, locale and brand type. ' +
+    'Before choosing an action, check the current product facts, permitted page content, approved assets and working routes in this workspace. Follow explicit scope, locale and brand type. ' +
     focus +
     ' Do not assume a transaction or default to contact when facts are missing.'
   );
 }
 
-function taskLessons(task, sections, wire) {
+// Only the server's scoped identity may supply the fallback. Ignore names,
+// uploads, examples and the backlog, even when they mention other businesses.
+function visitorLesson(facts, query, given, sections) {
+  try {
+    const catalogue = require('./design-lessons.cjs');
+    const base = catalogue.selectLessons({ query });
+    const { surface } = base;
+    const match = visitorSelector()?.productLesson(facts, surface, catalogue);
+    if (!match) return null;
+    const { typeId, role, direction } = match;
+    const { brief } = catalogue.selectLessons({ query, typeId, role, surface });
+    // Older servers send the generic lesson. Current ones also include
+    // the direction in the design procedure, which can be a separate file.
+    if (given !== base.brief && given !== brief) return null;
+    const present = sections.some((s) => s.id === 'design-procedure' && s.body.includes(direction));
+    return { context: { typeId, role, surface }, brief: !direction || present ? brief : brief + '\n\n' + direction };
+  } catch {
+    return null;
+  }
+}
+
+function taskLessons(task, sections, wire, slug) {
   const embedded = {};
   const request = { ...task, title: ownerWords(task.title, embedded), description: ownerWords(task.description, embedded) };
-  const query = [intent(request.title), intent(request.description)].filter(Boolean).join('\n');
+  // Some takes repeat the same literal request in both fields. Keep both in the output.
+  const query =
+    request.title && request.title === request.description
+      ? intent(request.title)
+      : [intent(request.title), intent(request.description)].filter(Boolean).join('\n');
   const given = sections.find((s) => s.id === 'design-lessons')?.body;
   const facts = sections.find((s) => s.id === 'product-facts')?.body;
   const supplied = embedded.brief || given;
@@ -306,11 +341,14 @@ function taskLessons(task, sections, wire) {
   const note = scopeNote(query);
   const identity =
     note &&
+    facts?.startsWith('Product: ') &&
     facts
-      ?.split('\n')
+      .split('\n')
       .filter((line) => /^(?:What it is|Category|Who it is for): /.test(line))
       .join(' ');
-  const previous = facts ? lessons(identity || facts).context : undefined;
+  // Current server blocks are resolved only by the pinned shared reader below.
+  const legacyFacts = note ? identity : facts;
+  const previous = legacyFacts ? lessons(legacyFacts).context : undefined;
   let selected = lessons(query, previous, supplied);
   if (note && previous && selected.context.typeId === 'general') selected = lessons(query, previous);
   if (
@@ -322,14 +360,25 @@ function taskLessons(task, sections, wire) {
   ) {
     const description = task.description ?? '';
     const exact = (id, value) => {
-      const blocks = (Array.isArray(wire) ? wire : []).filter((s) => s?.id === id);
-      return blocks.length === 1 && blocks[0].body === value;
+      const blocks = (Array.isArray(wire) ? wire : []).filter((s) => slug(s?.id) === slug(id));
+      return blocks.length === 1 && blocks[0].id === id && blocks[0].body === value;
     };
     const verifiedPair =
       given === selected.brief &&
       exact('design_lessons', given) &&
       exact('ui_defaults', defaults()) &&
       sections.find((s) => s.id === 'ui-defaults')?.body === defaults();
+    if (
+      note &&
+      reviewedDelivery === false &&
+      facts &&
+      verifiedPair &&
+      exact('product_facts', facts) &&
+      query === task.title &&
+      (!description || description === task.title)
+    ) {
+      selected = visitorLesson(facts, query, given, sections) || selected;
+    }
     // Older servers omit both guidance sections. Never repair a stale pair into
     // permission for a supplemental recommendation.
     const offline =
