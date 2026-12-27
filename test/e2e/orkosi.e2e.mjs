@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { launch, close } from './launch.mjs';
+import { launch, close, removeFixture } from './launch.mjs';
 import { startStandIn, PERSON } from './stand-in.mjs';
 
 const read = (name) =>
@@ -132,5 +132,50 @@ test('Orkosi in the app: sign in, the bar of the website, every page as a screen
     await close(app);
     await standIn.close();
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+  }
+});
+
+test('Provider handoff recovers from a failed open and a cancelled attempt before returning to Desktop', { timeout: 60000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-desktop-provider-'));
+  const stand = await startStandIn({ dir });
+  const { app, shell } = await launch({
+    userData: path.join(dir, 'profile'),
+    account: true,
+    env: { ORKOSI_DESKTOP_ORIGIN: stand.origin, ORKOSI_DESKTOP_WORKSPACES: path.join(dir, 'workspaces') },
+  });
+  const callback = (query) =>
+    app.evaluate(({ app: main }, q) => main.emit('open-url', { preventDefault() {} }, 'orkosi://auth/callback?' + q), query);
+  try {
+    await app.evaluate(({ shell: os }) => {
+      os.openExternal = async (url) => {
+        if (!globalThis.tried) {
+          globalThis.tried = true;
+          throw new Error('Browser unavailable');
+        }
+        globalThis.attempt = url;
+      };
+    });
+    await shell.click('text=Continue with Google');
+    await shell.waitForSelector('.signin-error:has-text("Browser unavailable")');
+    await callback('code=' + 'a'.repeat(64));
+    await shell.waitForSelector('.signin-error:has-text("No sign-in was waiting")');
+    await shell.click('text=Continue with Google');
+    await shell.waitForSelector('text=Cancel');
+    await callback('error=access_denied');
+    await shell.waitForSelector('.signin-error:has-text("cancelled in the browser")');
+    assert.equal(stand.sessions.size, 0);
+    await shell.click('text=Continue with GitHub');
+    await shell.waitForSelector('text=Cancel');
+    const page = new URL(await app.evaluate(() => globalThis.attempt));
+    assert.equal(page.origin, stand.origin);
+    assert.equal(page.searchParams.get('provider'), 'github');
+    stand.api.state.browserChallenge = page.searchParams.get('app');
+    await callback('code=' + 'a'.repeat(64));
+    await shell.waitForSelector('[data-screen="welcome"]');
+    assert.equal(stand.keys.length, 1);
+  } finally {
+    await close(app);
+    await stand.close();
+    removeFixture(dir);
   }
 });

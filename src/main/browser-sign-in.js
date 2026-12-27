@@ -63,11 +63,17 @@ function createBrowserSignIn({ origin, openExternal, exchange, now = Date.now })
     async start(provider) {
       if (!PROVIDERS.has(provider)) throw new Error('That sign-in is not one Orkosi has.');
       const attempt = newAttempt();
-      pending = { verifier: attempt.verifier, startedAt: now(), origin: origin() };
+      const current = { verifier: attempt.verifier, startedAt: now(), origin: origin() };
+      pending = current;
       const u = new URL('/api/auth/oauth/initiate', origin());
       u.searchParams.set('provider', provider);
       u.searchParams.set('app', attempt.challenge);
-      await openExternal(u.toString());
+      try {
+        await openExternal(u.toString());
+      } catch (error) {
+        if (pending === current) pending = null;
+        throw error;
+      }
       return { started: true };
     },
     waiting: () => Boolean(pending && now() - pending.startedAt <= GOOD_FOR_MS),

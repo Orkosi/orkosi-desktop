@@ -40,8 +40,8 @@ export const answersOf = (from = {}) => ({
 
 /** The answers under the names Orkosi keeps them by. */
 export const stateOf = (a, completed = false) => ({
-  brand_name: clip(a.name, 120),
-  tagline: clip(a.tagline, 200),
+  brand_name: clip(a.name, 60),
+  tagline: clip(a.tagline, 120),
   brand_color: a.primary,
   accent_color: a.accent,
   heading_font: a.headingFont,
@@ -71,7 +71,8 @@ export const launchOf = (a, draftId) => ({
   clone_mode: a.importId ? a.cloneMode || 'faithful' : undefined,
   product_type_source: a.importId ? a.typeSource || 'detected' : undefined,
   draft_id: draftId || undefined,
-  company_name: clip(a.name, 120),
+  description: a.description,
+  company_name: clip(a.name, 60),
   brand_id: a.brandId || undefined,
   features: ['auth'],
   brand: {
@@ -80,7 +81,7 @@ export const launchOf = (a, draftId) => ({
       { name: 'Accent', hex: a.accent, role: 'accent / highlights' },
     ],
     typography: { display: { family: a.headingFont, weight: '700' }, body: { family: a.bodyFont, weight: '400' } },
-    tagline: clip(a.tagline, 200),
+    tagline: clip(a.tagline, 120),
     accent_color: a.accent,
   },
 });
@@ -90,8 +91,8 @@ export function answersOfImport(job, mode) {
   const b = job.brand || {};
   const unsure = Boolean(job.signals?.lowConfidence);
   return answersOf({
-    name: clip(b.name, 120),
-    tagline: clip(b.tagline || b.description, 200),
+    name: clip(b.name, 60),
+    tagline: clip(b.tagline || b.description, 120),
     description: clip(b.description, 600),
     type: unsure ? '' : job.detected_type || '',
     primary: hexOr(b.primaryColor, START.primary),

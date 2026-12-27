@@ -150,10 +150,12 @@ export default function SignIn({ stage, onSignedIn, onWithout }) {
   };
   const viaBrowser = (provider) => {
     setError('');
-    call('session:provider', provider).then(
-      () => setView('browser'),
-      (err) => setError(err.message),
-    );
+    // Show one attempt immediately, even when the OS is slow to open the browser.
+    setView('browser');
+    call('session:provider', provider).catch((err) => {
+      setView('sign-in');
+      setError(err.message);
+    });
   };
   const to = (next) => {
     setError('');

@@ -347,14 +347,14 @@ export default function App() {
       }),
     ]);
     const appOf = new Map(listOf(apps, 'apps').map((a) => [a.slug || a.product_slug, a]));
-    setProducts(
-      listOf(body, 'products')
-        .filter((p) => p.status !== 'archived')
-        .map((p) => {
-          const app = appOf.get(p.slug);
-          return { ...p, appId: app ? String(app.id) : null, hostingId: app ? String(app.customer_app_id ?? app.id) : null };
-        }),
-    );
+    const loaded = listOf(body, 'products')
+      .filter((p) => p.status !== 'archived')
+      .map((p) => {
+        const app = appOf.get(p.slug);
+        return { ...p, appId: app ? String(app.id) : null, hostingId: app ? String(app.customer_app_id ?? app.id) : null };
+      });
+    setProducts(loaded);
+    return loaded;
   }, [toast]);
   // Clear the previous identity before child effects start a shared limits read.
   useLayoutEffect(() => resetPlanLimits(), [signedIn, stageKey, workspaceId, me?.id]);
