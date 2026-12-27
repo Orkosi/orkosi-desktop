@@ -149,8 +149,14 @@ where:
   Both Windows machines also installed the 0.16.0 ZIP. Their tests then stopped when Git refused the
   Windows null device as its configuration file. The tests now use a dedicated empty configuration.
   The Linux [packaging job](https://github.com/Orkosi/orkosi-desktop/actions/runs/52112842462/job/161139609058)
-  built both architectures of the archive, AppImage and Debian package. Packaging alone does not confirm
-  that an installed app launches. Read the corresponding native jobs below before releasing.
+  built both architectures of the archive, AppImage and Debian package.
+- For 0.16.0 at `8df4cc6`, the [installer checks](https://github.com/Orkosi/orkosi-desktop/actions/runs/52115531543)
+  built the Mac, Linux and Windows files. On x64 and ARM64, the runners installed the Windows executable
+  and Debian package, opened the file editor and removed the app. Both Linux runners also opened the
+  AppImage in extraction mode. The [desktop checks](https://github.com/Orkosi/orkosi-desktop/actions/runs/52115531513)
+  passed all six Intel Mac test groups and the installed app tests on Intel macOS and both Windows
+  architectures. Windows source tests and Linux checks on this revision still had failures. The
+  installer run created no release because it was a pull request.
 
 ## The builds GitHub can make
 
