@@ -30,10 +30,24 @@ hook() { printf '{"hook_event_name":"%s","session_id":"%s","transcript_path":"%s
 rec() { N=$((N+1)); printf '{"type":"%s","uuid":"u-%s","timestamp":"%s","message":{"role":"%s","content":%s}}\n' "$1" "$N" "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" "$1" "$2" >> "$T"; }
 if [ -n "$R" ]; then echo "STAND-IN resumed $S"; else echo "STAND-IN new conversation"; fi
 hook SessionStart
+# A terminal receives a long UI request as one bracketed paste followed by Enter.
+start=$(printf '\033[200~')
+finish=$(printf '\033[201~')
 while IFS= read -r line; do
+  case "$line" in
+    "$start"*)
+      line=$(printf '%s' "$line" | cut -c7-)
+      while true; do
+        case "$line" in *"$finish") break ;; esac
+        IFS= read -r next || exit 1
+        line="$line
+$next"
+      done
+      line=$(printf '%s' "$line" | sed '$s/......$//') ;;
+  esac
   hook UserPromptSubmit
-  rec user "\"$line\""
-  rec assistant "[{\"type\":\"text\",\"text\":\"You said: $line\"}]"
+  rec user "$(node -e 'process.stdout.write(JSON.stringify(process.argv[1]))' -- "$line")"
+  rec assistant "$(node -e 'process.stdout.write(JSON.stringify([{type:"text",text:"You said: "+process.argv[1].split("\n")[0]}]))' -- "$line")"
   hook Stop
 done
 `;
@@ -119,10 +133,26 @@ test('an earlier conversation of a folder is found, read again and continued by 
     });
     await shell.click('.seg button:has-text("Chat")');
     await shell.waitForSelector('.chat:not([hidden]) .chat-msg.is-assistant:has-text("They are on the contact page now.")');
-    await shell.fill('.chat:not([hidden]) .chat-input', 'And the footer');
+    const followUp = 'And the footer\nKeep the existing text, including café and 𐐷.';
+    await shell.fill('.chat:not([hidden]) .chat-input', followUp);
     await shell.press('.chat:not([hidden]) .chat-input', 'Enter');
     await shell.waitForSelector('.chat:not([hidden]) .chat-msg.is-assistant:has-text("You said: And the footer")', { timeout: 20000 });
-    assert.match(fs.readFileSync(old, 'utf8'), /And the footer/, 'the same record went on');
+    const sent = fs
+      .readFileSync(old, 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line))
+      .filter((row) => row.type === 'user' && row.message.content.startsWith('And the footer'));
+    assert.equal(sent.length, 1, 'one turn on the same record');
+    const content = sent[0].message.content;
+    // The test can land before the optional guidance module. Exercise the
+    // same multiline terminal framing on both sides of that change.
+    if (fs.existsSync(new URL('../../src/main/ui-guidance.js', import.meta.url))) {
+      assert.ok(content.startsWith(followUp + '\n\n'));
+      assert.equal(content.split('## UI defaults v1').length, 2);
+      assert.equal(content.split('Design lessons (v1)').length, 2);
+    } else assert.equal(content, followUp);
+    assert.equal(content.includes('\x1b'), false);
     await shot('51-continued');
 
     // the conversation a terminal has open is shown there, never continued a second time beside itself

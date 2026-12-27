@@ -62,7 +62,7 @@ function makeRepository(dir, product = {}) {
  * `role`: the person's role in their workspace (an owner unless a run says otherwise); `product`: more of the
  * product's repository (makeRepository).
  * @returns {Promise<{ origin: string, key: string, bare: string, calls: any[], tasks: any[], asked: string[], missing: string[],
- *   api: { state: any }, sessions: Set<string>, keys: any[], close(): Promise<void> }>}
+ *   api: { state: any }, sessions: Set<string>, expireLogin(): void, keys: any[], close(): Promise<void> }>}
  */
 export async function startStandIn({ dir, role = 'owner', product = {} }) {
   const api = await loadApi();
@@ -632,6 +632,10 @@ export async function startStandIn({ dir, role = 'owner', product = {} }) {
     missing,
     api,
     sessions,
+    expireLogin() {
+      sessions.clear();
+      refreshes.clear();
+    },
     keys,
     live,
     close: () =>

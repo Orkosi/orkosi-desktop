@@ -3,6 +3,7 @@ import { _electron as electron } from 'playwright-core';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { fixtureEnv } from './fixture-env.mjs';
 import { watchContrast } from './contrast.mjs';
 import { sandboxArgs } from '../../scripts/linux-sandbox.mjs';
 
@@ -34,7 +35,7 @@ export async function launch({ userData, stage = 'dev', env = {}, opens = 'termi
     // English, whatever the computer it runs on is set to: --lang where the system honours it, LANGUAGE on Linux)
     args: packaged ? ['--lang=en-GB', ...args] : [...sandboxArgs(), '--lang=en-GB', root, ...args],
     env: {
-      ...process.env,
+      ...fixtureEnv(userData, env),
       // (the git the app runs for the person holds the run's own settings, not this computer's: git-isolation.cjs)
       ...GIT_ISOLATION,
       LANGUAGE: 'en_GB',
@@ -42,12 +43,11 @@ export async function launch({ userData, stage = 'dev', env = {}, opens = 'termi
       ORKOSI_DESKTOP_ENV: stage,
       // a test never reads the records the coding tools keep of the person at this computer: unless it names
       // folders of its own, the tools' records are looked for in two folders that do not exist
-      ORKOSI_DESKTOP_CLAUDE_HOME: path.join(userData, 'no-claude-records'),
-      ORKOSI_DESKTOP_CODEX_HOME: path.join(userData, 'no-codex-records'),
-      ORKOSI_DESKTOP_GEMINI_HOME: path.join(userData, 'no-gemini-records'),
-      ORKOSI_DESKTOP_CURSOR_HOME: path.join(userData, 'no-cursor-records'),
-      ORKOSI_DESKTOP_OPENCODE_HOME: path.join(userData, 'no-opencode-records'),
-      ...env,
+      ORKOSI_DESKTOP_CLAUDE_HOME: env.ORKOSI_DESKTOP_CLAUDE_HOME || path.join(userData, 'no-claude-records'),
+      ORKOSI_DESKTOP_CODEX_HOME: env.ORKOSI_DESKTOP_CODEX_HOME || path.join(userData, 'no-codex-records'),
+      ORKOSI_DESKTOP_GEMINI_HOME: env.ORKOSI_DESKTOP_GEMINI_HOME || path.join(userData, 'no-gemini-records'),
+      ORKOSI_DESKTOP_CURSOR_HOME: env.ORKOSI_DESKTOP_CURSOR_HOME || path.join(userData, 'no-cursor-records'),
+      ORKOSI_DESKTOP_OPENCODE_HOME: env.ORKOSI_DESKTOP_OPENCODE_HOME || path.join(userData, 'no-opencode-records'),
     },
   });
   // the app's own window, by its address
