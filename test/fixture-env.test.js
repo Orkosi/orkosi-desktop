@@ -139,4 +139,6 @@ exec /bin/sh -c "$*"
   const part = await remote.chatPiece('host', folder, 'gemini', { since });
   assert.equal(part.file, remotePath(file));
   assert.equal(part.bytes.toString(), data);
+  const machine = await remote.machine('host');
+  assert.ok(machine.cores && machine.cpu !== null && machine.memory?.total, JSON.stringify(machine));
 });
