@@ -7,7 +7,14 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { sandboxArgs } from '../../scripts/linux-sandbox.mjs';
-const electron = createRequire(import.meta.url)('electron');
+// Exercise the installed entry point without downloading a second copy of Electron.
+// The Linux launcher needs host commands that deliberately aren't on the canary PATH.
+const packaged = process.env.ORKOSI_DESKTOP_APP;
+const electron = packaged || createRequire(import.meta.url)('electron');
+const executable =
+  packaged && process.platform === 'linux' && path.basename(packaged) === 'orkosi'
+    ? path.join(path.dirname(packaged), 'orkosi-bin')
+    : electron;
 const root = fileURLToPath(new URL('../..', import.meta.url));
 
 // No live accounts, PATH probes, remote services or real provider tools.
@@ -66,7 +73,7 @@ test('an isolated run cannot boot the provider, hooks, connector or restored ses
   for (const key of ['SystemRoot', 'WINDIR', 'DISPLAY', 'WAYLAND_DISPLAY', 'XDG_RUNTIME_DIR'])
     if (process.env[key]) env[key] = process.env[key];
   for (const flags of [{ ORKOSI_DESKTOP_ISOLATED_FOLDER: project }, { ORKOSI_DESKTOP_NO_CONNECT: '1', ORKOSI_DESKTOP_PTY_HOST: 'off' }]) {
-    const result = spawnSync(electron, [...sandboxArgs(), root], {
+    const result = spawnSync(executable, packaged ? sandboxArgs() : [...sandboxArgs(), root], {
       cwd: project,
       env: { ...env, ...flags },
       timeout: 15000,
