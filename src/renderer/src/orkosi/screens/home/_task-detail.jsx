@@ -18,6 +18,7 @@ import { Badge, Columns, Facts, Icon, Load, Meter, Page, Panel, Prose, fmt, useL
 import { useOrkosi } from '../../context.js';
 import { CopyLink } from '../../CopyLink.jsx';
 import { TaskActions } from './_task-actions.jsx';
+import { progressText } from './_task-progress.mjs';
 import { Answer, Approve } from './_task-answer.jsx';
 import { Files } from './_task-files.jsx';
 import { TaskMoney } from './_task-money.jsx';
@@ -140,14 +141,15 @@ function Where({ task, state, status, control }) {
   const s = status || {};
   const why = task.stop_reason?.text || (isEnded(task) && task.status !== 'done' ? task.failed_reason || task.error_message : '');
   const running = !isEnded(task) && s.progress_percentage > 0;
-  const stages = (Array.isArray(s.timeline) ? s.timeline : []).filter((x) => x?.label);
+  const activity = !isEnded(task) && progressText(s);
+  const stages = (Array.isArray(s.timeline) ? s.timeline : []).filter((x) => typeof x?.label === 'string' && x.label.trim());
   return (
     <Panel
       title="Where it stands"
       actions={<Badge tone={control.paused ? 'warn' : state.tone}>{control.paused ? 'Paused' : state.label}</Badge>}
     >
       {running && <Meter value={s.progress_percentage} of={100} tone="ok" />}
-      {(s.doing_now || s.step_label) && <p>{s.doing_now || s.step_label}</p>}
+      {activity && <p>{activity}</p>}
       {control.holding && !control.paused && (
         <p className="muted">Pausing: the agent stops within about a minute and saves the work so far.</p>
       )}

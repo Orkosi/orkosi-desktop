@@ -339,10 +339,10 @@ const taskRoutes = {
       id: t.id,
       title: t.title,
       current_status: t.status,
-      stage: on ? 'building' : t.status,
+      stage: on ? 'writing' : t.status,
       progress_percentage: on ? 42 : over ? 100 : 0,
       step_label: on ? 'Writing the form' : null,
-      doing_now: on ? 'Writing the form where people ask for an evening' : null,
+      doing_now: on ? { kind: 'writing', text: 'Writing the form where people ask for an evening', since: ago(1) } : null,
       attempt: { n: 1, max: 5 },
       timeline: [
         step('understanding', 'Understanding your request', on || over ? ago(1) : null),
