@@ -16,6 +16,7 @@ import { once } from 'node:events';
 import { launch, close, hostGone } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
 import { remotePath } from '../fixtures/posix-host.cjs';
+import { remoteEnvironment } from './remote-fixture.mjs';
 
 // (asked to carry a port, it does: a small program passes what comes to the port here on to the port "there")
 const fakeSsh = (home, log, relay) => `#!/bin/sh
@@ -25,7 +26,7 @@ host="$1"; shift
 echo "$host" >> "${log}"
 if [ -n "$carry" ]; then exec "${remotePath(process.execPath)}" "${relay}" "$carry"; fi
 if [ "$host" = "locked" ]; then echo "locked: Permission denied (publickey)." >&2; exit 255; fi
-export HOME="${home}" SHELL=/bin/sh PATH="${home}/bin:/usr/bin:/bin${process.platform === 'win32' ? ':/mingw64/bin:/clangarm64/bin' : ''}"
+${remoteEnvironment(home)}
 exec /bin/sh -c "$*"
 `;
 const FAKE_TOOL = `#!/bin/sh
@@ -66,7 +67,7 @@ net.createServer((from) => {
 }).listen(here, '127.0.0.1');
 `,
   );
-  fs.writeFileSync(path.join(bin, 'ssh'), fakeSsh(remotePath(home), remotePath(log), remotePath(relay)), { mode: 0o755 });
+  fs.writeFileSync(path.join(bin, 'ssh'), fakeSsh(home, remotePath(log), remotePath(relay)), { mode: 0o755 });
   fs.writeFileSync(path.join(dir, 'ssh-config'), 'Host dev\n  HostName 10.0.0.4\nHost *\n  User me\n');
 
   const standIn = await startStandIn({ dir: path.join(dir, 'orkosi') });
@@ -254,6 +255,9 @@ net.createServer((from) => {
 
     // words are looked for in the files there (what git there knows and what is new), and a line found opens its file
     await shell.fill('[aria-label="Find a file there"]', 'on HOLIDAYS');
+    await shell.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve())));
+    assert.equal(await shell.inputValue('[aria-label="Find a file there"]'), 'on HOLIDAYS');
+    assert.equal(await shell.evaluate(() => window.orkosiScreens().some((text) => text.includes('on HOLIDAYS'))), false);
     await shell.waitForSelector('[aria-label="Lines found there"] .hit:has-text("index.html")');
     assert.match(await shell.innerText('[aria-label="Lines found there"]'), /index\.html:\d+\s+<p>Closed on Sundays<\/p> and on holidays/);
     assert.equal(await shell.locator('[aria-label="Lines found there"] .hit').count(), 1);
@@ -334,6 +338,7 @@ net.createServer((from) => {
     );
     try {
       const found = Number(String((await once(served.stdout, 'data'))[0]).trim());
+      if (process.platform === 'win32') fs.writeFileSync(path.join(home, 'server-cwd'), `p${served.pid}\nn${remotePath(site)}\n`);
       await shell.click('[aria-label="On another computer"] [aria-label="Look again"]');
       await shell.waitForSelector(`[aria-label="Ports that listen there"] .port-row:has-text("port ${found}")`, { timeout: 20000 });
       assert.equal(await shell.locator('[aria-label="Ports that listen there"] .port-row').count(), 1, 'only the programs of that folder');

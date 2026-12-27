@@ -18,6 +18,7 @@ import { execFileSync } from 'node:child_process';
 import { launch, close, hostGone, root } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
 import { remotePath } from '../fixtures/posix-host.cjs';
+import { remoteEnvironment } from './remote-fixture.mjs';
 import { lowContrast, said as unreadable } from './contrast.mjs';
 
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -398,7 +399,7 @@ test(
 const fakeSsh = (home) => `#!/bin/sh
 while [ $# -gt 0 ]; do case "$1" in -o) shift 2;; -t|-N) shift;; *) break;; esac; done
 host="$1"; shift
-export HOME="${home}" SHELL=/bin/sh PATH="${home}/bin:/usr/bin:/bin${process.platform === 'win32' ? ':/mingw64/bin:/clangarm64/bin' : ''}"
+${remoteEnvironment(home)}
 unset CLAUDE_CONFIG_DIR CODEX_HOME
 exec /bin/sh -c "$*"
 `;
@@ -423,7 +424,7 @@ test(
     fs.writeFileSync(path.join(home, 'bin', 'cursor-agent'), FAKE_PLAIN.replace('PLAIN TOOL', 'REMOTE CURSOR'), { mode: 0o755 });
     const bin = path.join(dir, 'bin');
     fs.mkdirSync(bin);
-    fs.writeFileSync(path.join(bin, 'ssh'), fakeSsh(remotePath(home)), { mode: 0o755 });
+    fs.writeFileSync(path.join(bin, 'ssh'), fakeSsh(home), { mode: 0o755 });
     fs.writeFileSync(path.join(dir, 'ssh-config'), 'Host dev\n  HostName 10.0.0.4\n');
     const t = await open({ dir, bin, repo: null, env: { ORKOSI_DESKTOP_SSH_CONFIG: path.join(dir, 'ssh-config') } });
     const { shell } = t;
