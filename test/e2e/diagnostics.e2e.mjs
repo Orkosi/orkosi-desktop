@@ -39,11 +39,13 @@ async function until(fn, { ms = 15000, every = 150, what = 'the condition' } = {
 test(
   'diagnostics: an error logged and redacted, the export without a secret, a crash written down and offered',
   { timeout: 180000 },
-  async () => {
+  async (t) => {
     const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-desktop-e2e-')));
     const shots = process.env.SHOTS || null;
     if (shots) fs.mkdirSync(shots, { recursive: true });
     const standIn = await startStandIn({ dir: path.join(dir, 'orkosi') });
+    // The stand-in belongs to both launches. Release it even if the first one fails before the restart.
+    t.after(() => standIn.close());
     const userData = path.join(dir, 'profile');
     // the settings file holds things an export must never carry: a note, an account's e-mail, a folder's title
     fs.mkdirSync(userData, { recursive: true });
@@ -75,17 +77,25 @@ test(
     const noSecret = (text, where) => {
       for (const [name, secret] of Object.entries(PLANTED)) assert.equal(text.includes(secret), false, `${name} is not in ${where}`);
     };
-    const zips = [];
+    // Compare the literal native path. In a CSS selector, Windows backslashes escape the next character.
+    const exportedZip = async (page, file) => {
+      const zip = file + '.zip';
+      await page
+        .locator('.toast-ok')
+        .filter({ hasText: `Diagnostics saved: ${zip}` })
+        .waitFor();
+      return readZip(fs.readFileSync(zip));
+    };
     try {
       const errors = [];
       shell.on('pageerror', (e) => errors.push(e.message));
       // the save dialog answers a file of this run; the folder is "shown" by remembering what was asked
-      await app.evaluate(({ dialog, shell: system }, folder) => {
-        let n = 0;
-        dialog.showSaveDialog = async () => ({ canceled: false, filePath: `${folder}/export-${(n += 1)}` });
+      const firstPath = path.join(dir, 'export-1');
+      await app.evaluate(({ dialog, shell: system }, filePath) => {
+        dialog.showSaveDialog = async () => ({ canceled: false, filePath });
         global.opened = [];
         system.openPath = async (p) => void global.opened.push(p);
-      }, dir);
+      }, firstPath);
       const version = await app.evaluate(({ app: a }) => a.getVersion());
       await shell.waitForSelector('.rail');
 
@@ -121,9 +131,7 @@ test(
       await shell.locator(card).scrollIntoViewIfNeeded();
       await shot(shell, 'd1-settings-diagnostics');
       await shell.click(`${card} button:has-text("Export diagnostics")`);
-      await shell.waitForSelector(`.toast-ok:has-text("Diagnostics saved: ${dir}/export-1.zip")`);
-      zips.push(path.join(dir, 'export-1.zip'));
-      const first = readZip(fs.readFileSync(zips[0]));
+      const first = await exportedZip(shell, firstPath);
       assert.deepEqual([...first.keys()], ['README.txt', 'about.json', 'settings.json', 'logs/app.log', 'logs/terminals.log']);
       const whole = [...first.values()].map((b) => b.toString('utf8')).join('\n');
       noSecret(whole, 'the export');
@@ -180,9 +188,10 @@ test(
     });
     const back = again.shell;
     try {
-      await again.app.evaluate(({ dialog }, folder) => {
-        dialog.showSaveDialog = async () => ({ canceled: false, filePath: `${folder}/export-2` });
-      }, dir);
+      const secondPath = path.join(dir, 'export-2');
+      await again.app.evaluate(({ dialog }, filePath) => {
+        dialog.showSaveDialog = async () => ({ canceled: false, filePath });
+      }, secondPath);
       const crashCard = '.crash-card';
       const card = '.card[aria-label="Diagnostics"]';
       const gone = lines().find((l) => l.message === 'The window stopped working.');
@@ -190,9 +199,7 @@ test(
       assert.match(await back.innerText(crashCard), /The window stopped working[\s\S]*It was opened again[\s\S]*export the diagnostics/);
       await shot(back, 'd2-crash-card');
       await back.click(`${crashCard} button:has-text("Export diagnostics")`);
-      await back.waitForSelector(`.toast-ok:has-text("Diagnostics saved: ${dir}/export-2.zip")`);
-      zips.push(path.join(dir, 'export-2.zip'));
-      const second = readZip(fs.readFileSync(zips[1]));
+      const second = await exportedZip(back, secondPath);
       assert.deepEqual(
         [...second.keys()],
         ['README.txt', 'about.json', 'settings.json', 'logs/app.log', 'logs/terminals.log', 'crash.json'],
@@ -218,7 +225,6 @@ test(
       await shot(back, 'd3-settings-after');
     } finally {
       await close(again.app);
-      await standIn.close();
       await hostGone(userData);
     }
   },

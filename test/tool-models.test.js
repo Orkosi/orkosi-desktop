@@ -279,3 +279,23 @@ test('a chosen model and level reach each tool the way it takes them at its star
   assert.deepEqual(args('codex', { model: 'gpt-6.2-sol', resume: true }), ['resume', '--last'], 'a continued conversation keeps its model');
   assert.deepEqual(args('codex', {}), []);
 });
+
+test('model discovery can initialize an npm launcher in a path with spaces without sending a chat', async (t) => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const os = require('node:os');
+  const { writeDirectTool, directNotes } = await import('./e2e/direct-tool.mjs');
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi model tools '));
+  t.after(() => fs.promises.rm(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
+  const bin = path.join(temp, 'bin');
+  writeDirectTool(bin);
+  const file = path.join(bin, process.platform === 'win32' ? 'claude.cmd' : 'claude');
+  const result = await listModels({ tool: 'claude', file, env: process.env });
+  assert.equal(result.source, 'tool');
+  assert.deepEqual(
+    result.models.map((m) => m.value),
+    ['default', 'stand-in-small'],
+  );
+  assert.ok(directNotes(bin).starts[0].args.includes('{"disableAllHooks":true}'));
+  assert.ok(!directNotes(bin).asked.some((m) => m.type === 'user'));
+});

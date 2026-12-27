@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { readTurn } from './fixture-input.mjs';
 import { launch, close } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
 import { signInFixture } from './orkosi-helper.mjs';
@@ -35,13 +36,13 @@ echo "STAND-IN TOOL started in $(basename "$PWD") on $(git branch --show-current
 printf 'Monday to Friday 8:00 to 18:00\\nSaturday 9:00 to 14:00\\n' > hours.md
 ${COMMIT} "Add the opening hours" && echo "WORK COMMITTED"
 ${AT_REST}
-while IFS= read -r line; do
+${readTurn}
   printf '%s\\n' "$line" >> "$STAND_IN_LOG.all"
   case "$line" in
     *'failed: \`npm run lint\`'*)
       ${WORKING}
       echo "TOOL GOT THE FAILURES OF lint"
-      printf '%s\\n' "$line" >> "$STAND_IN_LOG"
+      printf '%s\\n' "$line" | grep -F 'failed: ' >> "$STAND_IN_LOG"
       printf '## Opening hours\\n\\nMonday to Friday 8:00 to 18:00\\nSaturday 9:00 to 14:00\\n' > hours.md
       ${COMMIT} "A heading over the hours" && echo "FIXED AND COMMITTED"
       ${AT_REST};;

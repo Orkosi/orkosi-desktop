@@ -24,6 +24,11 @@ if [ "$1" = "--version" ]; then echo "9.9.9 (stand-in)"; exit 0; fi
 if [ "$1" = "--help" ]; then printf 'Usage: claude [options]\\n\\nOptions:\\n  --mcp-config <c...>  servers\\n  --settings <f>  settings\\n  --strict-mcp-config  strict\\n  -c, --continue  continue\\n  -r, --resume [id]  resume\\n'; exit 0; fi
 echo "STAND-IN TOOL started in $(basename "$PWD") on $(git branch --show-current)"
 echo "brief: $(head -1 .orkosi/TASK.md)"
+# On a second take the original work is already in the branch. Leave it for the person's edit.
+if grep -q 'Sent back because' .orkosi/TASK.md; then
+  git ls-files --error-unmatch hours.md >/dev/null && echo "REOPENED EXISTING WORK"
+  exit
+fi
 for arg in "$@"; do case "$arg" in *mcp-*.json) echo "connected to Orkosi: $(grep -c orkosi "$arg") server";; esac; done
 printf '## Opening hours\\n\\nMonday to Friday 8:00 to 18:00\\nSaturday 9:00 to 14:00\\n' > hours.md
 git add -A && git -c user.name=Tool -c user.email=tool@example.test commit -q -m "Add the opening hours" && echo "WORK COMMITTED"
@@ -272,6 +277,9 @@ test('a task is taken, built in its own folder and handed back', { timeout: 1800
     const behind = () => execFileSync('git', ['rev-list', '--count', `HEAD..${keptCopy}`], { cwd: folder, encoding: 'utf8' }).trim();
     for (let i = 0; i < 100 && behind() !== '0'; i += 1) await new Promise((r) => setTimeout(r, 100));
     assert.equal(behind(), '0', `taken again: what Orkosi kept is in the folder already\n${picture()}`);
+    await shell.waitForFunction(() => window.orkosiScreens().some((text) => text.includes('REOPENED EXISTING WORK')), null, {
+      timeout: 30000,
+    });
     fs.appendFileSync(path.join(folder, 'hours.md'), '\nOn a phone the hours stand under each other.\n');
     await shell.click('.ws-side [aria-label="Refresh changes"]');
     await shell.click('.ws .ws-actions >> text=Hand back');

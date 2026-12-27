@@ -212,8 +212,15 @@ test(
         const el = document.querySelector('.chat:not([hidden]) .chat-input');
         el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
       });
-      await shell.waitForFunction(() => /pasted-\d+-1\.png $/.test(document.querySelector('.chat:not([hidden]) .chat-input').value));
-      const pasted = (await shell.inputValue('.chat:not([hidden]) .chat-input')).trim();
+      await shell.waitForFunction(() => document.querySelector('.chat:not([hidden]) .chat-input').value.includes('pasted-'));
+      // Backslashes, spaces and apostrophes make a single quoted shell argument necessary.
+      const word = await shell.inputValue('.chat:not([hidden]) .chat-input');
+      const pasted = word
+        .trim()
+        .replace(/^'(.*)'$/, '$1')
+        .replaceAll("'\\''", "'");
+      assert.match(path.basename(pasted), /^pasted-\d+-1\.png$/);
+      assert.equal(word, /^[\w@%+=:,./-]+$/.test(pasted) ? pasted + ' ' : "'" + pasted.replaceAll("'", "'\\''") + "' ");
       assert.ok(pasted.startsWith(path.join(userData, 'attachments')), 'in the app’s own data folder');
       assert.deepEqual([...fs.readFileSync(pasted)], [0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
       await shell.fill('.chat:not([hidden]) .chat-input', '');

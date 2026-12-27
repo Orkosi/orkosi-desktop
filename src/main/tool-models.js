@@ -20,7 +20,8 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { execFile, spawn } = require('node:child_process');
+// Model discovery also runs CLI tools installed by npm as Windows .cmd launchers.
+const spawn = require('cross-spawn');
 const { modelsOf, effortOf, short } = require('./direct-chat-lines');
 
 const MOST = 40;
@@ -192,9 +193,18 @@ function opencodeCurrent(config) {
 /** A command run for its output, in time or not at all. */
 const output = (file, args, env, ms = 20000) =>
   new Promise((resolve) => {
-    execFile(file, args, { env, encoding: 'utf8', timeout: ms, maxBuffer: 4 * 1024 * 1024, windowsHide: true }, (err, stdout) =>
-      resolve(err && !stdout ? '' : String(stdout || '')),
-    );
+    const child = spawn(file, args, { env, windowsHide: true, timeout: ms, stdio: ['ignore', 'pipe', 'ignore'] });
+    const chunks = [];
+    let size = 0;
+    child.on('error', () => resolve(''));
+    child.stdout.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > 4 * 1024 * 1024) {
+        child.kill();
+        resolve('');
+      } else chunks.push(chunk);
+    });
+    child.on('close', () => resolve(Buffer.concat(chunks).toString('utf8')));
   });
 
 /**
