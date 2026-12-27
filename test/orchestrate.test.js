@@ -234,6 +234,9 @@ test('the command itself: every argument arrives as it was written, and a refusa
     const odd = ['start', 'feat/a', 'It’s "quoted" & has $HOME, a=b, 100% and\na second line', '@not-a-file', '--', '-x'];
     assert.deepEqual(await run(odd, env), { code: 0, stdout: 'two\nlines for 6\n', stderr: '' });
     assert.deepEqual(asked[0], ['term-12345678', odd]);
+    const unicode = ['say', 'feat/a', 'C++ & açai = 50%25 · 東京\n\n', '', '/a/b?c+d', 'é–ø'];
+    assert.deepEqual(await run(unicode, env), { code: 0, stdout: 'two\nlines for 6\n', stderr: '' });
+    assert.deepEqual(asked[1], ['term-12345678', unicode]);
     assert.deepEqual(await run([], env), { code: 0, stdout: 'two\nlines for 0\n', stderr: '' });
     assert.deepEqual(await run(['nope'], env), { code: 1, stdout: 'orkosi-desktop: Unknown: nope.\n', stderr: '' });
     // not the app's word: refused before anything is asked

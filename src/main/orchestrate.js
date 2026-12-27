@@ -23,7 +23,7 @@ const COMMAND = 'orkosi-desktop';
 const MOST_AT_WORK = 6; // tools started this way that may be running at one time
 const WAIT_MOST_S = 100;
 
-// The command: every argument goes as it is (url-encoded by curl), the answer is printed, a refusal ends with 1.
+// Form fields travel to curl over stdin. Windows curl can convert non-ASCII command-line arguments to the local code page.
 const COMMAND_SCRIPT = `#!/bin/sh
 # Orkosi for desktop: lets the coding tool in this terminal start others in folders of their own. Safe to delete.
 if [ -z "$ORKOSI_HOOK_PORT" ] || [ -z "$ORKOSI_TERMINAL_ID" ]; then
@@ -33,19 +33,27 @@ fi
 cwd=$PWD
 if [ -x /usr/bin/cygpath.exe ]; then
   cwd=$(/usr/bin/cygpath.exe -w "$PWD") || exit 2
-  # The Windows curl must receive message arguments verbatim, including text that looks like a path.
-  export MSYS2_ARG_CONV_EXCL='*'
 fi
-n=$#
-while [ "$n" -gt 0 ]; do
-  a=$1
-  shift
-  set -- "$@" --data-urlencode "a=$a"
-  n=$((n - 1))
-done
-out=$(curl -s --connect-timeout 2 --max-time 130 -w '\\n%{http_code}' -X POST \\
+# The listener reads URLSearchParams. Preserve every byte except form delimiters and escape characters.
+# The extra line ending lets awk tell a final newline in a message from the end of that message.
+field() {
+  printf '%s\\n' "$1" | LC_ALL=C awk '
+    NR > 1 { printf "%%0A" }
+    { gsub(/%/, "%25"); gsub(/[+]/, "%2B"); gsub(/&/, "%26"); printf "%s", $0 }
+  '
+}
+form() {
+  printf 'cwd='
+  field "$cwd" || return 1
+  for a do
+    printf '&a='
+    field "$a" || return 1
+  done
+}
+body=$(form "$@") || exit 2
+out=$(printf '%s' "$body" | curl -s --connect-timeout 2 --max-time 130 -w '\\n%{http_code}' -X POST \\
   -H "Authorization: Bearer $ORKOSI_HOOK_TOKEN" -H "X-Orkosi-Terminal: $ORKOSI_TERMINAL_ID" \\
-  --data-urlencode "cwd=$cwd" "$@" "http://127.0.0.1:$ORKOSI_HOOK_PORT/do" 2>/dev/null)
+  --data-binary @- "http://127.0.0.1:$ORKOSI_HOOK_PORT/do" 2>/dev/null)
 if [ $? -ne 0 ]; then
   echo "${COMMAND}: Orkosi for desktop does not answer. Is the app open?" >&2
   exit 2
