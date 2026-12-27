@@ -66,7 +66,8 @@ export default function ModelPicker({ tools, value, onChoose, onOpen, disabled =
   const close = useCallback((back = true) => {
     setOpen(false);
     setQuery('');
-    if (back) requestAnimationFrame(() => button.current?.focus());
+    // A later frame can steal focus from someone already typing in the message box.
+    if (back) button.current?.focus();
   }, []);
   const show = () => {
     if (disabled) return;

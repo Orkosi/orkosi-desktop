@@ -261,6 +261,20 @@ test('files: a picture, a page and a table are shown; a file is made, renamed an
     await shell.press('.tree-naming input', 'Enter');
     await shell.waitForSelector('.tree-why:has-text("A name cannot have a slash in it.")');
     await shot('04-refused');
+    // Hold the real read of the new file until the person is naming another one.
+    await app.evaluate(({ ipcMain }) => {
+      const handlers = ipcMain._invokeHandlers;
+      const read = handlers.get('file:read');
+      const gate = Promise.withResolvers();
+      globalThis.releaseRead = gate.resolve;
+      handlers.set('file:read', async (...args) => {
+        if (args[1]?.path !== 'pages/about.md') return read(...args);
+        handlers.set('file:read', read);
+        const result = await read(...args);
+        await gate.promise;
+        return result;
+      });
+    });
     await shell.fill('.tree-naming input', 'about.md');
     await shell.press('.tree-naming input', 'Enter');
     await shell.waitForSelector(row('pages/about.md'));
@@ -269,6 +283,17 @@ test('files: a picture, a page and a table are shown; a file is made, renamed an
 
     // renamed: a name that is taken is refused, the open file follows its new name
     await choose('hours.md', 'Rename');
+    await shell.waitForSelector('.tree-naming input:focus');
+    await app.evaluate(() => {
+      globalThis.releaseRead();
+      delete globalThis.releaseRead;
+    });
+    await shell.waitForSelector('.file-pane .cm-content');
+    assert.equal(
+      await shell.evaluate(() => document.activeElement.matches('.tree-naming input')),
+      true,
+      'late editor mount keeps the rename input active',
+    );
     await shell.fill('.tree-naming input', 'prices.csv');
     await shell.press('.tree-naming input', 'Enter');
     await shell.waitForSelector('.tree-why:has-text("There is already something named")');

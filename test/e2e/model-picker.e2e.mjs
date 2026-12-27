@@ -183,7 +183,14 @@ test('the model picker: the tools of this computer, their own models, one messag
     assert.equal(await shell.getAttribute(`${box} button.chat-model`, 'data-fast'), 'on');
     assert.equal((await shell.innerText(`${box} button.chat-model`)).replace(/\s+/g, ' ').trim(), 'Codex 5.3 High');
     await shot('model-slider');
-    await shell.keyboard.press('Escape');
+    // Escape returns focus before the next animation frame, even on a busy desktop.
+    assert.equal(
+      await shell.evaluate((selector) => {
+        document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        return document.activeElement === document.querySelector(selector);
+      }, `${box} button.chat-model`),
+      true,
+    );
     await shell.waitForSelector(panel, { state: 'detached' });
 
     // the first message starts that tool with that model, in this folder
