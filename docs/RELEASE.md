@@ -158,6 +158,16 @@ where:
   architectures. Windows source tests and Linux checks on this revision still had failures. The
   installer run created no release because it was a pull request.
 
+- For the 0.16.0 candidate at [56d9cfe](https://github.com/Orkosi/orkosi-desktop/commit/56d9cfe0ddbc7c00e07095628b4d224889596a0c),
+  all 28 [desktop checks](https://github.com/Orkosi/orkosi-desktop/actions/runs/52122780951) and all seven
+  [build and installer jobs](https://github.com/Orkosi/orkosi-desktop/actions/runs/52122780964) passed.
+  This includes the six source groups on Windows x64, Intel macOS and Ubuntu x64, the installed app on
+  Intel macOS and both Windows architectures, and the installed Linux tests on both architectures.
+  An Apple silicon Mac ran 1,088 applicable unit tests and all 163 source end-to-end tests, including
+  the website task contract. Its installer checked the disk image against the release checksum and
+  installed a locally sealed copy in a separate folder. The Mac builds still lack Developer ID
+  notarization and the Windows installers have no publisher signature.
+
 ## The builds GitHub can make
 
 [Desktop checks](../.github/workflows/desktop.yml) run on pull requests and pushes to `main`.
