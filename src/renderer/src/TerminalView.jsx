@@ -2,7 +2,7 @@
  * TerminalView.jsx — draws one terminal of the app (main/terminals.js holds the real one). Keys go to the process,
  * its output comes back; a terminal drawn again (another tab, a reloaded window) first replays what was kept.
  */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { createLinkProvider, hoverWords } from './terminal-links.js';
@@ -79,7 +79,7 @@ export default function TerminalView({ id, active, focused = active, place = 0, 
     term.current?.focus();
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const t = new Terminal({
       fontFamily: '"JetBrains Mono Variable", "JetBrains Mono", Menlo, Consolas, monospace',
       fontSize: textSize,
@@ -210,9 +210,9 @@ export default function TerminalView({ id, active, focused = active, place = 0, 
 
   useLayoutEffect(() => {
     if (!active) return;
-    // A user can move into another field between closing an editor and the next paint.
-    // Fitting the terminal must never redirect that field's keystrokes to the running shell.
-    const previous = document.activeElement;
+    // Focus during activation, before the screen is visible. A later fit must never
+    // redirect another field's keystrokes to the shell after an editor closes.
+    if (focused && !findOpen.current) term.current?.focus();
     const frame = requestAnimationFrame(() => {
       // a terminal closed meanwhile, or one whose pane has no size yet, has nothing to fit or paint
       const t = term.current;
@@ -224,7 +224,6 @@ export default function TerminalView({ id, active, focused = active, place = 0, 
       } catch {
         /* not laid out yet */
       }
-      if (focused && !findOpen.current && (document.activeElement === previous || document.activeElement === document.body)) t.focus();
     });
     return () => cancelAnimationFrame(frame);
   }, [active, focused]);
