@@ -1,6 +1,8 @@
 // electron-builder loads this file as an extension of electron-builder.yml in both packaging stages.
 // Only public fields enter the effective configuration. The builder's command line contains no key material.
 import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 
 const hook = './scripts/windows-signing.mjs';
 
@@ -40,7 +42,22 @@ export function windowsSigning(env, host = 'win32') {
         'Set ORKOSI_AZURE_ENDPOINT to the Microsoft regional signing URL and provide ORKOSI_AZURE_ACCOUNT and ORKOSI_AZURE_PROFILE.',
       );
     }
-    return { extraMetadata, win: { azureSignOptions: { endpoint, codeSigningAccountName, certificateProfileName, publisherName } } };
+    if (
+      env.GITHUB_WORKFLOW_REF !== 'Orkosi/orkosi-desktop/.github/workflows/sign-windows.yml@refs/heads/main' ||
+      env.GITHUB_EVENT_NAME !== 'workflow_dispatch' ||
+      env.GITHUB_RUN_ATTEMPT !== '1' ||
+      !/^[1-5]$/.test(env.GITHUB_RUN_NUMBER || '') ||
+      !path.isAbsolute(env.GITHUB_WORKSPACE || '') ||
+      !path.isAbsolute(env.RUNNER_TEMP || '')
+    ) {
+      throw new Error('Azure signing requires one of the first five manual runs on main. No reruns. Review usage before extending.');
+    }
+    // Preserve the upstream OpenConsole signatures. This per-user NSIS installer needs no elevation helper.
+    return {
+      extraMetadata,
+      nsis: { packElevateHelper: false },
+      win: { signExts: ['!OpenConsole.exe'], signtoolOptions: { sign: hook, publisherName, signingHashAlgorithms: ['sha256'] } },
+    };
   }
   if (thumbprint && !/^[a-f\d]{40}$/i.test(thumbprint)) throw new Error('ORKOSI_WIN_CERT_SHA1 must be a 40-digit hexadecimal thumbprint.');
   if (pfx && !/^[a-z]:[\\/].+\.(pfx|p12)$/i.test(pfx)) throw new Error('WIN_CSC_LINK must point to a protected local PFX or P12 file.');
@@ -54,10 +71,59 @@ export default function signedBuild() {
   return config;
 }
 
-// The standard PFX path gives signtool the password on its command line. Load the protected file in
-// PowerShell instead. Do not import the private key into the user's certificate store.
+// All four electron-builder processes share the runner's temp directory. Claim one of six fixed slots
+// before contacting Microsoft. Exclusive creation also blocks retries after a timeout or partial failure.
+function reserveAzureSignature(file, env) {
+  const { version } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const outputs = ['x64', 'arm64'].flatMap((arch) => {
+    const name = `Orkosi-${version}-win-${arch}`;
+    // NSIS removes the three letters "exe", retaining the dot before its uninstaller suffix.
+    return [arch === 'x64' ? 'win-unpacked/Orkosi.exe' : 'win-arm64-unpacked/Orkosi.exe', `${name}.exe`, `${name}.__uninstaller.exe`];
+  });
+  const slot = outputs.findIndex((entry) => path.join(env.GITHUB_WORKSPACE, 'release', entry) === file);
+  // Invoke-ArtifactSigning treats a comma as a separator between files.
+  if (slot < 0 || file.includes(',') || !fs.lstatSync(file).isFile() || path.relative(file, fs.realpathSync(file))) {
+    throw new Error('Unexpected Azure signing target.');
+  }
+  fs.writeFileSync(path.join(env.RUNNER_TEMP, 'orkosi-sign-' + slot), outputs[slot], { flag: 'wx' });
+}
+
 export function sign({ path: file, hash }) {
-  if (hash !== 'sha256' || !process.env.WIN_CSC_LINK) throw new Error('A SHA-256 signature with a local PFX is required.');
+  if (hash !== 'sha256') throw new Error('Windows signing requires SHA-256.');
+  if (process.env.ORKOSI_AZURE_ENDPOINT) {
+    windowsSigning(process.env);
+    reserveAzureSignature(file, process.env);
+    powershell(
+      file,
+      `
+      Import-Module (Join-Path $env:RUNNER_TEMP 'ArtifactSigning/ArtifactSigning.psd1')
+      $params = @{
+        Endpoint = $env:ORKOSI_AZURE_ENDPOINT
+        CodeSigningAccountName = $env:ORKOSI_AZURE_ACCOUNT
+        CertificateProfileName = $env:ORKOSI_AZURE_PROFILE
+        Files = $env:ORKOSI_VERIFY_FILE
+        FileDigest = 'SHA256'
+        TimestampRfc3161 = 'http://timestamp.acs.microsoft.com'
+        TimestampDigest = 'SHA256'
+        ExcludeEnvironmentCredential = $true
+        ExcludeWorkloadIdentityCredential = $true
+        ExcludeManagedIdentityCredential = $true
+        ExcludeSharedTokenCacheCredential = $true
+        ExcludeVisualStudioCredential = $true
+        ExcludeVisualStudioCodeCredential = $true
+        ExcludeAzurePowerShellCredential = $true
+        ExcludeAzureDeveloperCliCredential = $true
+        ExcludeInteractiveBrowserCredential = $true
+      }
+      Invoke-ArtifactSigning @params
+    `,
+      'pwsh',
+    );
+    verifyWindowsSignature(file);
+    return;
+  }
+  // Keep the PFX password off the command line and the private key out of the user's certificate store.
+  if (!process.env.WIN_CSC_LINK) throw new Error('A local PFX is required.');
   powershell(
     file,
     `
@@ -70,9 +136,9 @@ export function sign({ path: file, hash }) {
   );
 }
 
-function powershell(file, command) {
+function powershell(file, command, executable = 'powershell.exe') {
   const script = "$ErrorActionPreference = 'Stop'\n[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)\n" + command;
-  return execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+  return execFileSync(executable, ['-NoProfile', '-NonInteractive', '-Command', script], {
     env: { ...process.env, ORKOSI_VERIFY_FILE: file },
     encoding: 'utf8',
     timeout: 120000,
@@ -114,7 +180,7 @@ export function verifyWindowsSignature(file, env = process.env, inspect = readSi
     throw new Error('Incorrect signing certificate.');
   }
   // https://learn.microsoft.com/azure/artifact-signing/concept-certificate-management
-  if (config.win.azureSignOptions && !signature.usages.includes('1.3.6.1.4.1.311.97.1.0')) {
+  if (env.ORKOSI_AZURE_ENDPOINT && !signature.usages.includes('1.3.6.1.4.1.311.97.1.0')) {
     throw new Error('Microsoft Public Trust is required.');
   }
 }

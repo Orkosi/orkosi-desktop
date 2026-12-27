@@ -9,7 +9,10 @@ concurrency:
 
 jobs:
   sign:
-    if: github.repository == 'Orkosi/orkosi-desktop' && github.ref == 'refs/heads/main'
+    # A finite allowance across the workflow's lifetime. Review the dedicated account before any extension.
+    if: >-
+      github.repository == 'Orkosi/orkosi-desktop' && github.ref == 'refs/heads/main' &&
+      github.run_attempt == 1 && github.run_number >= 1 && github.run_number <= 5
     environment: windows-signing
     permissions:
       contents: read
@@ -33,6 +36,15 @@ jobs:
           node-version: 24
           package-manager-cache: false
       - run: npm ci --ignore-scripts --no-audit
+      - name: Check Microsoft's ArtifactSigning 0.1.22 module before sign-in
+        shell: pwsh
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP 'ArtifactSigning.zip'
+          Invoke-WebRequest -Uri 'https://www.powershellgallery.com/api/v2/package/ArtifactSigning/0.1.22' -OutFile $package
+          if ((Get-FileHash -LiteralPath $package -Algorithm SHA256).Hash -ne '79f0208b38c89afddcebd8df9d671ca7d6df886c49d374e67d6920f90565971e') {
+            throw 'Unexpected ArtifactSigning module digest'
+          }
+          Expand-Archive -LiteralPath $package -DestinationPath (Join-Path $env:RUNNER_TEMP 'ArtifactSigning')
       - name: Sign in with the environment's federated identity
         uses: Azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:

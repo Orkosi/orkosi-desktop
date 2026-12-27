@@ -12,13 +12,21 @@ const source = fs.readFileSync(path.resolve(__dirname, '../.github/workflows/sig
 const workflow = YAML.parse(source);
 const { sign } = workflow.jobs;
 const action = (name) => sign.steps.find((s) => s.uses?.startsWith(name + '@'));
-const verify = sign.steps.find((s) => s.shell === 'pwsh');
+const verify = sign.steps.find((s) => s.run?.includes('verifyWindowsSignature'));
 
 test('only a manual main build can use the Windows signing environment, with no release permissions', () => {
   assert.deepEqual(workflow.on, { workflow_dispatch: null });
   assert.deepEqual(workflow.permissions, {});
   assert.deepEqual(Object.keys(workflow.jobs), ['sign']);
-  assert.equal(sign.if, "github.repository == 'Orkosi/orkosi-desktop' && github.ref == 'refs/heads/main'");
+  assert.equal(
+    sign.if,
+    "github.repository == 'Orkosi/orkosi-desktop' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && github.run_number >= 1 && github.run_number <= 5",
+  );
+  assert.equal(sign.strategy, undefined, 'one runner holds every signing reservation');
+  assert.equal(workflow.concurrency['cancel-in-progress'], false);
+  const dependency = sign.steps[sign.steps.indexOf(action('Azure/login')) - 1];
+  assert.match(dependency.run, /powershellgallery.com\/api\/v2\/package\/ArtifactSigning\/0\.1\.22/);
+  assert.match(dependency.run, /Get-FileHash.*SHA256.*'[a-f0-9]{64}'/);
   assert.equal(sign.environment, 'windows-signing');
   assert.equal(sign['runs-on'], 'windows-latest');
   assert.deepEqual(sign.permissions, { contents: 'read', 'id-token': 'write' });

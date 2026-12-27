@@ -44,7 +44,7 @@ Set `ORKOSI_REQUIRE_WIN_SIGNING=true` and set `ORKOSI_WIN_PUBLISHER` to the exac
 verified publisher certificate. Choose one source on a trusted Windows runner.
 
 - For [Microsoft Artifact Signing](https://learn.microsoft.com/azure/artifact-signing/quickstart),
-  complete company validation and use a Public Trust certificate profile. Set `ORKOSI_AZURE_ENDPOINT`
+  use the manual GitHub workflow below and a validated Public Trust profile. Set `ORKOSI_AZURE_ENDPOINT`
   to the regional URL from Microsoft, `ORKOSI_AZURE_ACCOUNT` to the signing account name and
   `ORKOSI_AZURE_PROFILE` to the certificate profile name. The signing principal needs the certificate
   profile signer role at the scope of that profile.
@@ -61,10 +61,10 @@ publisher in the updater configuration so electron-updater checks future install
 
 ### GitHub runner with Microsoft Artifact Signing
 
-The manual **Sign Windows candidate** workflow runs only on the main branch. The repository's
-`windows-signing` environment restricts deployments to that branch and requires the designated
-reviewer's approval. Check that the selected commit is the reviewed release before approval.
-The workflow uploads a build artifact and has no permission to publish a release.
+The manual **Sign Windows candidate** workflow runs only on the main branch. Before enabling federation,
+restrict the repository's `windows-signing` environment to that branch and require a reviewer. Approve only
+the reviewed release commit and this specific workflow. The workflow uploads a build artifact with no
+permission to publish a release.
 
 In Microsoft Entra, add a federated credential to the identity that can sign with this profile.
 Use the GitHub issuer `https://token.actions.githubusercontent.com` and audience
@@ -79,6 +79,26 @@ Set the seven GitHub environment variables `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`,
 `AZURE_SUBSCRIPTION_ID`, `ORKOSI_WIN_PUBLISHER`, `ORKOSI_AZURE_ENDPOINT`, `ORKOSI_AZURE_ACCOUNT` and
 `ORKOSI_AZURE_PROFILE`. The Azure login uses a short-lived GitHub identity token. No client secret
 or signing key belongs on GitHub. Verify the downloaded installers on each processor before release.
+
+#### Basic account limits
+
+Use a fresh account exclusively for this workflow. Grant only its federated identity the
+[profile signer role](https://learn.microsoft.com/azure/artifact-signing/tutorial-assign-roles) on the one
+profile. Confirm there are no other signers, inherited grants, alternative credentials or workflows using
+the environment. If earlier use or access is uncertain, stop before approving a run.
+
+The [Basic tier](https://learn.microsoft.com/azure/artifact-signing/how-to-change-sku) charges for each
+signature above 5,000 per month [across all profiles](https://learn.microsoft.com/azure/artifact-signing/faq).
+Paid overages are outside this release's authorization. The workflow accepts only run numbers 1 through 5
+and only the first attempt of each. These numbers never reset monthly. Each run can invoke Microsoft's
+signer at most six times, once for the app, installer and uninstaller on each architecture. A failed
+invocation consumes its slot. The ZIP reuses the signed app. The upstream OpenConsole signatures stay
+intact, and the per-user installer omits the elevation helper.
+
+This bounds the workflow to 30 single-file signing calls. Azure has no documented account setting that
+blocks overages. The workflow cannot meter internal service retries or other callers. Before changing
+the limit, renaming or recreating the workflow, or sharing the account, review all signing activity,
+including failures, and confirm the remaining allowance in a reviewed change.
 
 ## Assemble the draft
 
