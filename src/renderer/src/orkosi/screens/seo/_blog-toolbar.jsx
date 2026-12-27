@@ -5,7 +5,7 @@
  *
  * Native to this app: no editor dependency. The edits themselves are _blog-helpers.js markdownEdit (tested).
  */
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from '../../kit.jsx';
 import { markdownEdit } from './_blog-helpers.js';
 import { LinkAsk } from './_blog-dialogs.jsx';
@@ -33,16 +33,21 @@ export default function Toolbar({ box, value, onChange, disabled = false }) {
     const el = box.current;
     return el ? [el.selectionStart ?? 0, el.selectionEnd ?? 0] : [value.length, value.length];
   };
+  // Restore the selection as soon as the edited value is in the textarea. A deferred
+  // frame could replace a new selection the writer made for the next toolbar action.
+  const pending = useRef(null);
+  useLayoutEffect(() => {
+    const out = pending.current;
+    pending.current = null;
+    const el = box.current;
+    if (!el || !out || out.text !== value) return;
+    el.focus();
+    el.setSelectionRange(out.start, out.end);
+  }, [box, value]);
   const apply = (kind, start, end, extra) => {
     const out = markdownEdit(value, start, end, kind, extra);
+    pending.current = out;
     onChange(out.text);
-    // (the box is told where the words are once React has written the new text)
-    requestAnimationFrame(() => {
-      const el = box.current;
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(out.start, out.end);
-    });
   };
   const press = (kind) => {
     const [start, end] = selection();

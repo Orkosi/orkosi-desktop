@@ -1,0 +1,24 @@
+/* triggers: a tool started in a folder when something happens (Triggers.jsx), drawn as the schedules are */
+.trig-path {
+  width: 200px;
+}
+.trig-note {
+  overflow-wrap: anywhere;
+}
+.trig-last {
+  overflow-wrap: anywhere;
+}
+.trig-about {
+  color: var(--muted);
+}
+.trigs {
+  margin-top: 0;
+}
+.scheds + .trigs {
+  margin-top: 0;
+}
+/* at a time, or on an event: the two ways one more can be started */
+.sched-mode {
+  align-self: flex-start;
+  margin: 10px 0 8px;
+}

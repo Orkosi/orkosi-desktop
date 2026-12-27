@@ -227,6 +227,7 @@ test('the pull requests of a folder: asked of the connected service only, offere
         by: 'ana',
         url: 'https://bitbucket.org/acme/site/pull-requests/1',
         host: 'Bitbucket',
+        sha: null,
         message: forgePullMessage({
           number: 1,
           title: 'Hours',

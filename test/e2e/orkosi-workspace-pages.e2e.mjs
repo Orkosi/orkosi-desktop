@@ -26,6 +26,8 @@ async function start(t, role) {
 test('Shared code editor opens the chosen product, creates a branch and protects against stale revisions', async (t) => {
   const { open, shell: s, press, opened, state, standIn, shot } = await start(t);
   await open('g-editor', 'editor');
+  // the editor opens on the Page tab (the site edited in place); the shared repository is its Files tab
+  await s.getByRole('tab', { name: 'Files', exact: true }).click();
   await press('Open on web');
   assert.equal(await opened(), standIn.origin + '/app/' + APP + '/editor');
   await s.fill('[aria-label="New branch name"]', 'update-hours');
@@ -67,6 +69,7 @@ test('Editor asks before changes, remembers this device’s branch and can reset
   const switched = () => s.waitForFunction(() => document.querySelector('select[aria-label="Working branch"]')?.value === 'spring');
   const preview = () => s.selectOption('select[aria-label="Working branch"]', 'dev');
   await open('g-editor', 'editor');
+  await s.getByRole('tab', { name: 'Files', exact: true }).click();
   await press('index.html');
   await s.getByText('Where should changes go?').waitFor();
   await s.waitForSelector('.dialog .cm-content[contenteditable="false"]');

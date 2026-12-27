@@ -9,6 +9,7 @@
  *   "… which …"   asks a question with choices, then says what was chosen
  *   "… plan …"    proposes a plan and waits for the person's word
  *   "… slow …"    writes for a long time, until it is stopped
+ *   "… helpers …" starts a helper of its own (its Task tool) and a command, lets both run for a few seconds, then answers
  *   "… wait …"    writes for a few seconds, then answers (a turn long enough to queue messages behind)
  *   "… todo …"    keeps a to-do list with its own to-do tool over three steps, then answers
  *   anything else is answered "You said: …", written a few words at a time
@@ -96,7 +97,25 @@ const assistant = (content) =>
   });
 const delta = (text) =>
   say({ type: 'stream_event', session_id: session, parent_tool_use_id: null, event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } } });
-const result = (more = {}) =>
+// like the real tool, before the result of a turn it says how much of the plan's windows is used (a share of 1)
+const limits = () =>
+  say({
+    type: 'rate_limit_event',
+    session_id: session,
+    rate_limit_info: {
+      status: 'allowed',
+      resetsAt: Math.floor(Date.now() / 1000) + 4 * 3600 + 7 * 60,
+      rateLimitType: 'five_hour',
+      overageStatus: 'rejected',
+      isUsingOverage: false,
+      unifiedWindows: {
+        five_hour: { utilization: 0.31, resetsAt: Math.floor(Date.now() / 1000) + 4 * 3600 + 7 * 60, status: 'allowed' },
+        seven_day: { utilization: 0.09, resetsAt: Math.floor(Date.now() / 1000) + 2 * 86400 + 5 * 3600, status: 'allowed' },
+      },
+    },
+  });
+const result = (more = {}) => (
+  limits(),
   say({
     type: 'result',
     subtype: 'success',
@@ -107,7 +126,8 @@ const result = (more = {}) =>
     modelUsage: { 'stand-in-1': { inputTokens: 1200 * turns, outputTokens: 300 * turns, costUSD: Math.round(turns * 123) / 10000, contextWindow: 200000 } },
     session_id: session,
     ...more,
-  });
+  })
+);
 const waiting = new Map();
 let asked = 0;
 const leave = (tool_name, input, more = {}) =>
@@ -155,26 +175,63 @@ async function turn(text) {
     }
     return result();
   }
-  if (/which/.test(text)) {
-    const questions = [
-      {
-        question: 'Which colour should the button have?',
-        header: 'Colour',
-        multiSelect: false,
-        options: [
-          { label: 'Blue', description: 'The colour of the brand' },
-          { label: 'Green', description: 'The colour of the old site' },
-        ],
-      },
-    ];
+  // a question with choices: like the real tool, the recommended one is first and its label ends in "(Recommended)";
+  // "… which …" one choice of two, "… pages …" any of four, "… several …" two questions in one ask
+  if (/which|pages|several/.test(text)) {
+    const colour = {
+      question: 'Which colour should the button have?',
+      header: 'Colour',
+      multiSelect: false,
+      options: [
+        { label: 'Blue (Recommended)', description: 'The colour of the brand' },
+        { label: 'Green', description: 'The colour of the old site' },
+      ],
+    };
+    const pages = {
+      question: 'Which pages should the menu link to?',
+      header: 'Pages',
+      multiSelect: true,
+      options: [
+        { label: 'Home (Recommended)', description: 'The front page' },
+        { label: 'Menu', description: 'The dishes and their prices' },
+        { label: 'Contact', description: 'The address, the hours and a form' },
+        { label: 'Blog', description: 'Not written yet' },
+      ],
+    };
+    const payments = {
+      question: 'How do you want to take payments?',
+      header: 'Payments',
+      multiSelect: false,
+      options: [
+        { label: 'Stripe Checkout (Recommended)', description: 'A hosted page: cards, Apple Pay and Google Pay, nothing to keep safe here' },
+        { label: 'PayPal', description: 'Their buttons on the page' },
+        { label: 'Bank transfer', description: 'An invoice with the account number' },
+      ],
+    };
+    const questions = /several/.test(text) ? [payments, pages] : /pages/.test(text) ? [pages] : [colour];
     const answer = await leave('AskUserQuestion', { questions });
-    const chosen = answer.behavior === 'allow' ? answer.updatedInput?.answers?.[questions[0].question] : null;
+    const chosen = answer.behavior === 'allow' ? questions.map((q) => answer.updatedInput?.answers?.[q.question]).filter(Boolean).join(' and ') : null;
     assistant([{ type: 'text', text: chosen ? 'You chose: ' + chosen : 'No answer: ' + (answer.message || '') }]);
     return result();
   }
   if (/plan/.test(text)) {
     const answer = await leave('ExitPlanMode', { plan: '## The plan\n\n- Add the opening hours to the home page\n- Run the tests' });
     assistant([{ type: 'text', text: answer.behavior === 'allow' ? 'The plan was agreed: I start.' : 'I keep planning: ' + (answer.message || '') }]);
+    return result();
+  }
+  if (/helpers/.test(text)) {
+    // a helper of its own and a command, both open for a while: what the pill over the message box counts
+    const helper = 'toolu_task_' + (n + 1);
+    const cmd = 'toolu_cmd_' + (n + 2);
+    assistant([
+      { type: 'text', text: 'I will look with a helper and run the checks meanwhile.' },
+      { type: 'tool_use', id: helper, name: 'Task', input: { description: 'Find the opening hours', prompt: 'Find where the opening hours are set', subagent_type: 'Explore' } },
+      { type: 'tool_use', id: cmd, name: 'Bash', input: { command: 'npm run lint', description: 'Run the lint' } },
+    ]);
+    await sleep(Number(process.env.STAND_IN_HELPERS_MS || 6000));
+    say({ type: 'user', uuid: id(), session_id: session, parent_tool_use_id: null, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: cmd, content: 'clean' }] } });
+    say({ type: 'user', uuid: id(), session_id: session, parent_tool_use_id: null, message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: helper, content: 'In server.mjs.' }] } });
+    assistant([{ type: 'text', text: 'The hours are set in server.mjs; the lint is clean.' }]);
     return result();
   }
   if (/wait/.test(text)) {
@@ -256,6 +313,7 @@ process.stdin.on('data', (chunk) => {
           description: 'Stand-in Large, for most work',
           supportsEffort: true,
           supportedEffortLevels: ['low', 'medium', 'high'],
+          supportsFastMode: true,
         },
         { value: 'stand-in-small', displayName: 'Stand-in Small', description: 'Quick, for small things', supportsEffort: false },
       ];
@@ -277,6 +335,9 @@ process.stdin.on('data', (chunk) => {
             what === 'initialize'
               ? {
                   models,
+                  // like the real tool (2.1.358): its fast mode is shut over this channel, and it says why
+                  fast_mode_state: 'off',
+                  fast_mode_disabled_reason: 'sdk_opt_in_required',
                   current_permission_mode: mode,
                   commands: [
                     { name: 'compact', description: 'Clear conversation history but keep a summary in context', argumentHint: '<optional instructions>' },
@@ -301,12 +362,17 @@ process.stdin.on('end', () => process.exit(0));
 `;
 
 /**
- * Writes the stand-in as `<bin>/claude`, run by the node that runs the tests.
+ * Writes the stand-in as `<bin>/claude`, run by the node that runs the tests (on Windows as `<bin>/claude.cmd`, the
+ * form of an npm-installed tool there, which the app runs through the command interpreter).
  * @param {string} bin @param {string} [name]
  */
 export function writeDirectTool(bin, name = 'claude') {
   fs.mkdirSync(bin, { recursive: true });
   fs.writeFileSync(path.join(bin, `${name}.cjs`), SOURCE);
+  if (process.platform === 'win32') {
+    fs.writeFileSync(path.join(bin, `${name}.cmd`), `@echo off\r\n"${process.execPath}" "%~dp0${name}.cjs" %*\r\n`);
+    return;
+  }
   fs.writeFileSync(path.join(bin, name), `#!/bin/sh\nexec "${process.execPath}" "$(dirname "$0")/${name}.cjs" "$@"\n`, { mode: 0o755 });
 }
 

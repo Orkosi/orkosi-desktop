@@ -1,6 +1,6 @@
 {
   "from": "frontend/src/components/CustomerSidebar/navPages.js",
-  "source": { "ref": "origin/dev", "commit": "61674b01da", "date": "2026-12-24T17:47:54Z" },
+  "source": { "ref": "origin/dev", "commit": "865f6d575a", "date": "2026-12-26T22:20:17Z" },
   "sections": [
     { "id": "build", "label": "Build" },
     { "id": "grow", "label": "Grow" },
@@ -580,6 +580,17 @@
       "keywords": "bookings appointments agenda calendar schedule services staff clients reservations booking page"
     },
     {
+      "id": "store",
+      "label": "Store",
+      "group": "g-comms",
+      "icon": "store",
+      "scope": "product",
+      "path": "store",
+      "roles": ["owner", "admin", "member"],
+      "hint": "The products your online store sells: names, pictures, prices and stock",
+      "keywords": "store shop online store products catalogue catalog price stock inventory sell ecommerce e-commerce"
+    },
+    {
       "id": "knowledge-base",
       "label": "Knowledge base",
       "group": "g-comms",
@@ -641,6 +652,17 @@
       "path": "analytics/performance",
       "roles": ["owner", "admin", "member", "viewer"],
       "keywords": "uptime latency duration success rate"
+    },
+    {
+      "id": "analytics-experiments",
+      "label": "Experiments",
+      "group": "g-analytics",
+      "icon": "flask-conical",
+      "scope": "product",
+      "path": "analytics/experiments",
+      "roles": ["owner", "admin", "member", "viewer"],
+      "hint": "Try a second version of a page on half of your visitors and keep the one that converts better",
+      "keywords": "ab test experiment variant split test conversion winner"
     },
     {
       "id": "app-health",

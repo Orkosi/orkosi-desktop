@@ -10,7 +10,7 @@
  *     </Load>
  *   </Page>
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from '../icons.jsx';
 import { Dialog } from '../Dialogs.jsx';
 import { Rich } from '../ChatView.jsx';
@@ -18,6 +18,7 @@ import { call } from '../desktop.js';
 import { useOrkosi } from './context.js';
 import { api } from './api.js';
 import { fmt } from './format.js';
+import { onLive, useLiveState } from './live.js';
 import { hrefOf, wallOf } from './plan-limits.js';
 import { skeletonPlan } from './skeleton-shape.js';
 import { statusLabel, statusTone } from './status-tones.js';
@@ -27,14 +28,16 @@ import { tabFocusIndex, tabOf } from './tabs.js';
 
 /**
  * Reads something when the screen opens and again when `deps` change. The answer of an earlier read never
- * replaces a later one. `every` (ms) reads again while the window is in front.
+ * replaces a later one. `every` (ms) reads again while the window is in front. `live` (a kind, or kinds: 'task',
+ * 'message', 'notification', 'credit') reads again the moment the app's live connection to Orkosi says something
+ * of that kind changed (live.js); while that connection is up, the timer reads only now and then, as a fallback.
  * @template T
  * @param {() => Promise<T>} read
  * @param {any[]} deps
- * @param {{ every?: number, skip?: boolean }} [opts]
+ * @param {{ every?: number, skip?: boolean, live?: string|string[] }} [opts]
  * @returns {{ data: T|undefined, error: any, loading: boolean, reload: () => Promise<void>, setData: (next: any) => void }}
  */
-export function useLoad(read, deps, { every = 0, skip = false } = {}) {
+export function useLoad(read, deps, { every = 0, skip = false, live = null } = {}) {
   // Hide a prior query's answer on the very render that changes the product, period or filter.
   // Refreshes with identical inputs may keep their figures while the next request is pending.
   const inputs = [...deps, skip];
@@ -45,6 +48,10 @@ export function useLoad(read, deps, { every = 0, skip = false } = {}) {
   const turn = useRef(0);
   const reader = useRef(read);
   reader.current = read;
+  const kinds = live ? (Array.isArray(live) ? live : [live]).join(',') : '';
+  const { connected } = useLiveState();
+  // (a read that follows the live connection leaves its timer to the slow fallback while the connection is up)
+  const period = every && kinds && connected ? Math.max(every * 5, 60000) : every;
   const reload = useCallback(async (quiet = false) => {
     const mine = (turn.current += 1);
     if (!quiet) setState((s) => ({ ...s, loading: true, error: null }));
@@ -67,11 +74,30 @@ export function useLoad(read, deps, { every = 0, skip = false } = {}) {
       return undefined;
     }
     reload();
-    if (!every) return undefined;
-    const timer = setInterval(() => document.hasFocus() && reload(true), every);
-    return () => clearInterval(timer);
+    return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the caller names what a new read depends on
-  }, [...deps, skip, every, reload]);
+  }, [...deps, skip, reload]);
+  useEffect(() => {
+    if (skip || !period) return undefined;
+    const timer = setInterval(() => document.hasFocus() && reload(true), period);
+    return () => clearInterval(timer);
+  }, [skip, period, reload]);
+  useEffect(() => {
+    if (skip || !kinds) return undefined;
+    let soon = null;
+    // (changes that arrive together are one read; the window need not be in front: it is current when it is)
+    const off = onLive(kinds.split(','), () => {
+      if (soon) return;
+      soon = setTimeout(() => {
+        soon = null;
+        reload(true);
+      }, 150);
+    });
+    return () => {
+      off();
+      if (soon) clearTimeout(soon);
+    };
+  }, [skip, kinds, reload]);
   const setData = useCallback((next) => setState((s) => ({ ...s, data: typeof next === 'function' ? next(s.data) : next })), []);
   return { ...(same ? state : empty), reload, setData };
 }
@@ -363,42 +389,69 @@ export function toneOf(status) {
 
 /**
  * A table. `cols`: `[{ key, label, render?: (row) => any, align?: 'right', width?, mono? }]`. `onRow` makes a row
- * something to press. Text in a cell can be selected and copied.
+ * something to press. Text in a cell can be selected and copied. A table wider than its place scrolls sideways and
+ * says so: the edge that hides more columns is shaded (`data-edge` on the wrap: left, right, both, none).
  */
 export function Table({ cols, rows, keyOf = (row, n) => row.id ?? n, onRow, label, empty = 'Nothing here yet.' }) {
+  const wrap = useRef(null);
+  const [edge, setEdge] = useState('none');
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return undefined;
+    const look = () => setEdge(scrollEdges(el));
+    look();
+    el.addEventListener('scroll', look, { passive: true });
+    const watch = new ResizeObserver(look);
+    watch.observe(el);
+    return () => {
+      el.removeEventListener('scroll', look);
+      watch.disconnect();
+    };
+  }, [rows, cols]);
   if (!rows?.length) return <p className="ok-none muted">{empty}</p>;
   return (
-    <div className="ok-table-wrap">
-      <table className="ok-table" aria-label={label}>
-        <thead>
-          <tr>
-            {cols.map((c) => (
-              <th key={c.key} className={c.align === 'right' ? 'num' : ''} style={c.width ? { width: c.width } : undefined}>
-                {c.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, n) => (
-            <tr
-              key={keyOf(row, n)}
-              className={onRow ? 'is-press' : ''}
-              tabIndex={onRow ? 0 : undefined}
-              onClick={onRow ? () => onRow(row) : undefined}
-              onKeyDown={onRow ? (e) => e.key === 'Enter' && onRow(row) : undefined}
-            >
+    <div className="ok-table-edge" data-edge={edge}>
+      <div className="ok-table-wrap" ref={wrap}>
+        <table className="ok-table" aria-label={label}>
+          <thead>
+            <tr>
               {cols.map((c) => (
-                <td key={c.key} className={`${c.align === 'right' ? 'num' : ''} ${c.mono ? 'mono' : ''}`}>
-                  {c.render ? c.render(row) : (row[c.key] ?? '')}
-                </td>
+                <th key={c.key} className={c.align === 'right' ? 'num' : ''} style={c.width ? { width: c.width } : undefined}>
+                  {c.label}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((row, n) => (
+              <tr
+                key={keyOf(row, n)}
+                className={onRow ? 'is-press' : ''}
+                tabIndex={onRow ? 0 : undefined}
+                onClick={onRow ? () => onRow(row) : undefined}
+                onKeyDown={onRow ? (e) => e.key === 'Enter' && onRow(row) : undefined}
+              >
+                {cols.map((c) => (
+                  <td key={c.key} className={`${c.align === 'right' ? 'num' : ''} ${c.mono ? 'mono' : ''}`}>
+                    {c.render ? c.render(row) : (row[c.key] ?? '')}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
+}
+
+/** Which edges of a box that scrolls sideways hide more of it: 'none', 'left', 'right' or 'both'. */
+export function scrollEdges(el) {
+  const more = el.scrollWidth - el.clientWidth;
+  if (more <= 1) return 'none';
+  const left = el.scrollLeft > 1;
+  const right = el.scrollLeft < more - 1;
+  return left && right ? 'both' : left ? 'left' : right ? 'right' : 'none';
 }
 
 /**
@@ -655,7 +708,8 @@ export function useMediaUrl() {
     (src) => {
       const s = String(src || '').trim();
       if (!s) return '';
-      if (/^(https?:|data:image\/)/i.test(s)) return s;
+      // (a picture chosen on this computer and not sent yet is shown from its own bytes: `blob:`)
+      if (/^(https?:|data:image\/|blob:)/i.test(s)) return s;
       return s.startsWith('/') ? `${origin}${s}` : '';
     },
     [origin],
@@ -739,6 +793,106 @@ export function Copy({ text, label = 'Copy' }) {
     >
       <Icon name="copy" /> {label}
     </button>
+  );
+}
+
+/** Closes something when the pointer lands outside `box` or Escape is pressed. */
+export function useAway(box, open, close) {
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => !box.current?.contains(e.target) && close();
+    const key = (e) => e.key === 'Escape' && close();
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('mousedown', away);
+      document.removeEventListener('keydown', key);
+    };
+  }, [box, open, close]);
+}
+
+/**
+ * The one menu of actions under a button, the same on a page's head, a row and a card: `items` is
+ * `[{ id?, label, icon?, do, danger? }]`, `null` between two of them draws a line. The button shows `label` as its
+ * words (More); `iconOnly` keeps the words for a screen reader and shows the icon alone (a row's menu). `busy`
+ * turns the icon while something of it runs; `children` go above the items (a note, a filter).
+ */
+export function Menu({ label, items, disabled = false, busy = false, icon = 'ellipsis', iconOnly = false, children }) {
+  const [open, setOpen] = useState(false);
+  const [fit, setFit] = useState({ up: false, dx: 0 });
+  const box = useRef(null);
+  const list = useRef(null);
+  const close = useCallback(() => setOpen(false), []);
+  useAway(box, open, close);
+  // the list stays in the window: it opens upward when the room under the button is short (the last row of a
+  // table), and slides left when its right edge would leave the window (a cell past the edge of a wide table)
+  useLayoutEffect(() => {
+    if (!open || !list.current) return;
+    const r = list.current.getBoundingClientRect();
+    const up = r.bottom > window.innerHeight - 8 && r.top - r.height - box.current.offsetHeight > 8;
+    const dx = r.right > window.innerWidth - 8 ? window.innerWidth - 8 - r.right : r.left < 8 ? 8 - r.left : 0;
+    setFit({ up, dx });
+  }, [open]);
+  const shown = items.filter((item, i) => item !== null || (i > 0 && i < items.length - 1));
+  const why = shown.find((item) => item?.disabled && item.why)?.why; // (one greyed item says why, under the list)
+  if (!shown.some(Boolean)) return null;
+  return (
+    // (pressing the menu never presses the row it sits on; Escape still reaches the document, which closes it)
+    <span
+      className="ok-more"
+      ref={box}
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && e.stopPropagation()}
+    >
+      <button
+        type="button"
+        className={iconOnly ? 'icon-btn' : 'btn'}
+        aria-label={iconOnly ? label : undefined}
+        title={iconOnly ? label : undefined}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        disabled={disabled || busy}
+        onClick={() => {
+          setFit({ up: false, dx: 0 });
+          setOpen(!open);
+        }}
+      >
+        <Icon name={busy ? 'loader-circle' : icon} className={busy ? 'spin' : ''} />
+        {!iconOnly && ` ${label}`}
+      </button>
+      {open && (
+        <span
+          ref={list}
+          className={`ok-more-list ${fit.up ? 'is-up' : ''}`}
+          role="menu"
+          aria-label={label}
+          style={fit.dx ? { translate: `${fit.dx}px 0` } : undefined}
+        >
+          {children}
+          {shown.map((item, i) =>
+            item === null ? (
+              <span key={`sep-${i}`} className="is-sep" role="separator" />
+            ) : (
+              <button
+                key={item.id || item.label}
+                type="button"
+                role="menuitem"
+                className={item.danger ? 'is-danger' : ''}
+                disabled={item.disabled}
+                title={item.why}
+                onClick={() => {
+                  setOpen(false);
+                  item.do();
+                }}
+              >
+                {item.icon && <Icon name={item.icon} size={14} />} {item.label}
+              </button>
+            ),
+          )}
+          {why && <span className="muted">{why}</span>}
+        </span>
+      )}
+    </span>
   );
 }
 

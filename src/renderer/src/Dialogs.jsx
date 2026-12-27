@@ -178,7 +178,7 @@ export function CommitDialog({ workspace, status, tool = null, drafters = [], on
           className="link"
           disabled={busy}
           onClick={() =>
-            call('chat:send', { id: tool.id, text: commitAsk(left.size ? chosen.map((f) => f.path) : null) })
+            call('chat:send', { id: tool.id, revision: tool.revision, text: commitAsk(left.size ? chosen.map((f) => f.path) : null) })
               .then((sent) => (sent ? onAsked(tool) : toast(`${tool.name} is no longer running.`)))
               .catch((err) => toast(err.message))
           }

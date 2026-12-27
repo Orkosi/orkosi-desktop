@@ -14,7 +14,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { launch, close, hostGone } from './launch.mjs';
+import { launch, close, hostGone, removeFixture } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
 
 const REPO = 'https://github.com/Orkosi/orkosi-desktop';
@@ -306,7 +306,7 @@ test(
       await close(app);
       await standIn.close();
       await hostGone(userData);
-      fs.rmSync(at.dir, { recursive: true, force: true });
+      removeFixture(at.dir);
     }
   },
 );
@@ -434,7 +434,7 @@ test(
       await standIn.close();
       await page.close().catch(() => {});
       await hostGone(userData);
-      fs.rmSync(at.dir, { recursive: true, force: true });
+      removeFixture(at.dir);
     }
   },
 );
@@ -611,7 +611,7 @@ test(
       await close(app);
       await standIn.close();
       await hostGone(userData);
-      fs.rmSync(at.dir, { recursive: true, force: true });
+      removeFixture(at.dir);
     }
   },
 );

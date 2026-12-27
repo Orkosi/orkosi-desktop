@@ -92,6 +92,10 @@ test('CRM board and Bookings agenda and statistics at the level of the website',
     await run.shot('agenda-new-from-slot');
     await dialog().getByRole('button', { name: 'Cancel' }).click();
     // the week of one person: seven columns, tomorrow's appointment of Rute on its day
+    // On Sunday tomorrow belongs to the next week. Select the appointment day before expanding it.
+    await press('The day after');
+    await settled();
+    await grid.locator('[data-appointment="a3"]').waitFor();
     await place.getByLabel('Show').selectOption('week');
     await place.getByLabel('Person').selectOption('p2');
     await settled();

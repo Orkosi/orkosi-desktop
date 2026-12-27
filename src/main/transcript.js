@@ -19,19 +19,20 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { StringDecoder } = require('node:string_decoder');
+const { safeModel } = require('./provider-report');
 const { createCodexDecoder } = require('./transcript-codex');
+const { createGeminiDecoder } = require('./transcript-gemini');
+const { createCursorReader } = require('./transcript-cursor');
+const { createOpencodeReader } = require('./transcript-opencode');
+const { changesOf } = require('./transcript-files');
+const { cut, summaryOf, detailOf, todosOf } = require('./transcript-words');
+const { titleOf } = require('./chat-title');
 
 const TAIL_BYTES = 6 * 1024 * 1024; // how much of a long file is read when a chat opens
 const READ_BYTES = 4 * 1024 * 1024; // the most read in one look
 const KEEP_ITEMS = 800;
 const MAX_TEXT = 24000;
 const MAX_RESULT = 8000;
-const MAX_INPUT = 6000;
-
-const cut = (text, max) => {
-  const s = String(text ?? '');
-  return s.length > max ? `${s.slice(0, max)}\n… (${s.length - max} more characters)` : s;
-};
 
 /** The text of a message's content: a string, or the text blocks of a list. */
 function textOf(content) {
@@ -59,68 +60,24 @@ function personText(raw) {
   return text.trim();
 }
 
-/** One line that says what a tool call does: the command, the file, the pattern. */
-function summaryOf(name, input) {
-  const i = input && typeof input === 'object' ? input : {};
-  const first = (...keys) => {
-    for (const key of keys) if (typeof i[key] === 'string' && i[key].trim()) return i[key].trim();
-    return '';
-  };
-  const said = first(
-    'command',
-    'file_path',
-    'path',
-    'notebook_path',
-    'pattern',
-    'query',
-    'url',
-    'description',
-    'prompt',
-    'skill',
-    'subject',
-  );
-  if (said) return cut(said.split('\n')[0], 300);
-  const any = Object.values(i).find((v) => typeof v === 'string' && v.trim());
-  return any ? cut(String(any).split('\n')[0], 300) : '';
-}
-
-/** What a tool call was given, for the person who opens it: a change as before and after, anything else as it is. */
-function detailOf(name, input) {
-  const i = input && typeof input === 'object' ? input : {};
-  if (typeof i.old_string === 'string' && typeof i.new_string === 'string') {
-    return { before: cut(i.old_string, MAX_INPUT), after: cut(i.new_string, MAX_INPUT) };
-  }
-  if (typeof i.content === 'string' && typeof i.file_path === 'string') return { after: cut(i.content, MAX_INPUT) };
-  if (typeof i.command === 'string') return { text: cut(i.command, MAX_INPUT) };
-  if (Array.isArray(i.questions)) {
-    const asked = i.questions
-      .map((q) => `${q?.question || ''}\n${(q?.options || []).map((o) => `  - ${o?.label || ''}`).join('\n')}`)
-      .join('\n\n');
-    return { text: cut(asked, MAX_INPUT) };
-  }
-  if (Array.isArray(i.todos)) {
-    const marks = { completed: '[x]', in_progress: '[>]', pending: '[ ]' };
-    return { text: cut(i.todos.map((t) => `${marks[t?.status] || '[ ]'} ${t?.content || ''}`).join('\n'), MAX_INPUT) };
-  }
-  if (typeof i.plan === 'string') return { text: cut(i.plan, MAX_INPUT) };
-  if (typeof i.prompt === 'string') return { text: cut(i.prompt, MAX_INPUT) };
-  const rest = JSON.stringify(i, null, 2);
-  return rest && rest !== '{}' ? { text: cut(rest, MAX_INPUT) } : null;
-}
-
-const TODO_STATUS = { completed: 'done', in_progress: 'doing', pending: 'todo' };
 /**
- * The to-do list a tool call keeps (Claude Code's own to-do tool: `todos` with `content` and `status`), as the
- * window draws it: `{ text, status: 'done'|'doing'|'todo' }`. Null for a call that keeps none.
- * @param {unknown} input
+ * A sub-agent the tool started in the background: its answer only says it was started and names the agent; the
+ * tool hears from it later (a `task-notification` the person never wrote, read by taskDoneOf). Null otherwise.
+ * @returns {{ agentId: string, background: true } | null}
  */
-function todosOf(input) {
-  const list = input && typeof input === 'object' ? input.todos : null;
-  if (!Array.isArray(list)) return null;
-  return list
-    .filter((t) => t && typeof t === 'object' && typeof t.content === 'string')
-    .slice(0, 60)
-    .map((t) => ({ text: cut(t.content.replace(/\s+/g, ' ').trim(), 300), status: TODO_STATUS[t.status] || 'todo' }));
+function agentOf(text) {
+  const m = /\bagentId:\s*([\w-]{4,80})/.exec(String(text || ''));
+  if (!m || !/\b(?:background|launched|async)\b/i.test(text)) return null;
+  return { agentId: m[1], background: true };
+}
+
+/** The note the tool gets when a background sub-agent or command finishes: which one, and how it ended. */
+function taskDoneOf(text) {
+  const s = String(text || '');
+  if (!/^\s*<task-notification>/.test(s)) return null;
+  const id = /<task-id>([^<]+)<\/task-id>/.exec(s);
+  const status = /<status>([^<]+)<\/status>/.exec(s);
+  return id ? { taskId: id[1].trim(), status: status ? status[1].trim() : 'completed' } : null;
 }
 
 /** The text a tool answered with. */
@@ -141,7 +98,8 @@ function resultText(content) {
 /**
  * The messages one line of the file holds (none for the lines the tool keeps for itself).
  * @param {any} record a parsed line
- * @returns {any[]} items: { kind: 'user'|'assistant'|'thinking'|'tool'|'result'|'note'|'title', id, at, ... }
+ * @returns {any[]} items: { kind: 'user'|'assistant'|'thinking'|'tool'|'result'|'done'|'note'|'title', id, at, ... }
+ *   (`done`: a sub-agent or command the tool left in the background finished: `taskId`, `status`)
  */
 function itemsOf(record) {
   const r = record && typeof record === 'object' ? record : {};
@@ -167,17 +125,22 @@ function itemsOf(record) {
     if (Array.isArray(content)) {
       content.forEach((b, n) => {
         if (b?.type !== 'tool_result' || typeof b.tool_use_id !== 'string') return;
+        const text = resultText(b.content);
         out.push({
           kind: 'result',
           id: `${id}:${n}`,
           at,
           toolId: b.tool_use_id,
           error: Boolean(b.is_error),
-          text: cut(resultText(b.content), MAX_RESULT),
+          text: cut(text, MAX_RESULT),
+          ...(agentOf(text) || {}),
         });
       });
     }
-    const said = personText(textOf(content));
+    const raw = textOf(content);
+    const done = taskDoneOf(raw);
+    if (done) out.push({ kind: 'done', id, at, ...done });
+    const said = personText(raw);
     if (/^\[Request interrupted by user/.test(said)) out.push({ kind: 'note', id, at, text: 'Stopped by you.' });
     else if (said) out.push({ kind: 'user', id, at, text: cut(said, MAX_TEXT) });
     return out;
@@ -193,6 +156,7 @@ function itemsOf(record) {
       } else if (b.type === 'tool_use' && typeof b.id === 'string') {
         const name = String(b.name || 'Tool');
         const todos = todosOf(b.input);
+        const files = changesOf(name, b.input);
         out.push({
           kind: 'tool',
           id: b.id,
@@ -201,6 +165,7 @@ function itemsOf(record) {
           summary: summaryOf(name, b.input),
           detail: detailOf(name, b.input),
           ...(todos ? { todos } : {}),
+          ...(files ? { files } : {}),
         });
       }
     });
@@ -252,12 +217,35 @@ function transcriptFile(file, sessionId) {
 }
 
 /**
- * The conversations of the terminals, read as they grow while a window shows them.
- * @param {{ emit: (channel: string, payload: any) => void, everyMs?: number, files?: typeof fs }} deps
+ * How the lines of a tool's file are read: Claude Code's records by default, Codex's for 'codex', Gemini CLI's for
+ * 'gemini'. A new decoder each time: some keep what they have seen (a message written twice, a call answered later).
+ * @param {string} format
+ * @returns {(record: any) => any[]}
  */
-function createTranscripts({ emit, everyMs = 400, files = fs }) {
-  /** How the lines of a tool's file are read: Claude Code's by default, Codex's own records for 'codex'. */
-  const decoderOf = (format) => (format === 'codex' ? createCodexDecoder() : itemsOf);
+function decoderOf(format) {
+  if (format === 'codex') return createCodexDecoder();
+  if (format === 'gemini') return createGeminiDecoder();
+  return itemsOf;
+}
+
+/**
+ * The tools that keep a conversation in a store instead of a file of lines: the "file" followed names the store
+ * (and, for opencode, the session in it); its reader answers the items added since the last look.
+ * @type {Record<string, (file: string) => { look: () => { items: any[], reset?: boolean } }>}
+ */
+const STORES = {
+  cursor: createCursorReader,
+  opencode: createOpencodeReader,
+};
+
+/**
+ * The conversations of the terminals, read as they grow while a window shows them.
+ * `onTitle(id, title)`: the conversation of a terminal got a name (the tool's own, else one made from the first
+ * message): the terminal's row and tab may take it when the tool's own title gave none.
+ * @param {{ emit: (channel: string, payload: any) => void, everyMs?: number, files?: typeof fs,
+ *   onTitle?: (id: string, title: string) => void }} deps
+ */
+function createTranscripts({ emit, everyMs = 400, files = fs, onTitle = () => {} }) {
   /** @type {Map<string, any>} terminal id → what is followed */
   const followed = new Map();
   let timer = null;
@@ -267,13 +255,15 @@ function createTranscripts({ emit, everyMs = 400, files = fs }) {
     offset: 0,
     rest: '',
     items: [],
-    title: null,
+    title: null, // the tool's own name for the conversation
+    autoTitle: null, // the one made from the first message while the tool gives none
     usage: null, // { tokens, model, window }: what the tool last said it had in front of it
     cutStart: false,
     read: false,
     decoder: new StringDecoder('utf8'),
     format,
     itemsOf: decoderOf(format),
+    store: null, // a conversation kept in a store, not in a file of lines: its reader (created when followed)
   });
   const entry = (id) => {
     if (!followed.has(id)) followed.set(id, { ...fresh(), file: null, shown: 0 });
@@ -298,6 +288,7 @@ function createTranscripts({ emit, everyMs = 400, files = fs }) {
   function look(id) {
     const f = followed.get(id);
     if (!f?.file) return [];
+    if (STORES[f.format]) return lookStore(f);
     let size;
     try {
       const stat = files.statSync(f.file);
@@ -331,23 +322,63 @@ function createTranscripts({ emit, everyMs = 400, files = fs }) {
       for (const item of parsed.items) {
         if (item.kind === 'title') f.title = item.text;
         else if (item.kind === 'usage')
-          f.usage = { tokens: item.tokens, model: item.model || f.usage?.model || null, window: item.window || null };
-        else added.push(item);
+          // (a record that only names the model, as Codex's turn context does, keeps the last figures)
+          f.usage = {
+            tokens: item.tokens ?? f.usage?.tokens ?? null,
+            model: safeModel(item.model) || f.usage?.model || null,
+            window: item.window || (item.tokens == null ? f.usage?.window : null) || null,
+            effort: item.effort || (item.tokens == null ? f.usage?.effort : null) || null,
+          };
+        else {
+          if (item.kind === 'user' && !f.autoTitle) f.autoTitle = titleOf(item.text) || null;
+          added.push(item);
+        }
       }
     }
     if (added.length) f.items = [...f.items, ...added].slice(-KEEP_ITEMS);
     return added;
   }
+  /** A conversation kept in a store: its reader answers what was added since the last look, and its name. */
+  function lookStore(f) {
+    if (!f.store) f.store = STORES[f.format](f.file);
+    f.read = true;
+    const read = f.store.look();
+    if (read.reset) f.items = [];
+    const added = [];
+    for (const item of read.items) {
+      if (item.kind === 'title') f.title = item.text;
+      else if (item.kind === 'usage') {
+        // (the store says it again at every look: the same figures stay the same object, so nothing is re-sent)
+        const now = { tokens: item.tokens, model: item.model || f.usage?.model || null, window: item.window || null };
+        if (!f.usage || f.usage.tokens !== now.tokens || f.usage.model !== now.model || f.usage.window !== now.window) f.usage = now;
+      } else {
+        if (item.kind === 'user' && !f.autoTitle) f.autoTitle = titleOf(item.text) || null;
+        added.push(item);
+      }
+    }
+    if (added.length) f.items = [...f.items, ...added].slice(-KEEP_ITEMS);
+    return added;
+  }
+  /** The name of a conversation as it is shown: the tool's own, else the one made from the first message. */
+  const titleShown = (f) => f.title || f.autoTitle || null;
+  /** A conversation that got a name, or a better one: whoever draws the terminal is told. */
+  const named = (id, f, was) => {
+    const now = titleShown(f);
+    if (now && now !== was) onTitle(id, now);
+    return now;
+  };
 
   function tick() {
     let shown = 0;
     for (const [id, f] of followed) {
       if (f.shown <= 0) continue;
       shown += 1;
-      const was = f.title;
+      const was = titleShown(f);
       const had = f.usage;
       const added = look(id);
-      if (added.length || f.title !== was || f.usage !== had) emit('chat:items', { id, items: added, title: f.title, usage: f.usage });
+      const title = named(id, f, was);
+      if (added.length || title !== was || f.usage !== had)
+        emit('chat:items', { source: f.format, id, items: added, title, usage: f.usage });
     }
     if (!shown && timer) {
       clearInterval(timer);
@@ -358,14 +389,25 @@ function createTranscripts({ emit, everyMs = 400, files = fs }) {
   return {
     /**
      * The session of a terminal names its conversation file (a new session: a new file, the chat starts again).
-     * `format`: whose file it is ('claude', 'codex').
+     * `format`: whose file it is ('claude', 'codex', 'gemini'; 'cursor' and 'opencode' name a store, see STORES).
      */
     follow(id, file, format = 'claude') {
       const f = entry(id);
       if (!file || f.file === file) return false;
       Object.assign(f, fresh(format), { file });
-      if (f.shown > 0)
-        emit('chat:items', { id, reset: true, known: true, items: look(id), title: f.title, usage: f.usage, cutStart: f.cutStart });
+      if (f.shown > 0) {
+        const items = look(id);
+        emit('chat:items', {
+          source: f.format,
+          id,
+          reset: true,
+          known: true,
+          items,
+          title: named(id, f, null),
+          usage: f.usage,
+          cutStart: f.cutStart,
+        });
+      }
       return true;
     },
     fileOf: (id) => followed.get(id)?.file || null,
@@ -373,12 +415,13 @@ function createTranscripts({ emit, everyMs = 400, files = fs }) {
     open(id) {
       const f = entry(id);
       f.shown += 1;
+      const was = titleShown(f);
       look(id);
       if (!timer) {
         timer = setInterval(tick, everyMs);
         timer.unref?.();
       }
-      return { known: Boolean(f.file), items: f.items, title: f.title, usage: f.usage, cutStart: f.cutStart };
+      return { known: Boolean(f.file), items: f.items, title: named(id, f, was), usage: f.usage, cutStart: f.cutStart };
     },
     close(id) {
       const f = followed.get(id);
@@ -392,4 +435,4 @@ function createTranscripts({ emit, everyMs = 400, files = fs }) {
   };
 }
 
-module.exports = { createTranscripts, itemsOf, parseChunk, transcriptFile, personText, summaryOf, todosOf };
+module.exports = { createTranscripts, itemsOf, parseChunk, transcriptFile, personText, summaryOf, todosOf, decoderOf, STORES };

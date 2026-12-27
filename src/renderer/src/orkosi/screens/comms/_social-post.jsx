@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { api, itemOf, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Facts, Icon, Load, Out, Page, Panel, Picture, Skeleton, StatusBadge, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { Facts, Icon, Load, Menu, Out, Page, Panel, Picture, Skeleton, StatusBadge, fmt, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { FormModal } from './_parts.jsx';
 import { SOCIAL } from './_social-compose.jsx';
 import { lineOf, StatusOf } from './_social-posts.jsx';
@@ -170,33 +170,35 @@ export function PostPage({ id, onBack, onEdit, onOpen }) {
               Cancel it
             </button>
           )}
-          <button
-            type="button"
-            className="btn btn-sm"
+          {/* what is done seldom sits under More: the head keeps the next real action and what the state allows */}
+          <Menu
+            label="More"
             disabled={busy}
-            onClick={async () => {
-              const copy = itemOf(await run(() => api.post(`${base}/duplicate`), 'Copied as a draft.'));
-              if (copy?.id) onOpen(copy);
-            }}
-          >
-            Duplicate
-          </button>
-          <button
-            type="button"
-            className="btn btn-sm"
-            disabled={busy}
-            onClick={async () => {
-              const yes = await confirm({
-                title: 'Delete this post?',
-                body: p.published_at ? 'It leaves this list. What is already on the networks stays there.' : 'It is gone for good.',
-                yes: 'Delete',
+            items={[
+              {
+                label: 'Duplicate',
+                icon: 'copy',
+                do: async () => {
+                  const copy = itemOf(await run(() => api.post(`${base}/duplicate`), 'Copied as a draft.'));
+                  if (copy?.id) onOpen(copy);
+                },
+              },
+              {
+                label: 'Delete',
+                icon: 'trash-2',
                 danger: true,
-              });
-              if (yes && (await run(() => api.del(base), 'Deleted.'))) onBack();
-            }}
-          >
-            Delete
-          </button>
+                do: async () => {
+                  const yes = await confirm({
+                    title: 'Delete this post?',
+                    body: p.published_at ? 'It leaves this list. What is already on the networks stays there.' : 'It is gone for good.',
+                    yes: 'Delete',
+                    danger: true,
+                  });
+                  if (yes && (await run(() => api.del(base), 'Deleted.'))) onBack();
+                },
+              },
+            ]}
+          />
         </>
       }
     >

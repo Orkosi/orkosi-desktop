@@ -62,6 +62,29 @@ const assistant = (uuid, content, more = {}) => ({
   ...more,
 });
 
+test('a direct answer and its successful result corroborate the model, not the chosen or initial model', async () => {
+  let head = 'a'.repeat(40);
+  const answers = require('../src/main/local-answer').localAnswers({ run: async ([cmd]) => (cmd === 'status' ? '' : head) });
+  const ws = { id: START.workspaceId, taskId: 7, dir: START.cwd, agent: START.agent };
+  await answers.take(ws, {
+    task_id: 7,
+    built_by: { builder: 'own_tool', tool: 'Claude Code', rounds: 0, state: 'with_you', taken_at: '2026-12-26T14:00:00Z' },
+  });
+  const { chats, started } = standIn();
+  const chat = chats.start({ ...START, answers, model: 'requested', sessionId: 'session-123' });
+  const child = started[0].child;
+  const session_id = 'session-123';
+  child.says({ type: 'system', subtype: 'init', model: 'initial', session_id });
+  chats.say(chat.id, 'Help');
+  head = 'b'.repeat(40);
+  const model = 'claude-opus-4-6';
+  child.says({ type: 'assistant', session_id, message: { role: 'assistant', model, content: [{ type: 'text', text: 'Done' }] } });
+  assert.equal(await answers.report(ws), undefined);
+  child.says({ type: 'result', session_id, subtype: 'success', is_error: false, modelUsage: { [model]: { outputTokens: 20 } } });
+  assert.equal((await answers.report(ws)).label, 'Claude Opus 4.6');
+  chats.close(chat.id);
+});
+
 test('the program is started as the person’s own tool, with its own sign-in', () => {
   const { chats, started } = standIn();
   const made = chats.start({ ...START, mode: 'edits', mcpConfig: '/data/mcp.json' });
@@ -117,7 +140,7 @@ test('a message goes in as one line; what the tool says comes out as the chat’
   assert.deepEqual(child.written[1], {
     type: 'user',
     session_id: '',
-    message: { role: 'user', content: [{ type: 'text', text: 'Add the opening hours' }] },
+    message: { role: 'user', content: [{ type: 'text', text: '  Add the opening hours  ' }] },
     parent_tool_use_id: null,
   });
   assert.equal(of('terminal:topic')[0].topic, 'Add the opening hours');
@@ -213,7 +236,7 @@ test('a message goes in as one line; what the tool says comes out as the chat’
 });
 
 test('refused, a question with choices, a plan, and a stop', async () => {
-  const { chats, started } = standIn();
+  const { chats, started, of } = standIn();
   const { id } = chats.start(START);
   const { child } = started[0];
   chats.say(id, 'go');
@@ -262,6 +285,17 @@ test('refused, a question with choices, a plan, and a stop', async () => {
     updatedInput: { questions, answers: { 'Which colour?': 'Blue' } },
     toolUseID: 't2',
   });
+  // the conversation keeps a line of what was chosen, kept with the rest over a restart
+  assert.deepEqual(of('chat:items').at(-1).items, [
+    {
+      kind: 'chosen',
+      id: 'chosen-r2',
+      at: '2026-12-22T10:00:00.000Z',
+      skipped: false,
+      answers: [{ question: 'Which colour?', answer: 'Blue' }],
+    },
+  ]);
+  assert.equal(chats.open(id).items.at(-1).kind, 'chosen');
 
   child.says({
     type: 'control_request',
@@ -448,7 +482,17 @@ test('the models are the ones the person’s own tool says it offers, and the ch
     { value: 'fast-1', name: 'Fast 1', about: 'For small things', efforts: [] },
   ];
   assert.deepEqual(of('terminal:models'), [
-    { id, workspaceId: 'w1', agent: 'claude', models: offered, wanted: null, effort: null, efforts: [] },
+    // (no model of this list has a fast mode: none is offered)
+    {
+      id,
+      workspaceId: 'w1',
+      agent: 'claude',
+      models: offered,
+      wanted: null,
+      effort: null,
+      efforts: [],
+      fast: { available: false, reason: null },
+    },
   ]);
   assert.deepEqual(chats.get(id).models, offered);
 
@@ -620,4 +664,216 @@ test('what the tool holds of the conversation is the tool’s own count, asked a
   yes(child, {});
   await tick();
   assert.equal(chats.open(id).usage.tokens, 27000);
+});
+
+test('an answer from a paired device is given like any message, and the conversation says where it came from', () => {
+  const { chats, started, of } = standIn();
+  const { id } = chats.start(START);
+  const { child } = started[0];
+  chats.say(id, 'Blue, please.', 'Answered from your phone.');
+  assert.deepEqual(child.written[1].message, { role: 'user', content: [{ type: 'text', text: 'Blue, please.' }] });
+  const shown = of('chat:items').flatMap((m) => m.items);
+  assert.deepEqual(
+    shown.map((i) => [i.kind, i.text]),
+    [['note', 'Answered from your phone.']],
+  );
+  assert.deepEqual(
+    chats.open(id).items.map((i) => i.kind),
+    ['note'],
+  );
+  // a message of this window carries no such note
+  chats.say(id, 'And green for the footer.');
+  assert.equal(of('chat:items').flatMap((m) => m.items).length, 1);
+  const follow = 'And green for the footer.';
+  assert.equal(
+    child.written[2].message.content[0].text,
+    [
+      follow,
+      require('../src/main/ui-guidance').defaults(),
+      require('../src/main/design-lessons.cjs').selectLessons({ query: follow }).brief,
+    ].join('\n\n'),
+  );
+});
+
+test('a recommended choice: the tool gets its own label back whole, tail included, and a skipped question leaves its line', () => {
+  const { chats, started, of } = standIn();
+  const { id } = chats.start(START);
+  const { child } = started[0];
+  chats.say(id, 'go');
+  const questions = [
+    {
+      question: 'How do you want to take payments?',
+      header: 'Payments',
+      multiSelect: false,
+      options: [
+        { label: 'Stripe Checkout (Recommended)', description: 'A hosted page' },
+        { label: 'PayPal', description: 'Their buttons' },
+      ],
+    },
+    { question: 'Which pages?', header: 'Pages', multiSelect: true, options: [{ label: 'Home' }, { label: 'Menu' }] },
+  ];
+  child.says({
+    type: 'control_request',
+    request_id: 'r1',
+    request: { subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input: { questions }, tool_use_id: 't1' },
+  });
+  // the window is given the label as the tool wrote it: taking the tail off is the window's own reading
+  assert.equal(chats.get(id).ask.questions[0].options[0].label, 'Stripe Checkout (Recommended)');
+  assert.equal(chats.get(id).ask.questions[1].multi, true);
+  chats.answer(id, true, {
+    requestId: 'r1',
+    answers: { 'How do you want to take payments?': 'Stripe Checkout (Recommended)', 'Which pages?': 'Home, Menu, and a blog' },
+  });
+  assert.deepEqual(child.written.at(-1).response.response, {
+    behavior: 'allow',
+    updatedInput: {
+      questions,
+      answers: { 'How do you want to take payments?': 'Stripe Checkout (Recommended)', 'Which pages?': 'Home, Menu, and a blog' },
+    },
+    toolUseID: 't1',
+  });
+  assert.deepEqual(of('chat:items').at(-1).items[0].answers, [
+    { question: 'How do you want to take payments?', answer: 'Stripe Checkout (Recommended)' },
+    { question: 'Which pages?', answer: 'Home, Menu, and a blog' },
+  ]);
+  // skipped: the tool is told in words, and the conversation says the question was skipped
+  child.says({
+    type: 'control_request',
+    request_id: 'r2',
+    request: { subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input: { questions: questions.slice(0, 1) }, tool_use_id: 't2' },
+  });
+  chats.answer(id, false, { requestId: 'r2', words: 'The person did not answer the question.' });
+  assert.deepEqual(child.written.at(-1).response.response, {
+    behavior: 'deny',
+    message: 'The person did not answer the question.',
+    toolUseID: 't2',
+  });
+  const line = of('chat:items').at(-1).items[0];
+  assert.deepEqual(
+    [line.kind, line.id, line.skipped, line.answers],
+    ['chosen', 'chosen-r2', true, [{ question: 'How do you want to take payments?', answer: '' }]],
+  );
+  // a tool's leave to run a command leaves no such line
+  child.says({
+    type: 'control_request',
+    request_id: 'r3',
+    request: { subtype: 'can_use_tool', tool_name: 'Bash', input: { command: 'ls' }, tool_use_id: 't3' },
+  });
+  const before = of('chat:items').length;
+  chats.answer(id, true, { requestId: 'r3' });
+  assert.equal(of('chat:items').length, before);
+});
+
+test('Claude receives UI defaults once in each relevant stream-json turn without rewriting the topic', () => {
+  const { defaults } = require('../src/main/ui-guidance');
+  const { chats, started, of } = standIn();
+  const { id } = chats.start(START);
+  const first = 'Let customers book a lesson';
+  chats.say(id, first);
+  chats.say(id, 'Move it below the total');
+  chats.say(id, 'Add a database index');
+  const inputs = started[0].child.written.slice(1).map((l) => l.message.content[0].text);
+  const { selectLessons, parseContext } = require('../src/main/design-lessons.cjs');
+  const firstLesson = selectLessons({ query: first }).brief;
+  const follow = 'Move it below the total';
+  const next = selectLessons({ ...parseContext(firstLesson), query: follow }).brief;
+  assert.deepEqual(inputs, [
+    [first, defaults(), firstLesson].join('\n\n'),
+    [follow, defaults(), next].join('\n\n'),
+    'Add a database index',
+  ]);
+  assert.equal(of('terminal:topic')[0].topic, first);
+});
+
+test('Claude receives the connected task pointer once and retains the UI context for an edit', () => {
+  const { FIRST_MESSAGE } = require('../src/main/agents');
+  const { defaults } = require('../src/main/ui-guidance');
+  const { chats, started } = standIn();
+  const { id } = chats.start({ ...START, uiWork: true });
+  chats.say(id, FIRST_MESSAGE);
+  chats.say(id, 'Move it after the price');
+  const inputs = started[0].child.written.slice(1).map((l) => l.message.content[0].text);
+  const query = 'Move it after the price';
+  assert.deepEqual(inputs, [
+    FIRST_MESSAGE,
+    [query, defaults(), require('../src/main/design-lessons.cjs').selectLessons({ query }).brief].join('\n\n'),
+  ]);
+});
+
+test('Claude stream input carries distinct business lessons per conversation, including edits', () => {
+  const { selectLessons } = require('../src/main/design-lessons.cjs');
+  const { defaults } = require('../src/main/ui-guidance');
+  const { chats, started } = standIn();
+  const queries = [
+    'Build a home page where a shopper can buy shoes',
+    'Build the seller dashboard for a marketplace for used cars',
+    'Create onboarding for an admin using accounting software',
+    'Add a section for a reader of our city guide website',
+  ];
+  const ids = queries.map((query, i) => {
+    const { id } = chats.start({ ...START, workspaceId: 'project-' + i });
+    chats.say(id, query);
+    return id;
+  });
+  for (const [i, id] of ids.entries()) {
+    const query = queries[i];
+    const { typeId, role, surface, brief } = selectLessons({ query });
+    const follow = 'Edit the button';
+    chats.say(id, follow);
+    const next = selectLessons({ typeId, role, surface, query: follow });
+    const inputs = started[i].child.written.slice(1).map((l) => l.message.content[0].text);
+    assert.deepEqual(inputs, [[query, defaults(), brief].join('\n\n'), [follow, defaults(), next.brief].join('\n\n')]);
+    assert.deepEqual(chats.get(id).uiWork, { typeId, role, surface: 'component' });
+  }
+});
+
+test('reports the answer rather than the requested alias and scopes rate windows to the tool account', () => {
+  const { chats, started } = standIn();
+  const { id } = chats.start({ ...START, env: { ORKOSI_ACCOUNT_CLAUDE: 'work' }, model: 'sonnet' });
+  const { child } = started[0];
+  child.says(
+    { type: 'system', subtype: 'init', model: 'other', apiKeySource: 'none' },
+    { type: 'rate_limit_event', rate_limit_info: { rateLimitType: 'five_hour', utilization: 0.3 } },
+    assistant('a1', [{ type: 'text', text: 'Done' }]),
+  );
+  assert.equal(chats.get(id).execution.actual, 'claude-x');
+  assert.equal(chats.get(id).execution.requested, 'sonnet');
+  assert.equal(chats.get(id).execution.apiKey, false);
+  assert.equal(chats.open(id).execution.actual, 'claude-x');
+  assert.equal(chats.report('work').windows[0].percent, 30);
+  assert.deepEqual(chats.report('personal').windows, []);
+  chats.close(id);
+});
+
+test('only an identified API key can contribute to the tool-reported API estimate', () => {
+  for (const [source, expected] of [
+    ['none', null],
+    ['unknown', null],
+    ['ANTHROPIC_API_KEY', 0.02],
+  ]) {
+    const { chats, started } = standIn();
+    const { id } = chats.start({ ...START, env: { ORKOSI_ACCOUNT_CLAUDE: 'work' } });
+    started[0].child.says({ type: 'system', subtype: 'init', apiKeySource: source }, assistant('a1', [{ type: 'text', text: 'Done' }]), {
+      type: 'result',
+      subtype: 'success',
+      total_cost_usd: 0.02,
+    });
+    assert.equal(chats.report('work').apiCost, expected);
+    assert.equal(chats.report('other').apiCost, null);
+    chats.close(id);
+  }
+});
+
+test('one multi-window Claude report updates both the plan meter and the originating account', () => {
+  const { chats, started, of } = standIn();
+  const { id } = chats.start({ ...START, env: { ORKOSI_ACCOUNT_CLAUDE: 'work' } });
+  const info = { unifiedWindows: { five_hour: { utilization: 0.31 }, seven_day: { utilization: 0.09 } } };
+  started[0].child.says({ type: 'rate_limit_event', rate_limit_info: info }, { type: 'rate_limit_event', rate_limit_info: null });
+  assert.deepEqual(of('chat:limits'), [{ id, agent: 'claude', info, account: 'work' }]);
+  assert.deepEqual(
+    chats.report('work').windows.map((w) => w.percent),
+    [31, 9],
+  );
+  assert.deepEqual(chats.report('personal').windows, []);
+  chats.close(id);
 });

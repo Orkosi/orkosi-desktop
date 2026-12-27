@@ -1,0 +1,2 @@
+The Windows runner uses Git for Windows sh.exe through test/e2e/windows-fixtures.mjs.
+Every suite is selected on Windows, Linux and macOS. No suite is excluded by this file.

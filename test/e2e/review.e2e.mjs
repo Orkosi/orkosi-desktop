@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { launch, close, hostGone } from './launch.mjs';
+import { launch, close, hostGone, removeFixture } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
 
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -178,7 +178,7 @@ test('files: a change is read, edited and saved, taken back, and any file is fou
     await close(app);
     await standIn.close();
     assert.equal(await hostGone(userData), true, 'nothing keeps running after the app closed');
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeFixture(dir);
   }
 });
 
@@ -347,6 +347,6 @@ test('review: all changes in one view, notes on two files kept over a restart an
     await close(app);
     await standIn.close();
     assert.equal(await hostGone(userData), true, 'nothing keeps running after the app closed');
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeFixture(dir);
   }
 });

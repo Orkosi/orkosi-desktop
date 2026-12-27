@@ -17,28 +17,43 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { setupInvocation } = require('./setup');
 
 const COMMAND = 'orkosi-desktop';
 const MOST_AT_WORK = 6; // tools started this way that may be running at one time
 const WAIT_MOST_S = 100;
 
-// The command: every argument goes as it is (url-encoded by curl), the answer is printed, a refusal ends with 1.
+// Form fields travel to curl over stdin. Windows curl can convert non-ASCII command-line arguments to the local code page.
 const COMMAND_SCRIPT = `#!/bin/sh
 # Orkosi for desktop: lets the coding tool in this terminal start others in folders of their own. Safe to delete.
 if [ -z "$ORKOSI_HOOK_PORT" ] || [ -z "$ORKOSI_TERMINAL_ID" ]; then
   echo "${COMMAND}: this terminal was not started by Orkosi for desktop." >&2
   exit 2
 fi
-n=$#
-while [ "$n" -gt 0 ]; do
-  a=$1
-  shift
-  set -- "$@" --data-urlencode "a=$a"
-  n=$((n - 1))
-done
-out=$(curl -s --connect-timeout 2 --max-time 130 -w '\\n%{http_code}' -X POST \\
+cwd=$PWD
+if [ -x /usr/bin/cygpath.exe ]; then
+  cwd=$(/usr/bin/cygpath.exe -w "$PWD") || exit 2
+fi
+# The listener reads URLSearchParams. Preserve every byte except form delimiters and escape characters.
+# The extra line ending lets awk tell a final newline in a message from the end of that message.
+field() {
+  printf '%s\\n' "$1" | LC_ALL=C awk '
+    NR > 1 { printf "%%0A" }
+    { gsub(/%/, "%25"); gsub(/[+]/, "%2B"); gsub(/&/, "%26"); printf "%s", $0 }
+  '
+}
+form() {
+  printf 'cwd='
+  field "$cwd" || return 1
+  for a do
+    printf '&a='
+    field "$a" || return 1
+  done
+}
+body=$(form "$@") || exit 2
+out=$(printf '%s' "$body" | curl -s --connect-timeout 2 --max-time 130 -w '\\n%{http_code}' -X POST \\
   -H "Authorization: Bearer $ORKOSI_HOOK_TOKEN" -H "X-Orkosi-Terminal: $ORKOSI_TERMINAL_ID" \\
-  --data-urlencode "cwd=$PWD" "$@" "http://127.0.0.1:$ORKOSI_HOOK_PORT/do" 2>/dev/null)
+  --data-binary @- "http://127.0.0.1:$ORKOSI_HOOK_PORT/do" 2>/dev/null)
 if [ $? -ne 0 ]; then
   echo "${COMMAND}: Orkosi for desktop does not answer. Is the app open?" >&2
   exit 2
@@ -292,13 +307,25 @@ function createOrchestrator({
   };
 }
 
-/** Writes the command into a folder that the app's terminals have on their PATH. @param {string} dir */
-function installCommand(dir) {
-  fs.mkdirSync(dir, { recursive: true });
+/**
+ * The command runs in a POSIX shell. On Windows only expose it when the chosen Git installation has Bash.
+ * @param {string} dir
+ * @param {{env?: NodeJS.ProcessEnv, platform?: string}} [options]
+ */
+function installCommand(dir, { env = process.env, platform = process.platform } = {}) {
   const file = path.join(dir, COMMAND);
+  let script = file;
+  if (platform === 'win32') {
+    try {
+      script = setupInvocation(file, env, { platform }).args[0];
+    } catch {
+      return null;
+    }
+  }
+  fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(file, COMMAND_SCRIPT, { mode: 0o700 });
   fs.chmodSync(file, 0o700);
-  return { dir, file };
+  return { dir, file: script };
 }
 
 module.exports = { createOrchestrator, installCommand, parse, plainScreen, stateOf, COMMAND, GUIDE, MOST_AT_WORK };

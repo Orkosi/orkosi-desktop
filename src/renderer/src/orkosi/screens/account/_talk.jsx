@@ -40,6 +40,7 @@ export function Talk({ id, begin, onBegun, asked = null, head, empty = null, onS
   const thread = useLoad(async () => itemOf(await api.get(`${path(id)}/messages`, { limit: 50 })), [id, since], {
     skip: !id,
     every: 20000,
+    live: 'message',
   });
   const said = [...older.rows, ...(thread.data?.messages || [])];
   const last = said[said.length - 1];

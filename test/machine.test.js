@@ -116,6 +116,9 @@ test('another computer says how busy it is in one answer', () => {
     ].join('\n'),
   );
   assert.deepEqual(linux, { system: 'Linux', cores: 4, load: 1, cpu: 0.25, memory: { used: 2 * GB, total: 8 * GB } });
+  const idle = remoteOf('cores=4\nload=0.00 0.00 0.00');
+  assert.equal(idle.load, 0);
+  assert.equal(idle.cpu, 0);
   const mac = remoteOf(
     ['os=Darwin', 'cores=8', 'load={ 12,50 3,10 2,00 }', 'total=', 'avail=', 'macmem=137438953472', `macvm=${VM.replace(/\n/g, ';')}`].join(
       '\n',

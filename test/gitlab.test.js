@@ -113,8 +113,10 @@ test('glab is asked as GitLab is read: issues, merge requests, the one of a bran
   const dir = tmp();
   const bin = path.join(dir, 'bin');
   fs.mkdirSync(bin);
-  const file = path.join(bin, 'glab');
-  fs.writeFileSync(file, FAKE_GLAB, { mode: 0o755 });
+  const { windowsFixtures } = await import('./e2e/windows-fixtures.mjs');
+  fs.writeFileSync(path.join(bin, 'glab'), FAKE_GLAB, { mode: 0o755 });
+  windowsFixtures(bin);
+  const file = path.join(bin, process.platform === 'win32' ? 'glab.exe' : 'glab');
   let there = true;
   let clock = 1000000;
   const gitlab = createGitLab({ find: async () => (there ? file : null), env: async () => process.env, now: () => clock });
@@ -159,6 +161,7 @@ test('glab is asked as GitLab is read: issues, merge requests, the one of a bran
       url: 'https://gitlab.com/example/my-site/-/merge_requests/14',
       gitlab: true,
       head: 'merge-requests/14/head',
+      sha: null,
     },
     {
       number: 15,
@@ -171,6 +174,7 @@ test('glab is asked as GitLab is read: issues, merge requests, the one of a bran
       url: 'https://gitlab.com/example/my-site/-/merge_requests/15',
       gitlab: true,
       head: 'merge-requests/15/head',
+      sha: null,
     },
   ]);
 
@@ -207,6 +211,10 @@ test('glab is asked as GitLab is read: issues, merge requests, the one of a bran
 
   // now the branch has one: its state, what its pipeline says and which jobs failed
   const mr = await gitlab.of(dir, project, 'feat/hours');
+  assert.ok(
+    asked().includes('gitlab.com api projects/example%2Fmy-site/pipelines/77/jobs?scope%5B%5D=failed&per_page=20'),
+    asked().join('\n'),
+  );
   assert.deepEqual(mr, {
     available: true,
     found: true,

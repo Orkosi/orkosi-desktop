@@ -48,10 +48,14 @@ export function CopyButton({ text, label, toast = null, className = '' }) {
   );
 }
 
-/** A block of code of a message, with its copy button in the corner (the code itself is drawn as it was written). */
-export function CodeBlock({ text, className = '', toast = null }) {
+/**
+ * A block of code of a message, with its copy button in the corner (the code itself is drawn as it was written).
+ * `lang`: the language the fence named, shown as a small label.
+ */
+export function CodeBlock({ text, className = '', lang = '', toast = null }) {
   return (
-    <div className="chat-code-wrap">
+    <div className={`chat-code-wrap ${lang ? 'has-lang' : ''}`}>
+      {lang && <span className="chat-code-lang">{lang}</span>}
       <pre className={`chat-code ${className}`}>{text}</pre>
       <CopyButton text={text} label="Copy this code" toast={toast} className="chat-code-copy" />
     </div>

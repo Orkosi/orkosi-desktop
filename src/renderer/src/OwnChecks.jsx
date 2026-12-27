@@ -32,20 +32,28 @@ const STATE_ICON = {
 /**
  * The run of a task folder's checks, followed as it goes. `start`: the checks start when the component appears
  * (the hand-back window), unless a run is going already.
- * @returns {{ declared: any[], run: any, rounds: any, loaded: boolean, stop: () => void, start: () => void }}
+ * @returns {{ declared: any[], run: any, rounds: any, loaded: boolean, error: boolean, stop: () => void, start: () => void }}
  */
 export function useChecksRun(workspaceId, { start = false } = {}) {
-  const [state, setState] = useState({ declared: [], run: null, rounds: null, loaded: false });
+  const [state, setState] = useState({ declared: [], run: null, rounds: null, loaded: false, error: false });
   useEffect(() => {
     if (!workspaceId) return undefined;
     let live = true;
     call('checks:state', workspaceId)
-      .then((now) => {
+      .then(async (now) => {
         if (!live) return;
-        setState({ ...now, loaded: true });
-        if (start && now.declared.length && !now.run?.running) call('checks:start', workspaceId).catch(() => {});
+        // A reopened hand-back must not offer actions from the previous run while the new one starts.
+        const run = start && now.declared.length && !now.run?.running ? await call('checks:start', workspaceId) : now.run;
+        if (!live) return;
+        // Progress for this run can arrive before IPC returns its initial snapshot.
+        setState((s) => ({
+          ...now,
+          run: s.run?.workspaceId === workspaceId && (!run || s.run.startedAt >= run.startedAt) ? s.run : run,
+          loaded: true,
+          error: false,
+        }));
       })
-      .catch(() => live && setState((s) => ({ ...s, loaded: true })));
+      .catch(() => live && setState((s) => ({ ...s, loaded: !start, error: true })));
     return () => {
       live = false;
     };

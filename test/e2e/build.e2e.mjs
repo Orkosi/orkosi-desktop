@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { launch, close } from './launch.mjs';
+import { launch, close, removeFixture } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
 import { signInFixture } from './orkosi-helper.mjs';
 
@@ -24,6 +24,11 @@ if [ "$1" = "--version" ]; then echo "9.9.9 (stand-in)"; exit 0; fi
 if [ "$1" = "--help" ]; then printf 'Usage: claude [options]\\n\\nOptions:\\n  --mcp-config <c...>  servers\\n  --settings <f>  settings\\n  --strict-mcp-config  strict\\n  -c, --continue  continue\\n  -r, --resume [id]  resume\\n'; exit 0; fi
 echo "STAND-IN TOOL started in $(basename "$PWD") on $(git branch --show-current)"
 echo "brief: $(head -1 .orkosi/TASK.md)"
+# On a second take the original work is already in the branch. Leave it for the person's edit.
+if grep -q 'Sent back because' .orkosi/TASK.md; then
+  git ls-files --error-unmatch hours.md >/dev/null && echo "REOPENED EXISTING WORK"
+  exit
+fi
 for arg in "$@"; do case "$arg" in *mcp-*.json) echo "connected to Orkosi: $(grep -c orkosi "$arg") server";; esac; done
 printf '## Opening hours\\n\\nMonday to Friday 8:00 to 18:00\\nSaturday 9:00 to 14:00\\n' > hours.md
 git add -A && git -c user.name=Tool -c user.email=tool@example.test commit -q -m "Add the opening hours" && echo "WORK COMMITTED"
@@ -167,7 +172,7 @@ test('a task is taken, built in its own folder and handed back', { timeout: 1800
     assert.match(brief, /Never push to: dev, main/);
     // (the tool is already at work in the folder: whatever it has changed by now, the brief is not among it)
     assert.doesNotMatch(
-      execFileSync('git', ['status', '--porcelain', '--ignored=no'], { cwd: folder, encoding: 'utf8' }),
+      execFileSync('git', ['--no-optional-locks', 'status', '--porcelain', '--ignored=no'], { cwd: folder, encoding: 'utf8' }),
       /\.orkosi/,
       'the brief is never part of a commit',
     );
@@ -175,9 +180,14 @@ test('a task is taken, built in its own folder and handed back', { timeout: 1800
     await shot('04-workspace');
 
     // the person's coding tool starts on the brief by itself, in a terminal of the folder: no second press
-    await shell.waitForFunction(() => window.orkosiScreens().some((text) => text.includes('WORK COMMITTED')), null, {
-      timeout: 30000,
-    });
+    try {
+      await shell.waitForFunction(() => window.orkosiScreens().some((text) => text.includes('WORK COMMITTED')), null, {
+        timeout: 30000,
+      });
+    } catch (error) {
+      const terminal = await shell.evaluate(() => window.orkosiScreens().join('\n'));
+      throw new Error('The stand-in tool did not finish its commit. Terminal output:\n' + terminal, { cause: error });
+    }
     const screen = await shell.evaluate(() => window.orkosiScreens().join('\n'));
     assert.match(screen, /STAND-IN TOOL started in task-501 on own\/task-501/);
     assert.match(screen, /brief: # Task 501/);
@@ -214,6 +224,9 @@ test('a task is taken, built in its own folder and handed back', { timeout: 1800
     assert.equal(pushed, 'Add the opening hours');
     const handed = standIn.tasks.find((t) => t.id === '501');
     assert.equal(handed.status, 'review');
+    const submissions = standIn.calls.filter((c) => c.path === '/tasks/501/hand-back');
+    assert.equal(submissions.length, 1);
+    assert.equal(Object.hasOwn(submissions[0].body, 'desktop'), false, 'terminal output never supplies a local model');
     assert.equal(handed.own.notes, 'Added the opening hours section.');
     await shot('08-handed-back');
 
@@ -255,11 +268,18 @@ test('a task is taken, built in its own folder and handed back', { timeout: 1800
     // the fix is handed back: Orkosi kept a copy of the first hand-back on the task's own branch and only takes a
     // branch that holds it, so the app merges that copy in by itself; the person is never told to merge by hand
     const keptCopy = execFileSync('git', ['rev-parse', 'refs/heads/task/501'], { cwd: standIn.bare, encoding: 'utf8' }).trim();
-    assert.equal(
-      execFileSync('git', ['rev-list', '--count', `HEAD..${keptCopy}`], { cwd: folder, encoding: 'utf8' }).trim(),
-      '0',
-      'taken again: what Orkosi kept is in the folder already',
-    );
+    // (a failure here says what the folder and the repository hold, so a run on another computer can be read)
+    const picture = () =>
+      ['status --porcelain', 'log --graph --oneline --all --decorate', 'config --show-origin --list', 'version']
+        .map((words) => `git ${words}:\n${execFileSync('git', words.split(' '), { cwd: folder, encoding: 'utf8' })}`)
+        .join('\n');
+    // (the join is the last step of the take: a slower computer may still be at it when the tab is already there)
+    const behind = () => execFileSync('git', ['rev-list', '--count', `HEAD..${keptCopy}`], { cwd: folder, encoding: 'utf8' }).trim();
+    for (let i = 0; i < 100 && behind() !== '0'; i += 1) await new Promise((r) => setTimeout(r, 100));
+    assert.equal(behind(), '0', `taken again: what Orkosi kept is in the folder already\n${picture()}`);
+    await shell.waitForFunction(() => window.orkosiScreens().some((text) => text.includes('REOPENED EXISTING WORK')), null, {
+      timeout: 30000,
+    });
     fs.appendFileSync(path.join(folder, 'hours.md'), '\nOn a phone the hours stand under each other.\n');
     await shell.click('.ws-side [aria-label="Refresh changes"]');
     await shell.click('.ws .ws-actions >> text=Hand back');
@@ -387,6 +407,6 @@ test('a task is taken, built in its own folder and handed back', { timeout: 1800
   } finally {
     await close(app);
     await standIn.close();
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeFixture(dir);
   }
 });

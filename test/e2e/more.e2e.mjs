@@ -13,7 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import http from 'node:http';
-import { launch, close, hostGone } from './launch.mjs';
+import { launch, close, hostGone, removeFixture } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
 
 const OLDER = '0f2a9c1e-5b7d-4e3a-9f10-aa11bb22cc01';
@@ -187,6 +187,7 @@ test('another coding tool, a kept command, a find in earlier conversations, usag
     await shell.fill('[aria-label="Linear key"]', `lin_api_${'zz99'.repeat(8)}`);
     await shell.click('[aria-label="Linear"] button:has-text("Connect")');
     await shell.waitForSelector('.toast:has-text("Linear does not accept this key")');
+    await shell.locator('.toast:has-text("Linear does not accept this key") .toast-close').click();
     await shell.fill('[aria-label="Linear key"]', LINEAR_KEY);
     await shell.click('[aria-label="Linear"] button:has-text("Connect")');
     await shell.waitForSelector('[aria-label="Linear"]:has-text("Connected as Ana Silva")');
@@ -196,11 +197,15 @@ test('another coding tool, a kept command, a find in earlier conversations, usag
     await shell.click('button[aria-label="Build"]');
 
     // started on a message it cannot be given as it starts: typed into its terminal once it is there
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1024, 600));
     await shell.click('.ws:visible [aria-label="On a schedule"]');
     await shell.fill('.dialog textarea', 'Write the footer of the site');
     await shell.selectOption('.dialog [aria-label="Coding tool"]', 'amp');
+    await shell.locator('.dialog button[type=submit]').scrollIntoViewIfNeeded();
+    await shot('schedule-actions');
     await shell.click('.dialog button[type=submit]');
     await shell.waitForSelector('.dialog .sched');
+    await shot('schedule-small');
     await shell.click('.dialog .sched button:has-text("Run now")');
     await shell.waitForFunction(() => window.orkosiScreens().some((text) => text.includes('AMP GOT: Write the footer of the site')), null, {
       timeout: 30000,
@@ -219,7 +224,8 @@ test('another coding tool, a kept command, a find in earlier conversations, usag
     ]);
     assert.equal(await shell.isDisabled('.command-form button[type=submit]'), true);
     await shell.fill('[aria-label="Name of the command"]', 'Say hello');
-    await shell.fill('[aria-label="The command"]', 'echo HELLO-$((40+2))');
+    const greeting = process.platform === 'win32' ? 'echo HELLO-^42' : 'echo HELLO-$((40+2))';
+    await shell.fill('[aria-label="The command"]', greeting);
     await shell.click('.command-form button[type=submit]');
     await shell.waitForSelector('[aria-label="Kept commands"] .command:has-text("Say hello")');
     await shot('62-commands');
@@ -237,7 +243,7 @@ test('another coding tool, a kept command, a find in earlier conversations, usag
     const kept = JSON.parse(fs.readFileSync(path.join(userData, 'settings.json'), 'utf8')).commands;
     assert.deepEqual(
       Object.entries(kept).map(([project, list]) => [project, list.map((c) => [c.name, c.line])]),
-      [[repo, [['Say hello', 'echo HELLO-$((40+2))']]]],
+      [[repo, [['Say hello', greeting]]]],
     );
     // the window names a command; it never sends a line to run
     const refused = await shell.evaluate(async () => {
@@ -285,7 +291,54 @@ test('another coding tool, a kept command, a find in earlier conversations, usag
     assert.match(await shell.textContent('.rail .used-strip .used-tool[data-tool="claude"]'), bothToday ? /^2[.,]3\s?\S+$/ : /^40$/);
     assert.equal(await shell.locator('.rail .used-strip .tool-icon').count(), 1);
     await shot('64-used-today');
+    const sessionDir = path.join(dir, 'codex-home', 'sessions', ...now.toISOString().slice(0, 10).split('-'));
+    fs.mkdirSync(sessionDir, { recursive: true });
+    const record = (age) =>
+      fs.writeFileSync(
+        path.join(sessionDir, 'rollout-test.jsonl'),
+        JSON.stringify({
+          type: 'event_msg',
+          timestamp: new Date(Date.now() - age).toISOString(),
+          payload: {
+            type: 'token_count',
+            rate_limits: {
+              plan_type: 'pro',
+              primary: { window_minutes: 300, used_percent: 13, resets_at: Math.floor(Date.now() / 1000) + 7200 },
+              secondary: { window_minutes: 10080, used_percent: 34 },
+            },
+          },
+        }) + '\n',
+      );
+    record(0);
+    await shell.locator('.rail .used-strip').press('Enter');
+    const panel = shell.getByRole('dialog', { name: 'Provider usage' });
+    await panel.getByRole('button', { name: /Codex/ }).press('Space');
+    await panel.getByText('13% used').waitFor();
+    assert.doesNotMatch(await panel.innerText(), /subscription/i);
+    assert.match(await panel.innerText(), /On-demand cost unavailable/);
+    await shell.emulateMedia({ colorScheme: 'dark' });
+    if (shots) await panel.screenshot({ path: path.join(shots, '64a-provider-dark.png') });
+    const screen = await shell.context().newCDPSession(shell);
+    await screen.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 760, deviceScaleFactor: 1, mobile: false });
+    assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= 375));
+    if (shots) await panel.screenshot({ path: path.join(shots, '64d-narrow.png') });
+    await screen.send('Emulation.clearDeviceMetricsOverride');
+    await screen.detach();
+    await panel.getByRole('button', { name: /Cursor/ }).click();
+    await panel.getByText(/Check usage in Cursor/).waitFor();
+    await shell.emulateMedia({ colorScheme: 'light' });
+    if (shots) await panel.screenshot({ path: path.join(shots, '64b-cursor-light.png') });
+    await panel.getByRole('button', { name: /Codex/ }).click();
+    record(3600000);
+    await panel.getByRole('button', { name: 'Refresh usage' }).click();
+    await panel.getByText('Stale · 13% used').waitFor();
+    if (shots) await panel.screenshot({ path: path.join(shots, '64c-stale.png') });
+    await panel.getByRole('button', { name: 'Manage accounts' }).click();
+    await panel.getByRole('heading', { name: 'Accounts of a coding tool' }).waitFor();
+    await shell.keyboard.press('Escape');
+    await panel.waitFor({ state: 'hidden' });
     await shell.click('.rail .used-strip');
+    await panel.getByRole('button', { name: 'Usage details & history' }).click();
     await shell.waitForSelector('.usage-table[aria-label="In all"] tbody tr');
     await shell.click('[role=dialog] button:has-text("Close")');
     await gone();
@@ -340,6 +393,8 @@ test('another coding tool, a kept command, a find in earlier conversations, usag
     ]);
     assert.equal((await shell.textContent('[role=dialog]')).includes('SECRET'), false);
     await shot('69-skills-and-servers');
+    await shell.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).scrollIntoViewIfNeeded();
+    await shot('kit-actions');
     await shell.click('[role=dialog] button:has-text("Close")');
     await gone();
 
@@ -468,6 +523,6 @@ test('another coding tool, a kept command, a find in earlier conversations, usag
     await standIn.close();
     await linear.close();
     await hostGone(userData);
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeFixture(dir);
   }
 });

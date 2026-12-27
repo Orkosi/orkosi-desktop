@@ -39,10 +39,10 @@ export default function Overview() {
   const { product, go, role } = useOrkosi();
   const app = useApp();
   const none = { skip: !app.base };
-  const minute = { every: 60000 };
+  const minute = { every: 60000, live: 'task' };
   const tasks = useLoad(() => api.get('/tasks', { product: product.slug, limit: 30 }), [product.slug], minute);
   const needs = useLoad(() => api.get('/customer/tasks/needs-you'), [product.slug], minute);
-  const balance = useLoad(() => api.get('/credits/balance'), []);
+  const balance = useLoad(() => api.get('/credits/balance'), [], { live: 'credit' });
   const greeting = useLoad(() => api.get(`${app.base}/greeting`), [app.base], none);
   const overview = useLoad(() => api.get(`${app.base}/overview`), [app.base], none);
   const health = useLoad(() => api.get(`${app.base}/launch-readiness`), [app.base], none);

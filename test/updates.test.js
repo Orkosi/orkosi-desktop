@@ -32,6 +32,8 @@ test('a release is told with the file for this computer, and only with addresses
     page: `${REPO}/releases/tag/v0.14.0`,
     download: `${REPO}/releases/download/v0.14.0/Orkosi-0.14.0-mac-arm64.dmg`,
     file: 'Orkosi-0.14.0-mac-arm64.dmg',
+    kind: 'installer',
+    how: null,
     notes: '',
   });
   assert.equal(releaseOf(release('v0.14.0'), { ...HERE, platform: 'win32', arch: 'x64' }).file, 'Orkosi-0.14.0-win-x64.zip');
@@ -50,6 +52,8 @@ test('a release is told with the file for this computer, and only with addresses
     page: `${REPO}/releases/tag/v0.14.0`,
     download: null,
     file: 'Orkosi-0.14.0-mac-arm64.dmg',
+    kind: 'installer',
+    how: null,
     notes: '',
   });
 });

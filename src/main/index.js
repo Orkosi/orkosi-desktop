@@ -9,11 +9,13 @@
  *   session.js           the person's Orkosi session: signed in on the app's own screen, kept in the keychain
  *   session-ipc.js       what the window may ask of that session: sign in, who it is, a route of Orkosi's API
  *   browser-sign-in.js   "Continue with Google / GitHub" through the person's browser and orkosi://auth/callback
+ *   app-links.js         orkosi://task/…, product/…, conversation/…, page/…: a link that opens the app on a place
  *   device-auth.js       how this computer gets its workspace key (approved with the session, at sign-in)
  *   api.js               the public API: products, tasks, take / hand back / give back
  *   workspaces.js        a task built here: clone, task folder, brief, hand back
  *   task-watch.js        a task that was handed back, followed in Orkosi (shipped, or sent back by the review)
  *   needs.js             the tasks of the person's products that wait for the person, and the answer they give
+ *   live.js              the live connection to Orkosi: a task that moves, a message, a notice, told the moment it happens
  *   agents.js            the coding tools on this computer and how each is started
  *   terminals.js         real terminals for those tools
  *   agent-hooks.js       what a coding tool says about itself (working, asks, finished), on this computer only
@@ -27,6 +29,7 @@
  *   issues.js            the open issues of a GitHub repository, a place to start a branch from (the person's own gh)
  *   orchestrate.js       the command with which a coding tool at work starts others in folders of their own
  *   schedules.js         a message a coding tool is started on at set times
+ *   triggers.js          a message a coding tool is started on when something happens (a pull request, a check, a task, a file)
  *   point.js             one element of a previewed page chosen for the tool, with its picture
  *   lines.js             a big file read a line at a time, within a budget
  *   session-search.js    words looked for in the tools' own records of earlier conversations
@@ -45,8 +48,23 @@
  *   kit.js               the skills and the servers the coding tools have in a folder, read from their files
  *   notices.js           the system's notices (sound, muted folders) and the folders with something not seen yet
  *   keys.js              the keyboard shortcuts of the Build menu, which the person can change
+ *   diagnostics.js       the log kept on this computer (errors, a window that stopped), and its export as one zip
+ *   speech.js            dictation: the system's own recogniser on this computer, through a small helper program
  *   ipc.js               what the window may ask of all the above
  */
+
+const fs = require('node:fs');
+// This must precede normal startup, including protocol registration and the
+// single-instance handoff. No IPC surface or provider environment is created.
+const { isolatedLaunch, isolatedPreflight, refusal } = require('./local-isolation');
+if (isolatedLaunch(process.env)) {
+  // No host adapter is available. Even an unexpected positive result must
+  // never fall through to ordinary Desktop initialization.
+  const decision = isolatedPreflight();
+  require('node:fs').writeSync(2, refusal + (decision.allowed === false ? ' Subscription usage is unverified.' : '') + '\n');
+  require('electron').app.exit(78);
+  return;
+}
 
 const path = require('node:path');
 const { app, Menu, Notification, Tray, nativeImage, safeStorage, shell, dialog, nativeTheme, powerSaveBlocker } = require('electron');
@@ -60,22 +78,27 @@ const { createWorkspaces } = require('./workspaces');
 const { createFiles } = require('./files');
 const { createTaskWatch } = require('./task-watch');
 const { createNeeds } = require('./needs');
+const { createLive } = require('./live');
 const { spawn } = require('node:child_process');
 const { createAwake } = require('./awake');
 const { createMachine } = require('./machine');
-const { createUpdates, FEED } = require('./updates');
+const { createUpdates, installedAs, FEED } = require('./updates');
+const { abilityOf, createSelfUpdate, feedConfig, installerFor, CACHE_DIR } = require('./self-update');
 const { createDirectChats } = require('./direct-chat');
 const { createTray, trayPictureOf } = require('./tray');
 const { createKeys } = require('./keys');
 const { createNotices, createUnread } = require('./notices');
+const { createDiagnostics } = require('./diagnostics');
 const { createTerminals } = require('./terminals');
 const { connectPtyHost } = require('./pty-client');
 
-const { createHookServer, installHookFiles, statusOf } = require('./agent-hooks');
+const { createHookServer, installHookFiles, hasOwnStatusLine, statusOf } = require('./agent-hooks');
+const { createLimits } = require('./limits');
 const { installCommand } = require('./orchestrate');
 const { createTranscripts, transcriptFile, summaryOf } = require('./transcript');
 const { createMainWindow } = require('./window');
 const { createBrowserSignIn, readCallback } = require('./browser-sign-in');
+const { readAppLink, linkIn: appLinkIn } = require('./app-links');
 const { childEnv, alwaysIn } = require('./shell-env');
 const { createAccounts } = require('./accounts');
 const { registerIpc } = require('./ipc');
@@ -106,7 +129,7 @@ if (!app.requestSingleInstanceLock()) {
 function start() {
   /** @type {ReturnType<typeof createMainWindow> | null} */
   let main = null;
-  /** @type {string | null} a sign-in address that arrived before the window existed */
+  /** @type {string | null} an address (a sign-in's answer, or a link to a place in the app) that arrived before the window existed */
   let earlyLink = null;
 
   if (process.defaultApp) {
@@ -115,7 +138,26 @@ function start() {
     app.setAsDefaultProtocolClient(APP_SCHEME);
   }
 
-  const linkIn = (argv) => argv.find((arg) => typeof arg === 'string' && arg.startsWith(`${APP_SCHEME}://`)) || null;
+  const linkIn = (argv) => appLinkIn(argv, APP_SCHEME);
+
+  /**
+   * A link to a place in the app (app-links.js), kept until the window takes it (`links:take`): the window may not
+   * be drawn yet when a link opens the app, and a link that arrives while nobody is signed in waits in the window
+   * for the sign-in. The window checks what the link names against what the person can see; nothing is run.
+   */
+  const links = {
+    /** @type {ReturnType<typeof readAppLink>} */
+    waiting: null,
+    give(target) {
+      links.waiting = target;
+      main?.send('app:link', target);
+    },
+    take() {
+      const target = links.waiting;
+      links.waiting = null;
+      return target;
+    },
+  };
 
   app.on('open-url', (event, url) => {
     event.preventDefault();
@@ -129,14 +171,23 @@ function start() {
 
   let ctx = null;
 
-  /** The browser came back from "Continue with Google / GitHub": the session is opened and the window told. */
+  /**
+   * An `orkosi://` address reached the app. The browser came back from "Continue with Google / GitHub": the session
+   * is opened and the window told. Or it is a link to a place in the app: the window is given it and decides.
+   */
   async function handleLink(url) {
     if (!ctx || !main) {
       earlyLink = url;
       return;
     }
     const callback = readCallback(url, APP_SCHEME);
-    if (!callback) return;
+    if (!callback) {
+      const target = readAppLink(url, { scheme: APP_SCHEME, origins: [ctx.env().origin, 'https://orkosi.com'] });
+      if (!target) return;
+      main.focus();
+      links.give(target);
+      return;
+    }
     main.focus();
     const result = await ctx.provider.finish(callback);
     if (!result.ok) return main.send('session:provider-failed', { message: result.message });
@@ -164,6 +215,19 @@ function start() {
     if (process.env.ORKOSI_DESKTOP_WORKSPACES) store.set({ workspaceRoot: path.resolve(process.env.ORKOSI_DESKTOP_WORKSPACES) });
 
     const env = () => environment(store.get('environment'), store.get('customOrigin'));
+    // the log kept on this computer (diagnostics.js): the errors of this process from here on, the window's process
+    // gone (then opened again), the export in Settings. Nothing in it leaves the computer unless the person sends it.
+    const diagnostics = createDiagnostics({
+      dir: app.getPath('userData'),
+      version: app.getVersion(),
+      platform: process.platform,
+      arch: process.arch,
+      packaged: app.isPackaged,
+      versions: process.versions,
+      home: app.getPath('home'),
+      store,
+      about: () => ({ stage: env().id, locale: app.getLocale(), systemVersion: process.getSystemVersion?.() || null }),
+    });
     const keyName = () => deviceKeyName(env(), session);
     const key = () => {
       const name = keyName();
@@ -188,9 +252,11 @@ function start() {
       onWorkspaceChange: (ready) => {
         if (!ready) void ctx?.stopSharing?.();
         void ctx?.needs?.look();
+        ctx?.live?.look();
         if (ready && ctx?.sessionIpc) main?.send('session:changed', { ...ctx.sessionIpc.who(), workspaceChanged: true });
       },
       onChange: (signedIn) => {
+        ctx?.live?.look();
         if (!signedIn) {
           void ctx?.stopSharing?.();
           void ctx?.needs?.look();
@@ -239,13 +305,16 @@ function start() {
     let tray = null;
     // the terminals' own process: found or started while the window opens, never waited for longer than a moment
     let host = null;
+    const verifyChat = (session) => require('./chat-input').verifyRevision(session, workspaces, session.revision);
     const terminals = createTerminals({
+      verifyChat,
       host: () => host,
       emit: (channel, payload) => {
         main?.send(channel, payload);
         if (channel === 'terminal:activity') badge();
         if (channel === 'terminal:activity') unread.heard(payload);
         if (channel === 'terminal:activity' || channel === 'terminal:exit') ctx?.schedules?.heard(payload);
+        if (channel === 'terminal:activity' || channel === 'terminal:exit') ctx?.triggers?.heard(payload);
         if (channel === 'terminal:activity') ctx?.fixRounds?.heard(payload); // a task's tool is done: its checks run (own-checks.js)
         if (channel === 'terminal:activity') ctx?.chatQueue?.heard(payload); // the next queued message goes (chat-queue.js)
         if (channel === 'terminal:activity' || channel === 'terminal:exit') awake.look();
@@ -271,8 +340,14 @@ function start() {
     }
     // a conversation with Claude Code without a terminal (direct-chat.js): counted and said like a terminal's tool
     const direct = createDirectChats({
+      verifyChat,
       spawn,
       emit: (channel, payload) => {
+        if (channel === 'chat:limits') {
+          // Keep the tool's raw report and its account path in the main process.
+          if (limits.heard(payload.info, undefined, payload.account)) main?.send(channel, { id: payload.id });
+          return;
+        }
         main?.send(channel, payload);
         if (channel === 'terminal:activity') {
           badge();
@@ -295,7 +370,11 @@ function start() {
     });
 
     // a coding tool's conversation, read from its own file while a window shows it as a chat
-    const transcripts = createTranscripts({ emit: (channel, payload) => main?.send(channel, payload) });
+    const transcripts = createTranscripts({
+      emit: (channel, payload) => main?.send(channel, payload),
+      // a conversation that got a name (the tool's, or one made from the first message) names its terminal's row
+      onTitle: (id, title) => terminals.suggestTopic?.(id, title),
+    });
 
     // tasks handed back are followed in Orkosi; one that was shipped or sent back is said, wherever the person is
     const taskWatch = createTaskWatch({
@@ -346,6 +425,28 @@ function start() {
       },
     });
 
+    // the live connection to Orkosi (live.js): the sockets the website and the phone hold, for the signed-in person
+    // and the workspace they act for. A change is told to the window, which reads the screen again; a task that
+    // moved is also looked at by the two watchers above at once, not at their next minute
+    const live = createLive({
+      origin: () => env().origin,
+      token: () => session.token(),
+      scope: () => {
+        const me = session.signedIn() ? session.user() : null;
+        const tenant = me?.active_tenant_id ?? me?.tenant_id;
+        return me?.id && tenant ? { id: String(me.id), tenant: String(tenant) } : null;
+      },
+      refresh: () => session.refresh(),
+      onEvent: (event) => {
+        main?.send('live:event', event);
+        if (event.kind === 'task') {
+          needs.look().catch(() => {});
+          taskWatch.look().catch(() => {});
+        }
+      },
+      onState: (now) => main?.send('live:state', now),
+    });
+
     const ptyReady =
       process.env.ORKOSI_DESKTOP_PTY_HOST === 'off'
         ? Promise.resolve()
@@ -360,9 +461,17 @@ function start() {
     // what a coding tool says about itself reaches its terminal; the listener is on this computer only. Its port
     // and word stay the same from run to run, so a terminal that outlived the app is still heard.
     let hooks = null;
+    // how much of each coding tool's plan is used, as the tools themselves report it (limits.js)
+    const { resolvePath: toolPath, which: whichTool, childEnv: toolEnv } = require('./shell-env');
+    const limits = createLimits({ env: () => toolEnv(), store, searchPath: () => toolPath(), which: whichTool });
     createHookServer({
       port: store.get('hookPort'),
       token: store.secret('hookToken') || undefined,
+      onStatusLine: (terminalId, payload) => {
+        const account = terminals.startOf(terminalId)?.account;
+        const home = account && accounts.byId(account)?.dir;
+        if (!account || home) limits.heardStatusLine(payload, undefined, home);
+      },
       // the command a coding tool runs in its terminal to start others (orchestrate.js); wired with the window
       onAsk: (terminalId, args) =>
         ctx?.orchestrate ? ctx.orchestrate(terminalId, args) : { ok: false, text: 'Orkosi for desktop is still starting. Ask again.' },
@@ -382,12 +491,14 @@ function start() {
         }
       },
     })
-      .then((server) => {
+      .then(async (server) => {
         store.set({ hookPort: server.port });
         store.setSecret('hookToken', server.token);
-        hooks = { ...server, ...installHookFiles(path.join(app.getPath('userData'), 'hooks')) };
-        // the command itself is a shell script: on Windows the tools run without it for now
-        if (process.platform !== 'win32') hooks.command = installCommand(path.join(app.getPath('userData'), 'hooks', 'bin'));
+        // (a status line of the person's own is left in place: the app adds none then)
+        const env = await toolEnv().catch(() => process.env);
+        const ownStatusLine = hasOwnStatusLine(require('./sessions').claudeHome(env));
+        hooks = { ...server, ...installHookFiles(path.join(app.getPath('userData'), 'hooks'), { ownStatusLine }) };
+        hooks.command = installCommand(path.join(app.getPath('userData'), 'hooks', 'bin'), { env });
       })
       .catch(() => {});
 
@@ -415,6 +526,7 @@ function start() {
       workspaces,
       files,
       needs,
+      live,
       notices,
       unread,
       awake,
@@ -427,11 +539,20 @@ function start() {
       session,
       provider,
       setTab,
+      links,
       window: main,
       dialog,
       shell,
       hooks: () => hooks,
+      diagnostics,
+      limits,
     };
+    diagnostics.attach({
+      proc: process,
+      app,
+      contents: main.win.webContents,
+      reload: () => !main.win.isDestroyed() && main.win.webContents.reload(),
+    });
     tray = createTray({
       make: () => {
         // (its picture is beside this file, in two sizes; without it there would be an item nobody can see)
@@ -475,6 +596,9 @@ function start() {
         version: process.env.ORKOSI_DESKTOP_UPDATE_FEED ? process.env.ORKOSI_DESKTOP_UPDATE_FROM || app.getVersion() : app.getVersion(),
         platform: process.platform,
         arch: process.arch,
+        // how this copy was installed on Linux (the .deb, an AppImage, or the archive): the new version is offered
+        // the same way. A test run says it (ORKOSI_DESKTOP_UPDATE_AS) to see the words of another way.
+        installed: process.env.ORKOSI_DESKTOP_UPDATE_AS || installedAs(process.platform, process.env, app.getPath('exe')),
         wanted: () => store.get('updates') !== false,
         emit: (now) => main?.send('update:ready', now),
         feed,
@@ -482,6 +606,31 @@ function start() {
         remember: { get: () => store.get('updatesKept'), set: (kept) => store.set({ updatesKept: kept }) },
       });
       ctx.updates.start();
+      // whether this copy can put that newer version in place itself (self-update.js): read from the copy as it is
+      // (its seal, how it was installed), then electron-updater with the feed of the app's own release page
+      abilityOf({ platform: process.platform, exe: app.getPath('exe'), env: process.env })
+        .then((ability) => {
+          let updater = null;
+          if (ability.able) {
+            const configPath = path.join(app.getPath('userData'), 'update-feed.yml');
+            fs.writeFileSync(
+              configPath,
+              feedConfig({ feed: ability.feed, cacheDir: process.env.ORKOSI_DESKTOP_UPDATE_SELF_CACHE || CACHE_DIR }),
+            );
+            updater = installerFor({ kind: ability.kind, configPath, packaged: app.isPackaged });
+          }
+          ctx.selfUpdate = createSelfUpdate({
+            updater,
+            able: ability.able,
+            why: ability.why,
+            emit: (self) => main?.send('update:progress', self),
+          });
+          // (a test run replaces the step that would replace the program; the rest of the path is the real one)
+          if (process.env.ORKOSI_DESKTOP_USER_DATA) app.orkosiSelfUpdate = ctx.selfUpdate;
+        })
+        .catch(() => {
+          // the copy stays one that offers the download, as before
+        });
     }
     // (a test run reads what the item says through the app itself: a system's own menu cannot be read from outside)
     if (process.env.ORKOSI_DESKTOP_USER_DATA) app.orkosiTray = tray;
@@ -492,6 +641,7 @@ function start() {
     ctx.rebuildMenu();
     taskWatch.start();
     needs.start();
+    live.start();
 
     const first = earlyLink || linkIn(process.argv);
     if (first) handleLink(first);
@@ -546,7 +696,9 @@ function start() {
     if (answer === 'cancel') return event.preventDefault();
     ctx.left = true;
     ctx.awake?.stop();
+    ctx.live?.stop();
     ctx.tray?.stop();
+    ctx.speech?.dispose(); // nothing keeps listening after a quit
     ctx.direct?.closeAll(); // a conversation without a terminal is a program of this app: it ends with it, and is continued next time
     const host = ctx.host?.();
     if (answer === 'keep') {

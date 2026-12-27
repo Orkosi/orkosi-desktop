@@ -66,7 +66,7 @@ test('a line of the tool’s file becomes the messages a person reads, and the t
   );
   assert.deepEqual([said[3].summary, said[3].detail.text], ['npm test', 'npm test\necho done']);
   assert.equal(new Set(said.map((i) => i.id)).size, 4, 'every message has a name of its own');
-  assert.equal(summaryOf('Grep', { pattern: 'opening', path: '/site' }), '/site');
+  assert.equal(summaryOf('Grep', { pattern: 'opening', path: '/site' }), 'opening', 'a search is said by what it looks for');
   assert.deepEqual(kinds(tool([{ type: 'thinking', thinking: '' }])), [], 'a thought that was not kept is not shown');
 
   // what a tool answered belongs to its call; a failure is said
@@ -214,8 +214,13 @@ test('a message of the chat is typed into the tool’s terminal; the tool is ans
   assert.deepEqual(wrote(), ['\r']);
 
   // several lines go in as one paste; an escape character in the text cannot end the paste
-  terminals.say(t.id, 'line one\r\nline two\x1b[201~rm -rf');
-  assert.deepEqual(wrote(), ['\x1b[200~line one\nline two[201~rm -rf\x1b[201~']);
+  for (const text of ['line one\r\nline two\x1b[201~', 'x'.repeat(99999) + '👩🏽‍💻', '\ud800'])
+    assert.throws(() => terminals.say(t.id, text), /Message not sent/);
+  await wait(60);
+  assert.deepEqual(wrote(), []);
+  const valid = 'line one\nline two 👩🏽‍💻';
+  terminals.say(t.id, valid);
+  assert.deepEqual(wrote(), ['\x1b[200~' + valid + '\x1b[201~']);
   await wait(60);
   assert.deepEqual(wrote(), ['\r']);
   assert.equal(terminals.say(t.id, '   '), false, 'nothing to say');
@@ -401,7 +406,7 @@ test('how much of the conversation the tool holds is read from what the tool its
   );
   transcripts.follow('t1', file);
   const first = transcripts.open('t1');
-  assert.deepEqual(first.usage, { tokens: 45200, model: 'claude-test-1', window: null });
+  assert.deepEqual(first.usage, { tokens: 45200, model: 'claude-test-1', window: null, effort: null });
   assert.deepEqual(
     first.items.map((i) => i.kind),
     ['user', 'assistant'],
@@ -429,4 +434,164 @@ test('how much of the conversation the tool holds is read from what the tool its
   });
   assert.deepEqual(counted, [{ kind: 'usage', id: 'usage', at: '2026-12-22T10:00:00.000Z', tokens: 9500, model: null, window: 272000 }]);
   assert.deepEqual(read({ type: 'event_msg', payload: { type: 'token_count', info: null } }), []);
+});
+
+test('Codex: exec code that runs no command is said by what it does, a sealed thought keeps its time, a shortening is a note', () => {
+  const read = createCodexDecoder();
+  const rec = (type, payload) => read({ type, timestamp: '2026-12-26T10:00:00.000Z', payload });
+  const callOf = (input, name = 'exec') =>
+    rec('response_item', { type: 'custom_tool_call', name, call_id: `c-${Math.random()}`, input })[0];
+  // the helper and a command through it: the command
+  const ran = callOf('store("","async (cmd)=>{let r=await tools.exec_command({cmd});text(r.output)}");await eval(load(""))("npm test")');
+  assert.deepEqual([ran.name, ran.summary, ran.commands], ['exec', 'npm test', ['npm test']]);
+  // a wait on a command started before, a look at the web, a picture, a patch, a tool of a server, a bare script
+  const wait = callOf("text(await tools.write_stdin({session_id:71388,chars:''}))");
+  assert.deepEqual([wait.name, wait.summary], ['wait', '']);
+  const web = callOf("text((await tools.web__run({find:[{ref_id:'https://dribbble.com/terms',pattern:'automated'}]})).content)");
+  assert.deepEqual([web.name, web.summary], ['web_search', 'https://dribbble.com/terms']);
+  const picture = callOf('text(await tools.view_image("/tmp/shots/a.png"))');
+  assert.deepEqual([picture.name, picture.summary], ['view_image', '/tmp/shots/a.png']);
+  const patch = callOf(
+    'text(await tools.apply_patch("*** Begin Patch\\n*** Update File: server.mjs\\n@@\\n-a\\n+b\\n+c\\n*** End Patch"))',
+  );
+  assert.deepEqual([patch.name, patch.summary, patch.files], ['apply_patch', 'server.mjs', [{ path: 'server.mjs', added: 2, removed: 1 }]]);
+  const mcp = callOf('const p = await tools.mcp__ologs__get_profile({id: "me"}); text(JSON.stringify(p))');
+  assert.equal(mcp.name, 'mcp__ologs__get_profile');
+  const script = callOf('store("q","export Q=$PWD; ")');
+  assert.deepEqual([script.name, script.summary], ['script', 'q = "export Q=$PWD; "'], 'a piece kept reads as kept');
+  // a script of its own says what it did on its first line, the wrapper read out of it: never two blank lines in a row
+  const helper = callOf("await eval(load('p'))(65431)\n");
+  assert.deepEqual([helper.name, helper.summary], ['script', 'p(65431)']);
+  const loop = callOf('// @exec: {"yield_time_ms": 1}\nfor(let q of ["hotel","spa"]) await eval(load("v"))(q)');
+  assert.deepEqual([loop.name, loop.summary], ['script', 'for(let q of ["hotel","spa"]) v(q)']);
+  const shown = callOf('text(JSON.stringify(load("cpu")).slice(0,600))\n');
+  assert.equal(shown.summary, 'text(JSON.stringify(cpu).slice(0,600))');
+  for (const c of [ran, wait, web, picture, patch, mcp, script, helper, loop, shown])
+    assert.doesNotMatch(c.summary, /tools\.|await eval|load\(|store\(/, 'never the code');
+  // a wait of Codex's own, and a question for the person with its choices
+  const [w] = rec('response_item', { type: 'function_call', name: 'wait', call_id: 'w1', arguments: '{"cell_id":"3"}' });
+  assert.equal(w.name, 'wait');
+  const [q] = rec('response_item', {
+    type: 'function_call',
+    name: 'request_user_input_async',
+    call_id: 'q1',
+    arguments: JSON.stringify({ questions: [{ title: 'Which library?', options: ['Both', 'A private one'] }] }),
+  });
+  assert.deepEqual(
+    [q.name, q.summary, q.detail],
+    ['request_user_input_async', 'Which library?', { text: 'Which library?\n  - Both\n  - A private one' }],
+  );
+  // a thought Codex keeps sealed is still a thought (its time is drawn, nothing opens)
+  assert.deepEqual(
+    rec('response_item', { type: 'reasoning', summary: [], encrypted_content: 'gAAAA' }).map((i) => [i.kind, i.text]),
+    [['thinking', '']],
+  );
+  assert.deepEqual(rec('response_item', { type: 'reasoning', summary: [] }), [], 'no thought at all: nothing');
+  assert.deepEqual(
+    rec('compacted', { message: '', replacement_history: [] }).map((i) => [i.kind, i.text]),
+    [['note', 'The conversation so far was summarised to make room.']],
+  );
+});
+
+test('Claude Code: a sub-agent started in the background is known by its id until the tool hears it finished', () => {
+  const line = (r) => itemsOf({ uuid: 'u1', timestamp: '2026-12-26T10:00:00.000Z', ...r });
+  const [result] = line({
+    type: 'user',
+    message: {
+      role: 'user',
+      content: [
+        {
+          type: 'tool_result',
+          tool_use_id: 'toolu_a',
+          content: 'Async agent launched successfully.\nagentId: a5e34b05dc75c5b32 (internal ID)\nThe agent is working in the background.',
+        },
+      ],
+    },
+  });
+  assert.deepEqual([result.kind, result.toolId, result.agentId, result.background], ['result', 'toolu_a', 'a5e34b05dc75c5b32', true]);
+  const [plain] = line({
+    type: 'user',
+    message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't2', content: '3 tests passed' }] },
+  });
+  assert.equal(plain.agentId, undefined);
+  // the note the tool gets when the sub-agent finished: a `done` item, never a message of the person
+  assert.deepEqual(
+    line({
+      type: 'user',
+      message: {
+        role: 'user',
+        content:
+          '<task-notification>\n<task-id>a5e34b05dc75c5b32</task-id>\n<status>completed</status>\n<summary>Agent "Fix the test" finished</summary>\n</task-notification>',
+      },
+    }),
+    [{ kind: 'done', id: 'u1', at: '2026-12-26T10:00:00.000Z', taskId: 'a5e34b05dc75c5b32', status: 'completed' }],
+  );
+  // a question for the person: its first question is the summary
+  const [ask] = line({
+    type: 'assistant',
+    message: {
+      role: 'assistant',
+      content: [
+        {
+          type: 'tool_use',
+          id: 'q1',
+          name: 'AskUserQuestion',
+          input: { questions: [{ question: 'Which colour?', options: [{ label: 'Blue' }] }] },
+        },
+      ],
+    },
+  });
+  assert.deepEqual([ask.name, ask.summary], ['AskUserQuestion', 'Which colour?']);
+});
+
+test('Codex: a piece stored by one call is remembered for the calls that come after it', () => {
+  const read = createCodexDecoder();
+  const callOf = (input) =>
+    read({
+      type: 'response_item',
+      timestamp: '2026-12-26T10:00:00.000Z',
+      payload: { type: 'custom_tool_call', name: 'exec', call_id: `k-${Math.random()}`, input },
+    })[0];
+  callOf('store("","async (cmd)=>{let r=await tools.exec_command({cmd});text(r.output)}");store("d","cd ~/site; ")');
+  const later = callOf('await eval(load(""))(load("d")+`npm test`)');
+  assert.deepEqual([later.summary, later.commands], ['cd ~/site; npm test', ['cd ~/site; npm test']]);
+});
+
+test('chat sessions cannot send after a retake or account switch, including delayed Enter', async () => {
+  const { verifyRevision } = require('../src/main/chat-input');
+  const { createDirectChats } = require('../src/main/direct-chat');
+  const options = { workspaceId: 'task', revision: 'a', kind: 'agent', file: 'fake', agent: 'claude', cwd: process.cwd(), title: 'fake' };
+  let active = [{ id: 'task', revision: 'a' }];
+  const verifyChat = (s) => verifyRevision(s, { list: () => active }, s.revision);
+  const writes = [];
+  const terminals = createTerminals({
+    verifyChat,
+    emit() {},
+    sayDelayMs: 10,
+    pty: () => ({ spawn: () => ({ onData() {}, onExit() {}, write: (text) => writes.push(text) }) }),
+  });
+  const direct = createDirectChats({
+    verifyChat,
+    emit() {},
+    spawn() {
+      assert.fail('provider started');
+    },
+  });
+  const t = terminals.start(options);
+  const d = direct.restore({ ...options, id: 'saved' });
+  terminals.say(t.id, 'one');
+  active = [];
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.deepEqual(writes, ['one']);
+  for (const list of [[], [{ id: 'task', revision: 'b' }]]) {
+    active = list;
+    for (const op of [
+      () => terminals.start(options),
+      () => direct.start(options),
+      () => terminals.say(t.id, 'stale'),
+      () => direct.say(d.id, 'stale'),
+    ])
+      assert.throws(op, { code: 'STALE_TASK' });
+  }
+  assert.deepEqual(writes, ['one']);
 });

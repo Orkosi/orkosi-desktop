@@ -39,7 +39,7 @@ function rowsOf(items) {
       if (made) made.result = item;
       continue;
     }
-    if (item.kind === 'usage' || item.kind === 'title') continue;
+    if (item.kind === 'usage' || item.kind === 'title' || item.kind === 'done') continue;
     const row = { ...item };
     if (item.kind === 'tool') calls.set(item.id, row);
     out.push(row);

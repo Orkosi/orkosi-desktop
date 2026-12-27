@@ -1,0 +1,7 @@
+# The packaged guidance is checked byte for byte. Shell fixtures and release
+# manifests also require the same bytes on every builder.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.icns binary

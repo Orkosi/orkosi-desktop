@@ -14,24 +14,38 @@
  * `--archive` makes no installer: the unpacked app is packed as it is (.tar.gz for Linux, .zip for Windows and Mac),
  * which needs no second copy of the app on disk. An installer needs about 700 MB free, an archive about 450 MB;
  * the script stops before a step that would fill the disk.
+ * `--also-archive` makes the installers AND the archive from the same unpacked copy: what a runner of
+ * .github/workflows/release.yml does for its own system, so a release's archive and installer hold the same files.
+ *
+ * Every file is named Orkosi-<version>-<mac|win|linux>-<arm64|x64>.<ext>. electron-builder writes the Linux
+ * processor the Debian way (amd64) or the AppImage way (x86_64); those are renamed to the one word the other files
+ * and scripts/release-assets.mjs use.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { builderArgs, macSigning, says } from './mac-signing.mjs';
+import { signingArgs } from './release-signing.mjs';
+import { normalName } from './release-assets.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const release = path.join(root, 'release');
 const scope = path.join(root, 'node_modules', '@lydell');
 const version = JSON.parse(fs.readFileSync(path.join(scope, 'node-pty', 'package.json'), 'utf8')).version;
 const SYSTEMS = { mac: 'darwin', linux: 'linux', win: 'win32' };
-const TARGETS = { mac: ['dmg'], linux: ['AppImage', 'deb'], win: ['nsis'] };
+// (the Mac zip is what a signed copy downloads to update itself: scripts/update-feed.mjs names it in latest-mac.yml)
+const TARGETS = { mac: ['dmg', 'zip'], linux: ['AppImage', 'deb'], win: ['nsis'] };
 const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { cwd: root, stdio: 'inherit', ...opts });
 
+// Windows npm and npx are shell shims, not executables. Use the local CLI entry points
+// with this Node runtime and the system archiver, even under a Git Bash runner.
+const tar = process.platform === 'win32' ? path.join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar';
+const builder = path.join(root, 'node_modules/electron-builder/cli.js');
 const args = process.argv.slice(2);
 const lowDisk = args.includes('--low-disk');
 const archive = args.includes('--archive');
+const alsoArchive = args.includes('--also-archive');
 const appVersion = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version;
 
 /** Stops before a step that would fill the disk (other work on this computer needs room too). */
@@ -42,7 +56,7 @@ function needFree(mb, step) {
 }
 const [system, ...asked] = args.filter((a) => !a.startsWith('--'));
 if (!SYSTEMS[system]) {
-  console.error('usage: npm run dist -- <mac|linux|win> [arm64|x64 ...] [--low-disk] [--archive]');
+  console.error('usage: npm run dist -- <mac|linux|win> [arm64|x64 ...] [--low-disk] [--archive | --also-archive]');
   process.exit(2);
 }
 const archs = asked.length ? asked : system === 'win' ? ['x64'] : ['arm64', 'x64'];
@@ -55,12 +69,25 @@ function onlyPty(platform, arch) {
   }
   const dir = path.join(scope, wanted);
   if (fs.existsSync(dir)) return;
-  const tgz = execFileSync('npm', ['pack', `@lydell/${wanted}@${version}`, '--silent'], { cwd: scope, encoding: 'utf8' })
+  const tgz = execFileSync(
+    process.execPath,
+    [
+      process.env.npm_execpath ||
+        path.resolve(
+          path.dirname(process.execPath),
+          process.platform === 'win32' ? 'node_modules/npm/bin/npm-cli.js' : '../lib/node_modules/npm/bin/npm-cli.js',
+        ),
+      'pack',
+      `@lydell/${wanted}@${version}`,
+      '--silent',
+    ],
+    { cwd: scope, encoding: 'utf8' },
+  )
     .trim()
     .split('\n')
     .pop();
   fs.mkdirSync(dir);
-  execFileSync('tar', ['-xzf', path.join(scope, tgz), '-C', dir, '--strip-components=1']);
+  execFileSync(tar, ['-xzf', path.join(scope, tgz), '-C', dir, '--strip-components=1']);
   fs.rmSync(path.join(scope, tgz));
   // debug symbols of the Windows build are ten times the size of the module and never loaded
   for (const file of fs.readdirSync(dir, { recursive: true })) if (String(file).endsWith('.pdb')) fs.rmSync(path.join(dir, String(file)));
@@ -91,17 +118,35 @@ const files = () => (fs.existsSync(release) ? fs.readdirSync(release).filter((n)
 
 // the Mac build: with the Developer ID of this computer, and Apple's check, when they are there (mac-signing.mjs)
 const signing = system === 'mac' ? macSigning() : { identity: null, profile: '', notary: false };
-const signArgs = builderArgs(signing.identity, signing.notary);
+const extraSigning = signingArgs(system, signing);
+const signArgs = [...builderArgs(signing.identity, signing.notary), ...extraSigning];
+function checkWindowsSignature(file) {
+  if (system !== 'win' || !extraSigning.length) return;
+  run(
+    'powershell.exe',
+    [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      "if ((Get-AuthenticodeSignature -LiteralPath $env:ORKOSI_VERIFY_FILE).Status -ne 'Valid') { throw 'Signature verification failed' }",
+    ],
+    { env: { ...process.env, ORKOSI_VERIFY_FILE: file } },
+  );
+}
 // (electron-builder's notary step reads the profile's name from here)
 const signEnv = signing.notary ? { ...process.env, APPLE_KEYCHAIN_PROFILE: signing.profile } : process.env;
 if (system === 'mac') console.log(says(signing));
 
-run('npx', ['vite', 'build']);
+run(process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js'), 'build']);
+// the dictation helper goes beside the app on a Mac (electron-builder.yml copies native/speech-mac/out; the folder
+// has to be there on every system, empty where no helper is built)
+fs.mkdirSync(path.join(root, 'native', 'speech-mac', 'out'), { recursive: true });
+if (system === 'mac') run(process.execPath, ['scripts/speech-mac.mjs']);
 for (const arch of archs) {
   onlyPty(SYSTEMS[system], arch);
   // 1. the unpacked app (on a Mac: not signed by electron-builder, see 2)
   needFree(450, 'Putting the app together');
-  run('npx', ['electron-builder', `--${system}`, `--${arch}`, '--dir', '--publish', 'never', ...signArgs], { env: signEnv });
+  run(process.execPath, [builder, `--${system}`, `--${arch}`, '--dir', '--publish', 'never', ...signArgs], { env: signEnv });
   if (lowDisk) dropElectronArchives();
   const unpacked = unpackedDir(arch);
   const app =
@@ -111,16 +156,21 @@ for (const arch of archs) {
           fs.readdirSync(unpacked).find((n) => n.endsWith('.app')),
         )
       : unpacked;
+  if (system === 'win') checkWindowsSignature(path.join(unpacked, 'Orkosi.exe'));
   // 2. the local seal, when there is no Developer ID: Apple silicon runs nothing without one, and a broken one
   //    stops the app from opening. With a Developer ID electron-builder signed the app in step 1 (and Apple checked it).
   if (system === 'mac') {
     if (process.platform !== 'darwin') throw new Error('The Mac installer is built on a Mac (its seal is made by macOS).');
     if (!signing.identity) run('codesign', ['--force', '--deep', '--sign', '-', app]);
     run('codesign', ['--verify', '--deep', '--strict', app]);
+    if (signing.notary) {
+      run('xcrun', ['stapler', 'validate', app]);
+      run('spctl', ['--assess', '--type', 'execute', '--verbose', app]);
+    }
   }
   const each = (full) => lowDisk && process.env.ORKOSI_DIST_EACH && run('sh', ['-c', process.env.ORKOSI_DIST_EACH, 'dist-each', full]);
   // 3a. the app as it is, in one archive
-  if (archive) {
+  if (archive || alsoArchive) {
     needFree(180, 'Packing the archive');
     const name = `Orkosi-${appVersion}-${system}-${arch}`;
     if (system === 'mac') {
@@ -134,7 +184,9 @@ for (const arch of archs) {
       // (packed on a Mac, tar would write the Mac's own file notes into the archive, and every Linux tar then
       // warns about each one while unpacking: COPYFILE_DISABLE and --no-xattrs keep them out)
       if (system === 'linux')
-        run('tar', ['--no-xattrs', '-czf', out, name], { cwd: release, env: { ...process.env, COPYFILE_DISABLE: '1' } });
+        run(tar, ['--no-xattrs', '-czf', out, name], { cwd: release, env: { ...process.env, COPYFILE_DISABLE: '1' } });
+      // (a Windows computer has no `zip`; its own tar writes a zip when the name ends in .zip)
+      else if (process.platform === 'win32') run(tar, ['-a', '-cf', out, name], { cwd: release });
       else run('zip', ['-r', '-q', '-X', out, name], { cwd: release });
       fs.renameSync(named, unpacked);
       each(path.join(release, out));
@@ -144,8 +196,8 @@ for (const arch of archs) {
   for (const target of archive ? [] : TARGETS[system]) {
     needFree(450, `The ${target} installer`);
     const before = new Set(files());
-    run('npx', [
-      'electron-builder',
+    run(process.execPath, [
+      builder,
       `--${system}`,
       target,
       `--${arch}`,
@@ -156,13 +208,21 @@ for (const arch of archs) {
       // (the app is signed already: only the installer is made here)
       ...(signing.identity ? signArgs.map((a) => (a.startsWith('-c.mac.notarize=') ? '-c.mac.notarize=false' : a)) : signArgs),
     ]);
-    for (const name of files()) {
-      if (before.has(name)) continue;
-      const full = path.join(release, name);
+    for (const made of files()) {
+      if (before.has(made)) continue;
+      let name = made;
+      let full = path.join(release, name);
       if (/\.(blockmap|yml|yaml)$/.test(name)) {
         fs.rmSync(full);
         continue;
       }
+      // one name scheme for every file of a release (release-assets.mjs reads these names)
+      if (normalName(name) !== name) {
+        name = normalName(name);
+        fs.renameSync(full, path.join(release, name));
+        full = path.join(release, name);
+      }
+      if (name.endsWith('.exe')) checkWindowsSignature(full);
       // the disk image itself is signed and checked too, and carries Apple's answer: it opens with no network
       if (system === 'mac' && name.endsWith('.dmg') && signing.identity) {
         run('codesign', ['--force', '--timestamp', '--sign', signing.identity.name, full]);

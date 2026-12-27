@@ -104,6 +104,30 @@ test('the browser’s own boxes look like the app’s fields: no spinner, no res
   assert.match(css, /::-webkit-calendar-picker-indicator\s*\{[^}]*opacity/);
 });
 
+test('a table wider than its window says so at the edge that hides more, and never with a gradient ground', () => {
+  const css = kitCss();
+  assert.match(css, /\.ok-table-edge\[data-edge=(?:'|")?right(?:'|")?\]/);
+  assert.match(css, /\.ok-table-edge\[data-edge=(?:'|")?left(?:'|")?\]/);
+  assert.match(css, /\.ok-table-edge::before,\s*\.ok-table-edge::after\s*\{[^}]*pointer-events:\s*none/);
+  // the shade is an overlay on the edge box, never the table's own background (the contrast check reads text on it)
+  const wrap = css.match(/\.ok-table-wrap\s*\{([^}]*)\}/)?.[1] || '';
+  assert.doesNotMatch(wrap, /gradient/);
+});
+
+test('one menu of actions: the kit’s Menu, and no screen keeps a styling of its own', () => {
+  const css = kitCss();
+  assert.match(css, /\.ok-more-list\s*\{/);
+  assert.match(css, /\.ok-more-list \.is-danger\s*\{[^}]*var\(--danger\)/);
+  for (const file of files(root, /\.css$/)) {
+    const own = read(file).match(/\.(hm|sc|ada)-menu(?:-list)?\s*[{,]/g);
+    assert.equal(own, null, `${path.relative(root, file)} styles a menu of its own: ${own?.join(' ')}`);
+  }
+  for (const file of files(root, /\.jsx$/)) {
+    const local = read(file).match(/^(?:export )?function Menu\(/m);
+    assert.ok(!local || file.endsWith('kit.jsx'), `${path.relative(root, file)} declares a Menu of its own`);
+  }
+});
+
 test('a filled button that repeats per row is outlined; a disabled main button has a flat look of its own', () => {
   const css = kitCss();
   assert.match(css, /\.ok-table \.btn-primary,\s*\.ok-rows \.btn-primary,\s*\.ok-repeat \.btn-primary\s*\{/);

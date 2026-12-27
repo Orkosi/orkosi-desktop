@@ -6,6 +6,7 @@
  */
 
 const { execFile } = require('node:child_process');
+const path = require('node:path');
 
 class GitError extends Error {
   /** @param {string} message @param {string} code @param {string} [detail] */
@@ -52,6 +53,8 @@ function createGit({ env, bin = 'git' }) {
    */
   async function run(args, { cwd, timeout = 120000, allowFail = false, env: extra = {} } = {}) {
     const childEnv = { ...(await env()), GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'auto', LC_ALL: 'C', ...extra };
+    // A background status refresh should never take the index lock while the person's tool commits.
+    if (args[0] === 'status') childEnv.GIT_OPTIONAL_LOCKS = '0';
     return new Promise((resolve, reject) => {
       execFile(bin, args, { cwd, timeout, env: childEnv, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }, (err, stdout, stderr) => {
         if (!err) return resolve(String(stdout));
@@ -72,4 +75,15 @@ function createGit({ env, bin = 'git' }) {
   };
 }
 
-module.exports = { createGit, GitError, explain };
+/**
+ * A path git printed (`rev-parse --show-toplevel`, `%(worktreepath)`), in the form of this system: git writes every
+ * path with forward slashes, Windows included, and the app compares, shows and hands on paths in the system's own.
+ * @param {string} printed
+ * @returns {string}
+ */
+function systemPath(printed) {
+  const text = String(printed || '').trim();
+  return text ? path.normalize(text) : text;
+}
+
+module.exports = { createGit, GitError, explain, systemPath };

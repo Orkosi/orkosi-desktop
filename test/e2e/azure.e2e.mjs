@@ -14,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import { execFileSync } from 'node:child_process';
-import { launch, close } from './launch.mjs';
+import { launch, close, removeFixture } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
 
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -157,7 +157,8 @@ test(
       const kept = fs.readFileSync(path.join(userData, 'settings.json'), 'utf8');
       assert.equal(JSON.parse(kept).azureSite, azure.site);
       assert.equal(kept.includes(TOKEN), false, 'the token is not in the settings: it is kept apart, as a secret');
-      assert.equal(fs.statSync(path.join(userData, 'secrets.json')).mode & 0o777, 0o600);
+      // (a file's mode is a POSIX thing; on Windows the person's own folders are theirs by the system's rights)
+      if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(userData, 'secrets.json')).mode & 0o777, 0o600);
       await shot('99-azure-connected');
 
       // a branch started from a work item: named after it, with what the item says in the folder
@@ -307,7 +308,7 @@ test(
       await close(app);
       await standIn.close();
       await azure.close();
-      fs.rmSync(dir, { recursive: true, force: true });
+      removeFixture(dir);
     }
   },
 );

@@ -27,31 +27,63 @@ extraResources:
     to: pty-host/node_modules/@xterm/headless
   - from: node_modules/@xterm/addon-serialize
     to: pty-host/node_modules/@xterm/addon-serialize
+  # dictation: the small helper that is the system's own speech recogniser (native/speech-mac, built by
+  # scripts/speech-mac.mjs on a Mac; the folder is empty on the other systems and the app then shows no microphone)
+  - from: native/speech-mac/out
+    to: speech
+    filter: ['orkosi-speech']
 # node-pty ships prebuilt binaries for every system: nothing is compiled at packaging time
 npmRebuild: false
 artifactName: Orkosi-${version}-${os}-${arch}.${ext}
 protocols:
   - name: Orkosi
     schemes: [orkosi]
+# The app updates itself from the release page of this repository (src/main/self-update.js, electron-updater): the
+# feed files are written by scripts/release-assets.mjs. Nothing is uploaded by electron-builder (dist.mjs passes
+# --publish never); a signed Mac, the Windows installer's copy and the Linux AppImage are the ones that can.
+publish:
+  provider: github
+  owner: Orkosi
+  repo: orkosi-desktop
 mac:
   category: public.app-category.developer-tools
   icon: build/icon.icns
-  target: [dmg]
+  # the .dmg installs; the .zip is what a signed copy downloads to update itself
+  target: [dmg, zip]
   darkModeSupport: true
   # no Developer ID certificate yet: the app is sealed with a local (ad-hoc) signature so Apple silicon runs it.
   # docs/RELEASE.md: with a certificate, remove these two lines and notarize.
   identity: '-'
   hardenedRuntime: false
+  # the system's own words when it asks, the first time a message is dictated (src/main/speech.js)
+  extendInfo:
+    NSMicrophoneUsageDescription: Orkosi listens while you dictate a message. The sound is turned into words on this computer and is not kept.
+    NSSpeechRecognitionUsageDescription: Orkosi turns what you say into words on this computer. Nothing is sent anywhere.
 dmg:
   title: Orkosi ${version}
+# The Linux and Windows installers (AppImage, deb, the one-click .exe) are made by GitHub's runners on a version
+# tag (.github/workflows/release.yml): their packers are Intel programs an Apple silicon Mac without Rosetta cannot
+# run. The archives (.tar.gz, .zip) need no packer and are made on any computer (`npm run dist -- linux --archive`).
+# scripts/dist.mjs names every file Orkosi-<version>-<system>-<arm64|x64>.<ext>; scripts/release-assets.mjs copies
+# each under its name without the version.
 linux:
   target: [AppImage, deb]
   category: Development
   icon: build/icon.png
   executableName: orkosi
   synopsis: Orkosi, and your products built on this computer
+  description: Every page of Orkosi as a screen of the app, and your products built on this computer by the coding tool you already use.
   maintainer: Orkosi <support@orkosi.com>
+  vendor: Orkosi
   mimeTypes: [x-scheme-handler/orkosi]
+  desktop:
+    entry:
+      StartupWMClass: Orkosi
+deb:
+  # (electron-builder's own after-install step gives the sandbox helper the rights it needs, so the app installed
+  # from the .deb builds its sandbox on every system; build/linux-launcher.sh then changes nothing)
+  packageCategory: devel
+  priority: optional
 win:
   target: [nsis]
   icon: build/icon.ico
@@ -59,6 +91,14 @@ win:
   signAndEditExecutable: false
 afterPack: scripts/after-pack.cjs
 nsis:
+  # A one-click, per-user NSIS install uses the package name as its folder (Programs\orkosi-desktop).
+  # The PowerShell script manages an independent ZIP installation in Programs\Orkosi.
   oneClick: true
   perMachine: false
   shortcutName: Orkosi
+  createDesktopShortcut: false
+  createStartMenuShortcut: true
+  runAfterFinish: true
+  # the person's folders and settings stay when the app is removed
+  deleteAppDataOnUninstall: false
+  uninstallDisplayName: Orkosi

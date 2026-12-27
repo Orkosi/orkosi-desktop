@@ -43,7 +43,16 @@ async function startTest(pair, valid) {
     if (source[key]) env[key] = source[key];
   }
   if (!valid()) return 'Connection closed.';
-  const worker = fork(runner, [npm], { cwd: pair.dir, env, execArgv: [], stdio: ['ignore', 'pipe', 'pipe', 'ipc'], windowsHide: true });
+  // Windows ties ordinary children to the parent's job. Keep the supervisor alive long enough to terminate
+  // the npm process tree on IPC disconnect even if the desktop itself is forcibly closed.
+  const worker = fork(runner, [npm], {
+    cwd: pair.dir,
+    env,
+    execArgv: [],
+    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+    windowsHide: true,
+    detached: process.platform === 'win32',
+  });
   const run = { worker };
   pair.child = run;
   pair.warning = null;

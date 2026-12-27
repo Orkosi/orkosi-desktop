@@ -286,7 +286,7 @@ button.an-ranked-row:focus-visible {
   display: flex;
   align-items: center;
   gap: 9px;
-  min-width: 0;
+  min-width: 150px;
 }
 .an-letter {
   display: grid;

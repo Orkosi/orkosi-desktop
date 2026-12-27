@@ -26,8 +26,25 @@ import RemoteSide from './RemoteSide.jsx';
 import { SentBack, TaskChip, TaskReport, useTaskState } from './TaskState.jsx';
 import Told from './Told.jsx';
 import { ChecksLine } from './OwnChecks.jsx';
+import StartBox from './StartBox.jsx'; // the message box before a conversation has begun
 
 const MOST_PANES = 4; // terminals drawn at one time
+
+/** The name of this computer, asked once for the window (what stands under the message box). */
+let machineName = null;
+function useMachineName() {
+  const [name, setName] = useState(machineName);
+  useEffect(() => {
+    if (machineName) return;
+    call('machine:get')
+      .then((m) => {
+        machineName = m?.name || 'This computer';
+        setName(machineName);
+      })
+      .catch(() => setName('This computer'));
+  }, []);
+  return name || 'This computer';
+}
 
 /** "~/work/sites/harbor/my-site" → "…/harbor/my-site": the top line names a folder by its last two names. */
 export const shortPath = (dir) => {
@@ -216,9 +233,11 @@ export default function Workspace({
    * drive without a terminal opens as a chat of the app (main/direct-chat.js) unless `inTerminal` or the person's
    * setting says its terminal; "continue the last one" is something only the tool's terminal offers.
    */
-  const start = async (kind, first = true, resume = false, aside = false, session = null, inTerminal = false) => {
+  const start = async (kind, first = true, resume = false, aside = false, session = null, inTerminal = false, chosen = null) => {
     try {
-      const input = session ? { agent: session.agent, session: session.id, first: false } : { agent, first, resume };
+      const input = session
+        ? { agent: session.agent, session: session.id, first: false }
+        : { agent: chosen?.agent || agent, first, resume };
       const asChat =
         kind === 'agent' &&
         !remote &&
@@ -226,16 +245,33 @@ export default function Workspace({
         !inTerminal &&
         toolOpens !== 'terminal' &&
         Boolean(allAgents.find((a) => a.id === input.agent)?.direct);
+      // what the message box chose for this conversation: the model, how hard it thinks, its first message
+      const picked = chosen
+        ? {
+            model: chosen.model || null,
+            effort: chosen.effort || null,
+            fast: chosen.fast === true,
+            message: chosen.message || null,
+            mode: chosen.mode || null,
+          }
+        : {};
       const made = asChat
-        ? await call('chat:start', { workspaceId: workspace.id, agent: input.agent, session: input.session, first: input.first })
-        : await call('term:start', { workspaceId: workspace.id, kind, ...input, cols: 110, rows: 32 });
+        ? await call('chat:start', { workspaceId: workspace.id, agent: input.agent, session: input.session, first: input.first, ...picked })
+        : await call('term:start', { workspaceId: workspace.id, kind, ...input, ...picked, cols: 110, rows: 32 });
+      // an empty conversation this one takes the place of
+      if (chosen?.replace) await close(chosen.replace);
       setTerms((list) => [...list, made]);
       if (aside) putBeside(made.id);
       else show(made.id);
+      if (chosen?.agent && chosen.agent !== agent) setAgent(chosen.agent);
+      return made;
     } catch (err) {
       toast(err.message);
+      return null;
     }
   };
+  /** A new conversation with the tool and model the message box chose (another tool cannot take over a running one). */
+  const startWith = (what) => start('agent', !what.message && isTask, false, false, null, false, what);
   const close = async (id) => {
     await call('term:close', id).catch(() => {});
     setTerms((list) => {
@@ -383,13 +419,33 @@ export default function Workspace({
   const inFront = panes[pane] || shown;
   // the site a program of this folder says it serves (the last one a running terminal printed)
   const served = [...terms].reverse().find((t) => t.running && t.site) || null;
-  // a tool on another computer keeps its conversation file there: only its terminal can be shown
-  const canChat = (t) => Boolean(t && t.kind === 'agent' && !t.remote && allAgents.find((a) => a.id === t.agent)?.canChat);
-  // a chat of the app has no terminal at all: the tool is driven directly
-  const viewOf = (t) =>
-    t?.direct ? 'chat' : canChat(t) ? views[t.id] || localStorage.getItem('orkosi.toolView') || 'terminal' : 'terminal';
+  const toolOf = (t) => allAgents.find((a) => a.id === t?.agent);
+  // a tool whose conversation this app reads (Claude Code, Codex, Gemini CLI, Cursor Agent, opencode) can be a
+  // chat; on another computer, only one whose file of lines is read through the same ssh (not a database there)
+  const canChat = (t) => Boolean(t && t.kind === 'agent' && (t.remote ? toolOf(t)?.remoteChat : toolOf(t)?.canChat));
+  /** Why a coding tool's conversation is not a chat, in one line; '' when it is, or when it is no coding tool. */
+  const whyNoChat = (t) => {
+    if (!t || t.kind !== 'agent' || canChat(t)) return '';
+    const name = toolOf(t)?.name || t.title;
+    if (t.remote && toolOf(t)?.canChat) return `${name} keeps its conversation in a database on ${remote?.host || 'the other computer'}.`;
+    return `${name} keeps no conversation this app can read.`;
+  };
+  // a chat of the app has no terminal at all: the tool is driven directly. A tool whose conversation can be read
+  // (Claude Code, Codex) opens as a chat unless the person chose the terminal in Settings; the choice made with the
+  // switch is kept for that conversation, and is what the next one starts with
+  const viewOf = (t) => {
+    if (t?.direct) return 'chat';
+    if (!canChat(t)) return 'terminal';
+    const kept = views[t.id] || localStorage.getItem(`orkosi.toolView.${t.id}`) || localStorage.getItem('orkosi.toolView');
+    if (kept === 'chat' || kept === 'terminal') return kept;
+    // (the setting speaks of the tool the app can drive itself: a person who sends that one to its terminal reads
+    // it there; any other tool whose conversation can be read, Codex among them, is read as a chat)
+    const direct = Boolean(allAgents.find((a) => a.id === t.agent)?.direct);
+    return toolOpens === 'terminal' && direct ? 'terminal' : 'chat';
+  };
   const setView = (id, view) => {
     localStorage.setItem('orkosi.toolView', view);
+    localStorage.setItem(`orkosi.toolView.${id}`, view);
     setViews((v) => ({ ...v, [id]: view }));
   };
   const frontTerm = terms.find((t) => t.id === inFront);
@@ -423,6 +479,7 @@ export default function Workspace({
       // the tool at work is told the command exists; what it does with it is in its own terminal, in front of the person
       call('chat:send', {
         id: askTool.id,
+        revision: askTool.revision,
         text: 'You can hand parts of this work to other coding tools, each in a branch and folder of its own, and read what they come to. Run "$ORKOSI_DESKTOP_CLI" help in this terminal and follow it.',
       })
         .then(() => toast(`Said to ${askTool.name}.`, 'ok'))
@@ -465,6 +522,16 @@ export default function Workspace({
 
   const isTask = workspace.kind !== 'folder';
   const building = isTask && workspace.state === 'building';
+  // under the message box: the computer, the folder (shown on this computer on a press) and the branch (switched or
+  // made in the git dialog, where this folder allows it)
+  const machine = useMachineName();
+  const whereUnder = {
+    machine: remote ? remote.host : machine,
+    folder: workspace.dir ? workspace.dir.split(/[\\/]/).filter(Boolean).pop() || workspace.title : workspace.title,
+    onFolder: remote ? null : () => call('ws:reveal', workspace.id),
+    branch: status?.branch || workspace.branch || null,
+    onBranch: !remote && workspace.repoDir ? () => setDialog({ git: isTask || workspace.worktree ? 'changes' : 'branches' }) : null,
+  };
   const tool = allAgents.find((a) => a.id === agent);
   const started = terms.some((t) => t.kind === 'agent');
   // the chosen tool opens as a chat of the app (no terminal), not as a program in a terminal
@@ -622,6 +689,20 @@ export default function Workspace({
             ))}
           </div>
         )}
+        {whyNoChat(frontTerm) && (
+          <>
+            {/* a coding tool whose conversation cannot be read: the choice stays, Chat cannot be pressed, and
+                the line above the terminal says why; the terminal is what is shown */}
+            <div className="seg" role="group" aria-label="How this session is shown">
+              <button type="button" disabled title={whyNoChat(frontTerm)}>
+                <Icon name="message-square" size={12} /> Chat
+              </button>
+              <button type="button" className="is-on" aria-pressed="true">
+                <Icon name="terminal" size={12} /> Terminal
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );
@@ -687,7 +768,7 @@ export default function Workspace({
           type="button"
           className="icon-btn"
           aria-label="On a schedule"
-          title="Start a tool here at set times"
+          title="Start a tool here at set times, or when something happens"
           onClick={() => setDialog('schedules')}
         >
           <Icon name="calendar-clock" />
@@ -887,6 +968,8 @@ export default function Workspace({
       <ChecksLine workspace={workspace} />
       <div className={`ws-body ${sideHidden ? 'no-side' : ''}`}>
         <div className={'ws-terms ' + browser.className}>
+          {/* a coding tool whose conversation this app cannot read: one line says why, above its terminal */}
+          {whyNoChat(frontTerm) && <div className="chat-why">{whyNoChat(frontTerm)}</div>}
           <div className={`term-stack ${split ? `is-split panes-${panes.length} ${stacked ? 'is-stacked' : ''}` : ''}`}>
             {terms.length === 0 ? (
               <div className="empty">
@@ -926,6 +1009,21 @@ export default function Workspace({
                     <Icon name="terminal" /> Open a terminal
                   </button>
                 )}
+                {/* the same message box as a conversation's: the tool and its model are chosen in it, and sending starts the tool */}
+                {tool && !remote && (
+                  <StartBox
+                    workspaceId={workspace.id}
+                    tools={agents}
+                    agent={agent}
+                    onAgent={setAgent}
+                    isTask={isTask}
+                    toast={toast}
+                    under={whereUnder}
+                    onStart={async (what) => {
+                      if (!(await startWith(what))) throw new Error(`${tool.name} did not start.`);
+                    }}
+                  />
+                )}
               </div>
             ) : (
               terms.map((t) => {
@@ -958,7 +1056,11 @@ export default function Workspace({
                       toolName={allAgents.find((a) => a.id === t.agent)?.name || t.title}
                       above={chatFront && t.id === inFront ? actions : null}
                       toast={toast}
-                      where={{ branch: status?.branch || workspace.branch || null, place: remote ? remote.host : 'This computer' }}
+                      where={whereUnder}
+                      tools={agents}
+                      onStartWith={startWith}
+                      dir={workspace.dir}
+                      onOpenFile={(path) => openFile({ path, view: 'file', asked: Date.now() })}
                       onTerminal={() => (t.direct ? start('shell') : setView(t.id, 'terminal'))}
                       onMode={(mode) => setTerms((list) => list.map((had) => (had.id === t.id ? { ...had, mode } : had)))}
                       onModel={(now) =>

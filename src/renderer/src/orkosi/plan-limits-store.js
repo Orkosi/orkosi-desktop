@@ -14,6 +14,7 @@ export function createPlanLimitsStore(read) {
   /** `answer`: undefined before the first read, null when the server has none, else the limits answer. */
   let current = { answer: undefined, absent: false };
   let reading = null;
+  let generation = 0;
   const listeners = new Set();
   const tell = () => listeners.forEach((listen) => listen(current));
 
@@ -22,21 +23,28 @@ export function createPlanLimitsStore(read) {
     if (current.absent) return Promise.resolve(null);
     if (reading) return reading;
     if (!force && current.answer !== undefined) return Promise.resolve(current.answer);
+    const mine = generation;
+    let failed = false;
     reading = read()
       .then((body) => {
+        if (mine !== generation) return;
         const answer = limitsAnswer(body);
         // (a body in another shape is an older server too: nothing of the plan is drawn from it)
         current = { answer, absent: answer === null };
       })
       .catch((err) => {
+        if (mine !== generation) return;
+        failed = true;
         const gone = err?.status === 404 || err?.code === 'NOT_FOUND';
         // (a refusal other than "no such route", or no network, keeps what is shown; the next read may succeed)
         current = { answer: gone ? null : (current.answer ?? null), absent: gone };
       })
       .then(() => {
+        if (mine !== generation) return null;
         reading = null;
         tell();
-        return current.answer;
+        // Keep the last reading on screen, but never timestamp it as a new report.
+        return failed ? null : current.answer;
       });
     return reading;
   }
@@ -49,6 +57,7 @@ export function createPlanLimitsStore(read) {
     bump: () => void load({ force: true }),
     /** Forgets everything: another person, workspace or stage. */
     reset() {
+      generation++;
       current = { answer: undefined, absent: false };
       reading = null;
       tell();

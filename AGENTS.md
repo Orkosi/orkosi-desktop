@@ -44,8 +44,11 @@ $env:ORKOSI_OPEN = 'no'; irm https://github.com/Orkosi/orkosi-desktop/releases/l
 ```
 
 It unpacks the app into `%LOCALAPPDATA%\Programs\Orkosi` and adds it to the Start menu. `$env:ORKOSI_DIR` and
-`$env:ORKOSI_VERSION` are its `--dir` and `--version`. `install.ps1` has not been run on a Windows computer yet:
-read what it prints, and when it fails, download the `.zip` from the release and unpack it instead.
+`$env:ORKOSI_VERSION` choose a destination and a release. The Windows runners check both x64 and ARM64.
+Use a dedicated empty folder. Starting with the 0.16.0 script, a script installation records the file list
+in `.orkosi-install`. To remove one, run `.\install.ps1 -Uninstall` with the same destination. It preserves
+settings and refuses a folder containing extra files or links. If a legacy folder cannot be verified,
+leave it intact and install in a new folder. Use Windows Settings for the standalone `.exe` installer.
 
 To check an install without opening the app:
 
@@ -56,7 +59,9 @@ test -x ~/.local/share/orkosi-desktop/orkosi && echo installed                  
 ```
 
 `scripts/install.sh` and `scripts/install.ps1` are the scripts, `scripts/release-assets.mjs` makes the files of a
-release they need, `test/install.test.js` tests both.
+release they need, `test/install.test.js` tests both. A release built by GitHub's runners also holds an installer
+for Windows (`.exe`) and Linux (`.AppImage`, `.deb`); the scripts keep to the archives, which need no
+administrator right (`test/release-kinds.test.js`).
 
 ## Check the computer (an agent)
 
@@ -98,7 +103,8 @@ terminals, branches in folders of their own, a chat with the coding tool, commit
   hand-back and after each turn of the tool, with what fails given back to it for up to two rounds
   (`src/main/own-checks.js`), files that look like secrets stop the hand-back (`src/main/own-secrets.js`), and what a
   computer lacks is said before the task is taken (`src/main/ready.js`). On Windows the Claude Code hooks run in
-  PowerShell with the app's own runtime; that path is untested on a Windows computer.
+  PowerShell with the app's own runtime. The Windows unit suite runs the generated PowerShell command with
+  Node and a local hook server. Project setup and archive scripts use Git Bash on Windows.
 - Inside a terminal of the app, `orkosi-desktop` (also `$ORKOSI_DESKTOP_CLI`) lets the tool at work start other
   tools in folders of their own, wait for them and read what they came to. `orkosi-desktop help` lists it.
 - Without the app, an assistant reaches Orkosi through its connector or its REST API:
@@ -124,6 +130,7 @@ Node.js 22 or later. A stage of Orkosi other than production: Settings in the ap
 | `test/`           | the logic of the main process, without Electron (`npm test`)                                 |
 | `test/e2e/`       | the real app against a stand-in of Orkosi and a stand-in coding tool (`npm run test:e2e`)    |
 | `scripts/`        | the dev server, the installers (`dist.mjs`), a release's files, the install scripts          |
+| `native/`         | the dictation helper for a Mac (Swift, the system's own recogniser; `npm run speech:mac`)    |
 | `build/`, `docs/` | the icons of the app; the release notes, the pictures of the README                          |
 
 ### Rules
@@ -141,7 +148,11 @@ Node.js 22 or later. A stage of Orkosi other than production: Settings in the ap
   its website name says. Each entry carries its reason. A merged page's id still leads to the page that holds it
   (`placeOf` in `orkosi/nav.js`) and the search still finds it by name; `test/nav-desktop.test.js` holds the rules.
 - A coding tool is the person's own program with the person's own sign-in. The app never reads, stores or
-  forwards that sign-in, and never says it "uses your subscription".
+  forwards that sign-in, and never says it "uses your subscription". The one exception is a switch the person
+  turns on themselves (the plan meter, `src/main/limits-ask.js`: one for Claude Code and Anthropic's usage
+  address, one for Cursor Agent and Cursor's own site): then the sign-in that tool keeps is read at the moment of
+  asking that one address, kept in memory alone, sent to that host and nowhere else, and never written or logged.
+  Off, nothing is read. No browser's cookies, ever.
 - Git credentials are the person's own. The app runs their git and explains a refusal in words.
 - Terminals live in their own process (`src/daemon/pty-host.js`, reached through `src/main/pty-client.js`), which
   runs as plain Node outside the app's archive: it may require only Node itself and the packages copied beside it
@@ -154,13 +165,20 @@ Node.js 22 or later. A stage of Orkosi other than production: Settings in the ap
   (`src/main/term-signals.js`). The app writes nothing into a tool's own settings to get it.
 - A chat is the person's own tool in one of two ways. Claude Code is driven without a terminal, by the lines it
   speaks itself when run that way (`src/main/direct-chat.js`); the other tools keep their terminal, the messages are
-  read from the file the tool itself writes (`src/main/transcript.js`) and a message is typed into the terminal.
-  The app never talks to the tool's maker. Full access is the person's choice for one conversation, behind a second
-  yes, and never a default.
+  read from the record the tool itself writes (`src/main/transcript*.js`: Claude Code's and Codex's and Gemini
+  CLI's files of lines, Cursor Agent's store, opencode's database; on another computer a file of lines is read
+  through the person's own ssh into a mirror here, `src/main/remote-chat.js`) and a message is typed into the
+  terminal. A tool with no record the app can read keeps its terminal and the Chat choice says so. The app never
+  talks to the tool's maker. Full access is the person's choice for one conversation, behind a second yes, and
+  never a default.
 - The app follows Orkosi's own path for a task its owner builds (`take`, `hand-back`, `give-back` of the public
   API) and adds no second path. What the server refuses, the app shows in the server's words.
 - A folder the person added is never deleted by the app, only forgotten. A folder the app made is removed only
   when it holds no unsaved work, or after the person says yes.
+- Dictation keeps the sound on the computer: the recogniser is the system's own, reached through
+  `native/speech-mac` (held to on-device recognition) and `src/main/speech.js`; the app never sends sound to a
+  service and never records it. Where no such recogniser exists the interface draws no microphone
+  (`speech:available`). The tests use a stand-in helper (`test/e2e/speech-stand-in.mjs`) and ask the system nothing.
 - Orkosi's brand: the tokens in `src/renderer/src/styles.css`, the pixel icons of `glyphs.json` (copied from the
   monorepo's `frontend/src/icons/glyphs`; a missing one is drawn there first), no icon package, no emoji.
 - Words on screen are plain: no internal identifiers, no jargon.
@@ -178,6 +196,11 @@ folders, of the terminals, of the chat or of the files extends one of the end-to
 
 Test runs set `ORKOSI_DESKTOP_USER_DATA` (their own profile, no keychain, no quit question),
 `ORKOSI_DESKTOP_ORIGIN` (the stand-in), `ORKOSI_DESKTOP_WORKSPACES` and `ORKOSI_DESKTOP_TOOL_PATH`.
+
+For one suite per process with per-file TAP output in `e2e-results/`, run `node test/e2e/run-platform.mjs`.
+Append `1 3` for the first of three groups. Set `ORKOSI_DESKTOP_APP` to the installed executable to run against
+it. On a headless Linux machine use `xvfb-run -a`. Windows tests with shell fixtures use Git for Windows and
+the system .NET Framework compiler. See [the build matrix](docs/RELEASE.md#the-builds-github-can-make).
 
 ### Orca
 

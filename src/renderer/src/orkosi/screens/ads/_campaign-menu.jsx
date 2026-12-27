@@ -1,36 +1,18 @@
 /**
  * _campaign-menu.jsx — the actions of one campaign, offered from its row in the list and from its page: publish or
  * resume (the one question first), pause, the dry run, reading the numbers again, editing, a copy, deleting. The
- * same words and the same questions wherever they are pressed. `RowMenu` is the small menu itself, for any row.
+ * same words and the same questions wherever they are pressed. `RowMenu` is the kit's Menu with the campaign's items.
  *
  *   POST /api/marketing/ads/campaigns/:id/publish/preview   the dry run: the exact calls a publish would make, and
  *                                                            what is still missing; sends nothing, charges nothing
  *   POST /api/marketing/ads/campaigns/:id/pause | sync | duplicate     DELETE /api/marketing/ads/campaigns/:id
  */
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { api } from '../../api.js';
-import { Badge, Icon, Load, Modal, Skeleton, useAct, useConfirm, useLoad } from '../../kit.jsx';
+import { Badge, Icon, Load, Menu, Modal, Skeleton, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import GoLive from './_campaign-golive.jsx';
 import { isImported, networkName, rowActions } from './_campaign-model.js';
 import { money } from './_parts.jsx';
-
-/** A menu that closes on a click outside it or on Escape. */
-function useMenu() {
-  const [open, setOpen] = useState(false);
-  const box = useRef(null);
-  useEffect(() => {
-    if (!open) return undefined;
-    const away = (e) => box.current && !box.current.contains(e.target) && setOpen(false);
-    const key = (e) => e.key === 'Escape' && setOpen(false);
-    window.addEventListener('mousedown', away);
-    window.addEventListener('keydown', key);
-    return () => {
-      window.removeEventListener('mousedown', away);
-      window.removeEventListener('keydown', key);
-    };
-  }, [open]);
-  return { open, setOpen, box };
-}
 
 const ICONS = {
   publish: 'rocket',
@@ -45,47 +27,12 @@ const ICONS = {
 
 /**
  * A small menu of actions at the right of a row: `items` are `[{ id, label, danger?, disabled?, why? }]`, `onPick`
- * gets the id. Pressing it never opens the row. `label` names whose actions they are, for a reader.
+ * gets the id. Pressing it never opens the row. `label` names whose actions they are, for a reader. It is the
+ * kit's Menu, so a row's menu reads the same here, in Social and in Tasks.
  */
 export function RowMenu({ label, items, onPick, busy = false }) {
-  const { open, setOpen, box } = useMenu();
   return (
-    <span className="ada-menu" ref={box} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-      <button
-        type="button"
-        className="btn btn-sm btn-ghost"
-        aria-label={label}
-        title={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        disabled={busy}
-        onClick={() => setOpen(!open)}
-      >
-        <Icon name={busy ? 'loader-circle' : 'ellipsis'} className={busy ? 'spin' : ''} />
-      </button>
-      {open && (
-        <div className="ok-menu" role="menu" aria-label={label}>
-          {items.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="menuitem"
-              className={`ok-menu-row ${item.danger ? 'is-danger' : ''}`}
-              disabled={item.disabled}
-              title={item.why}
-              onClick={() => {
-                setOpen(false);
-                onPick(item.id);
-              }}
-            >
-              {ICONS[item.id] && <Icon name={ICONS[item.id]} />}
-              <span className="nav-words">{item.label}</span>
-            </button>
-          ))}
-          {items.find((i) => i.disabled && i.why) && <p className="ok-menu-note">{items.find((i) => i.disabled && i.why).why}</p>}
-        </div>
-      )}
-    </span>
+    <Menu iconOnly label={label} busy={busy} items={items.map((item) => ({ ...item, icon: ICONS[item.id], do: () => onPick(item.id) }))} />
   );
 }
 

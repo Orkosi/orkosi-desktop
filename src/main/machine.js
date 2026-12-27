@@ -91,7 +91,8 @@ function remoteOf(out) {
   }
   const n = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : null);
   const cores = n(said.cores);
-  const load = n((/(\d+[.,]\d+)/.exec(said.load || '') || [])[1]?.replace(',', '.'));
+  const average = (/(\d+[.,]\d+)/.exec(said.load || '') || [])[1]?.replace(',', '.');
+  const load = Number.isFinite(Number(average)) ? Number(average) : null;
   let memory = null;
   if (n(said.total) && n(said.avail)) memory = { used: (n(said.total) - n(said.avail)) * 1024, total: n(said.total) * 1024 };
   else if (n(said.macmem)) {

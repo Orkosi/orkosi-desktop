@@ -47,7 +47,15 @@ test('Home: tasks, the overview, the mission, the journey and the widgets', { ti
       .getByRole('definition')
       .filter({ hasText: /^Harbor Cafe$/ })
       .waitFor();
+    const meter = tasks.getByRole('meter', { name: 'Task credits used' });
+    assert.match(await meter.getAttribute('aria-valuetext', { timeout: 5000 }), /credits of .*credits/);
+    await tasks.getByRole('button', { name: 'Models used by Orkosi' }).press('Enter');
+    await tasks
+      .getByText(/Fallback · Served · Reported model · Requested · Original model · Provider reported USD 0[.,]00000001 per call · 1 call/)
+      .waitFor({ timeout: 5000 });
+    await tasks.getByText(/Orkosi ledger · Charged 12[.,]3 credits/).waitFor({ timeout: 5000 });
     await run.shot('task-501');
+    await tasks.getByRole('button', { name: 'Models used by Orkosi' }).press('Space');
     await press('Change the limit');
     await shell.locator('.dialog').getByLabel('Most credits').fill('9000');
     await yes('Save');
@@ -142,7 +150,16 @@ test('Home: tasks, the overview, the mission, the journey and the widgets', { ti
     await tasks.getByRole('tab', { name: 'Board' }).click();
     await tasks.getByRole('region', { name: 'Queued' }).getByText('Show the tide times by the door').waitFor();
     await run.shot('board');
-    await tasks.getByRole('button', { name: /Show the tide times/ }).dragTo(tasks.getByRole('region', { name: 'Stopped' }));
+    const stopped = tasks.getByRole('region', { name: 'Stopped' });
+    const card = tasks.getByRole('button', { name: /Show the tide times/ });
+    // Keep both ends of the native drag in the viewport, including on narrow Windows runners.
+    const board = tasks.locator('.hm-board');
+    const scale = await board.evaluate((el) => Math.min(1, el.clientWidth / (el.scrollWidth + 32)));
+    const zoom = (factor) =>
+      run.app.evaluate(({ BrowserWindow }, n) => BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(n), factor);
+    if (scale < 1) await zoom(scale);
+    await card.dragTo(stopped.locator('header'), { steps: 24 });
+    if (scale < 1) await zoom(1);
     await yes('Cancel task');
     await said('Moved.');
     assert.equal(made.status, 'cancelled');
