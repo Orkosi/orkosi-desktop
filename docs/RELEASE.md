@@ -278,16 +278,16 @@ so this runs on a computer that holds it, not on GitHub's.
 
 1. Raise `version` in `package.json`, commit, tag `v<version>`, push the tag.
 2. The `release` workflow builds every file and fills a draft release of the tag (about an hour). Read the draft:
-   its assets are the twelve files twice, the scripts, the icon and `SHA256SUMS.txt`. Without the workflow, on one
-   computer (the installers of Windows and Linux cannot be made this way):
+   its assets are the twelve downloads under versioned and fixed names, two Mac update archives, four update
+   feeds, both install scripts, the icon and `SHA256SUMS.txt`. Check the 33 file digests plus the digest of
+   the checksum list against the uploaded files. For an archive-only test build on one Mac:
 
    ```bash
    npm run dist -- mac arm64 x64
    npm run dist -- win x64 arm64 --archive
    npm run dist -- linux x64 arm64 --archive
    npm run release:assets        # the fixed names, the install scripts, the update feeds, the checksums; prints the upload command
-   gh release create v<version> --draft --generate-notes
-   gh release upload v<version> release/Orkosi-* release/install.sh release/install.ps1 release/latest*.yml release/SHA256SUMS.txt
+   (cd release && shasum -a 256 -c SHA256SUMS.txt)
    ```
 
    The `.zip` of each Mac build and `latest-mac.yml` are what a signed copy updates itself from; a release without
