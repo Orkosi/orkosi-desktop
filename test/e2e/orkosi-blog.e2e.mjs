@@ -92,15 +92,16 @@ test('Blog: the article editor scores, formats and says where the article is', t
     await place.getByLabel('Title', { exact: true }).fill('A table for two by the harbor window');
     const body = place.locator('textarea.is-body');
     await body.fill('Where to sit\n\nThe tables by the window look at the boats.');
-    // (the toolbar gives the selection back a frame after each press: the next one is set after that frame)
-    const select = async (from, to) => {
-      await shell.waitForTimeout(80);
-      await body.evaluate((el, [a, b]) => el.setSelectionRange(a, b), [from, to]);
-    };
+    // No delay between edits. Each action must hand back the right selection
+    // before another button can act on the next one.
+    const select = (from, to) => body.evaluate((el, [a, b]) => el.setSelectionRange(a, b), [from, to]);
+    const selected = () => body.evaluate((el) => el.value.slice(el.selectionStart, el.selectionEnd));
     await select(0, 11);
     await press('Heading');
+    assert.equal(await selected(), '## Where to sit');
     await select(35, 41);
     await press('Bold');
+    assert.equal(await selected(), 'window');
     assert.equal(await body.inputValue(), '## Where to sit\n\nThe tables by the **window** look at the boats.');
     assert.equal(await place.locator('[data-status="unsaved"]').count(), 1, 'the chip says there is unsaved work');
     await press('Link');
