@@ -23,7 +23,7 @@ export function windowsFixtures(bin, git = gitCmd(process.env)) {
   const launcher = path.join(bin, 'fixture-shell.exe');
   if (!fs.existsSync(launcher)) {
     const source = path.join(bin, 'fixture-shell.cs');
-    // The Windows and MSYS runtimes split a raw command line differently. Have .NET decode
+    // SSH carries quoted shell programs, which Windows and MSYS split differently. Have .NET decode
     // argv once, then let Git Bash rebuild it without parsing command text. The prefix also
     // preserves empty arguments, which Windows would otherwise remove from the environment.
     fs.writeFileSync(
@@ -50,13 +50,21 @@ using System.Diagnostics;
 class FixtureShell {
   static int Main(string[] args) {
     string script = Path.ChangeExtension(System.Reflection.Assembly.GetExecutingAssembly().Location, null);
-    string wrapper = Path.Combine(Path.GetDirectoryName(script), "fixture-shell.sh");
     var info = new ProcessStartInfo(@"${sh.replaceAll('"', '""')}");
     info.UseShellExecute = false;
-    info.Arguments = "-- \"" + wrapper.Replace('\\', '/') + "\" \"" + script.Replace('\\', '/') + "\"";
-    info.EnvironmentVariables["ORKOSI_FIXTURE_ARGC"] = args.Length.ToString();
-    for (int i = 0; i < args.Length; i++)
-      info.EnvironmentVariables["ORKOSI_FIXTURE_ARG_" + i] = "x" + args[i];
+    if (Path.GetFileName(script) == "ssh") {
+      string wrapper = Path.Combine(Path.GetDirectoryName(script), "fixture-shell.sh");
+      info.Arguments = "-- \"" + wrapper.Replace('\\', '/') + "\" \"" + script.Replace('\\', '/') + "\"";
+      info.EnvironmentVariables["ORKOSI_FIXTURE_ARGC"] = args.Length.ToString();
+      for (int i = 0; i < args.Length; i++)
+        info.EnvironmentVariables["ORKOSI_FIXTURE_ARG_" + i] = "x" + args[i];
+    } else {
+      // Keep interactive tools attached directly to their shell and console, without an extra MSYS exec.
+      string line = Environment.CommandLine.TrimStart();
+      int end = line.StartsWith("\"") ? line.IndexOf('"', 1) + 1 : line.IndexOf(' ');
+      string tail = end < 0 ? "" : line.Substring(end);
+      info.Arguments = "-- \"" + script.Replace('\\', '/') + "\"" + tail;
+    }
     info.EnvironmentVariables["PATH"] = @"${path.resolve(git, '..', 'usr', 'bin').replaceAll('"', '""')};" + Environment.GetEnvironmentVariable("PATH");
     using (var proc = Process.Start(info)) { proc.WaitForExit(); return proc.ExitCode; }
   }

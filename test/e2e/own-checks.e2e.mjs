@@ -277,7 +277,7 @@ test(
           return {
             running: checks?.running,
             failures: checks?.summary?.failed,
-            tools: terms.filter((t) => t.kind === 'agent').map((t) => t.running),
+            tools: terms.filter((t) => t.kind === 'agent').map((t) => ({ running: t.running, exit: t.exitCode })),
             disabled: submit?.disabled,
             give: submit?.textContent.includes('Give the failures'),
           };
