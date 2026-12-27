@@ -6,6 +6,7 @@
  *
  *   node --test test/e2e/sessions.e2e.mjs          SHOTS=<dir> keeps a screenshot of every step
  */
+import { readTurn } from './fixture-input.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -30,22 +31,7 @@ hook() { printf '{"hook_event_name":"%s","session_id":"%s","transcript_path":"%s
 rec() { N=$((N+1)); printf '{"type":"%s","uuid":"u-%s","timestamp":"%s","message":{"role":"%s","content":%s}}\n' "$1" "$N" "$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" "$1" "$2" >> "$T"; }
 if [ -n "$R" ]; then echo "STAND-IN resumed $S"; else echo "STAND-IN new conversation"; fi
 hook SessionStart
-# A terminal receives a long UI request as one bracketed paste followed by Enter.
-start=$(printf '\033[200~')
-finish=$(printf '\033[201~')
-while IFS= read -r line; do
-  case "$line" in
-    "$start"*)
-      line=$(printf '%s' "$line" | cut -c7-)
-      while true; do
-        case "$line" in *"$finish") break ;; esac
-        IFS= read -r next || exit 1
-        line="$line
-$next"
-      done
-      line=$(printf '%s' "$line" | sed '$s/......$//') ;;
-  esac
-  hook UserPromptSubmit
+${readTurn}  hook UserPromptSubmit
   rec user "$(node -e 'process.stdout.write(JSON.stringify(process.argv[1]))' -- "$line")"
   rec assistant "$(node -e 'process.stdout.write(JSON.stringify([{type:"text",text:"You said: "+process.argv[1].split("\n")[0]}]))' -- "$line")"
   hook Stop

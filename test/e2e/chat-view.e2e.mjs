@@ -10,6 +10,7 @@
  *
  *   node --test test/e2e/chat-view.e2e.mjs        SHOTS=<dir> keeps a screenshot of every step; SCHEME=dark the dark look
  */
+import { readTurn } from './fixture-input.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -34,9 +35,9 @@ play() { while IFS= read -r l || [ -n "$l" ]; do case "$l" in '#sleep '*) sleep 
 echo "STAND-IN CHAT TOOL ready"
 hook SessionStart
 N=0
-while IFS= read -r line; do
+${readTurn}
   N=$((N+1)); hook UserPromptSubmit
-  printf '{"type":"user","uuid":"u-%s","timestamp":"%s","message":{"role":"user","content":"%s"}}\\n' "$N" "$(now)" "$line" >> "$T"
+  printf '{"type":"user","uuid":"u-%s","timestamp":"%s","message":{"role":"user","content":%s}}\\n' "$N" "$(now)" "$(node -e 'process.stdout.write(JSON.stringify(process.argv[1]))' -- "$line")" >> "$T"
   case "$line" in *stop*) play "$A/stop.jsonl";; *) play "$A/hours.jsonl";; esac
   hook Stop
 done
@@ -53,9 +54,9 @@ play() { while IFS= read -r l || [ -n "$l" ]; do case "$l" in '#sleep '*) sleep 
 printf '{"type":"session_meta","timestamp":"%s","payload":{"id":"5e55104e","cwd":"%s"}}\\n' "$(now)" "$PWD" > "$T"
 echo "STAND-IN CODEX ready"
 N=0
-while IFS= read -r line; do
+${readTurn}
   N=$((N+1))
-  printf '{"type":"event_msg","timestamp":"%s","payload":{"type":"user_message","message":"%s"}}\\n' "$(now)" "$line" >> "$T"
+  printf '{"type":"event_msg","timestamp":"%s","payload":{"type":"user_message","message":%s}}\\n' "$(now)" "$(node -e 'process.stdout.write(JSON.stringify(process.argv[1]))' -- "$line")" >> "$T"
   case "$line" in *stop*) play "$A/codex-stop.jsonl";; *) play "$A/codex.jsonl";; esac
 done
 `;
