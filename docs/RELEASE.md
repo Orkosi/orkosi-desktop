@@ -185,6 +185,14 @@ not prevent later suites in its group from running. On Windows, shell fixtures r
 Individual tests for OS-specific facilities still apply only on supported systems. The local port list,
 for example, uses `ss` or `lsof` on Linux and `lsof` on macOS.
 
+[Installed upgrades](../.github/workflows/updater-proof.yml) exercise the real x64 AppImage and Windows
+installers on disposable runners. For a new candidate, update `scripts/updater-candidate.json` with the
+successful release run ID, source commit, version, both artifact IDs and digests, and the SHA-256 values
+of the x64 installers in the release checksum list. Open a pull request while the artifacts are available.
+The test builds a lower version of the same source, downloads the candidate from a local feed through
+Settings and checks that the new program starts with the same profile. The public 0.15.3 app predates
+self-update. The test does not cover migration from it or a Mac update.
+
 [Release](../.github/workflows/release.yml) runs for version tags and for changes to the packaging workflow,
 distribution scripts or builder configuration in pull requests to `dev`. Each builder checks its source and
 produces its platform's files. The Windows and Linux builders use `--also-archive` to package the same app

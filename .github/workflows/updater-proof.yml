@@ -1,0 +1,85 @@
+# To check a new candidate, refresh scripts/updater-candidate.json from a successful release
+# run's metadata and the SHA-256 sums of its versioned x64 installers. Artifacts expire in 7 days.
+# These jobs only consume artifacts. No publication, signing credentials or account are required.
+name: Verify installed upgrades
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [dev]
+    paths: ['scripts/updater-candidate.json', 'scripts/updater-proof.mjs', '.github/workflows/updater-proof.yml']
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  updater:
+    if: github.repository == 'Orkosi/orkosi-desktop' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: linux, os: ubuntu-24.04 }
+          - { system: win, os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: proof
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/updater-candidate.json
+            /scripts/updater-proof.mjs
+      - name: Require this repository's successful release run and pinned artifact
+        id: candidate
+        uses: actions/github-script@v7
+        env:
+          SYSTEM: ${{ matrix.system }}
+        with:
+          script: |
+            const assert = require('node:assert/strict')
+            const spec = JSON.parse(require('node:fs').readFileSync('proof/scripts/updater-candidate.json', 'utf8'))
+            const target = spec[process.env.SYSTEM]
+            const { data: run } = await github.rest.actions.getWorkflowRun({ ...context.repo, run_id: spec.run })
+            assert.equal(run.head_repository.full_name, process.env.GITHUB_REPOSITORY)
+            assert.equal(run.path, '.github/workflows/release.yml')
+            assert.equal(run.conclusion, 'success')
+            assert.equal(run.head_sha, spec.commit)
+            const { data: file } = await github.rest.actions.getArtifact({ ...context.repo, artifact_id: target.artifact })
+            assert.equal(file.workflow_run.id, run.id)
+            assert.equal(file.name, 'files-' + process.env.SYSTEM)
+            assert.equal(file.expired, false, 'Release artifact expired. Pin a fresh release run.')
+            assert.match(target.digest, /^sha256:[a-f0-9]{64}$/)
+            assert.equal(file.digest, target.digest)
+            core.setOutput('sha', run.head_sha)
+            core.setOutput('run', String(run.id))
+            core.setOutput('name', file.name)
+      - uses: actions/checkout@v4
+        with:
+          path: source
+          ref: ${{ steps.candidate.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+        working-directory: source
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ steps.candidate.outputs.name }}
+          run-id: ${{ steps.candidate.outputs.run }}
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Install an older build, upgrade through Settings and verify the restarted app
+        shell: bash
+        working-directory: source
+        env:
+          UPDATER_RUNNER: ${{ runner.environment }}
+        run: |
+          cp ../proof/scripts/updater-proof.mjs scripts/
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run -a node scripts/updater-proof.mjs
+          else
+            node scripts/updater-proof.mjs
+          fi
