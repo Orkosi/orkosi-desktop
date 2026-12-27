@@ -371,24 +371,24 @@ function createDirectChats({ emit, spawn, newId = () => crypto.randomUUID(), now
   };
 
   function launch(s, resume) {
-    const child = spawn(
-      s.file,
-      argsOf({
-        sessionId: s.sessionId,
-        resume,
-        fork: s.fork,
-        mode: s.mode,
-        model: s.wantModel,
-        effort: s.wantEffort,
-        mcpConfig: s.mcpConfig,
-      }),
-      {
-        cwd: s.cwd,
-        env: envOf(s.env),
-        stdio: ['pipe', 'pipe', 'pipe'],
-        windowsHide: true,
-      },
-    );
+    const args = argsOf({
+      sessionId: s.sessionId,
+      resume,
+      fork: s.fork,
+      mode: s.mode,
+      model: s.wantModel,
+      effort: s.wantEffort,
+      mcpConfig: s.mcpConfig,
+    });
+    // a .cmd / .bat shim (a tool installed with npm on Windows) only runs through the command interpreter, as in
+    // terminals.js; Node itself refuses to start one directly
+    const shim = process.platform === 'win32' && /\.(cmd|bat)$/i.test(s.file);
+    const child = spawn(shim ? process.env.COMSPEC || 'cmd.exe' : s.file, shim ? ['/d', '/s', '/c', s.file, ...args] : args, {
+      cwd: s.cwd,
+      env: envOf(s.env),
+      stdio: ['pipe', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
     s.child = child;
     s.allowsFull = s.mode === 'full'; // what this program was started with: it cannot be given later
     s.running = true;

@@ -99,7 +99,8 @@ test('Gitea: connected with a token of the person’s own, and an issue of their
     const kept = fs.readFileSync(path.join(userData, 'settings.json'), 'utf8');
     assert.equal(JSON.parse(kept).giteaSite, gitea.site);
     assert.equal(kept.includes(TOKEN), false, 'the token is not in the settings: it is kept apart, as a secret');
-    assert.equal(fs.statSync(path.join(userData, 'secrets.json')).mode & 0o777, 0o600);
+    // (a file's mode is a POSIX thing; on Windows the person's own folders are theirs by the system's rights)
+    if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(userData, 'secrets.json')).mode & 0o777, 0o600);
     await shot('97-gitea-connected');
 
     // a branch started from an issue of Gitea: named after it, with what the issue says in the folder

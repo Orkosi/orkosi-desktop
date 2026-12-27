@@ -6,6 +6,7 @@
  */
 
 const { execFile } = require('node:child_process');
+const path = require('node:path');
 
 class GitError extends Error {
   /** @param {string} message @param {string} code @param {string} [detail] */
@@ -72,4 +73,15 @@ function createGit({ env, bin = 'git' }) {
   };
 }
 
-module.exports = { createGit, GitError, explain };
+/**
+ * A path git printed (`rev-parse --show-toplevel`, `%(worktreepath)`), in the form of this system: git writes every
+ * path with forward slashes, Windows included, and the app compares, shows and hands on paths in the system's own.
+ * @param {string} printed
+ * @returns {string}
+ */
+function systemPath(printed) {
+  const text = String(printed || '').trim();
+  return text ? path.normalize(text) : text;
+}
+
+module.exports = { createGit, GitError, explain, systemPath };

@@ -255,11 +255,15 @@ test('a task is taken, built in its own folder and handed back', { timeout: 1800
     // the fix is handed back: Orkosi kept a copy of the first hand-back on the task's own branch and only takes a
     // branch that holds it, so the app merges that copy in by itself; the person is never told to merge by hand
     const keptCopy = execFileSync('git', ['rev-parse', 'refs/heads/task/501'], { cwd: standIn.bare, encoding: 'utf8' }).trim();
-    assert.equal(
-      execFileSync('git', ['rev-list', '--count', `HEAD..${keptCopy}`], { cwd: folder, encoding: 'utf8' }).trim(),
-      '0',
-      'taken again: what Orkosi kept is in the folder already',
-    );
+    // (a failure here says what the folder and the repository hold, so a run on another computer can be read)
+    const picture = () =>
+      ['status --porcelain', 'log --graph --oneline --all --decorate', 'config --show-origin --list', 'version']
+        .map((words) => `git ${words}:\n${execFileSync('git', words.split(' '), { cwd: folder, encoding: 'utf8' })}`)
+        .join('\n');
+    // (the join is the last step of the take: a slower computer may still be at it when the tab is already there)
+    const behind = () => execFileSync('git', ['rev-list', '--count', `HEAD..${keptCopy}`], { cwd: folder, encoding: 'utf8' }).trim();
+    for (let i = 0; i < 100 && behind() !== '0'; i += 1) await new Promise((r) => setTimeout(r, 100));
+    assert.equal(behind(), '0', `taken again: what Orkosi kept is in the folder already\n${picture()}`);
     fs.appendFileSync(path.join(folder, 'hours.md'), '\nOn a phone the hours stand under each other.\n');
     await shell.click('.ws-side [aria-label="Refresh changes"]');
     await shell.click('.ws .ws-actions >> text=Hand back');

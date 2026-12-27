@@ -53,7 +53,8 @@ test('a terminal goes on when the app leaves, and is found again with its screen
   assert.ok(first, 'the host starts and answers');
   hostPid = first.pid;
   assert.equal(readState(dir).pid, hostPid);
-  assert.equal(fs.statSync(path.join(dir, 'pty-host.json')).mode & 0o077, 0, 'only this user reads where the host is');
+  // (a file's mode is a POSIX thing; on Windows the person's own folders are theirs by the system's rights)
+  if (!isWindows) assert.equal(fs.statSync(path.join(dir, 'pty-host.json')).mode & 0o077, 0, 'only this user reads where the host is');
   assert.deepEqual(first.sessions, []);
 
   // the app's terminals, living in the host
@@ -69,7 +70,9 @@ test('a terminal goes on when the app leaves, and is found again with its screen
     env: { ...process.env, PS1: '$ ' },
   });
   assert.equal(terminals.kept(), 1);
-  terminals.write(made.id, 'echo first-$((40+2))\r');
+  // (a line the shell must work on before it answers, so the answer is told from the echo of what was typed: the
+  // arithmetic of a POSIX shell, an escaped character on cmd.exe)
+  terminals.write(made.id, isWindows ? 'echo first-^42\r' : 'echo first-$((40+2))\r');
   await until(() => seen.some((m) => m.channel === 'terminal:data' && m.data.includes('first-42')), 'the shell answers');
   const numbered = seen.filter((m) => m.channel === 'terminal:data').map((m) => m.n);
   assert.deepEqual(

@@ -28,6 +28,7 @@ const { messageOf, pullMessageOf } = require('./issues');
 const { linearBriefOf, linearMessageOf, ISSUE_FILE } = require('./linear');
 const { secretFilesOf } = require('./own-secrets');
 const { gateSteps } = require('./gate');
+const { systemPath } = require('./git');
 
 const defaultRoot = (home = os.homedir()) => path.join(home, 'orkosi-workspaces');
 
@@ -655,7 +656,7 @@ function createWorkspaces({ api, git, store, envId, scope = () => null }) {
   async function addFolder(dir) {
     const picked = path.resolve(String(dir || ''));
     if (!fs.existsSync(picked) || !fs.statSync(picked).isDirectory()) throw new Error('That folder does not exist.');
-    const top = (await git.run(['rev-parse', '--show-toplevel'], { cwd: picked, allowFail: true })).trim();
+    const top = systemPath(await git.run(['rev-parse', '--show-toplevel'], { cwd: picked, allowFail: true }));
     const at = top || picked;
     return save({
       ...(byId(folderId(at)) || {}),
