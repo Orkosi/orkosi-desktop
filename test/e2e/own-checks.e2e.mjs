@@ -136,6 +136,9 @@ test(
       assert.match(await shell.innerText('.dialog .check.is-passed'), /npm run test at the root[\s\S]*passed · \d+ s/);
       assert.equal(await shell.innerText('.dialog button[type=submit]'), 'Give the failures to Claude Code');
       assert.equal(await shell.isVisible('.dialog .checks-anyway >> text=Hand back anyway'), true, 'the quiet second way out');
+      const workspace = await shell.evaluate(async () => (await window.desktop.invoke('ws:list')).value[0].id);
+      const current = () => shell.evaluate(async (id) => (await window.desktop.invoke('checks:state', id)).value.run, workspace);
+      const firstCheck = (await current()).startedAt;
       await shot('01-hand-back-red');
       // the quiet way asks once more, in plain words, and can be left
       await shell.click('.dialog .checks-anyway >> text=Hand back anyway');
@@ -151,6 +154,8 @@ test(
       await shell.click('.ws .ws-actions >> text=Hand back');
       await shell.waitForSelector('.dialog .check.is-failed[data-check="check:.:lint"]', { timeout: 60000 });
       await shell.waitForSelector('.dialog .check.is-passed[data-check="check:.:test"]', { timeout: 60000 });
+      const secondCheck = await current();
+      assert.ok(secondCheck.startedAt > firstCheck, 'the dialog is showing a fresh check run');
       await shell.click('.dialog button[type=submit]:has-text("Give the failures to Claude Code")');
       await shell.waitForSelector('[role=dialog]', { state: 'detached' });
       await shell.waitForSelector('.toast:has-text("Gave the failures to Claude Code.")');
@@ -262,6 +267,23 @@ test(
       await shell.waitForSelector('.checks-line', { state: 'detached' });
       assert.deepEqual(errors, []);
     } catch (err) {
+      // Report only state flags from the isolated app, never terminal contents or check output.
+      const state = await shell
+        .evaluate(async () => {
+          const id = (await window.desktop.invoke('ws:list')).value[0]?.id;
+          const checks = (await window.desktop.invoke('checks:state', id)).value?.run;
+          const terms = (await window.desktop.invoke('term:list', id)).value || [];
+          const submit = document.querySelector('.dialog button[type=submit]');
+          return {
+            running: checks?.running,
+            failures: checks?.summary?.failed,
+            tools: terms.filter((t) => t.kind === 'agent').map((t) => t.running),
+            disabled: submit?.disabled,
+            give: submit?.textContent.includes('Give the failures'),
+          };
+        })
+        .catch(() => null);
+      console.error('Hand-back state', state);
       await shot('failed').catch(() => {});
       throw err;
     } finally {
