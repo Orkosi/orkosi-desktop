@@ -11,8 +11,10 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { posixShell } from '../fixtures/posix-host.cjs';
 import { execFileSync } from 'node:child_process';
-import { launch, close } from './launch.mjs';
+import { launch, close, removeFixture } from './launch.mjs';
 import { startStandIn } from './stand-in.mjs';
 
 const FAKE_TOOL = `#!/bin/sh
@@ -434,7 +436,8 @@ test('any folder: a branch in its own folder, a tool that waits is shown, the wo
     const hub = path.join(dir, 'github.com', 'example', 'my-site.git');
     fs.mkdirSync(path.dirname(hub), { recursive: true });
     fs.renameSync(remote, hub);
-    git(repo, 'remote', 'set-url', 'origin', hub);
+    // Keep the GitHub-shaped path's URL separators on Windows, while all fetches still go to the local repository.
+    git(repo, 'remote', 'set-url', 'origin', pathToFileURL(hub).href);
     const other = path.join(dir, 'ana');
     git(dir, 'clone', '-q', hub, other);
     git(other, 'checkout', '-q', '-b', 'feat/footer');
@@ -526,6 +529,12 @@ test('any folder: a branch in its own folder, a tool that waits is shown, the wo
       const at = document.activeElement;
       return !!at && at.classList.contains('xterm-helper-textarea') && at.closest('.term-pane')?.hidden === false;
     });
+    if (process.platform === 'win32') {
+      // The app starts the system shell. Switch that terminal to Git for Windows' shell before typing any POSIX commands.
+      await shell.keyboard.type(`"${posixShell()}" -i\n`);
+      await shell.keyboard.type('export PATH="/usr/bin:$PATH"; printf "Orkosi shell %s\\n" ready\n');
+      await screenHas('Orkosi shell ready');
+    }
     await shell.keyboard.type('"$ORKOSI_DESKTOP_CLI" start part-one Write the footer of the site\n');
     await screenHas('Started Claude Code on part-one in');
     await shell.waitForSelector('.rail .ws-row:has-text("my-site · part-one")');
@@ -629,6 +638,6 @@ test('any folder: a branch in its own folder, a tool that waits is shown, the wo
   } finally {
     await close(app);
     await standIn.close();
-    fs.rmSync(dir, { recursive: true, force: true });
+    removeFixture(dir);
   }
 });

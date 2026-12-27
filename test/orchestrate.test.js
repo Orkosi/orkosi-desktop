@@ -13,6 +13,8 @@ const path = require('node:path');
 const { execFile } = require('node:child_process');
 const { createOrchestrator, installCommand, parse, plainScreen, GUIDE, MOST_AT_WORK } = require('../src/main/orchestrate');
 const { createHookServer } = require('../src/main/agent-hooks');
+const { setupInvocation } = require('../src/main/setup');
+const { gitCmd } = require('./fixtures/posix-host.cjs');
 
 /** A project with its own folder, and the stand-ins of the parts of the app the commands use. */
 function world() {
@@ -186,51 +188,67 @@ test('what the command refuses, in words the tool can act on', async () => {
   world.allowed = true;
 });
 
-test(
-  'the command itself: every argument arrives as it was written, and a refusal ends with 1',
-  { skip: process.platform === 'win32' },
-  async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-desktop-test-'));
-    const asked = [];
-    const server = await createHookServer({
-      onEvent: () => {},
-      onAsk: async (terminalId, args) => {
-        asked.push([terminalId, args]);
-        return args[0] === 'nope'
-          ? { ok: false, text: 'orkosi-desktop: Unknown: nope.' }
-          : { ok: true, text: `two\nlines for ${args.length}` };
-      },
+test('the Windows command is unavailable without Git Bash', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-desktop-test-'));
+  try {
+    assert.equal(installCommand(dir, { platform: 'win32', env: { PATH: '' } }), null);
+    assert.deepEqual(fs.readdirSync(dir), []);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the command itself: every argument arrives as it was written, and a refusal ends with 1', { timeout: 30000 }, async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-desktop-test-'));
+  const asked = [];
+  const server = await createHookServer({
+    onEvent: () => {},
+    onAsk: async (terminalId, args) => {
+      asked.push([terminalId, args]);
+      return args[0] === 'nope'
+        ? { ok: false, text: 'orkosi-desktop: Unknown: nope.' }
+        : { ok: true, text: `two\nlines for ${args.length}` };
+    },
+  });
+  t.after(() => server.close());
+  const windows = process.platform === 'win32';
+  const base = windows
+    ? {
+        SystemRoot: process.env.SystemRoot,
+        PATH: [gitCmd(process.env), path.join(process.env.SystemRoot, 'System32')].join(path.delimiter),
+      }
+    : { PATH: process.env.PATH };
+  const { file } = installCommand(path.join(dir, 'bin with spaces'), { env: base });
+  if (windows) assert.equal(file.includes('\\'), false);
+  else assert.equal(fs.statSync(file).mode & 0o777, 0o700);
+  // Launch Git Bash directly, with an argument vector. cmd.exe must never expand a tool's message.
+  const launch = windows ? setupInvocation(file, base) : { file, args: [], env: base };
+  const run = (args, env) =>
+    new Promise((resolve) => {
+      execFile(launch.file, [...launch.args, ...args], { env: { ...launch.env, ...env }, encoding: 'utf8' }, (err, stdout, stderr) =>
+        resolve({ code: err ? err.code : 0, stdout, stderr }),
+      );
     });
-    const { file } = installCommand(path.join(dir, 'bin'));
-    assert.equal(fs.statSync(file).mode & 0o777, 0o700);
-    const run = (args, env) =>
-      new Promise((resolve) => {
-        execFile(file, args, { env: { PATH: process.env.PATH, ...env }, encoding: 'utf8' }, (err, stdout, stderr) =>
-          resolve({ code: err ? err.code : 0, stdout, stderr }),
-        );
-      });
-    const env = { ORKOSI_HOOK_PORT: String(server.port), ORKOSI_HOOK_TOKEN: server.token, ORKOSI_TERMINAL_ID: 'term-12345678' };
-    try {
-      const odd = ['start', 'feat/a', 'It’s "quoted" & has $HOME, a=b, 100% and\na second line', '@not-a-file', '--', '-x'];
-      assert.deepEqual(await run(odd, env), { code: 0, stdout: 'two\nlines for 6\n', stderr: '' });
-      assert.deepEqual(asked[0], ['term-12345678', odd]);
-      assert.deepEqual(await run([], env), { code: 0, stdout: 'two\nlines for 0\n', stderr: '' });
-      assert.deepEqual(await run(['nope'], env), { code: 1, stdout: 'orkosi-desktop: Unknown: nope.\n', stderr: '' });
-      // not the app's word: refused before anything is asked
-      const before = asked.length;
-      assert.equal((await run(['list'], { ...env, ORKOSI_HOOK_TOKEN: 'somebody-elses' })).code, 1);
-      assert.equal(asked.length, before);
-      // a terminal that is not the app's, and an app that is closed
-      const outside = await run(['list'], {});
-      assert.equal(outside.code, 2);
-      assert.match(outside.stderr, /not started by Orkosi for desktop/);
-      server.close();
-      const closed = await run(['list'], env);
-      assert.equal(closed.code, 2);
-      assert.match(closed.stderr, /does not answer/);
-    } finally {
-      server.close();
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
-  },
-);
+  const env = { ORKOSI_HOOK_PORT: String(server.port), ORKOSI_HOOK_TOKEN: server.token, ORKOSI_TERMINAL_ID: 'term-12345678' };
+  try {
+    const odd = ['start', 'feat/a', 'It’s "quoted" & has $HOME, a=b, 100% and\na second line', '@not-a-file', '--', '-x'];
+    assert.deepEqual(await run(odd, env), { code: 0, stdout: 'two\nlines for 6\n', stderr: '' });
+    assert.deepEqual(asked[0], ['term-12345678', odd]);
+    assert.deepEqual(await run([], env), { code: 0, stdout: 'two\nlines for 0\n', stderr: '' });
+    assert.deepEqual(await run(['nope'], env), { code: 1, stdout: 'orkosi-desktop: Unknown: nope.\n', stderr: '' });
+    // not the app's word: refused before anything is asked
+    const before = asked.length;
+    assert.equal((await run(['list'], { ...env, ORKOSI_HOOK_TOKEN: 'somebody-elses' })).code, 1);
+    assert.equal(asked.length, before);
+    // a terminal that is not the app's, and an app that is closed
+    const outside = await run(['list'], {});
+    assert.equal(outside.code, 2);
+    assert.match(outside.stderr, /not started by Orkosi for desktop/);
+    server.close();
+    const closed = await run(['list'], env);
+    assert.equal(closed.code, 2);
+    assert.match(closed.stderr, /does not answer/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+  }
+});

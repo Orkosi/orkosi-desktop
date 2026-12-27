@@ -495,10 +495,10 @@ function start() {
         store.set({ hookPort: server.port });
         store.setSecret('hookToken', server.token);
         // (a status line of the person's own is left in place: the app adds none then)
-        const ownStatusLine = hasOwnStatusLine(require('./sessions').claudeHome(await toolEnv().catch(() => process.env)));
+        const env = await toolEnv().catch(() => process.env);
+        const ownStatusLine = hasOwnStatusLine(require('./sessions').claudeHome(env));
         hooks = { ...server, ...installHookFiles(path.join(app.getPath('userData'), 'hooks'), { ownStatusLine }) };
-        // the command itself is a shell script: on Windows the tools run without it for now
-        if (process.platform !== 'win32') hooks.command = installCommand(path.join(app.getPath('userData'), 'hooks', 'bin'));
+        hooks.command = installCommand(path.join(app.getPath('userData'), 'hooks', 'bin'), { env });
       })
       .catch(() => {});
 
