@@ -170,7 +170,7 @@ function appEnv(origin) {
     ORKOSI_DESKTOP_ORIGIN: origin,
     ORKOSI_DESKTOP_UPDATE_FEED: origin + '/releases/latest',
     ORKOSI_DESKTOP_UPDATE_SELF_FEED: origin + '/feed/',
-    ORKOSI_DESKTOP_UPDATE_SELF_CACHE: 'orkosi-proof-' + marker,
+    ORKOSI_DESKTOP_UPDATE_SELF_CACHE: 'ork-' + marker.slice(0, 8),
   });
   // An NSIS update must see the same user, installation folder and cache as the initial install.
   // Keep the disposable VM's OS variables only. No Actions tokens or user credentials are inherited.
@@ -207,7 +207,12 @@ function appEnv(origin) {
     ])
       if (env[key]) clean[key] = env[key];
     clean.HOME = os.homedir();
-    clean.TMPDIR = clean.TEMP;
+    // NSIS un.atomicRMDir uses Rename to move the old installation to its plugin temp
+    // folder. Give this update a fresh temp folder on the installation volume.
+    const drive = (location) => path.parse(location).root.slice(0, 2).toUpperCase();
+    console.log('Original TEMP drive', drive(env.TEMP), 'installation drive', drive(exe));
+    assert.equal(drive(clean.LOCALAPPDATA), drive(exe));
+    clean.TMPDIR = clean.TEMP = clean.TMP = fs.mkdtempSync(path.join(clean.LOCALAPPDATA, 'ot-'));
   }
   return clean;
 }
@@ -220,6 +225,53 @@ async function until(ready, description, ms = 30000) {
     await delay(250);
   }
   throw new Error(description);
+}
+
+// Wait for the real installer's own processes. Only report numeric exit codes for the
+// two known executable names. This observer never launches an installer itself.
+async function watchInstaller(pending, vars) {
+  const script = String.raw`
+    $names=@([IO.Path]::GetFileNameWithoutExtension($env:PROOF_SETUP), 'old-uninstaller')
+    $seen=@{}
+    $until=[DateTime]::UtcNow.AddSeconds(150)
+    Write-Output 'ready'
+    while ([DateTime]::UtcNow -lt $until) {
+      foreach ($name in $names) {
+        foreach ($task in [Diagnostics.Process]::GetProcessesByName($name)) {
+          if ($seen.ContainsKey($task.Id)) { $task.Dispose(); continue }
+          try {
+            if ($name -eq $names[0] -and $task.MainModule.FileName -ne $env:PROOF_SETUP) { continue }
+            if ($name -eq $names[1] -and !$task.MainModule.FileName.StartsWith($env:TEMP,[StringComparison]::OrdinalIgnoreCase)) { continue }
+            $null=$task.ProcessName
+            $null=$task.Handle
+            $seen[$task.Id]=$task
+          } catch { $task.Dispose() }
+        }
+      }
+      foreach ($id in @($seen.Keys)) {
+        $task=$seen[$id]
+        if ($task.HasExited) {
+          $kind=if ($task.ProcessName -eq $names[1]) { 'uninstaller' } else { 'installer' }
+          Write-Output "$kind exit $($task.ExitCode)"
+          $seen.Remove($id)
+          $task.Dispose()
+        }
+      }
+      Start-Sleep -Milliseconds 50
+    }
+  `;
+  const observer = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+    env: { ...vars, PROOF_SETUP: pending },
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+  const reader = createInterface({ input: observer.stdout });
+  let ready = false;
+  reader.on('line', (line) => {
+    if (line === 'ready') ready = true;
+    if (/^(un)?installer exit -?\d+$/.test(line)) console.log('NSIS', line);
+  });
+  await until(() => ready, 'The NSIS observer did not start.', 10000);
+  return observer;
 }
 
 async function upgrade(old, release) {
@@ -244,6 +296,7 @@ async function upgrade(old, release) {
     failed,
     browser,
     shell,
+    observer,
     phase = 'opening the baseline';
   child.on('error', (error) => {
     failed = error.code;
@@ -282,6 +335,7 @@ async function upgrade(old, release) {
     release.check();
     await verify(pending);
     console.log('Installed ' + old + ' and checked the downloaded ' + name + '. Requesting restart.');
+    if (win) observer = await watchInstaller(pending, vars);
     phase = 'requesting restart';
     await restart.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await restart.click({ timeout: 15000 }).catch((err) => {
@@ -323,6 +377,7 @@ async function upgrade(old, release) {
     });
     throw error;
   } finally {
+    observer?.kill();
     if (!gone()) child.kill();
     child.stderr.destroy();
     if (browser?.isConnected()) await Promise.race([browser.close().catch(() => {}), delay(3000)]);
