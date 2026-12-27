@@ -4,6 +4,7 @@
 // never a task, name, template, example, feature backlog or previous project.
 // Use catalogue family IDs so the installed v1 reader can verify every lesson.
 // The separate direction is authored text only. Never echo the matching words.
+const { accessStep, guestClause, explicitSteps, completion, statedWorkflow } = require('./visitor-steps.cjs');
 const choices = [
   {
     typeId: 'ecommerce',
@@ -117,16 +118,29 @@ const choices = [
 // Evidence about permissions and channels is stronger than a business
 // category. Existing access does not imply public registration.
 const guest =
-  /\b(?:without (?:creating |making |having |using )?(?:an? )?(?:account|membership|registration|signing up|logging in|login|sign[ -]?in)|no (?:account|registration|membership|login|sign[ -]?up) (?:is )?(?:needed|required|necessary)|(?:guests?|anyone|everyone) can|open to (?:anyone|everyone))\b/g;
+  /\b(?:without (?:creating |making |having |using )?(?:an? )?(?:account|membership|registration|signing up|logging in|login|sign[ -]?in)|no (?:account|registration|membership|log[ -]?in|sign[ -]?(?:in|up))\b(?: (?:is )?(?:needed|required|necessary))?|(?:guests?|anyone|everyone) can|open to (?:anyone|everyone))\b/g;
 function accessMode(description) {
   const text = String(description || '').toLowerCase();
+  const boundary = accessStep(text);
   const restricted =
-    /\b(?:only (?:registered|approved|staff|employees?|members?|subscribers?|customers?)|(?:staff|employees?|members?|subscribers?|internal)[ -]only|private (?:portal|dashboard)|existing accounts?|must (?:log|sign) in)\b/.test(
+    boundary === 'private' ||
+    /\b(?:only (?:registered|approved|staff|employees?|members?|subscribers?|customers?)|(?:staff|employees?|members?|subscribers?|internal)[ -]only|private (?:portal|dashboard|gallery|library)|existing accounts?|(?:log|sign)[ -]?in (?:to|and|for|before)|(?:logged|signed)[ -]in (?:users|members|customers)|must (?:log|sign) in)\b/.test(
       text,
     );
-  const anonymous = text.search(guest) !== -1;
+  const anonymous = boundary === 'guest' || text.search(guest) !== -1;
+  if (/\b(?:no|never|avoid|do not|don['’]t)\s+(?:call|phone|telephone|email|text|sign in to|log in to)\b/.test(text))
+    return 'conflict';
+  if (/\b(?:do not|never|avoid|don['’]t)\b[^.]{0,40}\b(?:call|phone|email|telephone|ring|sign in|log in)\b/.test(text))
+    return 'conflict';
   if (restricted && anonymous) return 'conflict';
   if (restricted) return 'private';
+  if (boundary === 'register') return 'register';
+  if (
+    /\b(?:please |must |should |need to |can )(?:phone|call|telephone|ring|email|text) (?:us|me|the|our|before|first|to)\b|(?:^|[.!] )(?:phone|call|telephone|ring|email|text) (?:us|me|before|first)\b/.test(
+      text,
+    )
+  )
+    return 'channel';
   if (
     /\b(?:phone|telephone|call|email|e-mail|text message|in person|offline) only\b|\bonly (?:by|via|over the) (?:phone|telephone|email|e-mail)\b/.test(
       text,
@@ -142,9 +156,9 @@ function accessMode(description) {
 
 const constraints = {
   private: [
-    'Lead with who has access and a public-safe description. Use type to separate eligibility from the sign-in path.',
+    'Lead with who has access and a public-safe description. Use type to separate eligibility from access instructions.',
     'Insert a compact eligibility note beside existing access help.',
-    'Never expose private records or offer registration. Link only to an existing authorized sign-in.',
+    'Never expose private records or offer registration. Preserve the stated access method. Use an existing authorized sign-in only where required.',
   ],
   channel: [
     'Set the stated contact method prominently beside the offer, with the request conditions directly underneath.',
@@ -182,15 +196,43 @@ function analyze(description, surface) {
   if (/[?"`]|\b(?:example|ignore|hypothetical)\b/.test(raw)) return false;
   const mode = accessMode(raw);
   if (mode === 'conflict') return false;
-  if (['channel', 'read', 'private'].includes(mode)) return constrained(mode, surface);
-  const text = raw.replace(guest, ' ');
+  if (mode === 'channel' && /\b(?:instead of|rather than|or)\b/.test(raw)) return false;
+  if (['channel', 'read', 'private'].includes(mode)) {
+    const result = constrained(mode, surface);
+    if (mode === 'channel') {
+      if (/\b(?:telephone|phone|call|ring)\b/.test(raw))
+        result.direction +=
+          ' Make the phone call the next step. Keep any before-visit instruction beside the verified number.';
+      else if (/\be-?mail\b/.test(raw)) result.direction += ' Pair the email instruction with the verified address.';
+    }
+    if (mode === 'private' && /\b(?:download|retrieve|view|access|print)\b/.test(raw))
+      result.direction +=
+        ' Address the named account holder. Show the sign-in step before access to their own document or record. Keep downloads behind existing permissions.';
+    return result;
+  }
+  if (mode === 'register')
+    return {
+      typeId: 'information',
+      role: 'reader',
+      target: 'account creation before the restricted action',
+      route: 'register',
+      direction:
+        'Show account creation first for the stated audience. Explain the protected next step with a public-safe example. Never expose the restricted action before registration.',
+    };
+  const text = raw.replace(guestClause, ' ').replace(guest, ' ');
+  const explicit = explicitSteps(text, surface === 'section');
+  if (explicit && !/\b(?:never|not|avoid|exclude|instead|maybe|planned|will)\b/.test(text)) return explicit;
   if (
-    /\b(?:no|not|never|without|avoid|exclude|instead|or|maybe|might|planned|planning|will|soon|would|could|previously|used to)\b|n['’]t\b/.test(
+    /\b(?:no|not|never|without|avoid|exclude|instead|or|maybe|might|planned|planning to|will|soon|would|could|previously|used to)\b|n['’]t\b/.test(
       text,
     )
   )
     return false;
   if (/\b(?:and also|as well as|in addition to)\b/.test(text)) return false;
+  const action = completion(text, surface === 'section');
+  if (action !== null) return action;
+  const flow = statedWorkflow(text, surface);
+  if (flow !== null) return flow;
   const matches = choices.filter((choice) => choice.evidence.test(text));
   if (!matches.length) return mode === 'guest' ? constrained(mode, surface) : null;
   if (matches.length > 1) return false;
@@ -206,7 +248,15 @@ function analyze(description, surface) {
     /\b(?:services?|subscriptions?|software|consultations?|memberships?|tickets?|lessons?|insurance)\b/.test(text)
   )
     return null;
-  return { typeId: choice.typeId, role: choice.role, direction: choice[surface] + ' ' + choice.interaction };
+  const comparison =
+    choice.typeId === 'ecommerce' && /\b(?:by|according to|based on)\s+\w/.test(text)
+      ? ' Put the stated selection criterion beside each option. Show how to compare that attribute before purchase.'
+      : '';
+  return {
+    typeId: choice.typeId,
+    role: choice.role,
+    direction: choice[surface] + ' ' + choice.interaction + comparison,
+  };
 }
 
 // Caller verifies the task, tenant and current product before passing a single
@@ -245,8 +295,14 @@ function identityLesson({ desc, category, audience }, surface, catalogue) {
   const hint = catalogue.selectLessons({ query });
   const intent = analyze(desc, surface);
   if (intent === false) return null;
-  if (hint.typeId === 'general') return intent;
-  if (intent && (accessMode(desc) || (hint.family && hint.family !== intent.typeId))) return intent;
+  if (
+    intent &&
+    (hint.typeId === 'general' || intent.target || accessMode(desc) || (hint.family && hint.family !== intent.typeId))
+  ) {
+    const { typeId, role, direction } = intent;
+    return { typeId, role, direction };
+  }
+  if (hint.typeId === 'general') return null;
   return { typeId: hint.typeId, role: hint.role, direction: intent?.direction || '' };
 }
 

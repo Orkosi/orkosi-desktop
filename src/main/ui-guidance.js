@@ -31,7 +31,8 @@ function replaceDefaults(text) {
 }
 // Release choice only. Offline tests enable a disposable copy of this module.
 const reviewedDelivery = false;
-const visitorPin = 'a23706a02c8ef466d711cdc60d6b51f2a318b9a97d27b56fd93ea1b770e43dd2';
+const stepsPin = 'ec3f815640d80502308eceb3b29a899dae5c22ecadfc84035aa79f810f4a0b10';
+const visitorPin = '8e7b03429a603c97892c97426c76f37e669cfaac301a4e663bd52e376266ef71';
 const automaticPin = 'eb89ea477ea2e661e4fed03fa9ee80a01615dce23313d1015cffcf8c114fd7a3';
 const selectorPin = 'c96486ca24070ceac471498a2af045a6348f3a9030ca6ac938024176cdc356bc';
 const guidancePin = '5deb20eacb808a0533307d86c9cbe970a69853073e15e8ec62d7f99e6a19c4a9';
@@ -253,7 +254,12 @@ function lessons(query, previous, supplied) {
 
 function visitorSelector() {
   try {
-    if (pinned('./visitor-intent.cjs', visitorPin) && pinned('./design-lessons.cjs', selectorPin)) return require('./visitor-intent.cjs');
+    if (
+      pinned('./visitor-intent.cjs', visitorPin) &&
+      pinned('./visitor-steps.cjs', stepsPin) &&
+      pinned('./design-lessons.cjs', selectorPin)
+    )
+      return require('./visitor-intent.cjs');
   } catch {
     // A missing optional resource must leave ordinary guidance available.
   }

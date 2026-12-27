@@ -355,3 +355,15 @@ test('wizard template labels cannot override current access requirements', () =>
     assert.ok(mixed.includes('[general / general / landing]'));
   }
 });
+
+test('a changed workflow helper cannot authorize visitor advice through a cached selector', (t) => {
+  const dir = fs.mkdtempSync(path.join(tmpdir(), 'visitor-steps-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.cpSync(path.resolve(__dirname, '../src/main'), dir, { recursive: true });
+  const title = 'build a new landing';
+  const taken = { task: { title }, brief: { sections: [...sections(title), product(descriptions[0])] } };
+  const reader = require(path.join(dir, 'brief')).briefFiles;
+  assert.ok(reader(taken)[0].text.includes('[ecommerce / shopper / landing]'));
+  fs.appendFileSync(path.join(dir, 'visitor-steps.cjs'), '\n');
+  assert.ok(reader(taken)[0].text.includes(selectLessons({ query: title }).brief));
+});
