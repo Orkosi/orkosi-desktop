@@ -499,6 +499,20 @@ const taskRoutes = {
               metadata: {},
               created_at: ago(26),
             },
+            {
+              id: 72,
+              output_type: 'data',
+              filename: 'items.csv',
+              content_preview: 'item,count\n# Mugs,12\nPlates,18',
+              mime_type: 'text/csv; charset=utf-8',
+            },
+            {
+              id: 73,
+              output_type: 'data',
+              filename: 'items.json',
+              content_preview: '[\n  {"item":"**Mugs**","count":12}\n]',
+              mime_type: 'application/json; charset=utf-8',
+            },
           ],
   }),
   'GET /tasks/:id/outputs/:oid/download': () =>

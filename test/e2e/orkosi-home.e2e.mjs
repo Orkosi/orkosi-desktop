@@ -108,6 +108,10 @@ test('Home: tasks, the overview, the mission, the journey and the widgets', { ti
     await press('All tasks');
     await tasks.getByText('New photo for the top of the site').click();
     await said('It shows the terrace in the morning');
+    assert.deepEqual(await tasks.locator('.hm-output pre').allInnerTexts(), [
+      'item,count\n# Mugs,12\nPlates,18',
+      '[\n  {"item":"**Mugs**","count":12}\n]',
+    ]);
     await run.shot('task-done');
     await tasks.getByRole('button', { name: 'Start', exact: true }).click();
     await yes('Start it');
