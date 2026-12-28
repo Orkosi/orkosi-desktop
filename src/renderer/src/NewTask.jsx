@@ -35,7 +35,11 @@ export default function NewTask({ products, product, here = false, canBuildHere 
       onMade({ ...task, title: task.title || title.trim(), product_slug: task.product_slug || of }, { here: mine });
     } catch (err) {
       // the door's own words: a very similar task exists, the workspace has no credits, the product has no repository
-      setRefused(err.message);
+      setRefused(
+        err.code === 'OWN_BUILD_SWITCH_OFF'
+          ? `No task was created. Connect GitHub in Settings and turn on “Build with my own coding tool” on this product’s Code page. Then try again here. ${err.message}`
+          : err.message,
+      );
     } finally {
       setBusy(false);
     }

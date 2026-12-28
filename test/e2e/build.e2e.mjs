@@ -326,6 +326,15 @@ test('a task is taken, built in its own folder and handed back', { timeout: 1800
       /Claude Code, on this computer\s*The task opens here and your tool starts on it\. The build is not charged/,
     );
     await shot('11-new-task-built-here');
+    standIn.api.state.ownToolAsked = true;
+    await shell.click('[aria-label="New task"] button:has-text("Create and build here")');
+    await shell.waitForSelector('[aria-label="New task"] [role=alert]:has-text("No task was created. Connect GitHub")');
+    assert.equal(
+      standIn.tasks.some((t) => t.title === 'A gallery of the terrace'),
+      false,
+    );
+    assert.equal(await shell.isChecked('[aria-label="New task"] input[type=radio][value=here]'), true);
+    standIn.api.state.bsOwnTool = true;
     await shell.click('[aria-label="New task"] button:has-text("Create and build here")');
     await shell.waitForSelector('[aria-label="New task"]', { state: 'detached' });
     await shell.waitForSelector('.rail .ws-row.is-active:has-text("A gallery of the terrace")', { timeout: 60000 });
@@ -343,7 +352,9 @@ test('a task is taken, built in its own folder and handed back', { timeout: 1800
     assert.equal(mine.status, 'on_hold');
     const creates = standIn.calls.filter((c) => c.method === 'POST' && c.path === '/tasks');
     const local = creates.filter((c) => c.body.title === mine.title);
-    assert.equal(local.length, 1);
+    assert.equal(local.length, 2, 'one refusal and one explicit retry');
+    assert.deepEqual(local[0].body, local[1].body);
+    assert.equal(standIn.tasks.filter((t) => t.title === mine.title).length, 1);
     assert.equal(local[0].body.builder, 'own_tool');
     assert.equal(local[0].body.tool, 'Claude Code');
     const remote = creates.find((c) => c.body.title === made.title);
