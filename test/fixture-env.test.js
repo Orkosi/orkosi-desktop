@@ -43,6 +43,7 @@ test('a provider fixture cannot discover an unrelated provider or inherit its lo
   assert.equal(fixture.APPIMAGE, undefined);
   assert.equal(fixture.APPIMAGE_EXTRACT_AND_RUN, process.platform === 'linux' ? '1' : undefined);
   if (process.platform === 'linux') {
+    assert.ok(which('true', fixture.PATH), 'unshare needs an external true executable to check the Linux sandbox');
     assert.ok(which('ss', fixture.PATH) || which('lsof', fixture.PATH), 'port discovery needs a system listener utility');
   }
   assert.deepEqual(fixtureEnv(profile, env, host), fixture);

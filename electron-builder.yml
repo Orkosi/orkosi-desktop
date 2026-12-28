@@ -78,9 +78,11 @@ linux:
   desktop:
     entry:
       StartupWMClass: Orkosi
+appImage:
+  # Override the default desktop entry. The Linux launcher also handles flags added at runtime by AppRun.
+  executableArgs: []
 deb:
-  # (electron-builder's own after-install step gives the sandbox helper the rights it needs, so the app installed
-  # from the .deb builds its sandbox on every system; build/linux-launcher.sh then changes nothing)
+  # electron-builder's after-install step configures the sandbox helper or AppArmor profile.
   packageCategory: devel
   priority: optional
 win:

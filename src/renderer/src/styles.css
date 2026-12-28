@@ -187,10 +187,6 @@ button:disabled {
   display: flex;
   height: 100%;
 }
-.boot {
-  height: 100%;
-  background: var(--bg);
-}
 .rail {
   width: 68px;
   flex: none;

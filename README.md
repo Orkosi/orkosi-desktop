@@ -159,9 +159,9 @@ folder and quit the app before upgrading or removing it.
   opening `Orkosi.exe`. The 0.16.0 Windows files are unsigned. If Windows blocks the app, stop and
   check with your administrator or wait for a signed version.
 - **Linux**: install the `.deb` (`sudo apt install ./Orkosi-linux-x64.deb`), make the `.AppImage` executable and
-  run it, or unpack the `.tar.gz` and run `./orkosi` in the folder. On a system that does not let an unpacked
-  program build its sandbox (Ubuntu 24.04 and later) the unpacked app starts without it and prints the one command
-  that turns it on; the `.deb` sets that up itself.
+  run it, or unpack the `.tar.gz` and run `./orkosi` in the folder. If your system blocks the sandbox, keep
+  your security settings in place. On Debian or Ubuntu, use the `.deb` for your processor. For help on any
+  distribution, [contact support](https://orkosi.com/support).
 
 Homebrew (`brew install --cask orkosi/tap/orkosi`) and winget (`winget install Orkosi.Orkosi`) are prepared in
 [`packaging/`](packaging/README.md) and not published yet.

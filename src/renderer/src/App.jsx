@@ -6,7 +6,8 @@
  * page of Orkosi as a screen of the app, or the settings. Nothing of a website is shown anywhere.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { hasUnsavedFiles, unsavedDrafts } from './unsaved.js';
+import { hasUnsavedFiles } from './unsaved.js';
+import { Startup, useStartup } from './Startup.jsx';
 import { Dialog } from './Dialogs.jsx';
 import { Icon, Mark } from './icons.jsx';
 import { call, desktop } from './desktop.js';
@@ -266,44 +267,14 @@ function Section({ section, current, shown, folded, onFold, onGo }) {
 }
 
 export default function App() {
-  const [state, setState] = useState(null);
-  const [who, setWho] = useState(null); // { signedIn, user, withoutAccount }
   const [drafts, setDrafts] = useState([]);
+  const { state, setState, who, setWho, refresh, stageKey, failed, retry, attempt } = useStartup(setDrafts);
   const [toasts, setToasts] = useState([]);
   // the size of the text in the terminals follows the person's choice in Settings
   const terminalSize = state?.terminalSize;
   useEffect(() => {
     if (terminalSize) setTerminalSize(terminalSize);
   }, [terminalSize]);
-
-  const refresh = useCallback(
-    () =>
-      call('app:state')
-        .then(setState)
-        .catch(() => {}),
-    [],
-  );
-  const stageKey = state ? `${state.environment.id}:${state.environment.origin}` : null;
-  useEffect(() => {
-    refresh();
-    return desktop.on('app:tab', (tab) => setState((s) => (s ? { ...s, tab } : s)));
-  }, [refresh]);
-  // who is signed in: asked at the start and for each stage, and told when it changes (signed out by Orkosi, back from the browser)
-  useEffect(() => {
-    if (!stageKey) return undefined;
-    call('session:state')
-      .then(setWho)
-      .then(refresh)
-      .catch(() => setWho({ signedIn: false, user: null, withoutAccount: false }));
-    return desktop.on('session:changed', (next) => {
-      if (next.workspaceChanged || !next.signedIn) {
-        const edits = unsavedDrafts();
-        if (edits.length) setDrafts((existing) => [...existing, ...edits]);
-      }
-      setWho(next);
-      refresh();
-    });
-  }, [stageKey, refresh]);
 
   // the notices at the foot of the window: their rule (the same words once, at most two, their life) is toasts.js
   const notices = useMemo(() => createNoticeBox(setToasts), []);
@@ -359,7 +330,7 @@ export default function App() {
       call('app:set-tab', tab)
         .then(setState)
         .catch((err) => toast(err.message)),
-    [toast],
+    [setState, toast],
   );
   const go = useCallback(
     (asked, given = {}) => {
@@ -464,7 +435,7 @@ export default function App() {
       call('session:me')
         .then(setWho)
         .catch(() => {}),
-    [],
+    [setWho],
   );
   const role = me?.tenant_role || me?.companies?.find((c) => c.id === workspaceId)?.role || null;
   const origin = state?.environment.origin || '';
@@ -489,7 +460,7 @@ export default function App() {
     showSignIn: () => call('session:without-account', false).then(setWho),
   });
 
-  if (!state || !who) return <div className="boot" />;
+  if (!state || !who) return <Startup key={`${stageKey}:${attempt}`} settingsReady={Boolean(state)} failed={failed} retry={retry} />;
   const draft = drafts[0];
   const dismiss = () => {
     if (window.confirm('Discard this unsaved copy? It cannot be recovered.')) setDrafts((old) => old.slice(1));
