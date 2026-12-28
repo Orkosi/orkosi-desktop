@@ -2016,11 +2016,8 @@ function registerIpc(ctx) {
       await ctx.beforeMessage(id);
       const made = await startTerminal({ workspaceId, kind: 'agent', agent: plan.agent, first: false }, text, { ...plan, verify });
       if (!session) transcripts.separate(id);
-      // The terminal host spawns asynchronously. Catch launch errors and immediate
-      // CLI refusals before acknowledging the message to the composer.
-      await new Promise((resolve) => setTimeout(resolve, 750));
-      const now = terminals.list(workspaceId).find((t) => t.id === id && t.startedAt === made.startedAt);
-      if (!now || (!now.running && now.exitCode !== 0)) throw new Error('The tool could not restart. Your message is still here.');
+      // This acknowledges the launch generation only. The chat tracks its
+      // pending message until the transcript confirms it or that process exits.
       workspaces.used(workspaceId);
       return { startedAt: made.startedAt };
     } finally {

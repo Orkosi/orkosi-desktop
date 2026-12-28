@@ -8,7 +8,7 @@ import { startStandIn } from './stand-in.mjs';
 import { signInFixture } from './orkosi-helper.mjs';
 
 const session = '86dfe62a-6e9a-4277-9c44-cf23ed5d1152';
-const fixture = `
+const fixture = (delay) => `
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -24,7 +24,11 @@ if (turns.length === 1) {
   for (const name of ['hours','menu','contact','home']) fs.writeFileSync(name+'.md','Cafe hours');
   process.exit(1);
 }
-if (turns.length === 2) process.exit(1);
+// Fail after the old startup grace period, as a slow Windows launch can.
+if (turns.length === 2) {
+  setTimeout(() => process.exit(1), ${delay});
+  return;
+}
 const dir = path.join(__dirname,'records','chats',crypto.createHash('md5').update(cwd).digest('hex'),'${session}');
 const messages = turns.slice(2).flatMap(({args},index) => [
   {role:'user',content:'<user_query>'+args.at(-1)+'</user_query>'},
@@ -33,7 +37,10 @@ const messages = turns.slice(2).flatMap(({args},index) => [
 writeCursorStore(dir,{cwd,createdAtMs:turns[2].at,messages});
 `;
 
-test('one-shot Cursor restarts in the same task and then resumes its precise store', { timeout: 90000 }, async () => {
+test('one-shot Cursor restarts in the same task and then resumes its precise store', { timeout: 90000 }, () => checkRestart(0));
+test('a delayed Cursor failure preserves the draft and allows exact resume after retry', { timeout: 90000 }, () => checkRestart(1100));
+
+async function checkRestart(delay) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-ended-'));
   const bin = path.join(dir, 'bin');
   const userData = path.join(dir, 'profile');
@@ -43,7 +50,7 @@ test('one-shot Cursor restarts in the same task and then resumes its precise sto
     path.join(userData, 'settings.json'),
     JSON.stringify({ tab: 'build', folderChoices: { 'custom:501': { agent: 'cursor', model: 'auto' } } }),
   );
-  fs.writeFileSync(path.join(dir, 'cursor.cjs'), fixture);
+  fs.writeFileSync(path.join(dir, 'cursor.cjs'), fixture(delay));
   fs.writeFileSync(
     path.join(bin, 'cursor-agent'),
     `#!/bin/sh
@@ -108,6 +115,9 @@ exec node "$(dirname "$0")/../cursor.cjs" "$@"
     await box.press('Enter');
     await shell.getByText(/The tool could not restart/).waitFor();
     assert.equal(await box.inputValue(), message);
+    assert.equal(turns().length, 2);
+    assert.deepEqual(turns()[1].args, ['--model', 'auto', '--', message]);
+    assert.equal(await chat.locator('.chat-msg.is-pending').count(), 0);
     await shot('retry');
     await chat.getByRole('button', { name: 'Send', exact: true }).click();
     await chat.getByText('The heading is ready.').waitFor();
@@ -131,6 +141,7 @@ exec node "$(dirname "$0")/../cursor.cjs" "$@"
     await box.press('Enter');
     await box.press('Enter');
     await chat.getByText('Saturday hours added.').waitFor();
+    await chat.getByText(/resume this Cursor Agent conversation/).waitFor();
     await sent();
     await chat.getByText('The heading is ready.').waitFor();
     await shell.getByText(/The tool could not restart/).waitFor({ state: 'hidden' });
@@ -153,6 +164,7 @@ exec node "$(dirname "$0")/../cursor.cjs" "$@"
     await shell.locator('.ok-menu-row').filter({ hasText: 'Harbor Cafe' }).click();
     await shell.locator('.ws-row[data-state]').filter({ hasText: 'harbor-cafe' }).first().click();
     await chat.getByText('Saturday hours added.').waitFor();
+    await chat.getByText(/resume this Cursor Agent conversation/).waitFor();
     await chat.getByText('Hand back', { exact: true }).click();
     await shell.waitForSelector('.dialog');
     assert.equal(turns().length, 4);
@@ -162,4 +174,4 @@ exec node "$(dirname "$0")/../cursor.cjs" "$@"
     assert.ok(await hostGone(userData));
     removeFixture(dir);
   }
-});
+}

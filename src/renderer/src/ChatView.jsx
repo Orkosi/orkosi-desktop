@@ -341,7 +341,7 @@ export default function ChatView({
     if (!failed) return;
     setPending((list) => list.filter((p) => p !== failed));
     setDraft((was) => (was ? failed.text + '\n' + was : failed.text));
-    setRestartError('The tool stopped before confirming your message. Check the conversation before retrying.');
+    setRestartError('The tool could not restart. Your message is still here.');
   }, [canRestart, term?.exitCode, pending, startedAt]);
   const send = async (now = false) => {
     const text = draft;
