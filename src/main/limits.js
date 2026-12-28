@@ -407,6 +407,10 @@ function createLimits({
   });
 
   return {
+    resetClaudeLogin() {
+      claudeAccounts.delete('');
+      asked.claude = { at: 0, error: null };
+    },
     /** Claude Code's `rate_limit_event`, heard on the stream of a chat of this app. */
     heard(info, at = now(), home) {
       return keepClaude(claudeEventOf(info), at, 'claude', home);

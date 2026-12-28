@@ -66,7 +66,8 @@ async function readClaudeToken({ platform = process.platform, env = process.env,
     throw new Error('The sign-in Claude Code keeps on this computer could not be read.');
   }
   const token = json?.claudeAiOauth?.accessToken;
-  if (typeof token !== 'string' || !token) throw new Error('Claude Code is not signed in with a Claude account on this computer.');
+  if (typeof token !== 'string' || !token)
+    throw new Error('Claude Code has no readable Claude plan sign-in. An API key alone cannot show plan use.');
   return token;
 }
 
