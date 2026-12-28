@@ -419,7 +419,7 @@ function createDirectChats({ verifyChat, emit, spawn, newId = () => crypto.rando
     const shim = process.platform === 'win32' && /\.(cmd|bat)$/i.test(s.file);
     const child = spawn(shim ? process.env.COMSPEC || 'cmd.exe' : s.file, shim ? ['/d', '/s', '/c', s.file, ...args] : args, {
       cwd: s.cwd,
-      env: envOf(s.env),
+      env: envOf({ ...s.env, ORKOSI_TERMINAL_ID: s.id }),
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
     });

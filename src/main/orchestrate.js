@@ -45,6 +45,11 @@ field() {
 form() {
   printf 'cwd='
   field "$cwd" || return 1
+  if [ "$1" = integration ]; then
+    printf '&a=integration&a='
+    field "$ORKOSI_TASK_ACCESS" || return 1
+    shift
+  fi
   for a do
     printf '&a='
     field "$a" || return 1

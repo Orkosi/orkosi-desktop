@@ -1258,10 +1258,12 @@ function registerIpc(ctx) {
    * What a terminal needs to reach this app: where its listener is, the word for it, and the command a coding tool
    * runs to start others (orchestrate.js), on the PATH and by its full name.
    */
-  const commandEnv = async () => {
+  const taskTools = require('./task-tools').createTaskTools({ api, workspaces, agents: () => [...terminals.list(), ...ctx.direct.list()] });
+  const commandEnv = async (ws) => {
     const hooks = ctx.hooks();
     if (!hooks) return {};
     return {
+      ...taskTools.env(ws),
       ORKOSI_HOOK_PORT: String(hooks.port),
       ORKOSI_HOOK_TOKEN: hooks.token,
       ...(hooks.command
@@ -1402,7 +1404,7 @@ function registerIpc(ctx) {
       args: launch.args,
       env: await childEnv({
         ...launch.env,
-        ...(await commandEnv()),
+        ...(await commandEnv(ws)),
         ...(hooks ? { ORKOSI_HOOK_SCRIPT: hooks.script } : {}),
       }),
       cols,
@@ -1495,7 +1497,7 @@ function registerIpc(ctx) {
         ? listSessions({ cwd: ws.dir, env, agents: [tool.id], limit: 200 }).find((f) => f.id === c.session)?.file || null
         : null;
       const items = file ? await itemsOfFile(file) : [];
-      const childEnvNow = await childEnv(await commandEnv());
+      const childEnvNow = await childEnv(await commandEnv(ws));
       if (run !== restoreRun) return;
       toRestore.delete(c.id);
       if (!found?.installed || direct.has(c.id)) continue;
@@ -1563,7 +1565,7 @@ function registerIpc(ctx) {
       cwd: ws.dir,
       file: found.path,
       answers: workspaces.answers,
-      env: await childEnv(await commandEnv()),
+      env: await childEnv(await commandEnv(ws)),
       agent: tool.id,
       title: account ? `${tool.name} · ${account.name}` : tool.name,
       // how much the tool may do without asking is chosen per conversation, by the person, in that conversation:
@@ -1743,7 +1745,8 @@ function registerIpc(ctx) {
     },
     onChange: () => main.send('workspace:task', {}), // the list of folders is read again
   });
-  ctx.orchestrate = (terminalId, args) => orchestrator.ask(terminalId, args);
+  ctx.orchestrate = (terminalId, args) =>
+    args[0] === 'integration' ? taskTools.ask(terminalId, args.slice(1)) : orchestrator.ask(terminalId, args);
   handle('sched:list', (workspaceId) => schedules.list(String(workspaceId)));
   handle('sched:add', (input) => schedules.add(String(input?.workspaceId), input));
   handle('sched:preview', (when) => schedules.preview(when));
