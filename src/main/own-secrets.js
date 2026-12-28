@@ -22,7 +22,10 @@ const SECRET_FILES = [
   { words: 'an environment file', test: (name) => (name === '.env' || name.startsWith('.env.')) && !NOT_SECRET_SUFFIX.test(name) },
   { words: 'a certificate or a key', test: (name) => /\.(?:pem|key|p12|pfx|keystore|jks)$/i.test(name) },
   { words: 'an ssh key', test: (name) => /^id_(?:rsa|ed25519|ecdsa|dsa)(?:[._-].*)?$/i.test(name) && !/\.pub$/i.test(name) },
-  { words: 'a credentials file', test: (name) => /^(?:credentials|service-account)[^/]*\.json$/i.test(name) },
+  {
+    words: 'a credentials file',
+    test: (name) => /^credentials$/i.test(name) || /^(?:credentials|service-account)[^/]*\.json$/i.test(name),
+  },
   { words: 'a .netrc with sign-ins', test: (name) => name === '.netrc' || name === '_netrc' },
   { words: 'an .npmrc with a token', test: (name, read) => name === '.npmrc' && NPMRC_TOKEN.test(read()) },
 ];
@@ -57,7 +60,7 @@ function secretLike(file, read = () => '') {
  * @returns {Promise<{ path: string, words: string }[]>}
  */
 async function secretFilesOf(dir, git) {
-  const raw = await git.run(['status', '--porcelain=v1', '-z', '--untracked-files=all'], { cwd: dir, allowFail: true });
+  const raw = await git.run(['status', '--porcelain=v1', '-z', '--untracked-files=all'], { cwd: dir });
   const parts = raw.split('\0');
   const found = [];
   for (let i = 0; i < parts.length; i += 1) {
