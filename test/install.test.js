@@ -65,7 +65,7 @@ function installWindows(release, home, env = {}, args = []) {
 }
 
 /** A folder that stands for a release with one Linux build in it, made by the real release-assets step. */
-async function standInRelease(t, { version = '9.9.9', arch = 'x64' } = {}) {
+async function standInRelease(t, { version = '9.9.9', arch = 'x64', launcher = false } = {}) {
   const { prepare } = await import('../scripts/release-assets.mjs');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-install-test-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -77,6 +77,7 @@ async function standInRelease(t, { version = '9.9.9', arch = 'x64' } = {}) {
   for (const name of ['resources.pak', 'icudtl.dat', 'resources/pty-host/pty-host.js']) fs.writeFileSync(path.join(inner, name), 'sample');
   fs.writeFileSync(path.join(inner, 'orkosi'), '#!/bin/sh\necho "stand-in orkosi"\n', { mode: 0o755 });
   fs.writeFileSync(path.join(inner, 'resources', 'app.asar'), 'not a real archive');
+  if (launcher) require('../scripts/after-pack.cjs').linuxLauncher(inner, 'orkosi');
   // (paths relative to the folder: a Windows path with its drive letter reads as a remote host to GNU tar)
   execFileSync('tar', ['-czf', path.join('release', `Orkosi-${version}-linux-${arch}.tar.gz`), '-C', 'build', path.basename(inner)], {
     cwd: dir,
@@ -234,6 +235,46 @@ test(
     assert.ok(!fs.existsSync(app), 'nothing was put in place');
   },
 );
+
+test('a blocked Linux sandbox leaves an older installation and both shortcuts intact', { skip: !posix }, async (t) => {
+  const prior = await standInRelease(t, { version: '0.16.0' });
+  const { dir, release } = await standInRelease(t, { launcher: true });
+  const home = path.join(dir, 'home');
+  const app = path.join(home, '.local', 'share', 'orkosi-desktop');
+  const command = path.join(home, '.local', 'bin', 'orkosi');
+  const menu = path.join(home, '.local', 'share', 'applications', 'orkosi.desktop');
+  const proc = path.join(dir, 'proc');
+  const limit = path.join(proc, 'sys', 'user', 'max_user_namespaces');
+  fs.mkdirSync(path.dirname(limit), { recursive: true });
+  fs.writeFileSync(limit, '0\n');
+  const env = { ORKOSI_LAUNCH_PROC: proc };
+  const clean = install(release, home, ['--open'], env);
+  assert.equal(clean.status, 1, clean.stderr);
+  assert.match(clean.stderr, /sandbox.*\.deb/);
+  assert.ok(!fs.existsSync(command));
+  const staged = install(release, path.join(dir, 'staging'), ['--no-open'], env);
+  assert.equal(staged.status, 0, staged.stderr);
+  assert.match(staged.stdout, /blocks the Orkosi sandbox/);
+  assert.doesNotMatch(staged.stdout, /Start it with/);
+  assert.equal(install(prior.release, home, [], env).status, 0);
+  const old = [command, menu].map((file) => fs.readFileSync(file, 'utf8'));
+  for (const flags of [['--open'], ['--no-open']]) {
+    const blocked = install(release, home, flags, env);
+    assert.equal(blocked.status, 1, blocked.stderr);
+    assert.match(blocked.stderr, /sandbox.*\.deb/);
+    assert.doesNotMatch(blocked.stdout, /Orkosi 9\.9\.9 is in/);
+    assert.deepEqual(
+      [command, menu].map((file) => fs.readFileSync(file, 'utf8')),
+      old,
+    );
+    assert.equal(fs.readlinkSync(command), path.join(app, 'orkosi'));
+    assert.equal(fs.existsSync(path.join(app, 'orkosi-bin')), false);
+  }
+  fs.writeFileSync(limit, '100\n');
+  const upgrade = install(release, home, [], env);
+  assert.equal(upgrade.status, 0, upgrade.stderr);
+  assert.ok(fs.existsSync(path.join(app, 'orkosi-bin')));
+});
 
 test('install.sh installs nothing when the download does not match its checksum', { skip: !posix }, async (t) => {
   const { dir, release } = await standInRelease(t);

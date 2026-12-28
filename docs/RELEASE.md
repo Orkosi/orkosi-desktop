@@ -234,6 +234,8 @@ None of this exists yet; until it does every system warns once on first open.
   `.tar.gz` or AppImage can face restrictions on user namespaces. The launcher (`build/linux-launcher.sh`)
   checks for a usable helper or permission to create a namespace. If blocked, it recommends the `.deb` on
   Debian or Ubuntu, or [support](https://orkosi.com/support). Keep the system's security settings enabled.
+  The archive installer checks the sandbox before replacing an older copy. A blocked upgrade leaves the old
+  installation intact. On a clean destination, explicit `--no-open` can still stage files for another host.
 
 ## Updates
 
