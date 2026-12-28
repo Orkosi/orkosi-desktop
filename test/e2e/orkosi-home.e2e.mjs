@@ -294,3 +294,29 @@ test('editing a held platform request saves only the builder note and leaves the
     await run.done();
   }
 });
+
+test('structured task progress updates in place from generation to completion', { timeout: 90000 }, async () => {
+  const run = await signedIn({ name: 'task-progress' });
+  try {
+    const { shell } = run;
+    const task = run.standIn.api.state.homeTasks.find((t) => t.id === '505');
+    task.attempt_count = '1';
+    const tasks = await run.open('g-home', 'tasks');
+    await tasks.getByText(task.title, { exact: true }).click();
+    const progress = tasks.getByText('Writing the form where people ask for an evening', { exact: true });
+    await progress.waitFor({ timeout: 10000 });
+    await run.shot('generating');
+    Object.assign(task, { status: 'done', outcome_line: 'The booking form is ready.', completed_at: new Date().toISOString() });
+    // Task polling only runs in a focused page. Keep it active even on a shared CI desktop.
+    const session = await shell.context().newCDPSession(shell);
+    await session.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+    await tasks.getByText(task.outcome_line, { exact: true }).first().waitFor({ timeout: 40000 });
+    await tasks.getByText(/2 files changed/).waitFor();
+    assert.equal(await progress.count(), 0);
+    assert.ok(!(await tasks.innerText()).includes('[object Object]'));
+    await run.shot('completed');
+    run.clean();
+  } finally {
+    await run.done();
+  }
+});
