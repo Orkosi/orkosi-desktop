@@ -162,6 +162,8 @@ test('install.sh puts the app, its command and its menu entry in place, and take
   const app = path.join(home, '.local', 'share', 'orkosi-desktop');
   assert.match(first.stdout, /Checked Orkosi-linux-x64\.tar\.gz against SHA256SUMS\.txt of 9\.9\.9/);
   assert.match(first.stdout, /Orkosi 9\.9\.9 is in /);
+  assert.match(first.stdout, /sandbox.*\.deb.*orkosi\.com\/support/);
+  assert.doesNotMatch(first.stdout, /--no-sandbox/);
   assert.equal(execFileSync(path.join(home, '.local', 'bin', 'orkosi'), { encoding: 'utf8' }).trim(), 'stand-in orkosi');
   assert.ok(fs.existsSync(path.join(app, 'resources', 'app.asar')), 'the folder of the archive is not kept as a level');
   const entry = fs.readFileSync(path.join(home, '.local', 'share', 'applications', 'orkosi.desktop'), 'utf8');

@@ -156,9 +156,9 @@ The builds carry no publisher certificate yet, so a downloaded file makes each s
 - **Windows**: open the `.exe` (it installs for you alone, no administrator right) or unpack the `.zip` and run
   `Orkosi.exe`; either way choose "More info", then "Run anyway" the first time.
 - **Linux**: install the `.deb` (`sudo apt install ./Orkosi-linux-x64.deb`), make the `.AppImage` executable and
-  run it, or unpack the `.tar.gz` and run `./orkosi` in the folder. On a system that does not let an unpacked
-  program build its sandbox (Ubuntu 24.04 and later) the unpacked app starts without it and prints the one command
-  that turns it on; the `.deb` sets that up itself.
+  run it, or unpack the `.tar.gz` and run `./orkosi` in the folder. If your system blocks the sandbox, keep
+  your security settings in place. On Debian or Ubuntu, use the `.deb` for your processor. For help on any
+  distribution, [contact support](https://orkosi.com/support).
 
 Homebrew (`brew install --cask orkosi/tap/orkosi`) and winget (`winget install Orkosi.Orkosi`) are prepared in
 [`packaging/`](packaging/README.md) and not published yet.

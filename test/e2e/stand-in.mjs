@@ -53,7 +53,7 @@ function makeRepository(dir, product = {}) {
   }
   git(seed, 'add', '-A');
   git(seed, 'commit', '-q', '-m', 'first version');
-  git(dir, 'clone', '-q', '--bare', seed, bare);
+  git(dir, 'clone', '-q', '--bare', '--no-local', seed, bare); // Avoid copying a disappearing maintenance.lock.
   return bare;
 }
 

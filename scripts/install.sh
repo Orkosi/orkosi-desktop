@@ -308,9 +308,7 @@ if [ "$system" = linux ]; then
     *":$bin:"*) say 'Start it with: orkosi' ;;
     *) say "Start it with: $bin/orkosi" ;;
   esac
-  # 0.13.3 and later start in the way the system allows by themselves (the launcher, build/linux-launcher.sh)
-  [ -e "$app/orkosi-bin" ] ||
-    say 'If it does not start on a system that restricts sandboxes (Ubuntu 24.04 and later): orkosi --no-sandbox'
+  say 'If the sandbox is blocked, use the .deb package on Debian or Ubuntu, or visit https://orkosi.com/support.'
 fi
 
 # A person in a terminal gets the app opened; a program that runs this (an agent, a script) does not.

@@ -1,9 +1,5 @@
-// linux-sandbox.mjs — how a checkout starts Electron on Linux (`npm run dev`, the end-to-end runs).
-//
-// Some systems (Ubuntu 24.04 and later, so GitHub's Linux runners too) do not let a program in a person's own
-// folder build the sandbox Electron's windows run in, and Electron then stops before it shows anything. The
-// installed app has a launcher for this (build/linux-launcher.sh); a checkout starts Electron itself, so it asks
-// the same question here.
+// Only the isolated end-to-end fixtures use these arguments on restricted Linux hosts.
+// The development server and normal application launches keep Electron's sandbox.
 import fs from 'node:fs';
 
 /** What the system says of itself in one small file, or '' when the file is not there. */

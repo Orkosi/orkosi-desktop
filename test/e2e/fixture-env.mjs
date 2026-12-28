@@ -7,7 +7,7 @@ import path from 'node:path';
 // A test that installs one fake must never discover the other providers from the developer's PATH.
 // Project only the utilities needed by the fixtures. In particular, do not add the whole npm bin.
 const commands =
-  'awk basename bash cat chmod cp curl cut date dd dirname echo env find git grep head kill ls lsof mkdir mktemp mv printf ps pwd readlink rm sed sh sleep sort ss stty tail tee test touch id tr uname wc which xargs zsh'.split(
+  'awk basename bash cat chmod cp curl cut date dd dirname echo env find git grep head kill ls lsof mkdir mktemp mv printf ps pwd readlink rm sed sh sleep sort ss stat stty tail tee test touch id tr uname unshare wc which xargs zsh'.split(
     ' ',
   );
 

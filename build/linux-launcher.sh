@@ -1,38 +1,51 @@
 #!/bin/sh
-# orkosi — starts Orkosi for desktop on Linux. The program itself is orkosi-bin, beside this file
-# (scripts/after-pack.cjs puts both in every Linux build).
-#
-# The windows of the app run inside a sandbox. Some systems (Ubuntu 24.04 and later) do not let a program a
-# person unpacked into their own folder build one, and the program then stops before it shows anything. Where
-# that is so, this starts the app without that sandbox and says how to turn it on. Where the sandbox can be
-# built (most systems, and every install from the .deb), this changes nothing.
+# scripts/after-pack.cjs installs this launcher beside orkosi-bin in every Linux build.
 here=$(dirname "$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")")
 helper="$here/chrome-sandbox"
-# (the tests hand in a folder that stands for what the system says of itself)
+# Tests use a folder that stands for /proc.
 proc="${ORKOSI_LAUNCH_PROC:-/proc}"
 
-# The sandbox can be built when the administrator owns the helper and it carries the set-user bit, or when the
-# system lets an ordinary program make user namespaces.
 can_sandbox() {
-  if [ -u "$helper" ] && [ "$(stat -c %u "$helper" 2>/dev/null)" = 0 ]; then return 0; fi
-  if [ "$(cat "$proc"/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ]; then return 1; fi
+  if [ -u "$helper" ] && [ -x "$helper" ] && [ "$(stat -c %u "$helper" 2>/dev/null)" = 0 ]; then return 0; fi
   if [ "$(cat "$proc"/sys/kernel/unprivileged_userns_clone 2>/dev/null)" = 0 ]; then return 1; fi
   if [ "$(cat "$proc"/sys/user/max_user_namespaces 2>/dev/null)" = 0 ]; then return 1; fi
+  # The .deb can grant user namespaces through AppArmor even when Ubuntu restricts them by default.
+  if [ "$(cat "$proc"/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ]; then
+    unshare -Ur true >/dev/null 2>&1 || return 1
+  fi
   return 0
 }
 
-# ORKOSI_LAUNCH_SAYS=1: say which way the app would start, and start nothing (the tests, and a person who asks)
+mode=blocked
+if can_sandbox; then mode=sandbox; fi
 if [ -n "${ORKOSI_LAUNCH_SAYS:-}" ]; then
-  if can_sandbox; then echo sandbox; else echo no-sandbox; fi
+  echo "$mode"
   exit 0
 fi
 
-for arg in "$@"; do
-  if [ "$arg" = --no-sandbox ]; then exec "$here/orkosi-bin" "$@"; fi
-done
-if can_sandbox; then exec "$here/orkosi-bin" "$@"; fi
+if [ "$mode" = blocked ]; then
+  # The isolated Playwright run on restricted Linux hosts explicitly requests this after its debugger
+  # arguments. An AppImage's AppRun can prepend the same flag, which is never a request from the user.
+  if [ "${1:-}" = --inspect=0 ] && [ "${2:-}" = --remote-debugging-port=0 ] && [ "${3:-}" = --no-sandbox ] &&
+    [ -n "${ORKOSI_DESKTOP_USER_DATA:-}" ] && [ "$HOME" = "$ORKOSI_DESKTOP_USER_DATA/fixture-home" ]; then
+    echo 'Orkosi: running the isolated Playwright fixture without the Linux sandbox.' >&2
+    exec "$here/orkosi-bin" "$@"
+  fi
+  message='Orkosi cannot start its sandbox. On Debian or Ubuntu, install the Orkosi .deb package. For help, visit https://orkosi.com/support.'
+  echo "$message" >&2
+  if [ ! -t 2 ] && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && [ -x /usr/bin/notify-send ]; then
+    /usr/bin/notify-send Orkosi "$message" 2>/dev/null
+  fi
+  exit 1
+fi
 
-echo 'Orkosi: this system does not let the app build its sandbox, so it starts without it.' >&2
-echo "To turn the sandbox on (asks for the administrator's password once):" >&2
-echo "  sudo chown root:root \"$helper\" && sudo chmod 4755 \"$helper\"" >&2
-exec "$here/orkosi-bin" --no-sandbox "$@"
+# AppRun may prepend --no-sandbox when its own probe fails or unshare is missing. Remove unsafe
+# switches while preserving every other argument, including empty strings, spaces and deep links.
+for arg do
+  shift
+  case "${arg%%=*}" in
+    --no-sandbox|-no-sandbox|--disable-*-sandbox|-disable-*-sandbox) ;;
+    *) set -- "$@" "$arg" ;;
+  esac
+done
+exec "$here/orkosi-bin" "$@"

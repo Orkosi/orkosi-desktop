@@ -231,10 +231,9 @@ None of this exists yet; until it does every system warns once on first open.
 - **Windows** supports a signing certificate on a Windows runner. See [Signing a tag](SIGNING.md) for both Windows
   and macOS. Each platform can require verified signatures independently.
 - **Linux**: nothing to sign. The `.deb` installs the sandbox helper with the rights it needs. An unpacked
-  `.tar.gz` on a system that does not let such a program build its sandbox (Ubuntu 24.04 and later) stopped before
-  it showed anything, up to 0.13.2. From 0.13.3 `orkosi` is a small launcher (`build/linux-launcher.sh`, put in
-  place by `scripts/after-pack.cjs`; the program is `orkosi-bin`) that starts the app the way the system allows and
-  prints the one command that turns the sandbox on.
+  `.tar.gz` or AppImage can face restrictions on user namespaces. The launcher (`build/linux-launcher.sh`)
+  checks for a usable helper or permission to create a namespace. If blocked, it recommends the `.deb` on
+  Debian or Ubuntu, or [support](https://orkosi.com/support). Keep the system's security settings enabled.
 
 ## Updates
 
