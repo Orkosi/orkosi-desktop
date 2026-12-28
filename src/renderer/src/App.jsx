@@ -315,6 +315,7 @@ export default function App() {
   const workspaceId = me?.active_tenant_id || null;
   const [products, setProducts] = useState([]);
   const [productsOf, setProductsOf] = useState(null); // the stage and workspace the products were read for
+  const [localProduct, setLocalProduct] = useState(null);
   const [slug, setSlug] = useState(null);
   const [at, setAt] = useState(() => kept('orkosi:page', { page: HOME, params: {} }));
   const reloadProducts = useCallback(async () => {
@@ -377,6 +378,7 @@ export default function App() {
   const setProduct = useCallback(
     (next) => {
       setAt((old) => (old.page === 'tasks' && (old.params?.task || old.params?.new) ? { page: old.page, params: {} } : old));
+      setLocalProduct(null);
       setSlug(next);
       keep(`orkosi:product:${stageKey}:${workspaceId || ''}`, next);
     },
@@ -618,7 +620,11 @@ export default function App() {
           {signedIn ? (
             <ProductSwitch
               products={products}
-              product={product}
+              product={
+                state.tab === 'build' && localProduct?.front === product?.slug && localProduct
+                  ? { slug: localProduct.slug, name: localProduct.slug || 'Unassigned' }
+                  : product
+              }
               origin={origin}
               onChoose={setProduct}
               onAll={() => go('products')}
@@ -710,6 +716,8 @@ export default function App() {
           onFolder={setFolder}
           goFolder={goFolder}
           me={me}
+          local={localProduct}
+          setLocal={setLocalProduct}
           front={product}
           catalog={products}
           origin={origin}
