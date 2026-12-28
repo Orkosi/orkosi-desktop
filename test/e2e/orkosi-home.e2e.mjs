@@ -320,3 +320,27 @@ test('structured task progress updates in place from generation to completion', 
     await run.done();
   }
 });
+
+test('failed setup closes the signed-in fixture and removes its folder', async () => {
+  let folder;
+  let closed = false;
+  await assert.rejects(
+    signedIn({
+      name: 'setup-failure',
+      before(stand) {
+        const close = stand.close;
+        stand.close = async () => {
+          await close();
+          closed = true;
+        };
+      },
+      env(dir) {
+        folder = dir;
+        throw new Error('Fixture setup failed');
+      },
+    }),
+    /Fixture setup failed/,
+  );
+  assert.equal(closed, true);
+  assert.equal(fs.existsSync(folder), false);
+});

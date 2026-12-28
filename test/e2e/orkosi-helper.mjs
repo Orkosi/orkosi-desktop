@@ -53,28 +53,29 @@ export async function signedIn({ name, role = 'owner', before, args = [], env, o
   const shots = process.env.SHOTS || null;
   if (shots) fs.mkdirSync(shots, { recursive: true });
   const standIn = await startStandIn({ dir, role });
-  before?.(standIn);
-  const { app, shell } = await launch({
-    userData: path.join(dir, 'profile'),
-    account: true,
-    args,
-    ...(opens ? { opens } : {}),
-    env: {
-      ORKOSI_DESKTOP_ORIGIN: standIn.origin,
-      ORKOSI_DESKTOP_WORKSPACES: path.join(dir, 'workspaces'),
-      ...(role === 'owner' || role === 'admin' ? {} : { ORKOSI_DESKTOP_SKIP_DEVICE_KEY: '1' }),
-      ...(env ? env(dir) : {}),
-    },
-  });
+  let app, shell;
   const errors = [];
-  shell.on('pageerror', (e) => errors.push(e.message));
   const done = async () => {
-    await close(app);
+    if (app) await close(app);
     await standIn.close();
     // Chromium can retain a profile handle briefly even after the window has closed on Windows.
     removeFixture(dir);
   };
   try {
+    before?.(standIn);
+    ({ app, shell } = await launch({
+      userData: path.join(dir, 'profile'),
+      account: true,
+      args,
+      ...(opens ? { opens } : {}),
+      env: {
+        ORKOSI_DESKTOP_ORIGIN: standIn.origin,
+        ORKOSI_DESKTOP_WORKSPACES: path.join(dir, 'workspaces'),
+        ...(role === 'owner' || role === 'admin' ? {} : { ORKOSI_DESKTOP_SKIP_DEVICE_KEY: '1' }),
+        ...(env ? env(dir) : {}),
+      },
+    }));
+    shell.on('pageerror', (e) => errors.push(e.message));
     await shell.waitForSelector('.signin');
     await signInFixture(shell);
   } catch (err) {

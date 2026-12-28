@@ -82,6 +82,9 @@ test(
       env: { ORKOSI_DESKTOP_ORIGIN: stand.origin, ORKOSI_DESKTOP_WORKSPACES: workspaces, ORKOSI_DESKTOP_TOOL_PATH: bin },
     };
     let run = await launch(fixture);
+    const shot = async (name, page = run.shell) => {
+      if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'tracker-' + name + '.png') });
+    };
     let site;
     const open = async () => {
       await run.shell.click('.side-tabs [role=tab]:has-text("Ports")');
@@ -101,13 +104,29 @@ test(
       await shell.getByRole('button', { name: 'Continue', exact: true }).click();
       await shell.getByLabel('Name', { exact: true }).fill('Tracker');
       await shell.getByLabel('Description').fill('Create, close and reopen issues in a shared list.');
+      await shot('wizard');
       await shell.getByRole('button', { name: 'Start building', exact: true }).click();
       await shell.locator('.dialog').getByRole('button', { name: 'Start building', exact: true }).click();
       await shell.getByText('Tracker is being set up.').first().waitFor();
       await shell.click('.rail .nav-product');
       await shell.click('.ok-menu [role=menuitemradio]:has-text("Tracker")');
       await shell.waitForSelector('.rail .nav-product:has-text("Tracker")');
+      // Reserve from another product while the remote dispatcher claims all unreserved work.
+      await shell.click('.rail .nav-product');
+      await shell.click('.ok-menu [role=menuitemradio]:has-text("Harbor Cafe")');
+      await shell.waitForSelector('.rail .nav-product:has-text("Harbor Cafe")');
+      stand.api.state.startsAtOnce = true;
       await shell.click('.rail .nav-actions >> text=New task');
+      await shell.fill('[aria-label="Title of the task"]', 'Update the breakfast menu');
+      await shell.click('[aria-label="New task"] button:has-text("Create the task")');
+      await shell.waitForSelector('.rail .task-title:has-text("Update the breakfast menu")');
+      const remote = stand.tasks.at(-1);
+      assert.equal(remote.product_slug, 'harbor-cafe');
+      assert.equal(remote.status, 'in_progress');
+      assert.equal(remote.own, null);
+      await shot('remote');
+      await shell.click('.rail .nav-actions >> text=New task');
+      await shell.selectOption('[aria-label="Product of the task"]', 'tracker');
       await shell.fill('[aria-label="Title of the task"]', 'Build an issue tracker');
       await shell.check('[aria-label="New task"] input[type=radio][value=here]');
       await shell.click('[aria-label="New task"] button:has-text("Create and build here")');
@@ -116,6 +135,16 @@ test(
       assert.equal(task.product_slug, 'tracker');
       const folder = path.join(workspaces, 'custom', repositoryFolder('harbor-cafe', stand.bare), 'task-' + task.id);
       await shell.waitForFunction(() => window.orkosiScreens().some((t) => t.includes('TRACKER READY') && t.includes('MCP configured')));
+      const creates = stand.calls.filter((c) => c.path === '/tasks' && c.method === 'POST');
+      assert.deepEqual(
+        creates.map((c) => c.body.builder),
+        [undefined, 'own_tool'],
+      );
+      assert.equal(task.status, 'on_hold');
+      assert.doesNotMatch(await shell.innerText('.nav-work'), /Update the breakfast menu/);
+      assert.equal(stand.calls.filter((c) => c.path === '/tasks/' + task.id + '/take').length, 1);
+      assert.ok(!stand.asked.includes('POST /customer/tasks/' + task.id + '/pause'), 'a local reservation must never pause a remote build');
+      await shot('reserved');
       site = spawn(process.execPath, ['-e', serve], { cwd: folder, stdio: ['ignore', 'pipe', 'inherit'] });
       await once(site.stdout, 'data');
       let preview = await open();
@@ -135,6 +164,7 @@ test(
       await run.shell.click(row);
       preview = await open();
       await preview.waitForSelector('li:has-text("Broken filter") button:text("Reopen")');
+      await shot('restart', preview);
       await preview.click('button:text("Reopen")');
       await preview.waitForSelector('li button:text("Close")');
       await preview.close();
@@ -142,6 +172,10 @@ test(
       await run.shell.fill('.dialog textarea', 'Added issue tracking and updated the heading.');
       await run.shell.click('.dialog >> text=Hand back');
       await run.shell.waitForSelector('.ws .chip-ok');
+      await shot('delivery');
+      assert.equal(stand.keys.length, 1, 'restart reuses the device connection');
+      assert.equal(remote.status, 'in_progress');
+      assert.ok(!stand.calls.some((c) => c.path === '/tasks/' + remote.id + '/take'));
       assert.match(
         execFileSync('git', ['show', 'refs/heads/own/task-' + task.id + ':tracker.html'], { cwd: stand.bare, encoding: 'utf8' }),
         /<h1>Team issues/,
