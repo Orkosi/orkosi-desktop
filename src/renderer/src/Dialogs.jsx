@@ -658,7 +658,7 @@ export function RemoveDialog({ script, onDone, onCancel }) {
  * A folder on another computer, reached with the person's own ssh (main/remote.js): which computer, which folder.
  * The app asks that computer whether the folder is there before it is kept in the list.
  */
-export function RemoteDialog({ onDone, onCancel, toast }) {
+export function RemoteDialog({ product, onDone, onCancel, toast }) {
   const [hosts, setHosts] = useState([]);
   const [host, setHost] = useState('');
   const [dir, setDir] = useState('~');
@@ -672,7 +672,7 @@ export function RemoteDialog({ onDone, onCancel, toast }) {
     event.preventDefault();
     setBusy(true);
     try {
-      onDone(await call('ws:add-remote', { host, dir }));
+      onDone(await call('ws:add-remote', { host, dir, product }));
     } catch (err) {
       toast(err.message);
       setBusy(false);

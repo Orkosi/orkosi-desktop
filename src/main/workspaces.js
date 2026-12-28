@@ -69,7 +69,7 @@ function createWorkspaces({ api, git, store, envId, scope = () => null }) {
   const root = () => store.get('workspaceRoot') || defaultRoot();
   const all = () => /** @type {any[]} */ (store.get('workspaces') || []);
   /** The tasks of the Orkosi in use, and the folders of this computer (which belong to no stage). */
-  const mine = () => all().filter((w) => w.kind === 'folder' || (w.env === envId() && (!w.scope || w.scope === scope())));
+  const mine = () => all().filter((w) => (w.kind === 'folder' || w.env === envId()) && (!w.scope || w.scope === scope()));
   /**
    * What a workspace's changes are measured against: the branch a task starts from, where a branch folder started,
    * and for a folder of the person's own the branch it follows on its remote (so "commits" are the ones not sent yet).
@@ -256,7 +256,7 @@ function createWorkspaces({ api, git, store, envId, scope = () => null }) {
       scope: owner,
       taskId: Number(taken.task_id ?? taskId),
       title: taken.task?.title || `Task ${taskId}`,
-      product: productSlug || name,
+      product: taken.task?.product_slug || productSlug || previous?.product || null,
       repository: repo.full_name || name,
       cloneUrl: repo.clone_url,
       repoDir: previous?.repoDir || path.join(base, 'repo'),
@@ -644,19 +644,30 @@ function createWorkspaces({ api, git, store, envId, scope = () => null }) {
     store.set({ workspaces: all().filter((w) => w.id !== id) });
   }
 
+  function folderOwner(id, product) {
+    const existing = byId(id);
+    if (existing) {
+      requireOwner(existing);
+      if ((existing.product || '') !== (product || ''))
+        throw new Error('This folder is already open. Switch to its product or Unassigned to use it.');
+      return existing;
+    }
+    return product ? { product, scope: scope() } : {};
+  }
+
   /**
    * A folder on another computer (remote.js): kept in the list like any folder, with a place of its own on this
    * computer that the app's terminals start in. Nothing of the other computer is copied here.
    * @param {{ host: string, dir: string, branch?: string|null, tools?: string[] }} a `dir`: from the top of that computer
    */
-  function addRemote({ host, dir, branch = null, tools = [] }) {
+  function addRemote({ product, host, dir, branch = null, tools = [] }) {
     const id = `remote:${host}:${dir}`;
     // named by the folder and told apart by its whole path: /srv/site and ~/site of one computer are two places
     const mark = crypto.createHash('sha256').update(dir).digest('hex').slice(0, 8);
     const place = path.join(root(), 'remote', safeName(host), `${safeName(dir) === 'product' ? 'home' : safeName(dir)}-${mark}`);
     fs.mkdirSync(place, { recursive: true });
     return save({
-      ...(byId(id) || {}),
+      ...folderOwner(id, product),
       id,
       kind: 'folder',
       title: `${path.posix.basename(dir) || dir} on ${host}`,
@@ -674,13 +685,13 @@ function createWorkspaces({ api, git, store, envId, scope = () => null }) {
   const folderId = (dir) => `folder:${dir}`;
 
   /** Adds a folder the person picked. A git repository is opened at its top folder. */
-  async function addFolder(dir) {
+  async function addFolder(dir, product) {
     const picked = path.resolve(String(dir || ''));
     if (!fs.existsSync(picked) || !fs.statSync(picked).isDirectory()) throw new Error('That folder does not exist.');
     const top = systemPath(await git.run(['rev-parse', '--show-toplevel'], { cwd: picked, allowFail: true }));
     const at = top || picked;
     return save({
-      ...(byId(folderId(at)) || {}),
+      ...folderOwner(folderId(at), product),
       id: folderId(at),
       kind: 'folder',
       title: path.basename(at),
@@ -776,6 +787,7 @@ function createWorkspaces({ api, git, store, envId, scope = () => null }) {
     if (linear) writeNote(from.repoDir, path.join(dir, ISSUE_FILE), linearBriefOf(linear));
     return save({
       id: folderId(dir),
+      ...(from.product ? { product: from.product, scope: from.scope } : {}),
       kind: 'folder',
       title: `${path.basename(from.repoDir)} · ${name}`,
       dir,

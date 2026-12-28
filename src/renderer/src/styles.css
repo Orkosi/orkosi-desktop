@@ -3428,6 +3428,11 @@ svg.tool-icon.is-plain {
   align-items: center;
   justify-content: center;
 }
+.agent-face img.nav-mark {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
 .agent-face img,
 .agent-face svg {
   border-radius: 6px;
