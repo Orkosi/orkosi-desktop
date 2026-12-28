@@ -72,7 +72,10 @@ test(
       const read = (file) => fs.readFileSync(path.join(folder, file), 'utf8');
       const task = read('.orkosi/TASK.md');
       assert.match(task, /# Task 501: Add opening hours to the home page/);
-      const defaults = fs.readFileSync(new URL('../../src/main/ui-defaults.md', import.meta.url), 'utf8').trim();
+      // The public download carries the exact wording of its release tag. The candidate and source runs use this checkout.
+      const source = process.env.ORKOSI_RELEASE_DEFAULTS || new URL('../../src/main/ui-defaults.md', import.meta.url);
+      const defaults = fs.readFileSync(source, 'utf8').trim();
+      assert.ok(defaults.startsWith('## UI defaults'));
       assert.equal(task.split(defaults).length, 2);
       assert.equal(task.split('Design lessons (v1)').length, 2);
       assert.ok(task.indexOf('Design lessons (v1)') < task.indexOf('Read these before you start'));
