@@ -5,13 +5,14 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const os = require('node:os');
 const fs = require('node:fs');
+const { GIT_ISOLATION } = require('./git-isolation.cjs');
 const { createGit } = require('../src/main/git');
 const { checkedCommit, checkTree } = require('../src/main/check-tree');
 
 async function fixture(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-required-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const git = createGit({ env: async () => ({ ...process.env, GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: '1' }) });
+  const git = createGit({ env: async () => ({ ...process.env, ...GIT_ISOLATION }) });
   const run = async (...args) => (await git.run(args, { cwd: dir })).trim();
   const write = (file, body) => fs.writeFileSync(path.join(dir, file), body);
   const commit = async () => {
