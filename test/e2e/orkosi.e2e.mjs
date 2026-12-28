@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { launch, close } from './launch.mjs';
+import { launch, close, removeFixture } from './launch.mjs';
 import { startStandIn, PERSON } from './stand-in.mjs';
 
 const read = (name) =>
@@ -132,5 +132,94 @@ test('Orkosi in the app: sign in, the bar of the website, every page as a screen
     await close(app);
     await standIn.close();
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+  }
+});
+
+test('Provider handoff recovers from a failed open and a cancelled attempt before returning to Desktop', { timeout: 60000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-desktop-provider-'));
+  const stand = await startStandIn({ dir });
+  const { app, shell } = await launch({
+    userData: path.join(dir, 'profile'),
+    account: true,
+    env: { ORKOSI_DESKTOP_ORIGIN: stand.origin, ORKOSI_DESKTOP_WORKSPACES: path.join(dir, 'workspaces') },
+  });
+  const callback = (query) =>
+    app.evaluate(({ app: main }, q) => main.emit('open-url', { preventDefault() {} }, 'orkosi://auth/callback?' + q), query);
+  try {
+    await app.evaluate(({ shell: os }) => {
+      os.openExternal = async (url) => {
+        if (!globalThis.tried) {
+          globalThis.tried = true;
+          throw new Error('Browser unavailable');
+        }
+        globalThis.attempt = url;
+      };
+    });
+    await shell.click('text=Continue with Google');
+    await shell.waitForSelector('.signin-error:has-text("Browser unavailable")');
+    await callback('code=' + 'a'.repeat(64));
+    await shell.waitForSelector('.signin-error:has-text("No sign-in was waiting")');
+    await shell.click('text=Continue with Google');
+    await shell.waitForSelector('text=Cancel');
+    await callback('error=access_denied');
+    await shell.waitForSelector('.signin-error:has-text("cancelled in the browser")');
+    assert.equal(stand.sessions.size, 0);
+    await shell.click('text=Continue with GitHub');
+    await shell.waitForSelector('text=Cancel');
+    const page = new URL(await app.evaluate(() => globalThis.attempt));
+    assert.equal(page.origin, stand.origin);
+    assert.equal(page.searchParams.get('provider'), 'github');
+    stand.api.state.browserChallenge = page.searchParams.get('app');
+    await callback('code=' + 'a'.repeat(64));
+    await shell.waitForSelector('[data-screen="welcome"]');
+    assert.equal(stand.keys.length, 1);
+  } finally {
+    await close(app);
+    await stand.close();
+    removeFixture(dir);
+  }
+});
+
+test('Provider timeout, retry, cold callback, second factor and signed-in restart', { timeout: 120000 }, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-desktop-return-'));
+  const stand = await startStandIn({ dir });
+  const fixture = {
+    userData: path.join(dir, 'profile'),
+    account: true,
+    env: { ORKOSI_DESKTOP_ORIGIN: stand.origin, ORKOSI_DESKTOP_WORKSPACES: path.join(dir, 'workspaces') },
+  };
+  let run = await launch({ ...fixture, env: { ...fixture.env, ORKOSI_DESKTOP_TEST_AUTH_MS: '400' } });
+  const intercept = () =>
+    run.app.evaluate(({ shell }) => {
+      globalThis.opens = [];
+      shell.openExternal = async (url) => void globalThis.opens.push(new URL(url).searchParams.get('app'));
+    });
+  try {
+    await intercept();
+    await run.shell.click('text=Continue with Google');
+    await run.shell.waitForSelector('.signin-error:has-text("took too long")');
+    await close(run.app);
+    run = await launch(fixture);
+    await intercept();
+    await run.shell.click('text=Continue with GitHub');
+    await run.shell.click('text=Try again in the browser');
+    const attempts = await run.app.evaluate(() => globalThis.opens);
+    assert.equal(attempts.length, 2);
+    assert.notEqual(attempts[0], attempts[1]);
+    stand.api.state.browserChallenge = attempts[1];
+    stand.api.state.browserMfa = true;
+    await close(run.app);
+    run = await launch({ ...fixture, args: ['orkosi://auth/callback?code=' + 'a'.repeat(64)] });
+    await run.shell.fill('.signin input[aria-label="Code"]', '123456');
+    await run.shell.click('.signin button[type="submit"]');
+    await run.shell.waitForSelector('[data-screen="welcome"]');
+    await close(run.app);
+    run = await launch(fixture);
+    await run.shell.waitForSelector('.rail [data-nav-id="g-home"]');
+    assert.equal(stand.keys.length, 1);
+  } finally {
+    await close(run.app);
+    await stand.close();
+    removeFixture(dir);
   }
 });

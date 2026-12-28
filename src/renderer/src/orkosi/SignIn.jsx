@@ -74,6 +74,7 @@ function ProviderMark({ id }) {
 
 /** @param {{ stage: { id: string, label: string }, onSignedIn: (who: any) => void, onWithout: () => void }} props */
 export default function SignIn({ stage, onSignedIn, onWithout }) {
+  const [providerName, setProviderName] = useState(null);
   const [view, setView] = useState('sign-in'); // sign-in | code | code-setup | new | forgot | sent | browser
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -102,13 +103,30 @@ export default function SignIn({ stage, onSignedIn, onWithout }) {
 
   // the browser came back from Google / GitHub (the app is told by its own address)
   useEffect(() => {
+    let current = true;
+    const offStep = desktop.on('session:provider-step', (out) => {
+      current = false;
+      setView('sign-in');
+      attempt(async () => out);
+    });
     const offDone = desktop.on('session:changed', (who) => who?.signedIn && done.current(who));
     const offFail = desktop.on('session:provider-failed', ({ message }) => {
+      current = false;
       setBusy(false);
       setView('sign-in');
       setError(message);
     });
+    call('session:provider-ready')
+      .then((name) => {
+        if (current && name) {
+          setProviderName(name);
+          setView('browser');
+        }
+      })
+      .catch((err) => setError(err.message));
     return () => {
+      current = false;
+      offStep();
       offDone();
       offFail();
     };
@@ -150,10 +168,13 @@ export default function SignIn({ stage, onSignedIn, onWithout }) {
   };
   const viaBrowser = (provider) => {
     setError('');
-    call('session:provider', provider).then(
-      () => setView('browser'),
-      (err) => setError(err.message),
-    );
+    setProviderName(provider);
+    // Show one attempt immediately, even when the OS is slow to open the browser.
+    setView('browser');
+    call('session:provider', provider).catch((err) => {
+      setView('sign-in');
+      setError(err.message);
+    });
   };
   const to = (next) => {
     setError('');
@@ -267,6 +288,12 @@ export default function SignIn({ stage, onSignedIn, onWithout }) {
           {view === 'browser' ? (
             <>
               <p className="center">Finish signing in in your browser. This window continues by itself when you come back.</p>
+              <p className="muted center">
+                Your browser should ask to open Orkosi. If it names another app, cancel there and try again here.
+              </p>
+              <button type="button" className="btn btn-primary" onClick={() => viaBrowser(providerName)}>
+                Try again in the browser
+              </button>
               <button type="button" className="btn" onClick={() => to('sign-in')}>
                 Cancel
               </button>

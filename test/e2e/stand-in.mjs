@@ -7,6 +7,7 @@
  * and like the real one it reads the handed-back branch from the repository itself, never from the caller.
  */
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -90,7 +91,7 @@ export async function startStandIn({ dir, role = 'owner', product = {} }) {
     ...(api.state.me || {}),
     tenant_role: role,
     effective_role: role,
-    companies: ME.companies.map((c) => (c.id === ORG ? { ...c, role } : c)),
+    companies: (api.state.me?.companies || ME.companies).map((c) => (c.id === ORG ? { ...c, role } : c)),
   });
   const bare = makeRepository(dir, product);
   const calls = [];
@@ -267,6 +268,14 @@ export async function startStandIn({ dir, role = 'owner', product = {} }) {
 
     // ── the person's session ────────────────────────────────────────────────────────────────────────────────────
     const bearer = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    if (route === 'POST /api/auth/oauth/app-session') {
+      const expected = api.state.browserChallenge;
+      delete api.state.browserChallenge;
+      if (!expected || body.code !== 'a'.repeat(64) || createHash('sha256').update(body.verifier).digest('base64url') !== expected)
+        return refuse(401, 'EXPIRED', 'Start again.');
+      if (api.state.browserMfa) return json(200, { data: { mfa_required: true, mfa_token: 'mfa_challenge_1' } });
+      return json(200, { data: { ...open(), user: me() } });
+    }
     if (route === 'POST /api/auth/login') {
       if (String(body.email).toLowerCase() === 'second@harbor.test' && body.password === PERSON.password)
         return json(200, { mfa_required: true, mfa_token: 'mfa_challenge_1' });

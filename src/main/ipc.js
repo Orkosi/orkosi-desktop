@@ -174,7 +174,7 @@ function registerIpc(ctx) {
     if (['orkosi', 'build', 'settings'].includes(tab)) ctx.setTab(tab);
     return state();
   });
-  handle('open:external', (url) => openOutside(String(url)));
+  handle('open:external', (url) => openOutside(String(url), true));
   // a link to a place in the app (app-links.js): the one that opened the app, or arrived while it was open, taken
   // once by the window; and "Copy link" on a task or a page, written to the clipboard when it is such a link
   handle('links:take', () => ctx.links?.take() ?? null);
@@ -379,6 +379,7 @@ function registerIpc(ctx) {
   });
 
   // ── the person's Orkosi session, and this computer's key made with it (session-ipc.js) ─────────────────────────
+  handle('session:provider-ready', () => ctx.readyForSignIn());
   const sessionIpc = registerSessionIpc({
     stopSharing: pairing.close,
     handle,

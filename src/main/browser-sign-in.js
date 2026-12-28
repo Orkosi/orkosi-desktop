@@ -50,46 +50,104 @@ function wordsOf(error) {
  * @param {{
  *   origin: () => string,
  *   openExternal: (url: string) => any,
- *   exchange: (code: string, verifier: string) => Promise<any>,
+ *   exchange: (code: string, verifier: string, active: () => boolean) => Promise<any>,
  *   now?: () => number,
  * }} deps
  */
-function createBrowserSignIn({ origin, openExternal, exchange, now = Date.now }) {
-  /** @type {{ verifier: string, startedAt: number, origin: string } | null} */
+function createBrowserSignIn({
+  origin,
+  openExternal,
+  exchange,
+  now = Date.now,
+  read = () => null,
+  save = () => {},
+  lifetime = GOOD_FOR_MS,
+  expired = () => {},
+}) {
   let pending = null;
+  let timer;
+  let turn = 0;
+  function clear() {
+    clearTimeout(timer);
+    if (!pending) return;
+    pending = null;
+    save(null);
+  }
+  function watch(attempt) {
+    pending = attempt;
+    timer = setTimeout(
+      () => {
+        if (pending !== attempt) return;
+        try {
+          clear();
+        } catch {
+          /* Expired attempts are refused on restart too. */
+        }
+        expired(wordsOf('oauth_expired'));
+      },
+      Math.max(0, lifetime - (now() - attempt.startedAt)),
+    );
+    timer.unref();
+  }
+  const saved = read();
+  if (
+    saved &&
+    saved.origin === origin() &&
+    PROVIDERS.has(saved.provider) &&
+    /^[a-zA-Z0-9_-]{43}$/.test(saved.verifier) &&
+    now() >= saved.startedAt &&
+    now() - saved.startedAt < lifetime
+  )
+    watch(saved);
+  else if (saved) {
+    try {
+      save(null);
+    } catch {
+      /* A stale record cannot be used. */
+    }
+  }
 
   return {
-    /** Opens the provider's sign-in in the person's browser. One attempt at a time: a new one replaces the old. */
     async start(provider) {
       if (!PROVIDERS.has(provider)) throw new Error('That sign-in is not one Orkosi has.');
+      turn++;
+      clear();
       const attempt = newAttempt();
-      pending = { verifier: attempt.verifier, startedAt: now(), origin: origin() };
-      const u = new URL('/api/auth/oauth/initiate', origin());
+      const current = { provider, verifier: attempt.verifier, startedAt: now(), origin: origin() };
+      const u = new URL('/api/auth/oauth/initiate', current.origin);
       u.searchParams.set('provider', provider);
       u.searchParams.set('app', attempt.challenge);
-      await openExternal(u.toString());
+      save(current);
+      watch(current);
+      try {
+        await openExternal(u.toString());
+      } catch (error) {
+        if (pending === current) {
+          clear();
+          throw error;
+        }
+      }
       return { started: true };
     },
-    waiting: () => Boolean(pending && now() - pending.startedAt <= GOOD_FOR_MS),
+    waiting: () => Boolean(pending && now() - pending.startedAt <= lifetime),
+    provider: () => pending?.provider || null,
     cancel() {
-      pending = null;
+      turn++;
+      clear();
     },
-    /**
-     * The browser came back. An address nobody is waiting for (no attempt was started here, or it was started for
-     * another stage) signs nobody in.
-     * @param {{ code?: string, error?: string }} callback
-     * @returns {Promise<{ ok: boolean, message?: string, value?: any }>}
-     */
     async finish(callback) {
       const attempt = pending;
-      pending = null;
+      const mine = turn;
       if (!attempt) return { ok: false, message: 'No sign-in was waiting for that answer. Start it again from the app.' };
-      if (callback.error) return { ok: false, message: wordsOf(callback.error) };
-      if (now() - attempt.startedAt > GOOD_FOR_MS || attempt.origin !== origin()) return { ok: false, message: wordsOf('oauth_expired') };
       try {
-        return { ok: true, value: await exchange(String(callback.code), attempt.verifier) };
+        clear();
+        if (callback.error) return { ok: false, message: wordsOf(callback.error) };
+        if (now() - attempt.startedAt > lifetime || attempt.origin !== origin()) return { ok: false, message: wordsOf('oauth_expired') };
+        const active = () => mine === turn && attempt.origin === origin();
+        const value = await exchange(String(callback.code), attempt.verifier, active);
+        return active() ? { ok: true, value } : { stale: true };
       } catch (err) {
-        return { ok: false, message: err?.message || wordsOf('oauth_failed') };
+        return mine !== turn ? { stale: true } : { ok: false, message: err?.message || wordsOf('oauth_failed') };
       }
     },
   };
