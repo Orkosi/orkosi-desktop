@@ -11,6 +11,7 @@ import { Dialog } from './Dialogs.jsx';
 import { Icon, Mark } from './icons.jsx';
 import { call, desktop } from './desktop.js';
 import { buildTaskHere, onShowPage } from './bus.js';
+import ProductFace from './ProductFace.jsx';
 import BuildTab from './Build.jsx';
 import Settings from './Settings.jsx';
 import StatusBar from './StatusBar.jsx';
@@ -36,26 +37,6 @@ const kept = (name, fallback) => {
   }
 };
 const keep = (name, value) => localStorage.setItem(name, JSON.stringify(value));
-
-/** The picture of a product, or its first letter. */
-function ProductMark({ product, origin }) {
-  const [broken, setBroken] = useState(false);
-  const src = String(product?.favicon_path || product?.logo_path || '');
-  const url = /^https?:/i.test(src) ? src : src.startsWith('/') ? `${origin}${src}` : '';
-  useEffect(() => setBroken(false), [url]);
-  if (!product) return <Mark size={20} />;
-  if (!url || broken)
-    return (
-      <span
-        className="nav-mark-letter"
-        aria-hidden="true"
-        data-initial={String(product.name || '?')
-          .slice(0, 1)
-          .toUpperCase()}
-      />
-    );
-  return <img className="nav-mark" src={url} alt="" onError={() => setBroken(true)} />;
-}
 
 /** A menu that closes when the person presses elsewhere or Escape. */
 function useMenu() {
@@ -90,7 +71,7 @@ function ProductSwitch({ products, product, origin, onChoose, onAll, onNew }) {
         aria-label={product ? `${product.name}: switch product` : 'Orkosi'}
         onClick={() => setOpen(!open)}
       >
-        <ProductMark product={product} origin={origin} />
+        <ProductFace compact product={product} origin={origin} />
         <span className="nav-words">{product?.name || 'Orkosi'}</span>
         <Icon name="chevrons-up-down" size={12} />
       </button>
@@ -116,7 +97,7 @@ function ProductSwitch({ products, product, origin, onChoose, onAll, onNew }) {
                 className={`ok-menu-row ${p.id === product?.id ? 'is-current' : ''}`}
                 onClick={() => (setOpen(false), setWords(''), onChoose(p.slug))}
               >
-                <ProductMark product={p} origin={origin} />
+                <ProductFace compact product={p} origin={origin} />
                 <span className="nav-words">{p.name}</span>
                 {p.id === product?.id && <Icon name="check" size={13} />}
               </button>
@@ -140,12 +121,13 @@ function ProductSwitch({ products, product, origin, onChoose, onAll, onNew }) {
 }
 
 /** Where the person has been: the place in front is kept, the arrows go back and forward through `apply`. */
-function usePlaces(place, apply) {
+function usePlaces(place, scope, apply) {
   const [history, setHistory] = useState(startPlaces);
+  useLayoutEffect(() => setHistory(startPlaces()), [scope]);
   const key = place ? JSON.stringify(place) : '';
   useEffect(() => {
     if (key) setHistory((was) => seen(was, JSON.parse(key)));
-  }, [key]);
+  }, [key, scope]);
   useEffect(() => {
     if (!history.to) return undefined;
     const late = setTimeout(() => setHistory(settled), 1500);
@@ -347,14 +329,14 @@ export default function App() {
       }),
     ]);
     const appOf = new Map(listOf(apps, 'apps').map((a) => [a.slug || a.product_slug, a]));
-    setProducts(
-      listOf(body, 'products')
-        .filter((p) => p.status !== 'archived')
-        .map((p) => {
-          const app = appOf.get(p.slug);
-          return { ...p, appId: app ? String(app.id) : null, hostingId: app ? String(app.customer_app_id ?? app.id) : null };
-        }),
-    );
+    const loaded = listOf(body, 'products')
+      .filter((p) => p.status !== 'archived')
+      .map((p) => {
+        const app = appOf.get(p.slug);
+        return { ...p, appId: app ? String(app.id) : null, hostingId: app ? String(app.customer_app_id ?? app.id) : null };
+      });
+    setProducts(loaded);
+    return loaded;
   }, [toast]);
   // Clear the previous identity before child effects start a shared limits read.
   useLayoutEffect(() => resetPlanLimits(), [signedIn, stageKey, workspaceId, me?.id]);
@@ -394,6 +376,7 @@ export default function App() {
   useEffect(() => onShowPage(({ page, params }) => go(page, params)), [go]);
   const setProduct = useCallback(
     (next) => {
+      setAt((old) => (old.page === 'tasks' && (old.params?.task || old.params?.new) ? { page: old.page, params: {} } : old));
       setSlug(next);
       keep(`orkosi:product:${stageKey}:${workspaceId || ''}`, next);
     },
@@ -455,11 +438,15 @@ export default function App() {
   useEffect(() => notices.moved(), [placeKey, notices]);
   // signing in lands on a page of Orkosi and, the first time, goes on to the work: only where it ends is a place
   const [landing, setLanding] = useState(false);
-  const places = usePlaces(tabNow && signedIn && !landing ? place : null, (to) => {
-    if (to.tab === 'orkosi') setAt({ page: to.page, params: to.params || {} });
-    if (to.tab === 'build') setGoFolder({ id: to.folder || null, n: Date.now() });
-    setTab(to.tab);
-  });
+  const places = usePlaces(
+    tabNow && signedIn && !landing ? place : null,
+    JSON.stringify([stageKey, workspaceId, me?.id, product?.slug]),
+    (to) => {
+      if (to.tab === 'orkosi') setAt({ page: to.page, params: to.params || {} });
+      if (to.tab === 'build') setGoFolder({ id: to.folder || null, n: Date.now() });
+      setTab(to.tab);
+    },
+  );
   // back and forward from the View menu too (their shortcuts are the person's own: keys.js)
   const placesRef = useRef(places);
   placesRef.current = places;
@@ -723,7 +710,11 @@ export default function App() {
           onFolder={setFolder}
           goFolder={goFolder}
           me={me}
-          front={product?.slug || null}
+          front={product}
+          catalog={products}
+          origin={origin}
+          chooseProduct={setProduct}
+          refreshCatalog={reloadProducts}
           key={`build-${stageKey}-${me?.id}-${workspaceId}`}
         />
         {state.tab === 'settings' && <Settings state={state} onState={setState} toast={toast} folder={folder} />}

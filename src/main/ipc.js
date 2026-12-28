@@ -174,7 +174,7 @@ function registerIpc(ctx) {
     if (['orkosi', 'build', 'settings'].includes(tab)) ctx.setTab(tab);
     return state();
   });
-  handle('open:external', (url) => openOutside(String(url)));
+  handle('open:external', (url) => openOutside(String(url), true));
   // a link to a place in the app (app-links.js): the one that opened the app, or arrived while it was open, taken
   // once by the window; and "Copy link" on a task or a page, written to the clipboard when it is such a link
   handle('links:take', () => ctx.links?.take() ?? null);
@@ -379,6 +379,7 @@ function registerIpc(ctx) {
   });
 
   // ── the person's Orkosi session, and this computer's key made with it (session-ipc.js) ─────────────────────────
+  handle('session:provider-ready', () => ctx.readyForSignIn());
   const sessionIpc = registerSessionIpc({
     stopSharing: pairing.close,
     handle,
@@ -486,7 +487,11 @@ function registerIpc(ctx) {
 
   // ── Orkosi ────────────────────────────────────────────────────────────────────────────────────────────────────
   handle('orkosi:products', () => api.listProducts());
-  handle('orkosi:tasks', (product) => api.listTasks({ product }));
+  handle('orkosi:tasks', async (product) => {
+    if (!product) return [];
+    return (await api.listTasks({ product })).filter((task) => task.product_slug === product);
+  });
+  handle('orkosi:task', (id) => api.getTask(id));
   // a new task of a product, written in the app: created by the same door as any task, with the person's own key
   handle('orkosi:new-task', async (input) => {
     const title = String(input?.title ?? '').trim();
@@ -694,10 +699,10 @@ function registerIpc(ctx) {
     triggers.forget(id); // and what was to run there on an event
     return workspaces.list();
   });
-  handle('ws:add-folder', async () => {
+  handle('ws:add-folder', async (product) => {
     const picked = await dialog.showOpenDialog(main.win, { title: 'Open a folder', properties: ['openDirectory'] });
     if (picked.canceled || !picked.filePaths[0]) return null;
-    return workspaces.addFolder(picked.filePaths[0]);
+    return workspaces.addFolder(picked.filePaths[0], product);
   });
   // ── a folder on another computer, through the person's own ssh (remote.js) ───────────────────────────────────
   const remote = createRemote({
@@ -727,7 +732,7 @@ function registerIpc(ctx) {
   handle('remote:hosts', () => remote.hosts());
   handle('ws:add-remote', async (input) => {
     const at = await remote.check(input?.host, input?.dir);
-    return workspaces.addRemote({ ...at, tools: await remoteTools(at.host) });
+    return workspaces.addRemote({ ...at, product: input.product, tools: await remoteTools(at.host) });
   });
   // asked again when the folder is opened: a tool installed there since, the branch it is on now
   handle('remote:look', async (id) => {
@@ -1253,10 +1258,12 @@ function registerIpc(ctx) {
    * What a terminal needs to reach this app: where its listener is, the word for it, and the command a coding tool
    * runs to start others (orchestrate.js), on the PATH and by its full name.
    */
-  const commandEnv = async () => {
+  const taskTools = require('./task-tools').createTaskTools({ api, workspaces, agents: () => [...terminals.list(), ...ctx.direct.list()] });
+  const commandEnv = async (ws) => {
     const hooks = ctx.hooks();
     if (!hooks) return {};
     return {
+      ...taskTools.env(ws),
       ORKOSI_HOOK_PORT: String(hooks.port),
       ORKOSI_HOOK_TOKEN: hooks.token,
       ...(hooks.command
@@ -1397,7 +1404,7 @@ function registerIpc(ctx) {
       args: launch.args,
       env: await childEnv({
         ...launch.env,
-        ...(await commandEnv()),
+        ...(await commandEnv(ws)),
         ...(hooks ? { ORKOSI_HOOK_SCRIPT: hooks.script } : {}),
       }),
       cols,
@@ -1490,7 +1497,7 @@ function registerIpc(ctx) {
         ? listSessions({ cwd: ws.dir, env, agents: [tool.id], limit: 200 }).find((f) => f.id === c.session)?.file || null
         : null;
       const items = file ? await itemsOfFile(file) : [];
-      const childEnvNow = await childEnv(await commandEnv());
+      const childEnvNow = await childEnv(await commandEnv(ws));
       if (run !== restoreRun) return;
       toRestore.delete(c.id);
       if (!found?.installed || direct.has(c.id)) continue;
@@ -1558,7 +1565,7 @@ function registerIpc(ctx) {
       cwd: ws.dir,
       file: found.path,
       answers: workspaces.answers,
-      env: await childEnv(await commandEnv()),
+      env: await childEnv(await commandEnv(ws)),
       agent: tool.id,
       title: account ? `${tool.name} · ${account.name}` : tool.name,
       // how much the tool may do without asking is chosen per conversation, by the person, in that conversation:
@@ -1738,7 +1745,8 @@ function registerIpc(ctx) {
     },
     onChange: () => main.send('workspace:task', {}), // the list of folders is read again
   });
-  ctx.orchestrate = (terminalId, args) => orchestrator.ask(terminalId, args);
+  ctx.orchestrate = (terminalId, args) =>
+    args[0] === 'integration' ? taskTools.ask(terminalId, args.slice(1)) : orchestrator.ask(terminalId, args);
   handle('sched:list', (workspaceId) => schedules.list(String(workspaceId)));
   handle('sched:add', (input) => schedules.add(String(input?.workspaceId), input));
   handle('sched:preview', (when) => schedules.preview(when));
@@ -1945,10 +1953,10 @@ function registerIpc(ctx) {
     });
   });
   // what was said in the earlier conversations of every folder of the app, by its words (session-search.js)
-  handle('sessions:search', async (query) => {
+  handle('sessions:search', async (query, ids) => {
     const folders = workspaces
       .list()
-      .filter((w) => fs.existsSync(w.dir))
+      .filter((w) => ids.includes(w.id) && fs.existsSync(w.dir))
       .map((w) => ({ id: w.id, dir: w.dir }));
     const found = await searchSessions({ folders, query: String(query || '').slice(0, 200), env: await childEnv() });
     for (const h of found.hits) past.set(`${h.workspaceId}:${h.agent}:${h.id}`, h.file);

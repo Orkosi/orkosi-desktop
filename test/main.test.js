@@ -419,7 +419,9 @@ test('a folder of the person’s own: opened at its top, a branch gets its own f
   const workspaces = createWorkspaces({ api: {}, git, store, envId: () => 'dev' });
 
   // picked two folders down: the repository is what opens
-  const folder = await workspaces.addFolder(path.join(repo, 'pages'));
+  const folder = await workspaces.addFolder(path.join(repo, 'pages'), 'coffee');
+  await assert.rejects(workspaces.addFolder(repo, 'books'), /already open/);
+  assert.equal(workspaces.byId(folder.id).product, 'coffee');
   assert.equal(folder.dir, repo);
   assert.equal(folder.kind, 'folder');
   assert.deepEqual(
@@ -431,6 +433,7 @@ test('a folder of the person’s own: opened at its top, a branch gets its own f
   // a branch in a folder of its own
   await assert.rejects(workspaces.addWorktree({ fromId: folder.id, branch: '../escape' }), /branch name/);
   const branch = await workspaces.addWorktree({ fromId: folder.id, branch: 'feat/hours' });
+  assert.equal(branch.product, 'coffee');
   assert.equal(branch.dir, path.join(dir, 'workspaces', 'local', 'my-site', 'feat-hours'));
   assert.equal(sh(branch.dir, 'branch', '--show-current'), 'feat/hours');
   assert.equal(sh(repo, 'branch', '--show-current'), 'main', 'the folder it came from stays where it was');

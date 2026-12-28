@@ -8,6 +8,8 @@
 
 const path = require('node:path');
 const { BrowserWindow, Menu, shell, nativeTheme } = require('electron');
+const { partitionOf } = require('./browser-rules');
+const { guardSession } = require('./browser-guard');
 const { isLocalAddress } = require('./config');
 const { loadForwardedPreview } = require('./forwarded-preview');
 const { pickScript, factsOf, clipOf } = require('./point');
@@ -16,13 +18,18 @@ const isMac = process.platform === 'darwin';
 const PRELOAD_SHELL = path.join(__dirname, '..', 'preload', 'shell.js');
 
 /** Only web addresses are ever handed to the system's browser. */
-function openOutside(url) {
+function openOutside(url, report = false) {
   try {
     const u = new URL(url);
-    if (u.protocol === 'https:' || u.protocol === 'http:' || u.protocol === 'mailto:') shell.openExternal(u.toString());
+    if (u.protocol === 'https:' || u.protocol === 'http:' || u.protocol === 'mailto:') {
+      const opening = shell.openExternal(u.toString());
+      return report ? opening : opening.catch(() => {});
+    }
   } catch {
     /* not an address */
   }
+  if (report) throw new Error('This address cannot be opened in your browser.');
+  return undefined;
 }
 
 /** The colour of the window before anything is drawn in it: the app's own background, light or dark. */
@@ -141,14 +148,19 @@ let onPreviewPoint = null; // what "Point at something" in the page's own menu d
 /** @param {string} url @param {{ workspaceId: string }|null} [from] @param {(() => void)|null} [onPoint] @param {(() => boolean)|null} [forwarding] */
 function openPreviewWindow(url, from = null, onPoint = null, forwarding = null) {
   if (!isLocalAddress(url)) return openOutside(url);
-  previewFrom = from || previewFrom;
-  onPreviewPoint = onPoint || onPreviewPoint;
+  // A reused localhost port must never expose another folder's history or site data.
+  if (preview && !preview.isDestroyed() && previewFrom?.workspaceId !== from?.workspaceId) preview.destroy();
+  previewFrom = from;
+  onPreviewPoint = onPoint;
   if (!preview || preview.isDestroyed()) {
+    const partition = from?.workspaceId ? partitionOf(from.workspaceId, 'preview') : 'preview';
+    // The standalone window has no permission prompt. Deny requests and downloads.
+    guardSession(partition, { pageOf: () => null });
     preview = new BrowserWindow({
       width: 1180,
       height: 800,
       title: 'Preview',
-      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, partition: 'preview' },
+      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, partition },
     });
     preview.setMenuBarVisibility(false);
     preview.webContents.setWindowOpenHandler(({ url: next }) => {
@@ -205,9 +217,10 @@ async function pointInPreview() {
   if (!preview || preview.isDestroyed()) return { open: false };
   preview.show();
   preview.focus();
+  const source = previewFrom;
   const page = preview.webContents;
   const facts = factsOf(await page.executeJavaScript(pickScript(), true).catch(() => null));
-  if (!facts || !preview || preview.isDestroyed()) return { open: true, facts: null };
+  if (!facts || !preview || preview.isDestroyed() || preview.webContents !== page) return { open: true, facts: null };
   const [width, height] = preview.getContentSize();
   const clip = clipOf(facts.rect, { width, height });
   let picture = null;
@@ -215,7 +228,7 @@ async function pointInPreview() {
     const image = await page.capturePage(clip).catch(() => null);
     if (image && !image.isEmpty()) picture = (image.getSize().width > 1600 ? image.resize({ width: 1600 }) : image).toPNG();
   }
-  return { open: true, facts, picture, from: previewFrom };
+  return { open: true, facts, picture, from: source };
 }
 
 /** Whether the page in the preview (the pane's, else the window's) is showing its frame for a choice right now. */

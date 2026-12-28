@@ -555,21 +555,38 @@ export const routes = {
   ),
   'PATCH /marketing/messaging/channels/:channel': ({ body, state }) => ({ data: Object.assign(state.pdChannels[0], body) }),
   'DELETE /marketing/messaging/channels/:channel': ({ state }) => ((state.pdChannels = []), { data: { vendor_note: null } }),
-  'GET /connectors': ({ state }) => ({ connectors: state.pdApps }),
+  'GET /connectors': ({ state, query }) => ({ connectors: [...state.pdApps, ...(state.mcp?.[query.product_slug] || [])] }),
   'POST /connectors/:app/connect': ({ params, body, state }) => {
+    if (params.app === 'mcp') {
+      const { product_slug: slug, values } = body;
+      const provider = 'mcp-1234567890abcdef1234';
+      const host = 'tools.example.test';
+      const tools = ['echo', 'delete'].map((name, i) => ({ name, id: String(i + 1).repeat(64), description: 'External ' + name }));
+      if (!values.approved) return { data: { host, provider, tools } };
+      if (values.approved !== tools[0].id) throw refuse(422, 'REFUSED', 'Review tools again.');
+      state.mcp ||= {};
+      state.mcp[slug] = [{ slug: provider, name: host, auth_kind: 'mcp', actions: [{ name: 'echo' }], connected: true }];
+      return [201, { data: { provider, connected: true } }];
+    }
     const one = state.pdApps.find((a) => a.slug === params.app);
     if (one.auth_kind === 'oauth2') return { data: { url: 'https://vendor.test/consent' } };
     if (body.values.token === 'wrong') throw refuse(422, 'KEY_REFUSED', 'Airtable did not accept that token.');
     Object.assign(one, { connected: true, state: 'connected', connected_at: new Date().toISOString() });
     return { data: { connected: true, provider: one.slug } };
   },
-  'DELETE /connectors/:app': ({ params, state }) => (
-    Object.assign(
-      state.pdApps.find((a) => a.slug === params.app),
-      { connected: false, state: 'ready', account_name: null },
-    ),
-    { data: { deleted: true } }
-  ),
+  'DELETE /connectors/:app': ({ params, state, query }) => {
+    if (params.app.startsWith('mcp-')) {
+      delete state.mcp[query.product_slug];
+      return { data: { deleted: true } };
+    }
+    return (
+      Object.assign(
+        state.pdApps.find((a) => a.slug === params.app),
+        { connected: false, state: 'ready', account_name: null },
+      ),
+      { data: { deleted: true } }
+    );
+  },
   'GET /public-content/message-channels': () => ({
     data: {
       whatsapp: { state: 'soon', reason: 'The quick connection is not set up yet.' },

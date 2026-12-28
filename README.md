@@ -291,6 +291,14 @@ that shape too when it is handed one.
 - **Preview.** Open a page alongside the code and add a screenshot, an element or page errors to a chat
   draft. Review the draft before sending it. Follow terminal links to URLs or file locations and keep
   several files open in tabs.
+- **Connected tools.** In Integrations → Your apps, add a trusted public HTTPS MCP server for the selected
+  product. Discovery sends the optional bearer token to that server. Review the tools and approve only those
+  that may send data or make changes without another prompt. Reconnecting replaces the approval. Disconnect
+  removes the stored credential and blocks future calls. Retire the token with its issuer too if needed.
+  During a local build, the coding tool can use `orkosi-desktop integration status`,
+  `orkosi-desktop integration describe <provider>` and `orkosi-desktop integration call <provider> <action> '{}'`
+  with a JSON input object. The server checks the device that took the task and the workspace policy. Calls
+  may cost credits. Restart the coding tool after a Desktop restart to renew task access.
 - **Settings.** Inspect the tool's rules, commands, hooks and MCP servers in Customize. Remap menu shortcuts
   and check for updates manually or once a day; a copy that can update itself downloads the new version here and
   puts it in place at "Restart to update".

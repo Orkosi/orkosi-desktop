@@ -170,10 +170,10 @@ function shownAddress(url) {
 }
 
 /** The storage of the pages of a folder is kept apart from the app's own sign-in and from every other folder. */
-const partitionOf = (workspaceId) => {
+const partitionOf = (workspaceId, kind = 'page') => {
   const id = String(workspaceId);
   const key = /^[A-Za-z0-9_-]{1,80}$/.test(id) ? id : 'folder.' + require('node:crypto').createHash('sha256').update(id).digest('hex');
-  return 'persist:page-' + key;
+  return 'persist:' + kind + '-' + key;
 };
 
 const ZOOMS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];

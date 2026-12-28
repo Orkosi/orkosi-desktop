@@ -36,10 +36,21 @@ function createStore({ dir, cipher }) {
   };
   /** Written beside the file and renamed over it, so a crash never leaves half a file. */
   const writeJson = (file, value) => {
-    fs.mkdirSync(dir, { recursive: true });
     const tmp = `${file}.${process.pid}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(value, null, 2), { mode: 0o600 });
-    fs.renameSync(tmp, file);
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(tmp, JSON.stringify(value, null, 2), { mode: 0o600 });
+      fs.renameSync(tmp, file);
+    } catch (error) {
+      try {
+        fs.unlinkSync(tmp);
+      } catch {
+        /* The write may have failed before opening the file. */
+      }
+      if (['ENOSPC', 'EDQUOT'].includes(error.code))
+        throw Object.assign(new Error('Orkosi could not save your changes. Free some disk space and try again.'), { code: error.code });
+      throw error;
+    }
   };
 
   let settings = { ...DEFAULTS, ...readJson(settingsFile, {}) };
@@ -56,8 +67,9 @@ function createStore({ dir, cipher }) {
     get: (key) => settings[key],
     all: () => ({ ...settings }),
     set(patch) {
-      settings = { ...settings, ...patch };
-      writeJson(settingsFile, settings);
+      const next = { ...settings, ...patch };
+      writeJson(settingsFile, next);
+      settings = next;
       return { ...settings };
     },
 
