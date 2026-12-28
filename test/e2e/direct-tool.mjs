@@ -32,6 +32,14 @@ if (process.argv[2] === '--help') {
   process.exit(0);
 }
 const args = process.argv.slice(2);
+if (args.join(' ') === 'auth login --claudeai') {
+  if (fs.existsSync(path.join(__dirname, '..', 'deny-login'))) {
+    console.error('private-cli-output');
+    process.exit(1);
+  }
+  fs.writeFileSync(path.join(__dirname, '..', 'claude-login-ok'), 'ok');
+  process.exit(0);
+}
 const after = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : null);
 const notes = path.join(__dirname, '..');
 const keep = (file, value) => fs.appendFileSync(path.join(notes, file), JSON.stringify(value) + '\n');

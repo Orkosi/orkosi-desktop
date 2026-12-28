@@ -21,6 +21,7 @@ const INVOKE = [
   'session:register',
   'session:public',
   'session:forgot-password',
+  'session:provider-ready',
   'session:provider',
   'session:provider-cancel',
   'session:without-account',
@@ -153,6 +154,7 @@ const INVOKE = [
   'term:run',
   'usage:read',
   'limits:read',
+  'limits:claude-login',
   'ws:sessions',
   'preview:point',
   'preview:tell',
@@ -242,6 +244,7 @@ const SEND = ['term:write', 'term:resize', 'term:seen', 'chat:close', 'past:clos
 const EVENTS = [
   'app:tab',
   'session:changed',
+  'session:provider-step',
   'session:provider-failed',
   'workspace:step',
   'checks:progress',

@@ -128,6 +128,7 @@ test(
       await shell.waitForSelector('.dialog .checks');
       await shell.waitForSelector('.dialog .check.is-failed[data-check="check:.:lint"]', { timeout: 60000 });
       await shell.waitForSelector('.dialog .check.is-passed[data-check="check:.:test"]', { timeout: 60000 });
+      await shell.waitForSelector('.dialog .checks-head button', { state: 'detached', timeout: 60000 });
       assert.match(await shell.innerText('.dialog .checks-head'), /Checks of this product: 1 of 2 failed/);
       assert.match(
         await shell.innerText('.dialog .check.is-failed'),
@@ -135,18 +136,14 @@ test(
       );
       assert.match(await shell.innerText('.dialog .check.is-passed'), /npm run test at the root[\s\S]*passed · \d+ s/);
       assert.equal(await shell.innerText('.dialog button[type=submit]'), 'Give the failures to Claude Code');
-      assert.equal(await shell.isVisible('.dialog .checks-anyway >> text=Hand back anyway'), true, 'the quiet second way out');
+      assert.equal(await shell.locator('.dialog .checks-anyway').count(), 0);
       const workspace = await shell.evaluate(async () => (await window.desktop.invoke('ws:list')).value[0].id);
       const current = () => shell.evaluate(async (id) => (await window.desktop.invoke('checks:state', id)).value.run, workspace);
       const firstCheck = (await current()).startedAt;
       await shot('01-hand-back-red');
-      // the quiet way asks once more, in plain words, and can be left
-      await shell.click('.dialog .checks-anyway >> text=Hand back anyway');
-      await shell.waitForSelector(
-        '.dialog [role=alert]:has-text("Orkosi\'s review runs the same checks and sends the task back when one is red")',
-      );
-      assert.equal(await shell.innerText('.dialog button[type=submit]'), 'Yes, hand it back');
-      await shot('02-hand-back-anyway-asks');
+      const refused = await shell.evaluate((id) => window.desktop.invoke('ws:hand-back', { id, allowSecrets: true }), workspace);
+      assert.equal(refused.ok, false);
+      assert.match(refused.error.message, /required checks must pass/);
       await shell.click('.dialog >> text=Cancel');
       await shell.waitForSelector('[role=dialog]', { state: 'detached' });
 
@@ -154,6 +151,7 @@ test(
       await shell.click('.ws .ws-actions >> text=Hand back');
       await shell.waitForSelector('.dialog .check.is-failed[data-check="check:.:lint"]', { timeout: 60000 });
       await shell.waitForSelector('.dialog .check.is-passed[data-check="check:.:test"]', { timeout: 60000 });
+      await shell.waitForSelector('.dialog .checks-head button', { state: 'detached', timeout: 60000 });
       const secondCheck = await current();
       assert.ok(secondCheck.startedAt > firstCheck, 'the dialog is showing a fresh check run');
       await shell.click('.dialog button[type=submit]:has-text("Give the failures to Claude Code")');
@@ -186,6 +184,7 @@ test(
       await shell.click('.ws .ws-actions >> text=Hand back');
       await shell.waitForSelector('.dialog .check.is-passed[data-check="check:.:lint"]', { timeout: 60000 });
       await shell.waitForSelector('.dialog .check.is-passed[data-check="check:.:test"]', { timeout: 60000 });
+      await shell.waitForSelector('.dialog .checks-head button', { state: 'detached', timeout: 60000 });
       assert.match(await shell.innerText('.dialog .checks-head'), /Checks of this product: 2 of 2 passed/);
       assert.equal(await shell.innerText('.dialog button[type=submit]'), 'Hand back');
       assert.equal(await shell.locator('.dialog .checks-anyway').count(), 0, 'all green: no second way needed');
@@ -206,6 +205,8 @@ test(
       );
       await shot('05-secrets-named');
       await shell.click('.dialog .secrets >> text=Leave them out');
+      await shell.waitForSelector('.dialog button[type=submit]:enabled:has-text("Hand back")');
+      await shell.click('.dialog button[type=submit]');
       await shell.waitForSelector('.ws .chip-ok', { timeout: 30000 });
       const pushedFiles = execFileSync('git', ['ls-tree', '-r', '--name-only', 'refs/heads/own/task-501'], {
         cwd: standIn.bare,

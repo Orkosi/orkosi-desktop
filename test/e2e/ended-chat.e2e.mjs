@@ -18,7 +18,7 @@ if (!args.includes('--')) process.exit(0);
 const cwd = process.cwd();
 const log = path.join(__dirname,'turns.json');
 const turns = fs.existsSync(log) ? JSON.parse(fs.readFileSync(log)) : [];
-turns.push({args,cwd,id:process.env.ORKOSI_TERMINAL_ID,branch:require('node:child_process').execFileSync('git',['branch','--show-current'],{encoding:'utf8'}).trim(),at:Date.now()});
+turns.push({args,cwd,taskAccess:Boolean(process.env.ORKOSI_TASK_ACCESS),id:process.env.ORKOSI_TERMINAL_ID,branch:require('node:child_process').execFileSync('git',['branch','--show-current'],{encoding:'utf8'}).trim(),at:Date.now()});
 fs.writeFileSync(log, JSON.stringify(turns));
 if (turns.length === 1) {
   for (const name of ['hours','menu','contact','home']) fs.writeFileSync(name+'.md','Cafe hours');
@@ -149,6 +149,7 @@ exec node "$(dirname "$0")/../cursor.cjs" "$@"
     const calls = turns();
     assert.equal(calls.length, 4);
     for (const entry of calls) {
+      assert.equal(entry.taskAccess, true, 'each launch receives access to the active task');
       assert.equal(entry.id, original.id);
       assert.equal(entry.branch, ws.branch);
       assert.equal(fs.realpathSync(entry.cwd), fs.realpathSync(ws.dir));

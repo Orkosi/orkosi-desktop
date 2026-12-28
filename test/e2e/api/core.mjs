@@ -65,6 +65,7 @@ export const routes = {
       .filter((p) => p.slug !== 'quay-books')
       .map((p) => ({
         id: appIdOf(p),
+        customer_app_id: p.customer_app_id,
         slug: p.slug,
         product_slug: p.slug,
         name: p.name,

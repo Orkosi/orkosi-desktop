@@ -1,10 +1,8 @@
 /**
  * after-pack.cjs — what every build gets after electron-builder put the app together.
  *
- * Linux: the program is renamed orkosi-bin and `orkosi` becomes the small launcher build/linux-launcher.sh. A
- * program a person unpacked into their own folder may not build the sandbox its windows run in on some systems
- * (Ubuntu 24.04 and later) and stops before it shows anything; the launcher starts it in the way that system
- * allows and says how to turn the sandbox on. Seen on a real Ubuntu 24.04 with the 0.13.2 archive.
+ * Linux: the program is renamed orkosi-bin and `orkosi` becomes build/linux-launcher.sh. It checks whether
+ * the host permits a sandbox and directs people to the .deb package or support when the archive cannot start.
  *
  * Windows: writes the Orkosi icon and name into the program itself. electron-builder does this with a Windows
  * tool (rcedit), which a Mac or Linux computer can only run through Wine. This does the same in plain JavaScript

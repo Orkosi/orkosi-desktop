@@ -159,9 +159,9 @@ folder and quit the app before upgrading or removing it.
   opening `Orkosi.exe`. The 0.16.0 Windows files are unsigned. If Windows blocks the app, stop and
   check with your administrator or wait for a signed version.
 - **Linux**: install the `.deb` (`sudo apt install ./Orkosi-linux-x64.deb`), make the `.AppImage` executable and
-  run it, or unpack the `.tar.gz` and run `./orkosi` in the folder. On a system that does not let an unpacked
-  program build its sandbox (Ubuntu 24.04 and later) the unpacked app starts without it and prints the one command
-  that turns it on; the `.deb` sets that up itself.
+  run it, or unpack the `.tar.gz` and run `./orkosi` in the folder. If your system blocks the sandbox, keep
+  your security settings in place. On Debian or Ubuntu, use the `.deb` for your processor. For help on any
+  distribution, [contact support](https://orkosi.com/support).
 
 Homebrew (`brew install --cask orkosi/tap/orkosi`) and winget (`winget install Orkosi.Orkosi`) are prepared in
 [`packaging/`](packaging/README.md) and not published yet.
@@ -294,6 +294,14 @@ that shape too when it is handed one.
 - **Preview.** Open a page alongside the code and add a screenshot, an element or page errors to a chat
   draft. Review the draft before sending it. Follow terminal links to URLs or file locations and keep
   several files open in tabs.
+- **Connected tools.** In Integrations → Your apps, add a trusted public HTTPS MCP server for the selected
+  product. Discovery sends the optional bearer token to that server. Review the tools and approve only those
+  that may send data or make changes without another prompt. Reconnecting replaces the approval. Disconnect
+  removes the stored credential and blocks future calls. Retire the token with its issuer too if needed.
+  During a local build, the coding tool can use `orkosi-desktop integration status`,
+  `orkosi-desktop integration describe <provider>` and `orkosi-desktop integration call <provider> <action> '{}'`
+  with a JSON input object. The server checks the device that took the task and the workspace policy. Calls
+  may cost credits. Restart the coding tool after a Desktop restart to renew task access.
 - **Settings.** Inspect the tool's rules, commands, hooks and MCP servers in Customize. Remap menu shortcuts
   and check for updates manually or once a day; a copy that can update itself downloads the new version here and
   puts it in place at "Restart to update".
@@ -537,8 +545,8 @@ What the Build place does today:
   the task's "Told to" line; they are kept out of git through the repository's exclude file and are never
   committed or pushed, and a file the repository already tracks is left as it is
 - before a task is handed back, the checks the product declares for Orkosi (`orkosi.ciMirror`) run on this
-  computer and each result is shown; what fails can be given to the coding tool in one message, or the task handed
-  back anyway; what was checked goes with the hand-back's notes
+  computer. Every required check must pass on the exact files being sent. Give failures to the coding tool or fix
+  them yourself, then run the checks again. The results travel with the hand-back notes.
 - they run the way Orkosi's own builder runs them: with `CI=true`, `NODE_ENV=test` and `ORKOSI_CI_MIRROR=1`, the
   client built first, and a Playwright `test:e2e` on one Chromium project with no retries, so a red here is a red
   there and nothing else is; the brief names each command the same way

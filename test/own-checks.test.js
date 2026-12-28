@@ -200,8 +200,9 @@ test('no packages named, or node_modules there already: no install step', () => 
 test('the time limit ends a check that runs on, and the next one still runs', needsSh, async () => {
   const { runs } = product({
     ciMirror: ['.:slow', '.:quick'],
-    scripts: { slow: node('console.log("working"); setTimeout(() => {}, 60000)'), quick: node('process.exit(0)') },
-    timeLimit: 400,
+    // Exercise the timeout and queue without timing a second Node startup on a busy runner.
+    scripts: { slow: 'echo working; exec sleep 60', quick: 'exit 0' },
+    timeLimit: 2000,
   });
   const run = await (runs.start('w1'), runs.finished('w1'));
   assert.deepEqual(states(run), [

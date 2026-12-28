@@ -245,6 +245,8 @@ test('Settings: products, starting one, the setup and the copied website', { tim
     await press('Continue');
     await products.getByText('What it costs').waitFor();
     await press('Seatly');
+    await field('Description', products).fill('Book a table for two at a small cafe with outdoor seating.');
+    await field('Who it is for', products).fill('Couples');
     await run.shot('product-review');
     run.asked();
     await press('Start building');
@@ -254,6 +256,7 @@ test('Settings: products, starting one, the setup and the copied website', { tim
     await said('Seatly is being set up.');
     wrote('POST /onboarding/wizard/complete');
     assert.equal(state.accountLaunched.company_name, 'Seatly');
+    assert.equal(state.accountLaunched.description, 'Book a table for two at a small cafe with outdoor seating.');
     await products.getByText('Being set up').waitFor(); // (the form is gone: it cannot be started twice)
 
     // ── one from a website, whose price is paid in the browser ──────────────────────────────────────────────────
@@ -279,6 +282,15 @@ test('Settings: products, starting one, the setup and the copied website', { tim
     assert.match((await opened())[0], /\/onboarding\/wizard\/9300$/);
     assert.ok(!run.asked().includes('POST /onboarding/wizard/complete'));
     await press('I am done, look again');
+    await said(/This product has not appeared yet/);
+    await press('Open it again');
+    assert.match((await opened())[0], /\/onboarding\/wizard\/9300$/);
+    wroteNothing();
+    await press('All products');
+    await press('New product');
+    await press('Resume in the browser');
+    assert.match((await opened())[0], /\/onboarding\/wizard\/9300$/);
+    await press('Refresh products');
 
     // ── a plan that allows no product, then one removed and kept ────────────────────────────────────────────────
     const again = await run.open('g-settings', 'products');
@@ -362,6 +374,70 @@ test('Settings: products, starting one, the setup and the copied website', { tim
   } catch (err) {
     await run.shot('failed-2');
     throw err;
+  } finally {
+    await run.done();
+  }
+});
+
+test('A browser launch returns to the matching hosting row even after a rename', async () => {
+  const { run, state, press, field, yes, said, wroteNothing } = await atWork('paid-return');
+  try {
+    state.accountQuote = 'billed_line';
+    const products = await run.open('g-settings', 'products');
+    await press('New product');
+    await products.getByRole('button', { name: /Describe it in one sentence/ }).click();
+    await field('In your own words', products).fill('A team issue tracker with open and closed issues');
+    await press('Continue');
+    await field('Name', products).fill('Tracker');
+    await press('Pay and start in the browser');
+    await run.app.evaluate(({ shell }) => {
+      shell.openExternal = async () => {
+        throw new Error('No browser available');
+      };
+    });
+    await yes('Save and open the browser');
+    await said(/No browser available/);
+    await run.app.evaluate(({ shell }) => {
+      shell.openExternal = async (url) => void globalThis.opened.push(url);
+    });
+    run.asked();
+    await press('Open it again');
+    state.products.push(
+      { ...state.products[0], id: '701', slug: 'renamed', name: 'Team issues', customer_app_id: 9300 },
+      { ...state.products[0], id: '702', slug: 'other', name: 'Tracker', customer_app_id: 9301 },
+    );
+    await press('I am done, look again');
+    await run.shell.waitForSelector('.rail .nav-product:has-text("Team issues")');
+    await run.shell.waitForSelector('[data-screen="setup"]');
+    wroteNothing();
+    run.clean();
+  } finally {
+    await run.done();
+  }
+});
+
+test('Full wizard and saving a native draft both allow a return without launching', async () => {
+  const { run, state, press, field, yes, opened } = await atWork('save-draft');
+  try {
+    const products = await run.open('g-settings', 'products');
+    await press('New product');
+    await press('Open the full wizard in the browser');
+    await press('Refresh products');
+    assert.deepEqual(await opened(), [run.standIn.origin + '/onboarding/wizard?intent=add-product']);
+    await press('New product');
+    await products.getByRole('button', { name: /Describe it in one sentence/ }).click();
+    await field('In your own words', products).fill('A team issue tracker with open and closed issues');
+    await press('Continue');
+    await field('Name', products).fill('Issue tracker');
+    await field('Who it is for', products).fill('Small teams');
+    await press('Save for later');
+    await yes('Save draft');
+    await press('New product');
+    await products.getByText('Issue tracker', { exact: true }).waitFor();
+    assert.equal(state.accountDraft.target_audience, 'Small teams');
+    assert.equal(state.accountDraft.completed, false);
+    assert.ok(!run.asked().includes('POST /onboarding/wizard/complete'));
+    run.clean();
   } finally {
     await run.done();
   }
