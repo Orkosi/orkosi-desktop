@@ -18,16 +18,11 @@ async function pdf(text) {
   }
 }
 
-function registerLocalDraft({ handle, session, env, saveAs, turn, fetch, port = process.env.ORKOSI_DESKTOP_DRAFT_PORT }) {
-  const enabled = () =>
-    (env().id === 'dev' || (env().id === 'custom' && /^http:\/\/127\.0\.0\.1:\d+$/.test(env().origin))) &&
-    /^\d{4,5}$/.test(port) &&
-    Number(port) >= 1024 &&
-    Number(port) <= 65535 &&
-    session.signedIn();
+function registerLocalDraft({ handle, session, env, saveAs, root, turn, fetch, port = process.env.ORKOSI_DESKTOP_DRAFT_PORT }) {
+  const enabled = () => /^\d{4,5}$/.test(port) && Number(port) >= 1024 && Number(port) <= 65535 && session.signedIn();
   handle('draft:available', () => enabled());
   let busy = false;
-  handle('draft:save', async (id) => {
+  async function draft(id, action) {
     if (!enabled() || !Number.isSafeInteger(id) || id < 1 || busy) throw new Error('Local drafting is unavailable.');
     busy = true;
     const generation = turn(),
@@ -40,6 +35,28 @@ function registerLocalDraft({ handle, session, env, saveAs, turn, fetch, port = 
       const task = body?.task || body?.data?.task || body?.data || body;
       current();
       if (Number(task?.id) !== id || !types.has(task?.output_type)) throw new Error('Choose a document task.');
+      let receipt;
+      if (action !== 'save') {
+        const product = task.product_slug;
+        const post = async (fields) => {
+          current();
+          const response = await session.request({ method: 'POST', path: '/tasks/' + id + '/document-work', body: { product, ...fields } });
+          current();
+          return response.data || response;
+        };
+        const { reservation } = await post({ action: action === 'reserve' ? 'reserve' : 'inspect' });
+        receipt = require('./local-draft-receipt').receipt(origin, id, product, reservation, root);
+        if (action === 'release') {
+          const response = await post({ action, reservation });
+          await receipt.forget();
+          return response;
+        }
+        if (action === 'submit') {
+          const response = await post({ action, reservation, ...(await receipt.read()) });
+          if (!response.outputId) throw new Error('Submission was not confirmed. Retry with the saved draft.');
+          return response;
+        }
+      }
       const text = await compose(task, async (instruction, ask, json) => {
         const model = 'local/qwen-coder';
         const response = await fetch('http://127.0.0.1:' + port + '/v1/chat/completions', {
@@ -78,10 +95,13 @@ function registerLocalDraft({ handle, session, env, saveAs, turn, fetch, port = 
       const data = ext === 'pdf' ? await pdf(text) : Buffer.from(text);
       current();
       const path = await saveAs('draft-' + id + '.' + ext, data);
+      current();
+      if (path && receipt) await receipt.remember(path, data, ext);
       return { saved: Boolean(path) };
     } finally {
       busy = false;
     }
-  });
+  }
+  for (const action of ['save', 'reserve', 'submit', 'release']) handle('draft:' + action, (id) => draft(id, action));
 }
 module.exports = { registerLocalDraft };

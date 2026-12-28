@@ -115,7 +115,7 @@ test('the packing layout accepts other items and materials and refuses invented 
   );
 });
 
-test('draft IPC never contacts a server for a disabled port, production workspace or non-document task', async () => {
+test('draft IPC never contacts a server for a disabled port or non-document task', async () => {
   for (const [id, port] of [
     ['prod', '1234'],
     ['dev', 'http://example.invalid'],
@@ -135,4 +135,60 @@ test('draft IPC never contacts a server for a disabled port, production workspac
     });
     await assert.rejects(handlers['draft:save'](5), /unavailable|document task/);
   }
+});
+
+test('hand-back reopens a saved file, survives failed delivery and refuses changed or unrelated bytes', async (t) => {
+  const fs = require('node:fs/promises');
+  const path = require('node:path');
+  const root = await fs.mkdtemp(path.join(require('node:os').tmpdir(), 'document-test-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const file = path.join(root, 'draft-2.md');
+  let product = 'books',
+    submitted = 0;
+  const session = {
+    signedIn: () => true,
+    request: async ({ method, body }) => {
+      if (method === 'GET')
+        return { id: 2, output_type: 'text', title: 'List two names', description: 'For a studio', product_slug: product };
+      assert.equal(body.product, product);
+      if (body.action === 'submit') {
+        assert.equal(Buffer.from(body.bytes, 'base64').toString(), '1. Quill\n2. Paper');
+        assert.equal(body.format, 'md');
+        if (++submitted === 1) throw new Error('Offline');
+        return { outputId: 7 };
+      }
+      return { reservation: 'book-ticket' };
+    },
+  };
+  function restart() {
+    const calls = {};
+    registerLocalDraft({
+      root,
+      port: '12345',
+      env: () => ({ id: 'custom', origin: 'http://127.0.0.1:19000' }),
+      session,
+      turn: () => 1,
+      handle: (k, f) => {
+        calls[k] = f;
+      },
+      saveAs: async (name, bytes) => {
+        await fs.writeFile(file, bytes);
+        return file;
+      },
+      fetch: async () => ({
+        ok: true,
+        json: async () => ({ model: 'local/qwen-coder', choices: [{ finish_reason: 'stop', message: { content: '1. Quill\n2. Paper' } }] }),
+      }),
+    });
+    return calls;
+  }
+  await restart()['draft:reserve'](2);
+  await assert.rejects(restart()['draft:submit'](2), /Offline/);
+  product = 'other';
+  await assert.rejects(restart()['draft:submit'](2), /missing/);
+  product = 'books';
+  assert.equal((await restart()['draft:submit'](2)).outputId, 7);
+  await fs.appendFile(file, 'changed');
+  await assert.rejects(restart()['draft:submit'](2), /changed/);
+  assert.equal(submitted, 2);
 });
