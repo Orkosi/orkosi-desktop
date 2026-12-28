@@ -28,6 +28,8 @@ const INVOKE = [
   'session:sign-out',
   'session:connect',
   'session:me',
+  'draft:available',
+  'draft:save',
   'api:request',
   'api:file',
   'api:send-file',
