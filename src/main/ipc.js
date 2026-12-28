@@ -1882,6 +1882,42 @@ function registerIpc(ctx) {
     return { ...result, claude: direct.report(accounts.current('claude')?.dir) };
   });
   // how much of each tool's plan is used, as the tools report it (limits.js): the status bar and its panel
+  // Only Claude Code handles browser authorization. Never forward its output or accept arguments from the renderer.
+  let signingIn = false;
+  handle('limits:claude-login', async () => {
+    if (signingIn) throw new Error('Claude Code sign-in is already open.');
+    signingIn = true;
+    try {
+      const toolEnv = await childEnv();
+      const found = (await detectAgents({ searchPath: await resolvePath(), env: toolEnv })).find((a) => a.id === 'claude');
+      if (!found?.installed || !found.path) throw new Error('Install Claude Code first.');
+      if (accounts.current('claude')) throw new Error('Choose the default Claude Code account first.');
+      await new Promise((resolve, reject) => {
+        const shim = process.platform === 'win32' && /\.(cmd|bat)$/i.test(found.path);
+        const child = spawn(shim ? '"' + found.path + '"' : found.path, ['auth', 'login', '--claudeai'], {
+          env: toolEnv,
+          cwd: os.homedir(),
+          stdio: 'ignore',
+          windowsHide: true,
+          shell: shim,
+          timeout: 180000,
+        });
+        const stop = () => child.kill();
+        app.once('before-quit', stop);
+        const finish = (code) => {
+          app.removeListener('before-quit', stop);
+          if (code === 0) resolve();
+          else reject(new Error('Sign-in did not finish. Retry or run “claude auth login --claudeai” in Terminal.'));
+        };
+        child.once('error', () => finish(null));
+        child.once('close', finish);
+      });
+      ctx.limits.resetClaudeLogin();
+      return true;
+    } finally {
+      signingIn = false;
+    }
+  });
   handle('limits:read', (input) => ctx.limits.read({ fresh: input?.fresh === true }));
   // terminals that went on while the app was closed are in the list from the first time it is asked for
   handle('term:list', async (workspaceId) => {

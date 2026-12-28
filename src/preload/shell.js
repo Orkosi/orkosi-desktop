@@ -154,6 +154,7 @@ const INVOKE = [
   'term:run',
   'usage:read',
   'limits:read',
+  'limits:claude-login',
   'ws:sessions',
   'preview:point',
   'preview:tell',
