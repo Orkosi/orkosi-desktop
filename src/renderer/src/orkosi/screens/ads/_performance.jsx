@@ -221,8 +221,8 @@ function Breakdown({ groups, select, currency }) {
         {
           {
             creatives: 'Only ads linked to a creative count here. Campaign-only spend stays in the overview.',
-            icps: 'Ideal customer profiles use ad set reports and the linked campaign profile when the set has none.',
-            tests: 'Only linked ads contribute to the chart. Variant counts cover the full test.',
+            icps: 'Profiles use ad set reports first. Campaign totals apply only when no ad set overrides the campaign profile.',
+            tests: 'Named campaign tests use campaign reports. Variants use linked ads. Visitor counts cover the full test.',
             campaigns: 'Campaign reports include spend without creative detail.',
             accounts: 'Each ad account includes only its linked campaign reports.',
           }[kind]
@@ -275,12 +275,41 @@ function Breakdown({ groups, select, currency }) {
   );
 }
 
+function Coverage({ data, groups }) {
+  const reports = data.hydration?.campaigns;
+  if (!reports?.length) return null;
+  const partial = reports.some((r) => r.covered_days < r.spend_days || ['failed', 'deferred', 'partial', 'unavailable'].includes(r.status));
+  const labels = {
+    stored: 'Saved',
+    live: 'Read from Meta',
+    cached: 'Recent Meta report',
+    partial: 'Partial',
+    failed: 'Read failed',
+    deferred: 'Pending',
+    unavailable: 'Unavailable',
+  };
+  return (
+    <details>
+      <summary>
+        <Badge tone={partial ? 'warn' : 'ok'}>{partial ? 'Partial coverage' : 'Covered'}</Badge> Meta ad history · {reports.length}{' '}
+        {reports.length === 1 ? 'campaign' : 'campaigns'}
+      </summary>
+      <p className="muted">Days with ad details out of days with spend across the report. An ad may have no linked creative.</p>
+      {reports.map((r) => (
+        <p key={r.campaign_id}>
+          <strong>{groups.campaigns.get(r.campaign_id)?.name || 'Campaign'}</strong> · {labels[r.status] || 'Unknown'} · {r.covered_days} of{' '}
+          {r.spend_days} days
+        </p>
+      ))}
+    </details>
+  );
+}
 function Report({ data, scope, range, today, readLive }) {
   const { product } = useOrkosi();
   const [focus, setFocus] = useState(null);
   const [selected, setSelected] = useState('');
   const top = useRef(null);
-  const { overview, groups, campaignOnly } = useMemo(() => explore(data, range.from, range.to), [data, range]);
+  const { overview, groups, campaignOnly, incomplete } = useMemo(() => explore(data, range.from, range.to), [data, range]);
   const parent = focus && groups[focus.kind].get(focus.id);
   const detail = parent?.variants?.find((v) => v.id === focus.variant) || parent;
   const item = detail || {
@@ -342,10 +371,15 @@ function Report({ data, scope, range, today, readLive }) {
       )}
       {!detail && withoutCreative.value != null && (
         <div className="ap-warn">
-          {formatted(withoutCreative, currency)} of spend comes from campaign days without linked creative reports.
+          Partial creative coverage · {formatted(withoutCreative, currency)} of spend comes from campaign days without linked creative
+          reports.
         </div>
       )}
-      {data.warnings.map((w) => (
+      {!detail && incomplete.some((row) => row.currency === currency) && (
+        <div className="ap-warn">Partial creative coverage · Linked spend differs from campaign totals on some days.</div>
+      )}
+      <Coverage data={data} groups={groups} />
+      {[...new Set([...data.warnings, ...(!data.acquisition && data.acquisition_reason ? [data.acquisition_reason] : [])])].map((w) => (
         <div className="ap-warn" key={w}>
           {w}
         </div>
@@ -358,7 +392,7 @@ function Report({ data, scope, range, today, readLive }) {
         today={today}
         onBack={detail ? () => select() : null}
       />
-      {parent?.variants && (
+      {!!parent?.variants?.length && (
         <Panel
           title={labelOf(parent) + ' · variants'}
           hint="Visitors and conversions cover the full test. Choose a variant for its linked ad history."

@@ -16,6 +16,12 @@ test('Performance separates scopes, dates, missing reports and linked ad history
     await title('Harbor Cafe');
     await page.getByText('28 of 30 days reported').waitFor();
     await page.getByText(/43.21 EUR of spend/).waitFor();
+    const coverage = page.locator('summary').filter({ hasText: 'Partial coverage' });
+    await coverage.click();
+    await page.getByText(/Pending · 0 of 1 days/).waitFor();
+    await page.getByText(/Recent Meta report · 28 of 28 days/).waitFor();
+    await run.shot('automatic-coverage');
+    await coverage.click();
     await run.shot('performance');
     await press('All history');
     await page.getByText('29 of 31 days reported').waitFor();
@@ -58,10 +64,25 @@ test('Performance separates scopes, dates, missing reports and linked ad history
     await title('Whole account');
     assert.equal(await metric.locator('option').getByText('CAC', { exact: true }).count(), 0);
     await page.getByRole('tab', { name: /Campaigns/ }).click();
-    await page.getByText('Imported campaign').waitFor();
+    await page.getByRole('button', { name: 'Imported campaign' }).waitFor();
     await run.shot('account');
     await page.getByLabel('Performance scope').selectOption('unassigned');
-    await title('No measurements in this range');
+    await page.locator('.ap-tiles').getByText('750.00 EUR', { exact: true }).waitFor();
+    await page.getByText(/750\.00 EUR of spend/).waitFor();
+    await title('Nothing here yet');
+    await coverage.click();
+    await page.getByText(/Unavailable · 0 of 1 days/).waitFor();
+    await page.getByText(/Read failed · 0 of 1 days/).waitFor();
+    await run.shot('campaign-only');
+    await page.getByRole('tab', { name: /Campaigns/ }).click();
+    await page
+      .getByRole('row', { name: /Autumn/ })
+      .getByText('300.00 EUR')
+      .waitFor();
+    await page
+      .getByRole('row', { name: /Winter/ })
+      .getByText('450.00 EUR')
+      .waitFor();
     await page.getByLabel('Performance scope').selectOption('product');
     await title('Harbor Cafe');
     await shell.getByRole('button', { name: /switch product/ }).click();

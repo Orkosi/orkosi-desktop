@@ -1,7 +1,35 @@
 const date = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
 export const routes = {
   'GET /marketing/ads/explorer': ({ query }) => {
-    const blank = query.product === 'quay-books' || query.unassigned;
+    if (query.unassigned) {
+      const ids = ['51', '52'];
+      return {
+        can_unassign: true,
+        warnings: [],
+        accounts: [],
+        ads: [],
+        sets: [],
+        tests: [],
+        creatives: [],
+        icps: [],
+        campaigns: ids.map((id, i) => ({ id, name: ['Autumn', 'Winter'][i], currency: 'EUR' })),
+        rows: ids.map((campaign_id, i) => ({
+          level: 'campaign',
+          date: date(1),
+          campaign_id,
+          currency: 'EUR',
+          spend_cents: [30000, 45000][i],
+        })),
+        hydration: {
+          eligible: 2,
+          covered: 0,
+          failed: 1,
+          deferred: 0,
+          campaigns: ids.map((campaign_id, i) => ({ campaign_id, status: i ? 'failed' : 'unavailable', spend_days: 1, covered_days: 0 })),
+        },
+      };
+    }
+    const blank = query.product === 'quay-books';
     const rows = [];
     if (!blank) {
       for (let n = 0; n < 31; n++) {
@@ -43,6 +71,18 @@ export const routes = {
     }
     return {
       can_unassign: true,
+      hydration: {
+        eligible: 2,
+        covered: 1,
+        failed: 0,
+        deferred: 1,
+        campaigns: blank
+          ? []
+          : [
+              { campaign_id: '123', status: 'cached', spend_days: 28, covered_days: 28 },
+              { campaign_id: 'import', status: 'deferred', spend_days: 1, covered_days: 0 },
+            ],
+      },
       warnings: query.live_campaign === '123' ? ['Live Meta overlay for Spring brunch.'] : [],
       rows,
       accounts: [{ id: 'one', provider: 'Meta', name: 'Harbor Ads', currency: 'EUR' }],

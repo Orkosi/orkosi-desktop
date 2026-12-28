@@ -17,6 +17,12 @@ export function explore(data, from, to) {
       variants.get(variant.ad_id).push({ test, variant });
     }
   }
+  // Use a campaign profile only when no set overrides it and the same day has no set totals.
+  const dayKey = (row) => JSON.stringify([row.campaign_id, row.date, row.currency]);
+  const setDays = new Set(data.rows.filter((r) => r.level === 'ad_set').map(dayKey));
+  const overrides = new Set(
+    data.sets.filter((s) => s.icp_id && s.icp_id !== campaigns.get(s.campaign_id)?.icp_id).map((s) => s.campaign_id),
+  );
   const overview = { rows: [] };
   for (const raw of data.rows) {
     if (raw.date < from || raw.date > to) continue;
@@ -34,13 +40,14 @@ export function explore(data, from, to) {
       if (event && !row.linked) continue;
       groups.campaigns.get(campaign?.id)?.rows.push(row);
       groups.accounts.get(campaign?.account_id)?.rows.push(row);
+      if (!overrides.has(campaign?.id) && (event ? !set : !setDays.has(dayKey(row)))) groups.icps.get(campaign?.icp_id)?.rows.push(row);
     }
     if (raw.level === 'ad' || event) {
       groups.creatives.get(ad?.creative_id)?.rows.push(row);
       const seen = new Set();
       for (const { test, variant } of variants.get(raw.ad_id) || []) {
         variant.rows.push(row);
-        if (!seen.has(test)) test.rows.push(row);
+        if (!test.campaign_id && !seen.has(test)) test.rows.push(row);
         seen.add(test);
       }
     }
@@ -48,14 +55,21 @@ export function explore(data, from, to) {
       groups.icps.get(set?.icp_id || campaign?.icp_id)?.rows.push(row);
     }
   }
+  for (const test of groups.tests.values()) {
+    if (test.campaign_id) test.rows = groups.campaigns.get(test.campaign_id)?.rows || [];
+  }
   // A positive campaign day without any linked creative report stays visible in the overview.
-  const dayKey = (row) => JSON.stringify([row.campaign_id, row.date, row.currency]);
-  const linkedDays = new Set();
+  const linkedDays = new Map();
   for (const creative of groups.creatives.values()) {
-    for (const row of creative.rows) if (row.level === 'ad' && row.spend_cents != null) linkedDays.add(dayKey(row));
+    for (const row of creative.rows)
+      if (row.level === 'ad' && row.spend_cents != null) linkedDays.set(dayKey(row), (linkedDays.get(dayKey(row)) || 0) + row.spend_cents);
   }
   const campaignOnly = overview.rows.filter((row) => row.level === 'campaign' && row.spend_cents > 0 && !linkedDays.has(dayKey(row)));
-  return { overview, groups, campaignOnly };
+  const incomplete = overview.rows.filter(
+    (row) =>
+      row.level === 'campaign' && row.spend_cents > 0 && linkedDays.has(dayKey(row)) && linkedDays.get(dayKey(row)) !== row.spend_cents,
+  );
+  return { overview, groups, campaignOnly, incomplete };
 }
 
 export const currenciesOf = (rows) => [...new Set(rows.filter((r) => r.level !== 'event').map((r) => r.currency))];

@@ -93,3 +93,21 @@ test('free and paying, organic and unmatched events stay distinct from linked pa
   assert.equal(m['CPA · site.View'].value, 400);
   assert.equal(groups.creatives.get('cr').rows.length, 0);
 });
+test('named tests and unambiguous campaign profiles keep campaign totals even without creative history', async () => {
+  const { explore } = await model;
+  const single = {
+    ...inventory,
+    sets: [],
+    ads: [],
+    creatives: [],
+    tests: [{ id: 'named', campaign_id: '1', variants: [] }],
+    rows: [first],
+  };
+  const { groups, campaignOnly } = explore(single, date, date);
+  assert.equal(groups.tests.get('named').rows[0].spend_cents, 1200);
+  assert.equal(groups.icps.get('a').rows.length, 1);
+  assert.equal(campaignOnly.length, 1);
+  const result = explore({ ...inventory, rows: [first, { ...first, level: 'ad', ad_id: 'ad', spend_cents: 400 }] }, date, date);
+  assert.equal(result.incomplete.length, 1);
+  assert.equal(result.campaignOnly.length, 0);
+});
