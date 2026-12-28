@@ -126,6 +126,18 @@ test('Home: tasks, the overview, the mission, the journey and the widgets', { ti
     await yes('Submit task');
     await dialog.getByText('Task #501 already asks for this.').waitFor();
     await dialog.getByLabel('What needs to be done?').fill('Show the tide times by the door');
+    const kind = dialog.getByLabel('Kind of work');
+    const submit = dialog.getByRole('button', { name: 'Submit task' });
+    await kind.selectOption('bug');
+    assert.ok(await submit.isEnabled());
+    await kind.selectOption('other');
+    assert.ok(await submit.isDisabled());
+    await kind.selectOption('research');
+    const details = dialog.getByLabel('Details (required)');
+    await details.fill(' SHOW  the tide times by the door ');
+    assert.ok(await submit.isDisabled());
+    await details.fill('Compare the morning and evening tides.');
+    await dialog.getByText('Between 1 and 2 credits, billed on what it actually uses.', { exact: true }).waitFor();
     const note = path.join(run.dir, 'tides.txt');
     fs.writeFileSync(note, 'High water at nine.');
     await dialog.locator('input[type="file"]').setInputFiles(note);
@@ -137,6 +149,8 @@ test('Home: tasks, the overview, the mission, the journey and the widgets', { ti
     await tasks.getByText('tides.txt').waitFor();
     wrote('POST /customer/agents/tasks');
     const made = state.homeTasks.find((t) => t.title === 'Show the tide times by the door');
+    assert.equal(made.output_type, 'report');
+    assert.equal(await tasks.getByRole('button', { name: 'Build it on this computer', exact: true }).count(), 0);
     assert.equal(made.product_slug, 'harbor-cafe');
     assert.equal(state.homeFiles[made.id][0].original_name, 'tides.txt');
 

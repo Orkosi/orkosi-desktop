@@ -293,7 +293,16 @@ const taskRoutes = {
   },
   'POST /tasks/followups/create-all': () => ({ data: { filed: [], existing: 1, failed: [], tasks: 1 } }),
   'POST /tasks/estimate': ({ body }) => ({
-    data: { credits: 320, low: 140, high: 900, confidence: 'range', balance_credits: 48200, sufficient: true, title: body.title },
+    data: {
+      ...(body.output_type === 'report' && { words: 'between 1 and 2 credits, billed on what it actually uses' }),
+      credits: 320,
+      low: 140,
+      high: 900,
+      confidence: 'range',
+      balance_credits: 48200,
+      sufficient: true,
+      title: body.title,
+    },
   }),
   'POST /customer/agents/tasks': ({ body, state }) => {
     limitHit(state, 'credits'); // (a free workspace out of credits: the refusal names the limit)
