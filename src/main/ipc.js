@@ -502,7 +502,8 @@ function registerIpc(ctx) {
         .trim()
         .slice(0, 20000),
       // written to be built on this computer (NewTask.jsx): the result is code
-      code: input?.here === true,
+      here: input?.here === true,
+      tool: typeof input?.tool === 'string' ? input.tool.trim().slice(0, 60) || undefined : undefined,
     });
   });
   // the tasks that wait for the person, and the person's answer to one (needs.js); the window names a task by its

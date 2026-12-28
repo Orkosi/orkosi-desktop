@@ -1294,12 +1294,12 @@ export default function BuildTab({
             onMade={(task, how) => {
               setOver(null);
               loadTasks(task.product_slug || product);
-              // written to be built here: Orkosi's start on it is stopped, then it is taken (no second question).
+              // The new reservation belongs to this computer. Re-read it through the normal, repeatable take.
               // (A task the door did not create as code cannot be taken: it is left to Orkosi, and the person is told)
               if (!how?.here) return;
               if (task.output_type && task.output_type !== 'code')
                 toast(`Orkosi reads task #${task.id} as work that is not code, so it cannot be built here. Orkosi does it.`);
-              else stopAndBuild(task);
+              else build({ ...task, built_by: null });
             }}
           />
         )}

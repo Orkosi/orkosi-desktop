@@ -403,17 +403,18 @@ export async function startStandIn({ dir, role = 'owner', product = {} }) {
       const like = tasks.find((t) => t.title === title && !['done', 'cancelled'].includes(t.status));
       if (like)
         return refuse(409, 'DUPLICATE_TASK', `A very similar open task already exists for this product: #${like.id} "${like.title}".`);
+      const reserved = body.builder === 'own_tool';
       const made = {
         id: String(Math.max(...tasks.map((t) => Number(t.id))) + 1),
         title,
         description: String(body?.description || ''),
         // (the real server hands a new task to its own builder at once: a run about that sets `startsAtOnce`)
-        status: api.state.startsAtOnce ? 'in_progress' : 'todo',
+        status: reserved ? 'on_hold' : api.state.startsAtOnce ? 'in_progress' : 'todo',
         product_slug: 'harbor-cafe',
         priority: 'medium',
         type: 'feature',
         output_type: body?.output_type || 'code',
-        own: null,
+        own: reserved ? { state: 'with_you', tool: body.tool } : null,
         updated_at: new Date().toISOString(),
       };
       tasks.push(made);

@@ -1,11 +1,7 @@
 /**
  * NewTask.jsx — a new task of an Orkosi product, written here. It is created through the same public door the
  * person's key opens (POST /tasks). Who builds it is the person's choice: Orkosi (as any task), or the coding tool
- * on this computer. The server hands a new task to its own builder the moment it exists and has no way yet to
- * create one reserved for its owner (the monorepo's open entry
- * own-build-new-task-claimed-before-its-owner-can-take-it), so "on this computer" is two steps the app does in a
- * row: the task is created, then Orkosi's start on it is stopped and it is taken (Build.jsx stopAndBuild). The
- * words under the choice say so, and that a start Orkosi already made is charged.
+ * on this computer. Local tasks are reserved in the creation request.
  */
 import { useState } from 'react';
 import { Icon } from './icons.jsx';
@@ -34,7 +30,7 @@ export default function NewTask({ products, product, here = false, canBuildHere 
     setRefused('');
     try {
       const mine = who === 'here' && canBuildHere;
-      const task = await call('orkosi:new-task', { product: of, title, description, here: mine });
+      const task = await call('orkosi:new-task', { product: of, title, description, here: mine, tool: toolName });
       toast(mine ? `Task #${task.id} was created. It opens on this computer.` : `Task #${task.id} was created. Orkosi builds it.`, 'ok');
       onMade({ ...task, title: task.title || title.trim(), product_slug: task.product_slug || of }, { here: mine });
     } catch (err) {
@@ -109,7 +105,7 @@ export default function NewTask({ products, product, here = false, canBuildHere 
             <strong>{toolName || 'My coding tool'}, on this computer</strong>
             <span className="muted">
               {canBuildHere
-                ? 'The task opens here and your tool starts on it. The build is not charged; Orkosi checks, reviews and ships what you hand back. Orkosi’s own builder picks a new task up at once: the app stops it, and the task opens here when the builder lets go, usually within a quarter of an hour, at times a little longer.'
+                ? 'The task opens here and your tool starts on it. The build is not charged; Orkosi checks, reviews and ships what you hand back.'
                 : 'Connect this computer and install a coding tool first.'}
             </span>
           </span>
