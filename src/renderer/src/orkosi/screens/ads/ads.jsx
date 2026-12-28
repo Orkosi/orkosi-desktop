@@ -19,11 +19,13 @@ import CommentsTab from './_comments.jsx';
 import CompetitorsTab from './_competitors.jsx';
 import CreativesTab from './_creatives.jsx';
 import EconomicsTab from './_econ.jsx';
+import PerformanceTab from './_performance.jsx';
 import ResultsTab from './_results.jsx';
 import './ads.css';
 import './ads-a.css';
 
 const TABS = [
+  ['performance', 'Performance', PerformanceTab],
   ['campaigns', 'Campaigns', CampaignsTab],
   ['creatives', 'Creatives', CreativesTab],
   ['results', 'Results', ResultsTab],
