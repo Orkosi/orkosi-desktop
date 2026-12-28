@@ -287,10 +287,113 @@ const roleViews = {
   ],
 };
 
+// A course or audit log can also have a public view. Match the precise
+// dashboard task first without replacing the other audience's guidance.
+const dashboardViews = {
+  'audit-logs': [
+    'admin',
+    'dashboard',
+    'dashboard',
+    '(?:trace|review) account history',
+    'Keep the time zone beside the date filter. Pair each event with its actor and distinguish shown rows from total matches.',
+  ],
+  'online-course': [
+    'instructor',
+    'dashboard',
+    'dashboard',
+    'review learner grades',
+    'Show the filtered learner count above the grade grid. Separate assignment scores from the course total.',
+  ],
+  conference: [
+    'host',
+    'dashboard',
+    'dashboard',
+    'set up ticket sales',
+    'Put setup beside the event dates. Separate test mode and account readiness from zero ticket sales.',
+  ],
+  'access-control': [
+    'user',
+    'dashboard',
+    'dashboard',
+    'review access requests',
+    'Separate recommendations from decisions. Repeat the selected count beside the reason field before confirmation.',
+  ],
+  'api-management': [
+    'admin',
+    'dashboard',
+    'dashboard',
+    'monitor (?:api |request )?traffic',
+    'Show the service and time range above the charts. Compare request failures with capacity and response times.',
+  ],
+  'database-management': [
+    'admin',
+    'dashboard',
+    'dashboard',
+    '(?:review|inspect) slow queries',
+    'Match query IDs across the chart and table. Pair duration with execution count to distinguish rare spikes from repeated delays.',
+  ],
+  'identity-management': [
+    'admin',
+    'dashboard',
+    'dashboard',
+    'manage group membership',
+    'Keep group sizes beside the filters. Separate membership from authority to manage a group.',
+  ],
+  'cloud-hosting': [
+    'admin',
+    'dashboard',
+    'dashboard',
+    'compare resource usage',
+    'Align CPU and load charts to one time axis. Give each chart its own units and keep the server name visible.',
+  ],
+  'web-traffic': [
+    'user',
+    'dashboard',
+    'dashboard',
+    'compare (?:referrers|traffic sources)',
+    'Show active filters above the trend and source ranking. Label each source with its visitor count.',
+  ],
+  helpdesk: [
+    'user',
+    'dashboard',
+    'dashboard',
+    '(?:triage|review) ticket priorit(?:y|ies)',
+    'Write the priority beside its color and keep the deadline visible when updating the ticket owner.',
+  ],
+  'applicant-tracking': [
+    'user',
+    'dashboard',
+    'dashboard',
+    'review applications',
+    'Show counts above each interview stage. Keep hiring targets separate from active application totals.',
+  ],
+  'shift-scheduling': [
+    'user',
+    'dashboard',
+    'dashboard',
+    'review open shifts',
+    'Align open shifts above assigned shifts in the same day columns. Label each interval with its duration.',
+  ],
+  'incident-response': [
+    'user',
+    'dashboard',
+    'dashboard',
+    'review open incidents',
+    'Name the affected service on each incident. Keep shift coverage separate from the open incident count.',
+  ],
+  'social-media-management': [
+    'user',
+    'dashboard',
+    'dashboard',
+    'review published posts',
+    'Show destinations on each post beside its status. Keep the active account filter visible above the results.',
+  ],
+};
+
 // Fail closed on extra requests, competing audiences, quotations or
 // negation. Neither a role default nor inherited context proves this task.
-function roleGuidance(typeId, role, surface, words) {
-  const [audience, wire, view, intent, lesson] = roleViews[typeId];
+function roleGuidance(typeId, role, surface, words, entry) {
+  const [audience, wire, view, intent, lesson] = entry;
   if (audience !== role || surface !== wire) return '';
   const type = typeId.replaceAll('-', ' ');
   const named = view + '(?: screen)?';
@@ -305,7 +408,9 @@ function guidance({ typeId, role, surface }, query) {
   const rule = Object.hasOwn(rules, typeId) && rules[typeId];
   if (query.length > 4096) return '';
   const words = query.toLowerCase().replace(/[-_]/g, ' ');
-  if (Object.hasOwn(roleViews, typeId)) return roleGuidance(typeId, role, surface, words);
+  if (surface === 'dashboard' && Object.hasOwn(dashboardViews, typeId) && dashboardViews[typeId][0] === role)
+    return roleGuidance(typeId, role, surface, words, dashboardViews[typeId]);
+  if (Object.hasOwn(roleViews, typeId)) return roleGuidance(typeId, role, surface, words, roleViews[typeId]);
   if (!rule || role !== rule[0]) return '';
   const audiences =
     words.match(

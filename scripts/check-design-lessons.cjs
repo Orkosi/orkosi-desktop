@@ -9,7 +9,7 @@ if (!root) throw new Error('Pass the path to the Orkosi repository.');
 const source = fs.readFileSync(path.join(root, 'infra/docker/worker/design-lessons.cjs'));
 const local = fs.readFileSync(path.join(__dirname, '../src/main/design-lessons.cjs'));
 assert.ok(source.equals(local), 'Sync infra/docker/worker/design-lessons.cjs into src/main before shipping Desktop.');
-for (const name of ['automatic-guidance.cjs', 'visible-guidance.cjs']) {
+for (const name of ['automatic-guidance.cjs', 'visible-guidance.cjs', 'visitor-intent.cjs', 'visitor-steps.cjs']) {
   assert.ok(
     fs.readFileSync(path.join(root, 'infra/docker/worker', name)).equals(fs.readFileSync(path.join(__dirname, '../src/main', name))),
     name + ' differs from the worker',
