@@ -20,6 +20,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { setTimeout: sleep } = require('node:timers/promises');
+const { checkedCommit } = require('./check-tree');
 const { BRIEF_FILE, MANIFEST_FILE, briefParts, briefFiles, toldOf, declaredChecks, isBriefPath, briefOf } = require('./brief');
 const { repositoryId, repositoryFolder, checkOrigin } = require('./task-repository');
 const { pullRequestUrl } = require('./config');
@@ -547,9 +548,9 @@ function createWorkspaces({ api, git, store, envId, scope = () => null }) {
    * Commits what is left, pushes the branch and hands the task back to Orkosi's checks and review.
    * `allowSecrets`: the person said that the files that look like secrets belong in the work; without it the
    * hand-back stops before the commit and names them (`SECRET_FILES`, own-secrets.js).
-   * @param {{ id: string, notes?: string, message?: string, allowSecrets?: boolean, onStep?: (words: string) => void }} a
+   * @param {{ id: string, notes?: string, message?: string, checks?: () => any, allowSecrets?: boolean, onStep?: (words: string) => void }} a
    */
-  async function handBack({ id, notes, message, allowSecrets = false, onStep = () => {} }) {
+  async function handBack({ id, notes, message, checks, allowSecrets = false, onStep = () => {} }) {
     const ws = here(id);
     requireOwner(ws);
     if (ws.kind === 'folder') throw new Error('Only a task of an Orkosi product is handed back.');
@@ -577,6 +578,7 @@ function createWorkspaces({ api, git, store, envId, scope = () => null }) {
     await inLandingOrder(ws, { onStep });
     const after = await status(id);
     if (after.ahead === 0) throw new Error('There is nothing to hand back yet: this folder holds no change.');
+    const checked = await checkedCommit(git, ws, checks?.());
     onStep('Sending the branch');
     // a branch the app made into another line (holdOrkosisCopy) replaces the one that was pushed, and only that one:
     // the lease names the commit it stands in for, so anything pushed meanwhile is never overwritten
@@ -595,7 +597,11 @@ function createWorkspaces({ api, git, store, envId, scope = () => null }) {
     }
     await checkOrigin(git, ws.dir, ws.cloneUrl);
     requireOwner(ws);
-    await git.run(['push', ...lease, '-u', 'origin', `HEAD:refs/heads/${ws.branch}`], { cwd: ws.dir, timeout: 300000 });
+    if ((await git.run(['rev-parse', 'HEAD'], { cwd: ws.dir })).trim() !== checked)
+      throw new Error('The branch changed. Run the checks again.');
+    await git.run(['push', ...lease, 'origin', `${checked}:refs/heads/${ws.branch}`], { cwd: ws.dir, timeout: 300000 });
+    // Pushing a pinned object instead of HEAD means git cannot infer the upstream with -u.
+    await git.run(['branch', '--set-upstream-to', 'origin/' + ws.branch, ws.branch], { cwd: ws.dir, allowFail: true });
     onStep('Handing the task back');
     requireOwner(ws);
     const report = await answers.report(ws);
