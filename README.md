@@ -545,8 +545,8 @@ What the Build place does today:
   the task's "Told to" line; they are kept out of git through the repository's exclude file and are never
   committed or pushed, and a file the repository already tracks is left as it is
 - before a task is handed back, the checks the product declares for Orkosi (`orkosi.ciMirror`) run on this
-  computer and each result is shown; what fails can be given to the coding tool in one message, or the task handed
-  back anyway; what was checked goes with the hand-back's notes
+  computer. Every required check must pass on the exact files being sent. Give failures to the coding tool or fix
+  them yourself, then run the checks again. The results travel with the hand-back notes.
 - they run the way Orkosi's own builder runs them: with `CI=true`, `NODE_ENV=test` and `ORKOSI_CI_MIRROR=1`, the
   client built first, and a Playwright `test:e2e` on one Chromium project with no retries, so a red here is a red
   there and nothing else is; the brief names each command the same way

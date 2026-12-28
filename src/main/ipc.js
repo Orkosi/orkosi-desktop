@@ -60,6 +60,7 @@ const { createIssues, messageOf, pullMessageOf } = require('./issues');
 const { defaultRoot, declaredChecks } = require('./workspaces');
 const { nextTerminalTitle } = require('./terminal-names');
 const { readiness } = require('./ready');
+const { checkTree } = require('./check-tree');
 const { createCheckRuns, createFixRounds, notesWithChecks } = require('./own-checks');
 const { openOutside, openPreview, openPreviewWindow, pointInPreview, pointingInPreview, setPane, setFileInFront } = require('./window');
 const { registerBrowserIpc } = require('./browser-ipc');
@@ -646,6 +647,7 @@ function registerIpc(ctx) {
     const run = checkRuns.current(String(id));
     return workspaces.handBack({
       id,
+      checks: () => checkRuns.current(String(id)),
       notes: notesWithChecks(notes, run && !run.running ? run : null),
       message,
       allowSecrets: allowSecrets === true,
@@ -1193,7 +1195,12 @@ function registerIpc(ctx) {
     return t ? { ...t, name: agentById(t.agent)?.name || t.title || 'the coding tool' } : null;
   };
   const sayTo = (terminal, text) => (direct.has(terminal) ? (direct.say(terminal, text), true) : terminals.say(terminal, text));
-  const checkRuns = createCheckRuns({ workspaces, env: () => childEnv(), emit: (channel, payload) => main.send(channel, payload) });
+  const checkRuns = createCheckRuns({
+    workspaces,
+    treeOf: (dir) => checkTree(git, dir),
+    env: () => childEnv(),
+    emit: (channel, payload) => main.send(channel, payload),
+  });
   const fixRounds = createFixRounds({
     runs: checkRuns,
     workspaces,
