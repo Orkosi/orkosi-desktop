@@ -89,8 +89,10 @@ person's:
    tool found, a product, a first task. Each step is checked against the computer as it is.
 3. Building a task of a product for the first time asks for their GitHub account, connected on GitHub's own page.
 
-A download from a browser makes the system ask once whether to open the app (the builds carry no publisher
-certificate yet): the README's "Install" says how. Without an Orkosi account the app still opens any folder:
+Install the latest Mac disk image in Applications before launching it. Verify the signature and notarization
+with `spctl --assess --type execute --verbose /Applications/Orkosi.app`. If verification fails, stop and
+check the download and version. Keep Gatekeeper enabled. Windows builds may lack a publisher certificate.
+Without an Orkosi account the app still opens any folder:
 terminals, branches in folders of their own, a chat with the coding tool, commit, push.
 
 ## Work with Orkosi from a coding tool

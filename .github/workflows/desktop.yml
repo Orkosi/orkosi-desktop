@@ -260,6 +260,24 @@ jobs:
           if (-not ($lines -match 'Checked Orkosi-win-${{ matrix.arch }}\.zip against SHA256SUMS\.txt')) { throw 'The checksum line was not printed.' }
           if (-not (Test-Path (Join-Path $env:ORKOSI_DIR 'Orkosi.exe'))) { throw 'The app is not where the script said.' }
 
+      - name: Verify the published Mac app before launch
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          test "$(uname -m)" = x86_64
+          app="$RUNNER_TEMP/orkosi/Orkosi.app"
+          test "$ORKOSI_DESKTOP_APP" = "$app/Contents/MacOS/Orkosi"
+          req=$(node --input-type=module -e "import {developerRequirement} from './scripts/mac-signing.mjs'; console.log(developerRequirement('T53453FU86'))")
+          codesign --verify --deep --strict "$req" "$app"
+          xcrun stapler validate "$app"
+          spctl --assess --type execute --verbose=4 "$app"
+      - name: Launch the public download before installing this revision
+        shell: bash
+        run: |
+          test -f "$ORKOSI_DESKTOP_APP"
+          node --test --require ./test/setup.cjs --test-concurrency=1 --test-timeout=180000 \
+            test/e2e/{files,onboarding,paired-computer,brief}.e2e.mjs
+
       - name: Package this revision and calculate its checksums
         shell: bash
         run: |
