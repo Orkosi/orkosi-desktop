@@ -271,7 +271,17 @@ jobs:
           codesign --verify --deep --strict "$req" "$app"
           xcrun stapler validate "$app"
           spctl --assess --type execute --verbose=4 "$app"
+      - name: Read the UI defaults from the public download's release tag
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/v${{ steps.latest.outputs.version }}
+          path: .published-source
+          sparse-checkout: src/main/ui-defaults.md
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - name: Launch the public download before installing this revision
+        env:
+          ORKOSI_RELEASE_DEFAULTS: .published-source/src/main/ui-defaults.md
         shell: bash
         run: |
           test -f "$ORKOSI_DESKTOP_APP"
