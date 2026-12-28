@@ -128,6 +128,7 @@ test(
       await shell.waitForSelector('.dialog .checks');
       await shell.waitForSelector('.dialog .check.is-failed[data-check="check:.:lint"]', { timeout: 60000 });
       await shell.waitForSelector('.dialog .check.is-passed[data-check="check:.:test"]', { timeout: 60000 });
+      await shell.waitForSelector('.dialog .checks-head button', { state: 'detached', timeout: 60000 });
       assert.match(await shell.innerText('.dialog .checks-head'), /Checks of this product: 1 of 2 failed/);
       assert.match(
         await shell.innerText('.dialog .check.is-failed'),
@@ -150,6 +151,7 @@ test(
       await shell.click('.ws .ws-actions >> text=Hand back');
       await shell.waitForSelector('.dialog .check.is-failed[data-check="check:.:lint"]', { timeout: 60000 });
       await shell.waitForSelector('.dialog .check.is-passed[data-check="check:.:test"]', { timeout: 60000 });
+      await shell.waitForSelector('.dialog .checks-head button', { state: 'detached', timeout: 60000 });
       const secondCheck = await current();
       assert.ok(secondCheck.startedAt > firstCheck, 'the dialog is showing a fresh check run');
       await shell.click('.dialog button[type=submit]:has-text("Give the failures to Claude Code")');
@@ -182,6 +184,7 @@ test(
       await shell.click('.ws .ws-actions >> text=Hand back');
       await shell.waitForSelector('.dialog .check.is-passed[data-check="check:.:lint"]', { timeout: 60000 });
       await shell.waitForSelector('.dialog .check.is-passed[data-check="check:.:test"]', { timeout: 60000 });
+      await shell.waitForSelector('.dialog .checks-head button', { state: 'detached', timeout: 60000 });
       assert.match(await shell.innerText('.dialog .checks-head'), /Checks of this product: 2 of 2 passed/);
       assert.equal(await shell.innerText('.dialog button[type=submit]'), 'Hand back');
       assert.equal(await shell.locator('.dialog .checks-anyway').count(), 0, 'all green: no second way needed');
