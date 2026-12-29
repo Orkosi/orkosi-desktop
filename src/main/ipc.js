@@ -142,6 +142,8 @@ function registerIpc(ctx) {
     ownFixRounds: store.get('ownFixRounds') !== false, // a task's checks run when its tool is done, what fails goes to it (own-checks.js)
     updates: store.get('updates') !== false, // the app says when a newer version of itself is out (updates.js)
     // Anthropic's own usage address is asked with the sign-in Claude Code keeps here: off unless turned on (limits.js)
+    cursorPlanRequired: store.get('cursorPlanRequired') === true,
+    claudePlanRequired: store.get('claudePlanRequired') === true,
     claudeUsageFromAnthropic: store.get('claudeUsageFromAnthropic') === true,
     cursorUsageFromCursor: store.get('cursorUsageFromCursor') === true, // the same for Cursor's own site and Cursor Agent's sign-in
     menuBar: store.get('menuBar') !== false, // Orkosi in the menu bar or the notification area (tray.js)
@@ -329,6 +331,8 @@ function registerIpc(ctx) {
     if (typeof patch?.keepAwakeTasks === 'boolean') next.keepAwakeTasks = patch.keepAwakeTasks;
     if (typeof patch?.ownFixRounds === 'boolean') next.ownFixRounds = patch.ownFixRounds;
     if (typeof patch?.updates === 'boolean') next.updates = patch.updates;
+    if (typeof patch?.cursorPlanRequired === 'boolean') next.cursorPlanRequired = patch.cursorPlanRequired;
+    if (typeof patch?.claudePlanRequired === 'boolean') next.claudePlanRequired = patch.claudePlanRequired;
     if (typeof patch?.claudeUsageFromAnthropic === 'boolean') next.claudeUsageFromAnthropic = patch.claudeUsageFromAnthropic;
     if (typeof patch?.cursorUsageFromCursor === 'boolean') next.cursorUsageFromCursor = patch.cursorUsageFromCursor;
     if (typeof patch?.menuBar === 'boolean') next.menuBar = patch.menuBar;
@@ -1407,11 +1411,19 @@ function registerIpc(ctx) {
       mcpUrl: connected ? mcpUrl(env()) : null,
       key: connected ? key() : null,
     });
-    const environment = await childEnv({
+    const toolEnv = await childEnv({
       ...launch.env,
       ...(await commandEnv(ws)),
       ...(hooks ? { ORKOSI_HOOK_SCRIPT: hooks.script } : {}),
     });
+    if (
+      tool.id === 'cursor' &&
+      store.get('cursorPlanRequired') === true &&
+      (await require('./plan-auth').check('cursor', found.path, toolEnv, ws.dir)) !== 'account'
+    )
+      throw new Error('Cursor subscription could not be verified. Open Plan use → Cursor Agent to check sign-in. No message was sent.');
+    if (tool.id === 'claude' && store.get('claudePlanRequired') === true)
+      await require('./plan-auth').requireClaudePlan(found.path, toolEnv, ws.dir);
     if (restart) {
       if (ws.branch && (await git.run(['branch', '--show-current'], { cwd: ws.dir })).trim() !== ws.branch)
         throw new Error('Switch back to the original branch to continue this chat.');
@@ -1432,7 +1444,7 @@ function registerIpc(ctx) {
       account: account?.id || null,
       file: launch.file,
       args: launch.args,
-      env: environment,
+      env: toolEnv,
       cols,
       rows,
     });
@@ -1584,6 +1596,11 @@ function registerIpc(ctx) {
     const asked = startWith(workspaceId, tool.id, { model, effort });
     const startModel = asked.model || keptModel(tool.id);
     const startEffort = asked.model ? asked.effort : keptEffort(tool.id, startModel);
+    const chatEnv = await childEnv(await commandEnv(ws));
+    if (tool.id === 'claude' && store.get('claudePlanRequired') === true) {
+      await require('./plan-auth').requireClaudePlan(found.path, chatEnv, ws.dir);
+      if (accounts.current(tool.id)?.id !== account?.id) throw new Error('The coding account changed. Check again.');
+    }
     const made = direct.start({
       workspaceId,
       revision: ws.revision,
@@ -1591,7 +1608,7 @@ function registerIpc(ctx) {
       cwd: ws.dir,
       file: found.path,
       answers: workspaces.answers,
-      env: await childEnv(await commandEnv(ws)),
+      env: chatEnv,
       agent: tool.id,
       title: account ? `${tool.name} · ${account.name}` : tool.name,
       // how much the tool may do without asking is chosen per conversation, by the person, in that conversation:
@@ -1901,19 +1918,31 @@ function registerIpc(ctx) {
     return { ...result, claude: direct.report(accounts.current('claude')?.dir) };
   });
   // how much of each tool's plan is used, as the tools report it (limits.js): the status bar and its panel
-  // Only Claude Code handles browser authorization. Never forward its output or accept arguments from the renderer.
+  // The installed tool owns browser authorization. Only fixed commands can run here.
   let signingIn = false;
-  handle('limits:claude-login', async () => {
-    if (signingIn) throw new Error('Claude Code sign-in is already open.');
-    signingIn = true;
+  async function planAccount(id, login) {
+    if (signingIn) throw new Error('A sign-in is already open.');
+    if (login) signingIn = true;
     try {
+      const account = accounts.current(id)?.id;
+      if (account && login) throw new Error('Choose the default account first or sign in from the selected account’s terminal.');
       const toolEnv = await childEnv();
-      const found = (await detectAgents({ searchPath: await resolvePath(), env: toolEnv })).find((a) => a.id === 'claude');
-      if (!found?.installed || !found.path) throw new Error('Install Claude Code first.');
-      if (accounts.current('claude')) throw new Error('Choose the default Claude Code account first.');
+      const found = (await detectAgents({ searchPath: await resolvePath(), env: toolEnv })).find((a) => a.id === id);
+      if (!found?.installed || !found.path) throw new Error('Install ' + agentById(id).name + ' first.');
+      const ensureCurrent = () => {
+        if (accounts.current(id)?.id !== account) throw new Error('The coding account changed. Check again.');
+      };
+      ensureCurrent();
+      const status = async () => {
+        const result = await require('./plan-auth').check(id, found.path, toolEnv, os.homedir());
+        ensureCurrent();
+        return result;
+      };
+      if (!login) return await status();
+      const args = id === 'claude' ? ['auth', 'login', '--claudeai'] : ['login'];
       await new Promise((resolve, reject) => {
         const shim = process.platform === 'win32' && /\.(cmd|bat)$/i.test(found.path);
-        const child = spawn(shim ? '"' + found.path + '"' : found.path, ['auth', 'login', '--claudeai'], {
+        const child = spawn(shim ? '"' + found.path + '"' : found.path, args, {
           env: toolEnv,
           cwd: os.homedir(),
           stdio: 'ignore',
@@ -1926,16 +1955,23 @@ function registerIpc(ctx) {
         const finish = (code) => {
           app.removeListener('before-quit', stop);
           if (code === 0) resolve();
-          else reject(new Error('Sign-in did not finish. Retry or run “claude auth login --claudeai” in Terminal.'));
+          else reject(new Error('Sign-in did not finish. Retry in the coding tool.'));
         };
         child.once('error', () => finish(null));
         child.once('close', finish);
       });
-      ctx.limits.resetClaudeLogin();
-      return true;
+      if (id === 'claude') ctx.limits.resetClaudeLogin();
+      return await status();
     } finally {
-      signingIn = false;
+      if (login) signingIn = false;
     }
+  }
+  handle('limits:claude-login', () => planAccount('claude', true));
+  handle('limits:cursor-login', () => planAccount('cursor', true));
+  handle('limits:codex-login', () => planAccount('codex', true));
+  handle('limits:account-status', (id) => {
+    if (!['claude', 'codex', 'cursor'].includes(id)) throw new Error('Unsupported coding tool.');
+    return planAccount(id, false);
   });
   handle('limits:read', (input) => ctx.limits.read({ fresh: input?.fresh === true }));
   // terminals that went on while the app was closed are in the list from the first time it is asked for

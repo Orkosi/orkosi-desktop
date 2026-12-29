@@ -13,7 +13,7 @@ function deny(reason) {
 }
 
 // Accept a single unambiguous status response. Never forward diagnostics, identity or raw CLI output.
-function checkStatus(id, result) {
+function checkStatus(id, result, desktop = false) {
   if (result?.code !== 0 || result.failed || result.signal || result.timedOut) return deny('status-unavailable');
   const { stdout = '', stderr = '' } = result;
   if (typeof stdout !== 'string' || typeof stderr !== 'string' || stdout.length + stderr.length > 16384) return deny('invalid-status');
@@ -45,6 +45,20 @@ function checkStatus(id, result) {
     'configDirectory',
     'loginExpiresAt',
   ]);
+  // The desktop CLI also reports profile metadata. Keep the isolated preflight schema unchanged.
+  if (desktop) {
+    for (const key of [
+      'analyticsDisabled',
+      'projectsDirectory',
+      'consoleProfileSignInOffered',
+      'consoleProfileSignInFirst',
+      'storedClaudeAiLogin',
+      'planTier',
+      'storedLoginOrganizationUuid',
+    ])
+      fields.add(key);
+    if (status.storedClaudeAiLogin !== undefined && status.storedClaudeAiLogin !== true) return deny('unknown-auth');
+  }
   // The supported status is flat. JSON.parse alone silently accepts duplicate keys.
   const keys = Object.keys(status);
   if (keys.some((key) => !fields.has(key)) || stdout.match(/"(?:[^"\\]|\\.)*"\s*:/g)?.length !== keys.length)
@@ -104,4 +118,4 @@ async function subscriptionPreflight(request, { run, verify } = {}) {
   }
 }
 
-module.exports = { subscriptionPreflight };
+module.exports = { subscriptionPreflight, checkStatus };

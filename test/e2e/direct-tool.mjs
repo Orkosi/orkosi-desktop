@@ -32,6 +32,20 @@ if (process.argv[2] === '--help') {
   process.exit(0);
 }
 const args = process.argv.slice(2);
+if (args.join(' ') === 'auth status --json') {
+  const logged = fs.existsSync(path.join(__dirname, '..', 'claude-login-ok'));
+  console.log(JSON.stringify({ loggedIn:true, authMethod:logged?'claude.ai':'api_key', apiProvider:'firstParty',subscriptionType:logged?'max':null,planTier:'max_20x',storedClaudeAiLogin:logged,analyticsDisabled:true,projectsDirectory:'/fixture',consoleProfileSignInOffered:true,consoleProfileSignInFirst:true,storedLoginOrganizationUuid:'fixture',email:'private-cli-output' }));
+  process.exit(0);
+}
+if (args.join(' ') === 'login status') {
+  const logged = fs.existsSync(path.join(__dirname, '..', 'codex-login-ok'));
+  console.error(logged ? 'Logged in using ChatGPT' : 'Not logged in');
+  process.exit(logged ? 0 : 1);
+}
+if (args.join(' ') === 'login') {
+  fs.writeFileSync(path.join(__dirname, '..', 'codex-login-ok'), 'ok');
+  process.exit(0);
+}
 if (args.join(' ') === 'auth login --claudeai') {
   if (fs.existsSync(path.join(__dirname, '..', 'deny-login'))) {
     console.error('private-cli-output');

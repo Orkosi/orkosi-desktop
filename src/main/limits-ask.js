@@ -49,6 +49,8 @@ const keychain = (run, service, account) =>
 
 /** The sign-in Claude Code keeps on this computer, read at the moment of a call and given to nothing but that call. */
 async function readClaudeToken({ platform = process.platform, env = process.env, run = execFile } = {}) {
+  const unavailable =
+    'Plan usage is unavailable. Use Check sign-in above to verify your account, or type /usage in Claude Code to see your limits.';
   let text;
   if (platform === 'darwin') {
     text = await keychain(run, 'Claude Code-credentials').catch(() => {
@@ -56,18 +58,17 @@ async function readClaudeToken({ platform = process.platform, env = process.env,
     });
   } else {
     text = await fs.promises.readFile(path.join(claudeHome(env), '.credentials.json'), 'utf8').catch(() => {
-      throw new Error('Claude Code keeps no sign-in on this computer.');
+      throw new Error(unavailable);
     });
   }
   let json;
   try {
     json = JSON.parse(text);
   } catch {
-    throw new Error('The sign-in Claude Code keeps on this computer could not be read.');
+    throw new Error(unavailable);
   }
   const token = json?.claudeAiOauth?.accessToken;
-  if (typeof token !== 'string' || !token)
-    throw new Error('Claude Code has no readable Claude plan sign-in. An API key alone cannot show plan use.');
+  if (typeof token !== 'string' || !token) throw new Error(unavailable);
   return token;
 }
 
