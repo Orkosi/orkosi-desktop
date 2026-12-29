@@ -16,6 +16,12 @@ import { bumpPlanLimits } from '../../use-plan-limits.js';
 import { PickFiles, sendFiles } from './_task-files.jsx';
 import { TYPES, creditsFigure, quoteWords } from './_words.js';
 
+// These three cards are display names only. Keep the API's other aliases (including image and video)
+// so the server retains the requested format. An empty selection still asks Orkosi to decide.
+const CARD_OUTPUT = { bug: 'code', research: 'report', other: 'text' };
+const WRITTEN = ['report', 'pdf', 'email', 'data', 'content', 'text'];
+const normalized = (s) => s.trim().replace(/\s+/g, ' ').toLowerCase();
+
 const SAME = 'A task with this title is already open, so it was not created again. Change the title if this is different work.';
 
 /** @param {{ onClose: () => void, onMade: (id: number|null) => void, start?: { title?: string, description?: string } }} props */
@@ -38,7 +44,10 @@ export function NewTask({ onClose, onMade, start = {} }) {
   const people = useLoad(() => api.get('/customer/tasks/people'), []);
   const limit = useLoad(() => api.get('/customer/tasks/attempt-limit'), []);
   const most = itemOf(limit.data)?.max;
-  const price = usePrice(form);
+  const output = CARD_OUTPUT[form.type] || form.type;
+  const written = WRITTEN.includes(output);
+  const needsDetails = written && (!form.description.trim() || normalized(form.description) === normalized(form.title));
+  const price = usePrice({ ...form, type: output });
   const set = (key) => (e) => {
     setForm((f) => ({ ...f, [key]: e.target.value }));
     setRefused(null);
@@ -49,7 +58,7 @@ export function NewTask({ onClose, onMade, start = {} }) {
     setRefused(null);
     const body = { title: form.title.trim(), priority: 'p2', product_slug: form.product };
     if (form.description.trim()) body.description = form.description.trim();
-    if (form.type) body.output_type = form.type;
+    if (output) body.output_type = output;
     if (Number(form.max) > 0) body.max_credits = Number(form.max);
     if (Number(form.tries) > 0) body.max_attempts = Number(form.tries);
     if (form.who === 'none') body.assignee_kind = 'none';
@@ -80,7 +89,7 @@ export function NewTask({ onClose, onMade, start = {} }) {
       onClose={onClose}
       onSubmit={submit}
       busy={busy}
-      disabled={form.title.trim().length < 3 || !form.product}
+      disabled={form.title.trim().length < 3 || !form.product || needsDetails}
       yes="Submit task"
     >
       {testWorkspace && <p role="status">This is a test workspace. Task creation may be unavailable for this account.</p>}
@@ -94,7 +103,10 @@ export function NewTask({ onClose, onMade, start = {} }) {
           onChange={set('title')}
         />
       </Field>
-      <Field label="Details (optional)">
+      <Field
+        label={written ? 'Details (required)' : 'Details'}
+        hint={written ? 'Describe what to include in addition to the title.' : undefined}
+      >
         <textarea
           className="input"
           rows={5}

@@ -46,6 +46,7 @@ function registerSessionIpc({
    */
   const connecting = new Map();
   let generation = 0;
+  require('./local-draft-ipc').registerLocalDraft({ handle, session, env, saveAs, turn: () => generation, fetch: doFetch });
   function connect() {
     const name = keyName();
     if (!name) return Promise.reject(new Error('Refresh your workspace before connecting this computer.'));

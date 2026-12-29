@@ -199,6 +199,11 @@
   gap: 10px;
   flex-wrap: wrap;
 }
+.hm-output .hm-data {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .hm-output .ok-picture {
   max-width: 100%;
   max-height: 360px;

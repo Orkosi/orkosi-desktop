@@ -298,7 +298,10 @@ const taskRoutes = {
       low: 140,
       high: 900,
       confidence: 'range',
-      words: 'between 140 and 900 credits, billed on what it actually uses',
+      words:
+        body.output_type === 'report'
+          ? 'between 1 and 2 credits, billed on what it actually uses'
+          : 'between 140 and 900 credits, billed on what it actually uses',
       balance_credits: 48200,
       sufficient: true,
       title: body.title,
@@ -498,6 +501,20 @@ const taskRoutes = {
               mime_type: 'text/markdown',
               metadata: {},
               created_at: ago(26),
+            },
+            {
+              id: 72,
+              output_type: 'data',
+              filename: 'items.csv',
+              content_preview: 'item,count\n# Mugs,12\nPlates,18',
+              mime_type: 'text/csv; charset=utf-8',
+            },
+            {
+              id: 73,
+              output_type: 'data',
+              filename: 'items.json',
+              content_preview: '[\n  {"item":"**Mugs**","count":12}\n]',
+              mime_type: 'application/json; charset=utf-8',
             },
           ],
   }),

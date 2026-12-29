@@ -3,6 +3,7 @@
  * credits and money (one credit is one US cent), and which page of the bar a section of the website is.
  */
 import { fmt } from '../../kit.jsx';
+import { codeOutput } from '../../../task-words.js';
 
 const whole = (v) => (Number.isFinite(Number(v)) ? Math.max(0, Math.round(Number(v))) : 0);
 
@@ -101,7 +102,7 @@ export function mayDo(task, control = {}) {
   const paused = Boolean(control.paused || task?.paused_at);
   const waits = status === 'waiting_for_user' || status === 'pending_approval';
   return {
-    build: !ended && !['merging', 'merge_pending'].includes(status),
+    build: codeOutput(task) && !ended && !['merging', 'merge_pending'].includes(status),
     pause: !ended && !paused && !waits && !['merging', 'merge_pending'].includes(status),
     resume: paused && !ended,
     checkpoint: !ended && !paused && status === 'in_progress',

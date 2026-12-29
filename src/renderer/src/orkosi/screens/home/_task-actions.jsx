@@ -10,6 +10,7 @@
  *   GET    /api/tasks/:id/revert-preview, POST /api/tasks/:id/revert      a new task that undoes a finished one
  *   DELETE /api/tasks/:id
  */
+import { call } from '../../../desktop.js';
 import { useState } from 'react';
 import { api, itemOf, listOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
@@ -21,6 +22,35 @@ export function TaskActions({ task, may, credits, onChanged, onOpen, onBack }) {
   const { buildHere, role, toast } = useOrkosi();
   const { run, busy } = useAct();
   const [confirm, asking] = useConfirm();
+  const draft = useLoad(() => call('draft:available'), [task.id]);
+  const localDraft = async () => {
+    if (
+      !(await confirm({
+        title: 'Save a local draft?',
+        body: 'Desktop sends the title and details to the configured Qwen server on this computer. Review the saved file before use. The original task continues separately and can still use credits.',
+        yes: 'Create draft',
+      }))
+    )
+      return;
+    const out = await run(() => call('draft:save', Number(task.id)));
+    if (out?.saved) toast('Draft saved on this computer.', 'ok');
+  };
+  async function documentAction(action) {
+    const held = task.status === 'on_hold';
+    const [yes, body] = {
+      reserve: [
+        held ? 'Save again' : 'Reserve and save',
+        'Desktop puts this task on hold and sends the title and details to Qwen on this computer. If saving fails, retry here or return the task to the queue.',
+      ],
+      submit: ['Submit file', 'Upload the unchanged file you saved to ' + task.product_slug + ' for review? This does not send an email.'],
+      release: ['Return to queue', 'Resume normal processing, which may use credits? Your local file stays on this computer.'],
+    }[action];
+    if (!(await confirm({ title: yes + '?', body, yes }))) return;
+    const out = await run(() => call('draft:' + action, Number(task.id)));
+    if (out?.saved) toast('Draft saved. Check it before submitting.', 'ok');
+    if (out?.outputId) toast('File submitted for review.', 'ok');
+    await onChanged();
+  }
   const [editing, setEditing] = useState(false);
   const base = `/customer/tasks/${task.id}`;
   const cost = itemOf(credits.data) || {};
@@ -127,6 +157,30 @@ export function TaskActions({ task, may, credits, onChanged, onOpen, onBack }) {
   return (
     <>
       {asking}
+      {draft.data === true && ['report', 'pdf', 'email', 'text', 'data'].includes(task.output_type) && (
+        <>
+          {['todo', 'on_hold'].includes(task.status) && (
+            <button type="button" className="btn" disabled={busy} onClick={() => documentAction('reserve')}>
+              {task.status === 'todo' ? 'Work locally' : 'Save fresh draft'}
+            </button>
+          )}
+          {task.status === 'on_hold' && (
+            <>
+              <button type="button" className="btn btn-primary" disabled={busy} onClick={() => documentAction('submit')}>
+                Submit for review
+              </button>
+              <button type="button" className="btn" disabled={busy} onClick={() => documentAction('release')}>
+                Release reservation
+              </button>
+            </>
+          )}
+          {task.status !== 'on_hold' && (
+            <button type="button" className="btn" disabled={busy} onClick={localDraft}>
+              Save local draft
+            </button>
+          )}
+        </>
+      )}
       {may.build && (
         <button type="button" className="btn btn-primary" onClick={() => buildHere(Number(task.id))}>
           <Icon name="monitor" /> Build it on this computer
