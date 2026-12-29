@@ -63,6 +63,7 @@ test('MCP tool discovery, explicit approval, product isolation, local task use a
     await discover();
     await press('Approve selected tools');
     await panel.getByRole('button', { name: 'Disconnect' }).waitFor();
+    await run.shot('mcp-approved');
     assert.deepEqual(standIn.api.state.mcp['harbor-cafe'][0].actions, [{ name: 'echo' }]);
     assert.equal(await panel.locator('input').count(), 0);
     await choose('Quay Books');
@@ -92,6 +93,7 @@ test('MCP tool discovery, explicit approval, product isolation, local task use a
       window.orkosiScreens().some((t) => t.includes('ACCESS REMOVED') && t.includes('Server disconnected')),
     );
     assert.equal(calls().length, 4);
+    await run.shot('mcp-revoked');
     run.clean();
   } catch (error) {
     console.log(await shell.evaluate(() => window.orkosiScreens?.().join('\n')));

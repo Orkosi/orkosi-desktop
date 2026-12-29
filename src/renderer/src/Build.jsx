@@ -665,8 +665,8 @@ function ProductWork({
   useEffect(() => {
     if (handoff?.product_slug !== product) return;
     setHandoff(null);
-    stopAndBuild(handoff);
-  }, [handoff, product, setHandoff, stopAndBuild]);
+    build({ ...handoff, built_by: null });
+  }, [handoff, product, setHandoff, build]);
   // the tasks Orkosi was asked to stop, asked for again every few seconds until their builder let go
   useEffect(() => {
     const next = letGo.find((t) => product && t.product_slug === product);
@@ -1395,12 +1395,12 @@ function ProductWork({
               setOver(null);
               if (task.product_slug !== product) return transfer(task, how?.here && (!task.output_type || task.output_type === 'code'));
               loadTasks();
-              // written to be built here: Orkosi's start on it is stopped, then it is taken (no second question).
+              // The new reservation belongs to this computer. Re-read it through the normal, repeatable take.
               // (A task the door did not create as code cannot be taken: it is left to Orkosi, and the person is told)
               if (!how?.here) return;
               if (task.output_type && task.output_type !== 'code')
                 toast(`Orkosi reads task #${task.id} as work that is not code, so it cannot be built here. Orkosi does it.`);
-              else stopAndBuild(task);
+              else build({ ...task, built_by: null });
             }}
           />
         )}
