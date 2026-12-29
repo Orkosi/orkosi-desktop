@@ -141,6 +141,7 @@ function registerIpc(ctx) {
     ownFixRounds: store.get('ownFixRounds') !== false, // a task's checks run when its tool is done, what fails goes to it (own-checks.js)
     updates: store.get('updates') !== false, // the app says when a newer version of itself is out (updates.js)
     // Anthropic's own usage address is asked with the sign-in Claude Code keeps here: off unless turned on (limits.js)
+    claudePlanRequired: store.get('claudePlanRequired') === true,
     claudeUsageFromAnthropic: store.get('claudeUsageFromAnthropic') === true,
     cursorUsageFromCursor: store.get('cursorUsageFromCursor') === true, // the same for Cursor's own site and Cursor Agent's sign-in
     menuBar: store.get('menuBar') !== false, // Orkosi in the menu bar or the notification area (tray.js)
@@ -328,6 +329,7 @@ function registerIpc(ctx) {
     if (typeof patch?.keepAwakeTasks === 'boolean') next.keepAwakeTasks = patch.keepAwakeTasks;
     if (typeof patch?.ownFixRounds === 'boolean') next.ownFixRounds = patch.ownFixRounds;
     if (typeof patch?.updates === 'boolean') next.updates = patch.updates;
+    if (typeof patch?.claudePlanRequired === 'boolean') next.claudePlanRequired = patch.claudePlanRequired;
     if (typeof patch?.claudeUsageFromAnthropic === 'boolean') next.claudeUsageFromAnthropic = patch.claudeUsageFromAnthropic;
     if (typeof patch?.cursorUsageFromCursor === 'boolean') next.cursorUsageFromCursor = patch.cursorUsageFromCursor;
     if (typeof patch?.menuBar === 'boolean') next.menuBar = patch.menuBar;
@@ -1565,6 +1567,11 @@ function registerIpc(ctx) {
     const asked = startWith(workspaceId, tool.id, { model, effort });
     const startModel = asked.model || keptModel(tool.id);
     const startEffort = asked.model ? asked.effort : keptEffort(tool.id, startModel);
+    const chatEnv = await childEnv(await commandEnv(ws));
+    if (tool.id === 'claude' && store.get('claudePlanRequired') === true) {
+      await require('./plan-auth').requireClaudePlan(found.path, chatEnv, ws.dir);
+      if (accounts.current(tool.id)?.id !== account?.id) throw new Error('The coding account changed. Check again.');
+    }
     const made = direct.start({
       workspaceId,
       revision: ws.revision,
@@ -1572,7 +1579,7 @@ function registerIpc(ctx) {
       cwd: ws.dir,
       file: found.path,
       answers: workspaces.answers,
-      env: await childEnv(await commandEnv(ws)),
+      env: chatEnv,
       agent: tool.id,
       title: account ? `${tool.name} · ${account.name}` : tool.name,
       // how much the tool may do without asking is chosen per conversation, by the person, in that conversation:

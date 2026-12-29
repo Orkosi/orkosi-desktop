@@ -46,7 +46,10 @@ function Share({ window, label }) {
   return <progress className={`usage-bar is-${level}`} max={100} value={Math.min(100, window.used)} aria-label={label} />;
 }
 
-function PlanAccount({ id, onRead }) {
+function PlanAccount({ id, onRead, state, onState }) {
+  async function requirePlan(on) {
+    onState(await call('settings:set', { claudePlanRequired: on }));
+  }
   const [pending, setPending] = useState('');
   const [message, setMessage] = useState('');
   const name = id === 'codex' ? 'ChatGPT' : 'Anthropic';
@@ -54,6 +57,7 @@ function PlanAccount({ id, onRead }) {
     setPending(login ? 'login' : 'check');
     setMessage('');
     try {
+      if (login && id === 'claude') await requirePlan(true);
       const result = login
         ? await call(id === 'codex' ? 'limits:codex-login' : 'limits:claude-login')
         : await call('limits:account-status', id);
@@ -85,6 +89,21 @@ function PlanAccount({ id, onRead }) {
         <small className="usage-muted">
           Check the local sign-in or open your browser to sign in. Usage figures can be from an earlier session.
         </small>
+        {id === 'claude' && (
+          <>
+            <label>
+              <input
+                type="checkbox"
+                checked={!!state.claudePlanRequired}
+                onChange={(e) => requirePlan(e.target.checked).catch((err) => setMessage(err.message))}
+              />{' '}
+              Require a Claude subscription for new chats
+            </label>
+            <small className="usage-muted">
+              Signing in turns this on. Checks the account when opening a local chat. Extra usage and terminal billing are separate.
+            </small>
+          </>
+        )}
         <div className="plan-account-actions">
           <button type="button" className="btn btn-sm" disabled={!!pending} onClick={() => run(false)}>
             {pending === 'check' ? 'Checking…' : 'Check sign-in'}
@@ -144,7 +163,9 @@ function Detail({ tool, now, state, onState, onRead, toast, wantSwitch }) {
       )}
       {tool.why && <p className="usage-why">{tool.why}</p>}
       {tool.source && <p className="usage-source">{SOURCE_WORDS[tool.source]}</p>}
-      {(tool.tool === 'claude' || tool.tool === 'codex') && <PlanAccount key={tool.tool} id={tool.tool} onRead={onRead} />}
+      {(tool.tool === 'claude' || tool.tool === 'codex') && (
+        <PlanAccount state={state} onState={onState} key={tool.tool} id={tool.tool} onRead={onRead} />
+      )}
       {tool.ask && (
         <div className="usage-ask" ref={ask}>
           <div className="usage-ask-words">

@@ -104,4 +104,4 @@ async function subscriptionPreflight(request, { run, verify } = {}) {
   }
 }
 
-module.exports = { subscriptionPreflight };
+module.exports = { subscriptionPreflight, checkStatus };

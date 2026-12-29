@@ -17,7 +17,7 @@ function method(tool, code, stdout, stderr) {
     const data = JSON.parse(stdout);
     if (data.loggedIn === false) return 'out';
     if (data.apiKeySource || ['api_key', 'api_key_helper'].includes(data.authMethod)) return 'key';
-    if (code === 0 && data.loggedIn === true && data.authMethod === 'claude.ai' && data.apiProvider === 'firstParty') return 'account';
+    if (require('./subscription-preflight').checkStatus(tool, { code, stdout, stderr }).plan) return 'account';
   } catch {
     // Older versions may have no structured status.
   }
@@ -37,4 +37,11 @@ function check(tool, file, env, cwd) {
   });
 }
 
-module.exports = { check, method };
+async function requireClaudePlan(file, env, cwd, probe = check) {
+  const alternate = Object.keys(env).some(
+    (k) => env[k] && /^(ANTHROPIC_(API_KEY|AUTH_TOKEN|BASE_URL)|CLAUDE_CODE_(OAUTH_TOKEN|USE_.*))$/i.test(k),
+  );
+  if (alternate || (await probe('claude', file, env, cwd)) !== 'account')
+    throw new Error('Claude subscription could not be verified. Open Plan use → Claude Code to check sign-in. No message was sent.');
+}
+module.exports = { check, method, requireClaudePlan };

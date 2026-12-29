@@ -183,6 +183,7 @@ test('the plan meter: each tool’s share as the tool reports it, the panel, the
     await shell.waitForSelector('.usage-detail :text("Sign-in finished")', { timeout: 8000 });
     assert.ok(fs.existsSync(path.join(dir, 'claude-login-ok')));
     assert.equal(settings().claudeUsageFromAnthropic, undefined);
+    assert.equal(settings().claudePlanRequired, true);
     await planShot('claude-finished');
     await shell.click('.usage-row:has-text("Codex")');
     assert.doesNotMatch(await shell.innerText(panel), /Signed in with Claude/);
@@ -199,6 +200,12 @@ test('the plan meter: each tool’s share as the tool reports it, the panel, the
     // a turn of Claude Code: its word on its own windows reaches the bar a moment after the answer
     await shell.click('text=Open a folder without connecting');
     await shell.waitForSelector('.ws');
+    const okFile = path.join(dir, 'claude-login-ok');
+    fs.unlinkSync(okFile);
+    await shell.click('button:has-text("Start Claude Code")');
+    await shell.waitForSelector(':text("Claude subscription could not be verified")', { timeout: 8000 });
+    assert.equal(fs.existsSync(path.join(dir, 'direct-starts.jsonl')), false);
+    fs.writeFileSync(okFile, '');
     await shell.click('button:has-text("Start Claude Code")');
     const chat = '.chat.is-direct:not([hidden])';
     await shell.waitForSelector(`${chat} .chat-hello`);
