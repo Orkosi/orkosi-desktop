@@ -1882,19 +1882,31 @@ function registerIpc(ctx) {
     return { ...result, claude: direct.report(accounts.current('claude')?.dir) };
   });
   // how much of each tool's plan is used, as the tools report it (limits.js): the status bar and its panel
-  // Only Claude Code handles browser authorization. Never forward its output or accept arguments from the renderer.
+  // The installed tool owns browser authorization. Only fixed commands can run here.
   let signingIn = false;
-  handle('limits:claude-login', async () => {
-    if (signingIn) throw new Error('Claude Code sign-in is already open.');
-    signingIn = true;
+  async function planAccount(id, login) {
+    if (signingIn) throw new Error('A sign-in is already open.');
+    if (login) signingIn = true;
     try {
+      const account = accounts.current(id)?.id;
+      if (account && login) throw new Error('Choose the default account first or sign in from the selected account’s terminal.');
       const toolEnv = await childEnv();
-      const found = (await detectAgents({ searchPath: await resolvePath(), env: toolEnv })).find((a) => a.id === 'claude');
-      if (!found?.installed || !found.path) throw new Error('Install Claude Code first.');
-      if (accounts.current('claude')) throw new Error('Choose the default Claude Code account first.');
+      const found = (await detectAgents({ searchPath: await resolvePath(), env: toolEnv })).find((a) => a.id === id);
+      if (!found?.installed || !found.path) throw new Error(id === 'claude' ? 'Install Claude Code first.' : 'Install Codex first.');
+      const ensureCurrent = () => {
+        if (accounts.current(id)?.id !== account) throw new Error('The coding account changed. Check again.');
+      };
+      ensureCurrent();
+      const status = async () => {
+        const result = await require('./plan-auth').check(id, found.path, toolEnv, os.homedir());
+        ensureCurrent();
+        return result;
+      };
+      if (!login) return await status();
+      const args = id === 'claude' ? ['auth', 'login', '--claudeai'] : ['login'];
       await new Promise((resolve, reject) => {
         const shim = process.platform === 'win32' && /\.(cmd|bat)$/i.test(found.path);
-        const child = spawn(shim ? '"' + found.path + '"' : found.path, ['auth', 'login', '--claudeai'], {
+        const child = spawn(shim ? '"' + found.path + '"' : found.path, args, {
           env: toolEnv,
           cwd: os.homedir(),
           stdio: 'ignore',
@@ -1907,16 +1919,22 @@ function registerIpc(ctx) {
         const finish = (code) => {
           app.removeListener('before-quit', stop);
           if (code === 0) resolve();
-          else reject(new Error('Sign-in did not finish. Retry or run “claude auth login --claudeai” in Terminal.'));
+          else reject(new Error('Sign-in did not finish. Retry in the coding tool.'));
         };
         child.once('error', () => finish(null));
         child.once('close', finish);
       });
-      ctx.limits.resetClaudeLogin();
-      return true;
+      if (id === 'claude') ctx.limits.resetClaudeLogin();
+      return await status();
     } finally {
-      signingIn = false;
+      if (login) signingIn = false;
     }
+  }
+  handle('limits:claude-login', () => planAccount('claude', true));
+  handle('limits:codex-login', () => planAccount('codex', true));
+  handle('limits:account-status', (id) => {
+    if (id !== 'claude' && id !== 'codex') throw new Error('Unsupported coding tool.');
+    return planAccount(id, false);
   });
   handle('limits:read', (input) => ctx.limits.read({ fresh: input?.fresh === true }));
   // terminals that went on while the app was closed are in the list from the first time it is asked for

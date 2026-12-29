@@ -46,23 +46,65 @@ function Share({ window, label }) {
   return <progress className={`usage-bar is-${level}`} max={100} value={Math.min(100, window.used)} aria-label={label} />;
 }
 
+function PlanAccount({ id, onRead }) {
+  const [pending, setPending] = useState('');
+  const [message, setMessage] = useState('');
+  const name = id === 'codex' ? 'ChatGPT' : 'Anthropic';
+  async function run(login) {
+    setPending(login ? 'login' : 'check');
+    setMessage('');
+    try {
+      const result = login
+        ? await call(id === 'codex' ? 'limits:codex-login' : 'limits:claude-login')
+        : await call('limits:account-status', id);
+      const provider = id === 'codex' ? 'ChatGPT' : 'Claude';
+      setMessage(
+        {
+          account:
+            (login ? 'Sign-in finished. ' : '') +
+            'Signed in with ' +
+            provider +
+            '. Open New chat and choose ' +
+            (id === 'codex' ? 'Codex.' : 'Claude Code.'),
+          key: 'This tool uses an API key. Requests may be billed separately. Sign in with your subscription before chatting.',
+          out: 'You are signed out. Sign in to use your account.',
+          unknown: 'Could not verify the sign-in method. Check your account in the coding tool.',
+        }[result],
+      );
+      if (login) await onRead(true);
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setPending('');
+    }
+  }
+  return (
+    <div className="usage-ask">
+      <div className="usage-ask-words">
+        <strong>{name} account</strong>
+        <small className="usage-muted">
+          Check the local sign-in or open your browser to sign in. Usage figures can be from an earlier session.
+        </small>
+        <div className="plan-account-actions">
+          <button type="button" className="btn btn-sm" disabled={!!pending} onClick={() => run(false)}>
+            {pending === 'check' ? 'Checking…' : 'Check sign-in'}
+          </button>
+          <button type="button" className="btn btn-sm" disabled={!!pending} onClick={() => run(true)}>
+            {pending === 'login' ? 'Finish sign-in in your browser' : 'Sign in with ' + name}
+          </button>
+        </div>
+        {message && <small role="status">{message}</small>}
+      </div>
+    </div>
+  );
+}
+
 /**
  * One tool in detail: its windows, credits, the age of the figure and its source; the switch of a tool whose maker
  * can be asked. `wantSwitch`: set by "Turn on" in a row, it puts the keyboard on that switch once it is on screen.
  */
 function Detail({ tool, now, state, onState, onRead, toast, wantSwitch }) {
   const ask = useRef(null);
-  const [login, setLogin] = useState('');
-  async function signIn() {
-    setLogin('pending');
-    try {
-      await call('limits:claude-login');
-      setLogin('done');
-      await onRead(true);
-    } catch (error) {
-      setLogin(error.message);
-    }
-  }
   useEffect(() => {
     if (!wantSwitch.current) return;
     wantSwitch.current = false;
@@ -102,6 +144,7 @@ function Detail({ tool, now, state, onState, onRead, toast, wantSwitch }) {
       )}
       {tool.why && <p className="usage-why">{tool.why}</p>}
       {tool.source && <p className="usage-source">{SOURCE_WORDS[tool.source]}</p>}
+      {(tool.tool === 'claude' || tool.tool === 'codex') && <PlanAccount key={tool.tool} id={tool.tool} onRead={onRead} />}
       {tool.ask && (
         <div className="usage-ask" ref={ask}>
           <div className="usage-ask-words">
@@ -111,23 +154,6 @@ function Detail({ tool, now, state, onState, onRead, toast, wantSwitch }) {
               {tool.ask.keychain ? ' On a Mac the system asks once whether Orkosi may read that sign-in from the keychain.' : ''}
             </small>
             {tool.ask.error && <small className="warn">{tool.ask.error}</small>}
-            {tool.tool === 'claude' && (!tool.windows.length || tool.ask.error) && (
-              <>
-                <small>Claude Code opens your browser to sign in to a Claude plan. API keys do not report plan use.</small>
-                <button type="button" className="btn btn-sm" disabled={login === 'pending'} onClick={signIn}>
-                  {login === 'pending' ? 'Finish sign-in in your browser' : 'Sign in with Anthropic'}
-                </button>
-                {login && login !== 'pending' && (
-                  <small role="status">
-                    {login === 'done'
-                      ? tool.ask.on
-                        ? 'Sign-in finished.'
-                        : 'Sign-in finished. Turn on the switch to check plan use.'
-                      : login}
-                  </small>
-                )}
-              </>
-            )}
           </div>
           <Switch
             label={tool.ask.words}

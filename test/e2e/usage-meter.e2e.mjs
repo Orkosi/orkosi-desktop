@@ -117,6 +117,7 @@ test('the plan meter: each tool’s share as the tool reports it, the panel, the
   if (shots) fs.mkdirSync(shots, { recursive: true });
   const bin = path.join(dir, 'bin');
   writeDirectTool(bin);
+  writeDirectTool(bin, 'codex');
   fs.writeFileSync(path.join(bin, 'cursor-agent'), FAKE_CURSOR, { mode: 0o755 });
   fs.writeFileSync(path.join(bin, 'gemini'), FAKE_GEMINI, { mode: 0o755 });
   const codexHome = path.join(dir, 'codex-home');
@@ -167,6 +168,9 @@ test('the plan meter: each tool’s share as the tool reports it, the panel, the
     await shell.click(meter);
     await shell.click('.usage-row:has-text("Claude Code")');
     const planShot = async (name) => shots && shell.locator(panel).screenshot({ path: path.join(shots, name + '.png') });
+    await shell.click('button:has-text("Check sign-in")');
+    await shell.waitForSelector('.usage-detail :text("uses an API key")');
+    assert.doesNotMatch(await shell.innerText(panel), /private-cli-output/);
     await planShot('claude-plan');
     const deny = path.join(dir, 'deny-login');
     fs.writeFileSync(deny, '');
@@ -180,6 +184,16 @@ test('the plan meter: each tool’s share as the tool reports it, the panel, the
     assert.ok(fs.existsSync(path.join(dir, 'claude-login-ok')));
     assert.equal(settings().claudeUsageFromAnthropic, undefined);
     await planShot('claude-finished');
+    await shell.click('.usage-row:has-text("Codex")');
+    assert.doesNotMatch(await shell.innerText(panel), /Signed in with Claude/);
+    await shell.click('button:has-text("Check sign-in")');
+    await shell.waitForSelector('.usage-detail :text("You are signed out")');
+    await planShot('codex-out');
+    await shell.click('button:has-text("Sign in with ChatGPT")');
+    await shell.waitForSelector('.usage-detail :text("Signed in with ChatGPT")');
+    assert.ok(fs.existsSync(path.join(dir, 'codex-login-ok')));
+    await planShot('codex-finished');
+    await shell.click('.usage-row:has-text("Claude Code")');
     await shell.keyboard.press('Escape');
 
     // a turn of Claude Code: its word on its own windows reaches the bar a moment after the answer
@@ -236,7 +250,7 @@ test('the plan meter: each tool’s share as the tool reports it, the panel, the
     words = (await shell.innerText(detail)).replace(/\s+/g, ' ');
     assert.match(
       words,
-      /^Codex Pro plan Updated just now Weekly · resets in 6d 16h OK 36% Resets \w{3} \d{1,2} \w{3}, \d{2}:\d{2} Credits 62,500 credits available From Codex’s own session record on this computer\.$/,
+      /^Codex Pro plan Updated just now Weekly · resets in 6d 16h OK 36% Resets \w{3} \d{1,2} \w{3}, \d{2}:\d{2} Credits 62,500 credits available From Codex’s own session record on this computer\. ChatGPT account .*Check sign-in Sign in with ChatGPT$/,
     );
     assert.equal(await shell.locator(`${detail} input[role="switch"]`).count(), 0);
     await shot('u2-panel');

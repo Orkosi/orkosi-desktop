@@ -1,0 +1,40 @@
+'use strict';
+
+const { execFile } = require('node:child_process');
+const { KNOWN } = require('./ready');
+
+// Return a category only. A CLI may include email, organization or diagnostics in its output.
+// This checks the sign-in method, never quota or whether a particular request will be included.
+function method(tool, code, stdout, stderr) {
+  if (tool === 'codex') {
+    const line = [stdout.trim(), stderr.trim()].filter(Boolean).join('\n');
+    if (/api[ _-]?key/i.test(line)) return 'key';
+    if (code === 0 && line === 'Logged in using ChatGPT') return 'account';
+    return /^not logged in$/i.test(line) ? 'out' : 'unknown';
+  }
+  if (tool !== 'claude') return 'unknown';
+  try {
+    const data = JSON.parse(stdout);
+    if (data.loggedIn === false) return 'out';
+    if (data.apiKeySource || ['api_key', 'api_key_helper'].includes(data.authMethod)) return 'key';
+    if (code === 0 && data.loggedIn === true && data.authMethod === 'claude.ai' && data.apiProvider === 'firstParty') return 'account';
+  } catch {
+    // Older versions may have no structured status.
+  }
+  return 'unknown';
+}
+
+function check(tool, file, env, cwd) {
+  return new Promise((resolve) => {
+    const shim = process.platform === 'win32' && /\.(cmd|bat)$/i.test(file);
+    execFile(
+      shim ? '"' + file + '"' : file,
+      KNOWN[tool].auth.args,
+      { env, cwd, windowsHide: true, shell: shim, timeout: 8000, maxBuffer: 16384, encoding: 'utf8' },
+      (error, stdout, stderr) =>
+        resolve(error && typeof error.code !== 'number' ? 'unknown' : method(tool, error?.code ?? 0, stdout, stderr)),
+    );
+  });
+}
+
+module.exports = { check, method };

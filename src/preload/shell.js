@@ -155,6 +155,8 @@ const INVOKE = [
   'usage:read',
   'limits:read',
   'limits:claude-login',
+  'limits:codex-login',
+  'limits:account-status',
   'ws:sessions',
   'preview:point',
   'preview:tell',
