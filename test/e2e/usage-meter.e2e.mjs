@@ -164,6 +164,24 @@ test('the plan meter: each tool’s share as the tool reports it, the panel, the
     assert.equal(await shell.getAttribute(meter, 'aria-expanded'), 'false');
     assert.equal(await shell.locator(`${meter} svg.tool-icon`).count(), 1);
 
+    await shell.click(meter);
+    await shell.click('.usage-row:has-text("Claude Code")');
+    const planShot = async (name) => shots && shell.locator(panel).screenshot({ path: path.join(shots, name + '.png') });
+    await planShot('claude-plan');
+    const deny = path.join(dir, 'deny-login');
+    fs.writeFileSync(deny, '');
+    await shell.click('button:has-text("Sign in with Anthropic")');
+    await shell.waitForSelector('.usage-detail :text("Sign-in did not finish")', { timeout: 8000 });
+    assert.doesNotMatch(await shell.innerText(panel), /private-cli-output/);
+    fs.unlinkSync(deny);
+    await planShot('claude-retry');
+    await shell.click('button:has-text("Sign in with Anthropic")');
+    await shell.waitForSelector('.usage-detail :text("Sign-in finished")', { timeout: 8000 });
+    assert.ok(fs.existsSync(path.join(dir, 'claude-login-ok')));
+    assert.equal(settings().claudeUsageFromAnthropic, undefined);
+    await planShot('claude-finished');
+    await shell.keyboard.press('Escape');
+
     // a turn of Claude Code: its word on its own windows reaches the bar a moment after the answer
     await shell.click('text=Open a folder without connecting');
     await shell.waitForSelector('.ws');

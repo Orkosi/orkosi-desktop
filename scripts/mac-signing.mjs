@@ -16,7 +16,7 @@ export const NOTARY_PROFILE = 'orkosi-notary';
  * The Developer ID Application identity in what `security find-identity -v -p codesigning` says, or null. An
  * identity that was revoked or expired is not listed by `-v`, so what is found here can sign.
  * @param {string} text
- * @param {string} [wanted] a part of the name to prefer (ORKOSI_MAC_IDENTITY)
+ * @param {string} [wanted] a required, unambiguous part of the name (ORKOSI_MAC_IDENTITY)
  * @returns {{ name: string, team: string } | null} name: "Developer ID Application: Orkosi Lda (AB12CD34EF)"
  */
 export function identityFrom(text, wanted = '') {
@@ -26,7 +26,9 @@ export function identityFrom(text, wanted = '') {
     if (m) found.push({ name: m[1], team: m[2] });
   }
   if (!found.length) return null;
-  return (wanted && found.find((f) => f.name.includes(wanted))) || found[0];
+  const matches = wanted ? found.filter((f) => f.name.includes(wanted)) : found;
+  if (matches.length > 1) throw new Error('Multiple Developer IDs match. Select one signing team with ORKOSI_MAC_IDENTITY.');
+  return matches[0] || null;
 }
 
 /**
@@ -41,6 +43,7 @@ export function builderArgs(identity, notary) {
     // (electron-builder wants the name without its kind)
     `-c.mac.identity=${identity.name.replace(/^Developer ID Application: /, '')}`,
     '-c.mac.hardenedRuntime=true',
+    '-c.forceCodeSigning=true',
     `-c.mac.notarize=${notary ? 'true' : 'false'}`,
   ];
 }
@@ -61,6 +64,7 @@ export function macSigning(env = process.env) {
   const profile = env.ORKOSI_NOTARY_PROFILE || NOTARY_PROFILE;
   if (process.platform !== 'darwin') return { identity: null, profile, notary: false };
   const identity = identityFrom(quiet('security', ['find-identity', '-v', '-p', 'codesigning']), env.ORKOSI_MAC_IDENTITY || '');
+  if (env.ORKOSI_MAC_IDENTITY && !identity) throw new Error('The requested Developer ID Application certificate was not found.');
   // (the profile is there when the notary answers a question asked with it)
   const notary = Boolean(identity) && quiet('xcrun', ['notarytool', 'history', '--keychain-profile', profile]) !== null;
   return { identity, profile, notary };
@@ -71,5 +75,11 @@ export function says({ identity, notary, profile }) {
   if (!identity) return 'Mac: no Developer ID on this computer. Sealed locally: macOS refuses a downloaded copy on its first open.';
   if (!notary)
     return `Mac: signed as ${identity.name}, NOT checked by Apple (no notarytool profile "${profile}"): macOS still refuses a downloaded copy.`;
-  return `Mac: signed as ${identity.name} and checked by Apple: a downloaded copy opens without a refusal.`;
+  return `Mac: will sign as ${identity.name} and submit to Apple with profile "${profile}".`;
+}
+
+// Check the signature against the selected team as well as asking Gatekeeper to validate the notarization.
+export function developerRequirement(team) {
+  if (!/^[A-Z0-9]{10}$/.test(team)) throw new Error('Invalid Apple team.');
+  return `-R=anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and certificate leaf[subject.OU] = "${team}"`;
 }

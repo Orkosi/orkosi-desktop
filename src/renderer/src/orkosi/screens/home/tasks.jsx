@@ -19,6 +19,7 @@ import { NewTask } from './_new-task.jsx';
 import { Menu } from './_parts.jsx';
 import { Board } from './_task-board.jsx';
 import TaskDetail from './_task-detail.jsx';
+import { progressText } from './_task-progress.mjs';
 import { SaveView, Views } from './_task-views.jsx';
 import './tasks.css';
 import { STATES, TYPES, creditsFigure, stateOf, typeWord } from './_words.js';
@@ -156,7 +157,7 @@ function List({ filters, onFilter, layout, onLayout, offset, onOffset, onOpen, o
               taskRun(t),
               t.identity?.type_label || typeWord(t.output_type),
               filters.all && (t.product?.name || t.product_slug),
-              t.presentation?.reason || t.progress?.step_label || t.outcome_line,
+              t.presentation?.reason || progressText(t.progress) || t.outcome_line,
             ]
               .filter(Boolean)
               .join(' · ')}

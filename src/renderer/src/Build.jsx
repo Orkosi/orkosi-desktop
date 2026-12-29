@@ -33,6 +33,7 @@ import { NameField, PinMark, PinnedGroup, RowMenu, keepName, togglePin, useChatM
 import { lineKey, rowKey, shownName, splitPinned, stalePins } from './chat-marks.js';
 import { ageOf, byDay, farStateOf, groupLineOf, groupsOf, linesOf, stepsOf, whoOf } from './worklist.js';
 import { api, listOf } from './orkosi/api.js';
+import ProductFace from './ProductFace.jsx';
 import { Face } from './orkosi/screens/account/_face.jsx';
 
 /**
@@ -149,33 +150,152 @@ const keptFlag = (name) => {
 /** The work on this computer in front (what is chosen in "go to anything" from a page of Orkosi is shown there). */
 const toWork = () => call('app:set-tab', 'build').catch(() => {});
 
-export default function BuildTab({
+export default function BuildTab(props) {
+  const { state, front, catalog, refreshCatalog, chooseProduct } = props;
+  const [available, setAvailable] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const [all, setAll] = useState([]);
+  const [local, setLocal] = useState(null);
+  useEffect(() => setLocal(null), [front?.slug]);
+  const [handoff, setHandoff] = useState(null);
+  const [letGo, setLetGo] = useState(waitingKept);
+  useEffect(() => {
+    localStorage.setItem(
+      WAITING_KEY,
+      JSON.stringify(letGo.map(({ id, title, product_slug, letGoBy }) => ({ id, title, product_slug, letGoBy }))),
+    );
+  }, [letGo]);
+  const storageKey = 'orkosi.buildProduct:' + props.origin;
+  const [picked, setPicked] = useState(() => localStorage.getItem(storageKey));
+  const loadWorkspaces = useCallback(
+    () =>
+      call('ws:list')
+        .then(setAll)
+        .catch(() => {}),
+    [],
+  );
+  const loadProducts = useCallback(async () => {
+    try {
+      if (state.signedIn) await refreshCatalog();
+      else if (state.connected) setAvailable(await call('orkosi:products'));
+      setLoadError('');
+    } catch (err) {
+      setAvailable([]);
+      setLoadError(err.message);
+    }
+  }, [state.signedIn, state.connected, refreshCatalog]);
+  useEffect(() => {
+    if (!state.signedIn && state.connected) loadProducts();
+  }, [state.signedIn, state.connected, loadProducts]);
+  const products = state.signedIn ? catalog : state.connected ? available : null;
+  const known = front || products?.find((p) => p.slug === picked) || products?.[0];
+  // Unlinked work stays accessible. If a product is offline or archived, keep its
+  // folders together by their saved slug without allowing new server tasks there.
+  const extras = [...new Set(all.map((w) => w.product || ''))].filter((slug) => !products?.some((p) => p.slug === slug));
+  const localSlug = local && local.front === known?.slug && extras.includes(local.slug) ? local.slug : null;
+  const product = localSlug === null ? known?.slug || '' : '';
+  const folderProduct = localSlug ?? product;
+  const selected = product ? known : folderProduct ? { slug: folderProduct } : null;
+  const workspaces = useMemo(() => all.filter((w) => (w.product || '') === folderProduct), [all, folderProduct]);
+  const select = (slug) => {
+    if (extras.includes(slug)) return setLocal({ front: known?.slug, slug });
+    setLocal(null);
+    if (state.signedIn) chooseProduct(slug);
+    else {
+      localStorage.setItem(storageKey, slug);
+      setPicked(slug);
+    }
+  };
+  const onlyUnassigned = front && extras.length === 1 && extras[0] === '';
+  const picker = !onlyUnassigned && Boolean((!front && products?.length) || (extras.length && (known || extras.some(Boolean)))) && (
+    <select className="input select" value={folderProduct} onChange={(e) => select(e.target.value)} aria-label="Product">
+      {(front ? [front] : products || []).map((p) => (
+        <option key={p.slug} value={p.slug}>
+          {p.name || p.slug}
+        </option>
+      ))}
+      {!known && !extras.includes('') && <option value="">Unassigned</option>}
+      {extras.map((slug) => (
+        <option key={slug} value={slug}>
+          {slug || 'Unassigned'}
+        </option>
+      ))}
+    </select>
+  );
+  const transfer = (task, here) => {
+    if (here) setHandoff(task);
+    select(task.product_slug);
+  };
+  return (
+    <ProductWork
+      key={folderProduct}
+      {...props}
+      folderProduct={folderProduct}
+      letGo={letGo}
+      setLetGo={setLetGo}
+      transfer={transfer}
+      handoff={handoff}
+      setHandoff={setHandoff}
+      product={product}
+      selected={selected}
+      products={products}
+      picker={picker}
+      localSwitch={
+        onlyUnassigned && (
+          <button type="button" className="nav-row" onClick={() => select(product ? '' : front.slug)}>
+            <Icon name="folder" />
+            <span className="nav-words">{product ? 'Unassigned' : 'Back to ' + front.name}</span>
+          </button>
+        )
+      }
+      workspaces={workspaces}
+      loadWorkspaces={loadWorkspaces}
+      loadProducts={loadProducts}
+      loadError={loadError}
+    />
+  );
+}
+
+function ProductWork({
+  folderProduct,
+  letGo,
+  setLetGo,
+  transfer,
+  handoff,
+  setHandoff,
+  selected,
+  origin,
+  product,
+  products,
+  picker,
+  localSwitch,
+  workspaces,
+  loadWorkspaces,
+  loadProducts,
+  loadError,
   active,
   state,
   onState,
   toast,
   slot,
   footSlot = null,
-  front = null,
+
   me = null,
   onFolder = null,
   goFolder = null,
 }) {
   const [tools, setTools] = useState(null);
-  const [products, setProducts] = useState(null);
-  const [product, setProduct] = useState('');
   const [tasks, setTasks] = useState(null);
-  const [workspaces, setWorkspaces] = useState([]);
   const [pointed, setPointed] = useState(null); // a part of the previewed page chosen for the coding tool
   const toastRef = useRef(toast);
   toastRef.current = toast;
-  const [current, setCurrent] = useState(null);
+  const [requested, setCurrent] = useState(null);
+  const current = workspaces.some((w) => w.id === requested) ? requested : null;
   const unread = useUnread(active ? current : null); // the folders with something not seen yet
   const [opening, setOpening] = useState(null);
   const openingRef = useRef(null);
   openingRef.current = opening;
   const [step, setStep] = useState('');
-  const [loadError, setLoadError] = useState('');
   const [busyTerms, setBusyTerms] = useState({}); // terminal id → { workspaceId, activity }
   const [showTerminal, setShowTerminal] = useState(null);
   const [startNow, setStartNow] = useState(null); // the folder of a task just taken: its coding tool starts by itself
@@ -202,45 +322,28 @@ export default function BuildTab({
         .catch(() => setTools({ agents: [], git: null })),
     [],
   );
-  const loadWorkspaces = useCallback(
-    () =>
-      call('ws:list')
-        .then(setWorkspaces)
-        .catch(() => {}),
-    [],
-  );
-  const loadProducts = useCallback(
-    () =>
-      call('orkosi:products')
-        .then((list) => {
-          setLoadError('');
-          setProducts(list);
-          setProduct((p) => p || list[0]?.slug || ''); // the product in front, when there is one, is set just below
-        })
-        .catch((err) => {
-          setProducts([]);
-          setLoadError(err.message);
-        }),
-    [],
-  );
-  // (an answer is kept only while its product is still the one asked for last: at the start of the app the list is
-  // asked for the first product and then for the one the person had in front, and the slower answer of the two
-  // must not be the one that stays)
-  const listedFor = useRef('');
-  const loadTasks = useCallback(
-    (slug) => {
-      listedFor.current = slug || '';
-      if (!slug) return setTasks([]);
-      return call('orkosi:tasks', slug)
-        .then((rows) => listedFor.current === slug && setTasks(rows))
-        .catch((err) => {
-          if (listedFor.current !== slug) return;
-          setTasks([]);
-          toast(err.message);
-        });
-    },
-    [toast],
-  );
+  // The keyed view owns its selection and requests. A late creation must not
+  // switch the parent back after the user has left this product.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const latest = useRef(0);
+  const loadTasks = useCallback(async () => {
+    if (!product) return;
+    const request = ++latest.current;
+    try {
+      const rows = await call('orkosi:tasks', product);
+      if (latest.current === request) setTasks(rows);
+    } catch (err) {
+      if (latest.current !== request) return;
+      setTasks([]);
+      toast(err.message);
+    }
+  }, [product, toast]);
 
   useEffect(() => {
     detect();
@@ -261,28 +364,13 @@ export default function BuildTab({
   }, [tools, agent]);
   const [readyAsk, setReadyAsk] = useState(null); // a take that found something missing: { task, ready, tool }
   useEffect(() => {
-    if (state.connected) loadProducts();
-  }, [state.connected, loadProducts]);
-  // the product in front on the Orkosi pages is the one whose tasks are listed here (another can still be picked)
-  // (a product started since the list was read, a new one above all, is not in it yet: the list is read again, once
-  // for that product, instead of going on about the product that was in front before)
-  const askedFor = useRef('');
-  useEffect(() => {
-    if (!front || !products) return;
-    if (products.some((p) => p.slug === front)) return setProduct(front);
-    if (state.connected && askedFor.current !== front) {
-      askedFor.current = front;
-      loadProducts();
-    }
-  }, [front, products, state.connected, loadProducts]);
-  useEffect(() => {
     setTasks(null);
-    if (state.connected && product) loadTasks(product);
+    if (state.connected && product) loadTasks();
   }, [state.connected, product, loadTasks]);
   // the list follows Orkosi while the tab is in front (the API has no push: ask once a minute)
   useEffect(() => {
     if (!active || !state.connected || !product) return undefined;
-    const timer = setInterval(() => loadTasks(product), 60000);
+    const timer = setInterval(() => loadTasks(), 60000);
     return () => clearInterval(timer);
   }, [active, state.connected, product, loadTasks]);
   // who each task is with, and the agents of the workspace: asked of Orkosi's own pages' routes when the person is
@@ -407,33 +495,27 @@ export default function BuildTab({
 
   const addFolder = useCallback(async () => {
     try {
-      const made = await call('ws:add-folder');
+      const made = await call('ws:add-folder', folderProduct);
       if (!made) return;
       await loadWorkspaces();
       setCurrent(made.id);
     } catch (err) {
       toast(err.message);
     }
-  }, [loadWorkspaces, toast]);
+  }, [loadWorkspaces, toast, folderProduct]);
   // "go to anything": opened from the menu or its keys; what is chosen there is done here or in the workspace
   const [palette, setPalette] = useState(false);
   const [command, setCommand] = useState(null); // what the workspace in front is asked to do: { action | file, n }
   const [over, setOver] = useState(null); // what is open over every folder: 'search' | 'usage' | 'board' | 'remote' | 'cleanup'
   // the tasks of the person's products that wait for the person, and the one being answered
-  const [needs, loadNeeds] = useNeeds(state.connected);
+  const [waiting, loadNeeds] = useNeeds(state.connected);
+  const needs = useMemo(() => waiting.filter((n) => (n.product || '') === folderProduct), [waiting, folderProduct]);
   const [needId, setNeedId] = useState(null);
   // a task taken on a product its owner never opened to their own coding tool: asked for here (OwnToolAsk.jsx)
   const [ownAsk, setOwnAsk] = useState(null);
   const [stopAsk, setStopAsk] = useState(null); // a task Orkosi is building, asked to be built here
   // tasks Orkosi was asked to stop: taken as soon as its builder let go. Kept over a restart of the app, so a task
   // the person asked for is not left parked with nobody taking it
-  const [letGo, setLetGo] = useState(waitingKept);
-  useEffect(() => {
-    localStorage.setItem(
-      WAITING_KEY,
-      JSON.stringify(letGo.map(({ id, title, product_slug, letGoBy }) => ({ id, title, product_slug, letGoBy }))),
-    );
-  }, [letGo]);
   const [newTaskHere, setNewTaskHere] = useState(false); // the new task is written to be built on this computer
   const need = needs.find((n) => n.id === needId) || null;
   useEffect(() => desktop.on('needs:show', ({ taskId }) => setNeedId(taskId)), []);
@@ -483,13 +565,15 @@ export default function BuildTab({
       window.removeEventListener('orkosi:usage', usage)
     );
   }, []);
+  const initialGo = useRef(goFolder);
   useEffect(() => onFolder?.(current), [current, onFolder]);
   useEffect(() => {
-    if (goFolder) setCurrent(goFolder.id);
+    if (goFolder && goFolder !== initialGo.current) setCurrent(goFolder.id);
   }, [goFolder]);
 
   const build = useCallback(
     async (task) => {
+      if (!product || task.product_slug !== product) return toast('Switch to the product that owns this task first.');
       if (!state.connected) return toast('Connect this computer to Orkosi first, then take the task.');
       setOpening(task.id);
       setStep('Taking the task');
@@ -505,7 +589,7 @@ export default function BuildTab({
           const now = await call('ready:check', {
             agent: tool || state.defaultAgent || (has?.agents || [])[0]?.id || null,
             taskId: task.id,
-            productSlug: task.product_slug || product,
+            productSlug: task.product_slug,
             builtBy: task.built_by || null,
           }).catch(() => null);
           if (now) setReady(now);
@@ -515,7 +599,7 @@ export default function BuildTab({
           }
         }
         if (has && !has.git) throw new Error('git is not installed on this computer. Install it, then try again.');
-        const opened = await call('ws:open', { taskId: task.id, agent: tool, productSlug: task.product_slug || product });
+        const opened = await call('ws:open', { taskId: task.id, agent: tool, productSlug: task.product_slug });
         const { workspace } = opened;
         await loadWorkspaces();
         setCurrent(workspace.id);
@@ -524,7 +608,7 @@ export default function BuildTab({
         setLetGo((list) => list.filter((t) => Number(t.id) !== Number(task.id)));
         localStorage.setItem('orkosi.builtHere', '1');
         setBuilt(true);
-        loadTasks(product);
+        loadTasks();
       } catch (err) {
         // (a take asked for again after a refusal is the same press: this computer is not looked at a second time)
         const again = { ...task, readyChecked: true };
@@ -549,7 +633,7 @@ export default function BuildTab({
         setStep('');
       }
     },
-    [product, tools, toast, loadWorkspaces, loadTasks, state.connected, state.defaultAgent],
+    [product, tools, toast, loadWorkspaces, loadTasks, state.connected, state.defaultAgent, setLetGo],
   );
 
   /**
@@ -573,14 +657,20 @@ export default function BuildTab({
     },
     [build, toast],
   );
+  useEffect(() => {
+    if (handoff?.product_slug !== product) return;
+    setHandoff(null);
+    build({ ...handoff, built_by: null });
+  }, [handoff, product, setHandoff, build]);
   // the tasks Orkosi was asked to stop, asked for again every few seconds until their builder let go
   useEffect(() => {
-    if (!letGo.length) return undefined;
+    const next = letGo.find((t) => product && t.product_slug === product);
+    if (!next) return undefined;
     let tick = 0;
     const timer = setInterval(() => {
       tick += 1;
       if (openingRef.current !== null) return;
-      const next = letGo[0];
+
       // (past the usual time: every half minute instead of every few seconds)
       const late = Date.now() > next.letGoBy - LET_GO_MS + LET_GO_USUAL_MS;
       if (late && tick % 4) return;
@@ -590,13 +680,18 @@ export default function BuildTab({
       return undefined;
     }, 8000);
     return () => clearInterval(timer);
-  }, [letGo, build, toast]);
+  }, [letGo, build, toast, product, setLetGo]);
 
   // a screen of Orkosi asked to build a task here (the Tasks page: "Build it on this computer")
-  // (the page names the task by its number; its words are read from the list, for the questions that name it)
+  // A page may show every product. Resolve the owner by task ID before taking it.
   useEffect(
-    () => onBuildTaskHere(({ taskId }) => build((tasks || []).find((t) => Number(t.id) === Number(taskId)) || { id: taskId })),
-    [build, tasks],
+    () =>
+      onBuildTaskHere(({ taskId }) =>
+        call('orkosi:task', taskId)
+          .then((task) => mounted.current && build(task))
+          .catch((err) => toast(err.message)),
+      ),
+    [build, toast],
   );
   // a screen of Orkosi asked for a chat with the coding tool: the "New chat" of the left bar, a folder of this computer
   useEffect(() => onStartChat(() => addFolder()), [addFolder]);
@@ -612,7 +707,7 @@ export default function BuildTab({
             ? `Started by a tool in ${workspaces.find((o) => o.id === w.startedBy)?.title || 'another folder'}`
             : 'Branch in its own folder'
           : 'Folder'
-        : `${w.product} · #${w.taskId}${w.state === 'handed_back' ? ` · ${(OWN_WORDS[w.orkosiStatus] || 'handed back').toLowerCase()}` : w.state === 'given_back' ? ' · with Orkosi' : ''}`;
+        : `${w.product || 'Unassigned'} · #${w.taskId}${w.state === 'handed_back' ? ` · ${(OWN_WORDS[w.orkosiStatus] || 'handed back').toLowerCase()}` : w.state === 'given_back' ? ' · with Orkosi' : ''}`;
   const ws = workspaces.find((w) => w.id === current) || null;
 
   /** The work on this computer and the tasks of the product in front, by the day each was last touched. */
@@ -629,6 +724,7 @@ export default function BuildTab({
   // the pinned lines stand first, in the person's order (ChatMarks.jsx); the rest under who does the work or the day
   const { pinned, rest } = useMemo(() => splitPinned(listed.lines, marks.pins), [listed, marks.pins]);
   const groups = groupsOf({
+    product: selected,
     lines: rest,
     agents: team.agents,
     who: team.who,
@@ -823,17 +919,15 @@ export default function BuildTab({
   };
   /** Who does the work, at the head of its lines: a face, a name, what its work is doing now; pressed, it folds. */
   const faceOf = (g) =>
-    g.kind === 'agent' ? (
+    g.kind === 'you' ? (
+      <ProductFace product={selected} origin={origin} />
+    ) : g.kind === 'agent' ? (
       <Face agent={g.agent} size={28} />
     ) : g.kind === 'orkosi' ? (
       <Mark size={28} />
     ) : (
       <span className={`agent-letter ${g.kind === 'nobody' ? 'is-nobody' : ''}`}>
-        {g.kind === 'nobody'
-          ? '?'
-          : String((g.kind === 'you' ? me?.display_name || me?.name || me?.email : g.name) || 'Y')
-              .slice(0, 1)
-              .toUpperCase()}
+        {g.kind === 'nobody' ? '?' : g.name.slice(0, 1).toUpperCase()}
       </span>
     );
   const foldGroup = (key) =>
@@ -905,7 +999,6 @@ export default function BuildTab({
       </div>
     );
   };
-  const pickProduct = state.connected && products?.length > 0 && !(front && products.some((p) => p.slug === front));
   const list = (
     <>
       <ul className="nav-list nav-actions">
@@ -1003,21 +1096,14 @@ export default function BuildTab({
             className="icon-btn"
             aria-label="Refresh"
             title="Refresh"
-            onClick={() => (state.connected && (loadProducts(), loadTasks(product)), loadWorkspaces(), loadTeam(), detect())}
+            onClick={() => (state.connected && (loadProducts(), loadTasks()), loadWorkspaces(), loadTeam(), detect())}
           >
             <Icon name="refresh-cw" size={14} />
           </button>
         </div>
       </div>
-      {pickProduct && (
-        <select className="input select" value={product} onChange={(e) => setProduct(e.target.value)} aria-label="Product">
-          {products.map((p) => (
-            <option key={p.slug} value={p.slug}>
-              {p.name || p.slug}
-            </option>
-          ))}
-        </select>
-      )}
+      {picker}
+      {!product && localSwitch}
       {state.connected && <NeedsList needs={needs} onOpen={(id) => (open(current), setNeedId(id))} />}
       <PinnedGroup lines={pinned} draw={(line) => (line.workspace ? rowOf(line.workspace) : farRowOf(line))} />
       {groupBy === 'agent'
@@ -1028,6 +1114,7 @@ export default function BuildTab({
               <ul className="list">{day.list.map((line) => (line.workspace ? rowOf(line.workspace) : farRowOf(line)))}</ul>
             </div>
           ))}
+      {product && localSwitch}
       {!state.connected ? (
         <div className="pad nav-connect">
           <p className="muted">Connect this computer to take the tasks of your Orkosi products and build them here.</p>
@@ -1126,12 +1213,17 @@ export default function BuildTab({
                 wanted={wanted}
                 onWanted={() => setWanted(null)}
                 command={command}
-                onChanged={() => (loadWorkspaces(), state.connected && loadTasks(product))}
-                onClosed={() => (setCurrent(null), loadWorkspaces(), state.connected && loadTasks(product))}
+                onChanged={() => (loadWorkspaces(), state.connected && loadTasks())}
+                onClosed={() => (setCurrent(null), loadWorkspaces(), state.connected && loadTasks())}
                 onAdded={(made) => loadWorkspaces().then(() => setCurrent(made.id))}
                 startNow={startNow === ws.id}
                 onStarted={() => setStartNow(null)}
               />
+            ) : state.signedIn && !product && products?.length ? (
+              <div className="empty">
+                <h2>{folderProduct || 'Unassigned'}</h2>
+                <p>Open a folder from the list or choose a product to create a task.</p>
+              </div>
             ) : state.signedIn ? (
               <Welcome
                 me={me}
@@ -1194,6 +1286,7 @@ export default function BuildTab({
         )}
         {over === 'remote' && active && (
           <RemoteDialog
+            product={folderProduct}
             toast={toast}
             onCancel={() => setOver(null)}
             onDone={(made) => {
@@ -1242,7 +1335,7 @@ export default function BuildTab({
               const now = await call('ready:check', {
                 agent: tool || readyAsk.tool,
                 taskId: task.id,
-                productSlug: task.product_slug || product,
+                productSlug: task.product_slug,
                 builtBy: task.built_by || null,
               }).catch(() => null);
               if (!now) return;
@@ -1268,12 +1361,13 @@ export default function BuildTab({
             onClose={() => {
               setNeedId(null);
               loadNeeds();
-              if (product) loadTasks(product);
+              if (product) loadTasks();
             }}
           />
         )}
         {over === 'cleanup' && active && (
           <Cleanup
+            workspaces={workspaces}
             toast={toast}
             onClose={() => setOver(null)}
             onRemoved={(removed) => {
@@ -1292,8 +1386,10 @@ export default function BuildTab({
             canBuildHere={state.connected && agents.length > 0}
             toolName={agents.find((a) => a.id === state.defaultAgent)?.name || agents[0]?.name}
             onMade={(task, how) => {
+              if (!mounted.current) return;
               setOver(null);
-              loadTasks(task.product_slug || product);
+              if (task.product_slug !== product) return transfer(task, how?.here && (!task.output_type || task.output_type === 'code'));
+              loadTasks();
               // The new reservation belongs to this computer. Re-read it through the normal, repeatable take.
               // (A task the door did not create as code cannot be taken: it is left to Orkosi, and the person is told)
               if (!how?.here) return;

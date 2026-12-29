@@ -264,7 +264,8 @@ test('chats:fork: into the same folder or a branch of its own, named after its s
   await handlers['chats:pin']({ key: 'wfolder:/site' });
   assert.deepEqual((await handlers['chats:marks']()).pins, ['wfolder:/site']);
   await handlers['chats:name']({ key: 'wfolder:/site', name: 'The site' });
-  assert.deepEqual(await handlers['chats:find']('site'), [
+  assert.deepEqual(await handlers['chats:find']('site', ['folder:/other']), []);
+  assert.deepEqual(await handlers['chats:find']('site', ['folder:/site']), [
     { key: 'wfolder:/site', name: 'The site', workspaceId: 'folder:/site', agent: null, id: null },
   ]);
   assert.deepEqual(await handlers['chats:find']('nothing'), []);

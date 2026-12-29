@@ -6,11 +6,11 @@ const path = require('node:path');
 
 // Packaged by src/main/**. Keep the offline copy byte-identical to Orkosi infra/config/ui-defaults.md.
 // A missing package resource must never stop unrelated work or silently drop UI guidance.
-const digest = '24276f6e71eb4709bb2f3f793402af7919aebcd495ff9e1db646f73b30a4d8d7';
-const previousDigest = 'ecdd5ab9f5c94e03207d971c263c2cda364f3bfe09cb4c703033b4c3c4cb3ad5';
+const digest = 'f87bf9df97553a0b2b57135eb22b0f7a3d5155818c122cc6b58e1f4c0b67022f';
 const replayDigests = new Set([
   digest,
-  previousDigest,
+  '24276f6e71eb4709bb2f3f793402af7919aebcd495ff9e1db646f73b30a4d8d7',
+  'ecdd5ab9f5c94e03207d971c263c2cda364f3bfe09cb4c703033b4c3c4cb3ad5',
   'bca28cf7e7cd8c2a717ac90f958a2490851ede0409f80b0f7bb11ab05aad65a5',
   '021e936ef6419ce1b96618afd99848f44c6e1ec1bc3ae967625ddc25762a458d',
 ]);
@@ -31,9 +31,11 @@ function replaceDefaults(text) {
 }
 // Release choice only. Offline tests enable a disposable copy of this module.
 const reviewedDelivery = false;
+const stepsPin = 'ec3f815640d80502308eceb3b29a899dae5c22ecadfc84035aa79f810f4a0b10';
+const visitorPin = '8e7b03429a603c97892c97426c76f37e669cfaac301a4e663bd52e376266ef71';
 const automaticPin = 'eb89ea477ea2e661e4fed03fa9ee80a01615dce23313d1015cffcf8c114fd7a3';
 const selectorPin = 'c96486ca24070ceac471498a2af045a6348f3a9030ca6ac938024176cdc356bc';
-const guidancePin = '490940c16f4891d36a3887605debab30be0f89fdc78fbab285014df327634b67';
+const guidancePin = '5deb20eacb808a0533307d86c9cbe970a69853073e15e8ec62d7f99e6a19c4a9';
 function pinned(file, pin) {
   return (
     createHash('sha256')
@@ -250,14 +252,111 @@ function lessons(query, previous, supplied) {
   return { context: { typeId, role, surface }, brief: same ? match : brief };
 }
 
-function taskLessons(task, sections, wire) {
+function visitorSelector() {
+  try {
+    if (
+      pinned('./visitor-intent.cjs', visitorPin) &&
+      pinned('./visitor-steps.cjs', stepsPin) &&
+      pinned('./design-lessons.cjs', selectorPin)
+    )
+      return require('./visitor-intent.cjs');
+  } catch {
+    // A missing optional resource must leave ordinary guidance available.
+  }
+  return null;
+}
+
+// Mirror the platform's firstPageQuery and selectFor. The wizard describes
+// controls and example industries before the owner's business fields.
+function wizardLesson({ title, description }, supplied) {
+  if (
+    title !== 'Build the landing page for this business' ||
+    typeof description !== 'string' ||
+    !/^Business type: [a-z_]+/m.test(description)
+  )
+    return null;
+  const start = description.lastIndexOf('\nBrand: ');
+  const fields = start < 0 ? [] : description.slice(start).split(/\r?\n(?=[A-Z][^:\r\n]{0,40}: )/);
+  const field = (name) => fields.find((part) => part.startsWith(name + ': '))?.slice(name.length + 2) || '';
+  const catalogue = require('./design-lessons.cjs');
+  const { selectLessons, parseContext, matchedBrief } = catalogue;
+  const identity = { desc: field('Description'), audience: field('Audience'), category: field('Category') };
+  const hint = visitorSelector()?.identityLesson(identity, 'landing', catalogue);
+  const { typeId, role } = selectLessons({ query: '', typeId: hint?.typeId, role: hint?.role, surface: 'landing' });
+  const context = { typeId, role, surface: 'landing' };
+  const known = parseContext(supplied);
+  const same = known.typeId === typeId && known.role === role && known.surface === 'landing';
+  return {
+    context,
+    brief: same && matchedBrief(supplied) === supplied ? supplied : selectLessons(context).brief,
+  };
+}
+
+// Keep the catalogue block replayable. Short creation requests carry no
+// design hints, and only the active folder or take may supply product facts.
+function scopeNote(query) {
+  const match =
+    /^(?:please\s+)?(?:build|make|create|add|design)\s+(?:(?:a|the|our)\s+)?(?:new\s+)?(landing(?: page)?|home ?page|section)[.!]?$/i.exec(
+      query.trim(),
+    );
+  if (!match) return '';
+  const focus = /^section$/i.test(match[1])
+    ? 'Add one missing piece of evidence or useful next step in the existing page rhythm. Preserve the hero, navigation, routes and surrounding sections.'
+    : 'Compose the first view around one visitor decision. Show the real offer, a focal subject with a deliberate mobile crop and a working action only when permitted. Verify the destination and access requirements.';
+  return (
+    'Before choosing an action, check the current product facts, permitted page content, approved assets and working routes in this workspace. Follow explicit scope, locale and brand type. ' +
+    focus +
+    ' Do not assume a transaction or default to contact when facts are missing.'
+  );
+}
+
+// Only the server's scoped identity may supply the fallback. Ignore names,
+// uploads, examples and the backlog, even when they mention other businesses.
+function visitorLesson(facts, query, given, sections) {
+  try {
+    const catalogue = require('./design-lessons.cjs');
+    const base = catalogue.selectLessons({ query });
+    const { surface } = base;
+    const match = visitorSelector()?.productLesson(facts, surface, catalogue);
+    if (!match) return null;
+    const { typeId, role, direction } = match;
+    const { brief } = catalogue.selectLessons({ query, typeId, role, surface });
+    // Older servers send the generic lesson. Current ones also include
+    // the direction in the design procedure, which can be a separate file.
+    if (given !== base.brief && given !== brief) return null;
+    const present = sections.some((s) => s.id === 'design-procedure' && s.body.includes(direction));
+    return { context: { typeId, role, surface }, brief: !direction || present ? brief : brief + '\n\n' + direction };
+  } catch {
+    return null;
+  }
+}
+
+function taskLessons(task, sections, wire, slug) {
   const embedded = {};
   const request = { ...task, title: ownerWords(task.title, embedded), description: ownerWords(task.description, embedded) };
-  const query = [intent(request.title), intent(request.description)].filter(Boolean).join('\n');
+  // Some takes repeat the same literal request in both fields. Keep both in the output.
+  const query =
+    request.title && request.title === request.description
+      ? intent(request.title)
+      : [intent(request.title), intent(request.description)].filter(Boolean).join('\n');
   const given = sections.find((s) => s.id === 'design-lessons')?.body;
   const facts = sections.find((s) => s.id === 'product-facts')?.body;
-  const previous = facts ? lessons(facts).context : undefined;
-  const selected = lessons(query, previous, embedded.brief || given);
+  const supplied = embedded.brief || given;
+  const wizard = wizardLesson(request, supplied);
+  if (wizard) return { request, lessons: wizard };
+  const note = scopeNote(query);
+  const identity =
+    note &&
+    facts?.startsWith('Product: ') &&
+    facts
+      .split('\n')
+      .filter((line) => /^(?:What it is|Category|Who it is for): /.test(line))
+      .join(' ');
+  // Current server blocks are resolved only by the pinned shared reader below.
+  const legacyFacts = note ? identity : facts;
+  const previous = legacyFacts ? lessons(legacyFacts).context : undefined;
+  let selected = lessons(query, previous, supplied);
+  if (note && previous && selected.context.typeId === 'general') selected = lessons(query, previous);
   if (
     task.title &&
     typeof task.title === 'string' &&
@@ -267,14 +366,25 @@ function taskLessons(task, sections, wire) {
   ) {
     const description = task.description ?? '';
     const exact = (id, value) => {
-      const blocks = (Array.isArray(wire) ? wire : []).filter((s) => s?.id === id);
-      return blocks.length === 1 && blocks[0].body === value;
+      const blocks = (Array.isArray(wire) ? wire : []).filter((s) => slug(s?.id) === slug(id));
+      return blocks.length === 1 && blocks[0].id === id && blocks[0].body === value;
     };
     const verifiedPair =
       given === selected.brief &&
       exact('design_lessons', given) &&
       exact('ui_defaults', defaults()) &&
       sections.find((s) => s.id === 'ui-defaults')?.body === defaults();
+    if (
+      note &&
+      reviewedDelivery === false &&
+      facts &&
+      verifiedPair &&
+      exact('product_facts', facts) &&
+      query === task.title &&
+      (!description || description === task.title)
+    ) {
+      selected = visitorLesson(facts, query, given, sections) || selected;
+    }
     // Older servers omit both guidance sections. Never repair a stale pair into
     // permission for a supplemental recommendation.
     const offline =
@@ -283,6 +393,7 @@ function taskLessons(task, sections, wire) {
     if (typeof description === 'string' && (verifiedPair || offline))
       selected.brief = projectBrief(selected.brief, (task.title + ' ' + description).trim(), selected.context);
   }
+  if (note) selected.brief += '\n\n' + note;
   return { request, lessons: selected };
 }
 
@@ -305,7 +416,8 @@ function providerMessage(agent, text, session = {}) {
   const embedded = {};
   const words = ownerWords(text, embedded);
   const { context, brief: original } = lessons(intent(words), session.uiWork, embedded.brief);
-  const brief = words === text && text.length < 4000 ? projectBrief(original, text, context) : original;
+  const note = words === text && scopeNote(text);
+  const brief = note ? original + '\n\n' + note : words === text && text.length < 4000 ? projectBrief(original, text, context) : original;
   if (!ui && brief === original) return text;
   session.uiWork = context;
   if (intent(words) !== words) return [guidance, brief, words].join('\n\n');

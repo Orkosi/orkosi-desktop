@@ -87,7 +87,7 @@ test('a task is taken, built in its own folder and handed back', { timeout: 1800
     // a task no agent is named for. One line per task (one that waits for the person stands above, not twice), and
     // only the task that waits for a build can be taken
     await shell.waitForSelector('.rail .agent-group[data-name="Nova"] .task-line');
-    await shell.waitForSelector('.rail .agent-group[data-name="You"] .agent-line >> text=Claude Code');
+    await shell.waitForSelector('.rail .agent-group[data-name="Harbor Cafe"] .agent-line >> text=Claude Code');
     const groups = await shell.$$eval('.rail .agent-group', (els) =>
       els.map((el) => [
         el.dataset.name,
@@ -99,7 +99,7 @@ test('a task is taken, built in its own folder and handed back', { timeout: 1800
       ]),
     );
     assert.deepEqual(groups, [
-      ['You', 'Claude Code on this computer', []],
+      ['Harbor Cafe', 'Claude Code on this computer', []],
       ['Nova', '1 working', [['Menu page with prices', false]]],
       ['Atlas', 'Support agent', [['Contact form sends an e-mail', false]]],
       ['Orkosi', 'Builds what no agent is named for', [['Add opening hours to the home page', true]]],

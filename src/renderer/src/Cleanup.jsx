@@ -2,30 +2,34 @@
  * Cleanup.jsx — the folders this app made whose work is finished, removed together. Each says why it is finished;
  * the person leaves ticked the ones that go. A folder goes, never its branch: the commits stay in the repository.
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Icon } from './icons.jsx';
 import { call } from './desktop.js';
 import { Dialog } from './Dialogs.jsx';
 
 /** @param {{ onClose: () => void, onRemoved: (ids: string[]) => void, toast: (words: string, kind?: string) => void }} props */
-export default function Cleanup({ onClose, onRemoved, toast }) {
+export default function Cleanup({ workspaces, onClose, onRemoved, toast }) {
   const [found, setFound] = useState(null);
   const [chosen, setChosen] = useState(() => new Set());
   const [busy, setBusy] = useState(false);
   const [kept, setKept] = useState([]);
   const [failed, setFailed] = useState('');
 
-  const look = () =>
-    call('cleanup:look')
-      .then((got) => {
-        setFound(got);
-        setChosen(new Set(got.folders.filter((f) => f.chosen && !f.script).map((f) => f.id)));
-        setFailed('');
-      })
-      .catch((err) => setFailed(err.message));
+  const look = useCallback(
+    () =>
+      call('cleanup:look')
+        .then((got) => {
+          got.folders = got.folders.filter((f) => workspaces.some((w) => w.id === f.id));
+          setFound(got);
+          setChosen(new Set(got.folders.filter((f) => f.chosen && !f.script).map((f) => f.id)));
+          setFailed('');
+        })
+        .catch((err) => setFailed(err.message)),
+    [workspaces],
+  );
   useEffect(() => {
     look();
-  }, []);
+  }, [look]);
 
   const turn = (id) =>
     setChosen((now) => {

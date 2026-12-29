@@ -280,6 +280,17 @@ else
   inventory "$work/unpacked" >"$work/unpacked/.orkosi-install"
   ours "$work/unpacked" || stop 'The download is missing the app files'
   if [ "$app" -ef "$bin" ] || [ "$app" -ef "$menu" ]; then stop 'Choose a dedicated installation folder'; fi
+  # Only run the launcher's read-only probe on packages that support it. Older releases
+  # shipped a binary in its place or returned "no-sandbox" for a supported fallback.
+  if [ -f "$work/unpacked/orkosi-bin" ] && grep -q 'ORKOSI_LAUNCH_SAYS' "$work/unpacked/orkosi"; then
+    mode=$(ORKOSI_LAUNCH_SAYS=1 sh "$work/unpacked/orkosi") || stop 'Could not check the Linux sandbox. Nothing was replaced.'
+    if [ "$mode" = blocked ]; then
+      help='This system blocks the Orkosi sandbox. Use the .deb on Debian or Ubuntu, or visit https://orkosi.com/support.'
+      # A caller explicitly staging a clean copy without opening it can target a different computer.
+      if [ "$open" != no ] || ! empty_dir "$app"; then stop "$help Nothing was replaced."; fi
+      say "$help The files will be installed without opening the app."
+    fi
+  fi
   # The download can take minutes. Verify the destination again before replacing it.
   empty_dir "$app" || ours "$app" "$work/unpacked" || stop "$app differs from the installation and has been left alone. Choose an empty folder"
   rm -rf "$app"
@@ -303,14 +314,12 @@ else
 fi
 
 say "Orkosi $version is in $app"
-if [ "$system" = linux ]; then
+if [ "$system" = linux ] && [ "${mode:-}" != blocked ]; then
   case ":$PATH:" in
     *":$bin:"*) say 'Start it with: orkosi' ;;
     *) say "Start it with: $bin/orkosi" ;;
   esac
-  # 0.13.3 and later start in the way the system allows by themselves (the launcher, build/linux-launcher.sh)
-  [ -e "$app/orkosi-bin" ] ||
-    say 'If it does not start on a system that restricts sandboxes (Ubuntu 24.04 and later): orkosi --no-sandbox'
+  say 'If the sandbox is blocked, use the .deb package on Debian or Ubuntu, or visit https://orkosi.com/support.'
 fi
 
 # A person in a terminal gets the app opened; a program that runs this (an agent, a script) does not.

@@ -48,6 +48,7 @@ test('the names that look like secrets, and the ones that do not', () => {
   assert.equal(like('.ssh/id_ed25519'), 'an ssh key');
   assert.equal(like('id_rsa_work'), 'an ssh key');
   assert.equal(like('id_rsa.pub'), null, 'a public key is public');
+  assert.equal(like('nested/CREDENTIALS'), 'a credentials file');
   assert.equal(like('credentials.json'), 'a credentials file');
   assert.equal(like('credentials-prod.json'), 'a credentials file');
   assert.equal(like('service-account-42.json'), 'a credentials file');
@@ -193,4 +194,14 @@ test('the hand-back stops before the commit and names the files; left out, they 
   );
   await workspaces.handBack({ id: workspace.id, allowSecrets: true });
   assert.ok(sh(bare, 'ls-tree', '-r', '--name-only', 'refs/heads/own/task-9').split('\n').includes('id_ed25519'));
+});
+
+test('a failed Git status cannot silently approve a hand-back', async () => {
+  const git = {
+    run: async (_args, options) => {
+      if (options.allowFail) return '';
+      throw new Error('status unavailable');
+    },
+  };
+  await assert.rejects(secretFilesOf('fixture', git), /status unavailable/);
 });

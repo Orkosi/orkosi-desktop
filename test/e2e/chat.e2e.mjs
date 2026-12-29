@@ -223,10 +223,13 @@ test(
       assert.equal(word, /^[\w@%+=:,./-]+$/.test(pasted) ? pasted + ' ' : "'" + pasted.replaceAll("'", "'\\''") + "' ");
       assert.ok(pasted.startsWith(path.join(userData, 'attachments')), 'in the app’s own data folder');
       assert.deepEqual([...fs.readFileSync(pasted)], [0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
-      await shell.fill('.chat:not([hidden]) .chat-input', '');
+      // Paste restores the caret on the next frame. Finish that before selecting the text to clear.
+      await composer.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve())));
+      await composer.fill('');
+      assert.equal(await composer.inputValue(), '');
       // the last message again, with the arrow up in an empty message
-      await shell.press('.chat:not([hidden]) .chat-input', 'ArrowUp');
-      assert.equal(await shell.inputValue('.chat:not([hidden]) .chat-input'), 'Look at @README.md');
+      await composer.press('ArrowUp');
+      assert.equal(await composer.inputValue(), 'Look at @README.md');
       await shell.fill('.chat:not([hidden]) .chat-input', '');
 
       // the terminal is one press away and holds the same session; the menu brings the chat back, whole

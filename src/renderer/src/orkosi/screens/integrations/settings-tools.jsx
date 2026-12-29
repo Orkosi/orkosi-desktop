@@ -14,6 +14,7 @@ import { useOrkosi } from '../../context.js';
 import { Load, Page, Panel, SearchBox, Tabs, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { Note, useBrowserStep } from './_app.jsx';
 import { KeyForm, ToolCard, isSoon, rankOf } from './_tools.jsx';
+import { McpServers } from './_mcp.jsx';
 import { TaskPolicy, Triggers } from './_tool-use.jsx';
 import './integrations.css';
 
@@ -152,13 +153,15 @@ export default function ToolsPage() {
       <Load state={state}>
         {(body) => {
           const tools = listOf(body, 'connectors');
+          const ordinary = tools.filter((tool) => tool.auth_kind !== 'mcp');
           return (
             <>
+              <McpServers key={product.slug} servers={tools.filter((tool) => tool.auth_kind === 'mcp')} reload={state.reload} />
               <Panel label="Apps">
-                <Apps tools={tools} reload={state.reload} />
+                <Apps tools={ordinary} reload={state.reload} />
               </Panel>
               <TaskPolicy tools={tools} />
-              <Triggers tools={tools} />
+              <Triggers tools={ordinary} />
             </>
           );
         }}

@@ -98,3 +98,30 @@ test('the pull-request workflow is a file of its own and is not changed by the r
   assert.ok(desktop.on.pull_request !== undefined);
   assert.equal(desktop.on.push?.tags, undefined, 'a tag build belongs to release.yml alone');
 });
+
+test('the public apps run before replacement and the Intel Mac checks the publisher and notarization first', () => {
+  const desktop = YAML.parse(fs.readFileSync(path.join(root, '.github', 'workflows', 'desktop.yml'), 'utf8'));
+  const { steps } = desktop.jobs.installed;
+  const verify = steps.findIndex((s) => s.run?.includes('codesign --verify'));
+  const launch = steps.findIndex((s) => s.run?.includes('test/e2e/{files,onboarding,paired-computer,brief}.e2e.mjs'));
+  const build = steps.findIndex((s) => s.run?.includes('npm run dist'));
+  for (const script of ['install.sh', 'install.ps1']) {
+    const install = steps.findIndex((s) => s.run?.includes('/latest/download/' + script));
+    assert.ok(install >= 0 && install < verify);
+    assert.match(steps[install].run, /ORKOSI_DESKTOP_APP=/);
+  }
+  assert.ok(verify < launch && launch < build);
+  assert.equal(steps[verify].if, "runner.os == 'macOS'");
+  for (const text of [
+    'x86_64',
+    "developerRequirement('T53453FU86')",
+    'codesign --verify --deep --strict "$req" "$app"',
+    'xcrun stapler validate "$app"',
+    'spctl --assess --type execute',
+  ]) {
+    assert.ok(steps[verify].run.includes(text), text);
+  }
+  assert.equal(steps[launch].if, undefined);
+  assert.match(steps[launch].run, /test -f "\$ORKOSI_DESKTOP_APP"/);
+  assert.ok(steps.slice(build + 1).some((s) => s.run?.includes('test/e2e/{files,onboarding,paired-computer,brief}.e2e.mjs')));
+});

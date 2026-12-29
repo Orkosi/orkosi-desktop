@@ -208,6 +208,7 @@ function failuresMessage(run, { most = PROMPT_LINES } = {}) {
  *   spawn?: typeof nodeSpawn,
  *   find?: (bin: string, searchPath: string) => string|null,
  *   declared?: (dir: string) => { dir: string, script: string }[],
+ *   treeOf?: (dir:string) => Promise<string>,
  *   timeLimit?: number,
  *   now?: () => number,
  * }} deps
@@ -219,6 +220,7 @@ function createCheckRuns({
   spawn = nodeSpawn,
   find = which,
   declared = declaredChecks,
+  treeOf,
   timeLimit = TIME_LIMIT,
   now = Date.now,
 }) {
@@ -228,6 +230,7 @@ function createCheckRuns({
   const snapshot = (run) =>
     run && {
       workspaceId: run.workspaceId,
+      tree: run.tree,
       by: run.by,
       startedAt: run.startedAt,
       endedAt: run.endedAt,
@@ -316,6 +319,7 @@ function createCheckRuns({
 
   /** Runs the lines of a run in order. */
   async function work(run) {
+    const before = treeOf && run.items.length ? await treeOf(run.root) : null;
     const childEnv = {
       ...(await env()),
       CI: 'true',
@@ -380,6 +384,7 @@ function createCheckRuns({
       }
       tell(run);
     }
+    if (before && !run.stopped && run.items.every((i) => i.state === 'passed') && before === (await treeOf(run.root))) run.tree = before;
   }
 
   /**
@@ -396,6 +401,8 @@ function createCheckRuns({
     const items = planOf(ws.dir, declared(ws.dir));
     const run = {
       workspaceId: id,
+      root: ws.dir,
+      tree: null,
       by,
       startedAt: now(),
       endedAt: null,
