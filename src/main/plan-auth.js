@@ -17,7 +17,7 @@ function method(tool, code, stdout, stderr) {
     const data = JSON.parse(stdout);
     if (data.loggedIn === false) return 'out';
     if (data.apiKeySource || ['api_key', 'api_key_helper'].includes(data.authMethod)) return 'key';
-    if (require('./subscription-preflight').checkStatus(tool, { code, stdout, stderr }).plan) return 'account';
+    if (require('./subscription-preflight').checkStatus(tool, { code, stdout, stderr }, true).plan) return 'account';
   } catch {
     // Older versions may have no structured status.
   }

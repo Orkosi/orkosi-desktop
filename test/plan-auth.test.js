@@ -18,6 +18,21 @@ test('Claude API credentials cannot be mistaken for Claude subscription sign-in'
       '',
     );
   assert.equal(read({}), 'account');
+  const current = {
+    analyticsDisabled: false,
+    projectsDirectory: '/fixture',
+    consoleProfileSignInOffered: true,
+    consoleProfileSignInFirst: true,
+    storedClaudeAiLogin: true,
+    planTier: 'max_20x',
+    storedLoginOrganizationUuid: 'fixture',
+    loginExpiresAt: new Date(Date.now() + 3600000).toISOString(),
+  };
+  assert.equal(read(current), 'account');
+  assert.equal(read({ ...current, storedClaudeAiLogin: false }), 'unknown');
+  assert.equal(read({ ...current, apiKeySource: 'environment' }), 'key');
+  assert.equal(read({ ...current, unknownField: true }), 'unknown');
+  assert.equal(read({ ...current, loginExpiresAt: '2000-01-01' }), 'unknown');
   assert.equal(read({ apiKeySource: 'environment' }), 'key');
   assert.equal(read({ authMethod: 'api_key' }), 'key');
   assert.equal(read({ apiProvider: 'other' }), 'unknown');

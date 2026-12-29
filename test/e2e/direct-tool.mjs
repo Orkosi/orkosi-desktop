@@ -34,7 +34,7 @@ if (process.argv[2] === '--help') {
 const args = process.argv.slice(2);
 if (args.join(' ') === 'auth status --json') {
   const logged = fs.existsSync(path.join(__dirname, '..', 'claude-login-ok'));
-  console.log(JSON.stringify({ loggedIn:true, authMethod:logged?'claude.ai':'api_key', apiProvider:'firstParty',subscriptionType:logged?'max':null,email:'private-cli-output' }));
+  console.log(JSON.stringify({ loggedIn:true, authMethod:logged?'claude.ai':'api_key', apiProvider:'firstParty',subscriptionType:logged?'max':null,planTier:'max_20x',storedClaudeAiLogin:logged,analyticsDisabled:true,projectsDirectory:'/fixture',consoleProfileSignInOffered:true,consoleProfileSignInFirst:true,storedLoginOrganizationUuid:'fixture',email:'private-cli-output' }));
   process.exit(0);
 }
 if (args.join(' ') === 'login status') {
