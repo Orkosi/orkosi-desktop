@@ -26,6 +26,10 @@ const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' 
 const FAKE_CURSOR = `#!/bin/sh
 if [ "$1" = "--version" ]; then echo "2026.12.23 (stand-in)"; exit 0; fi
 if [ "$1" = "about" ]; then printf 'About Cursor CLI\\n\\nCLI Version         2026.12.23\\nModel               Auto\\nSubscription Tier   Pro\\nOS                  darwin\\n'; exit 0; fi
+if [ "$1" = "status" ] && [ -f "$(dirname "$0")/cursor-out" ]; then echo '{"isAuthenticated":false}'; exit 0; fi
+if [ "$1" = "status" ]; then echo '{"status":"authenticated","isAuthenticated":true,"hasAccessToken":true,"userInfo":{"email":"private-cli-output"}}'; exit 0; fi
+if [ "$1" = "login" ]; then touch "$(dirname "$0")/cursor-signed-in"; exit 0; fi
+touch "$(dirname "$0")/cursor-started"
 echo "STAND-IN CURSOR"
 `;
 const FAKE_GEMINI = `#!/bin/sh
@@ -265,7 +269,7 @@ test('the plan meter: each tool’s share as the tool reports it, the panel, the
     words = (await shell.innerText(detail)).replace(/\s+/g, ' ');
     assert.match(
       words,
-      /^Cursor Agent Pro plan Cursor Agent names its plan but does not report how much of it is used\. Ask Cursor for your plan use with the sign-in Cursor Agent keeps on this computer/,
+      /^Cursor Agent Pro plan Cursor Agent names its plan but does not report how much of it is used\. Cursor account .*Ask Cursor for your plan use with the sign-in Cursor Agent keeps on this computer/,
     );
     assert.match(words, /sent to cursor\.com and nowhere else/);
     assert.equal(await shell.isChecked(`${detail} input[role="switch"]`), false);
@@ -301,7 +305,7 @@ test('the plan meter: each tool’s share as the tool reports it, the panel, the
     );
     assert.match(
       words,
-      /Resets .*? From Cursor, asked with the sign-in Cursor Agent keeps on this computer\. Ask Cursor for your plan use/,
+      /Resets .*? From Cursor, asked with the sign-in Cursor Agent keeps on this computer\. Cursor account .*Ask Cursor for your plan use/,
     );
     assert.equal(await shell.locator(`${detail} progress`).count(), 1);
     assert.equal(await shell.isChecked(`${detail} input[role="switch"]`), true);
@@ -365,6 +369,28 @@ test('the plan meter: each tool’s share as the tool reports it, the panel, the
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1280, 800));
     await shell.waitForSelector(`${meter}:has-text("31%")`);
 
+    await shell.click(meter);
+    await shell.click('.usage-row:has-text("Cursor Agent")');
+    await shell.click('button:has-text("Check sign-in")');
+    await shell.waitForSelector('.usage-detail :text("Signed in with Cursor")', { timeout: 8000 });
+    await shell.click('button:has-text("Sign in with Cursor")');
+    await shell.waitForSelector('.usage-detail :text("Sign-in finished")', { timeout: 8000 });
+    assert.ok(fs.existsSync(path.join(bin, 'cursor-signed-in')));
+    assert.equal(settings().cursorPlanRequired, true);
+    assert.doesNotMatch(await shell.innerText(panel), /private-cli-output/);
+    await planShot('cursor-finished');
+    await shell.keyboard.press('Escape');
+    const startCursor = () =>
+      shell.evaluate(async () => {
+        const workspaceId = (await window.desktop.invoke('ws:list')).value[0].id;
+        return window.desktop.invoke('term:start', { workspaceId, kind: 'agent', agent: 'cursor', first: false });
+      });
+    const out = path.join(bin, 'cursor-out');
+    fs.writeFileSync(out, '');
+    assert.match((await startCursor()).error.message, /Cursor subscription could not be verified/);
+    assert.equal(fs.existsSync(path.join(bin, 'cursor-started')), false);
+    fs.unlinkSync(out);
+    assert.equal((await startCursor()).ok, true);
     // An account switch hides the previous share immediately, even while the original chat remains open.
     const add = await shell.evaluate(() => window.desktop.invoke('accounts:add', { tool: 'claude', name: 'Other' }));
     assert.equal(add.ok, true);

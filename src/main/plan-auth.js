@@ -24,7 +24,32 @@ function method(tool, code, stdout, stderr) {
   return 'unknown';
 }
 
-function check(tool, file, env, cwd) {
+function cursorMethod(status, about) {
+  try {
+    const data = JSON.parse(status);
+    if (data.isAuthenticated === false) return 'out';
+    if (data.isAuthenticated !== true || data.status !== 'authenticated' || data.hasAccessToken !== true) return 'unknown';
+    const plan = require('./limits').planOfAbout(about);
+    return /^(pro[+]?|pro plus|ultra|teams?|business|enterprise)$/i.test(plan || '') ? 'account' : 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+async function check(tool, file, env, cwd) {
+  if (tool === 'cursor') {
+    if (Object.keys(env).some((k) => /^CURSOR_API_KEY$/i.test(k) && env[k])) return 'key';
+    const read = (args) =>
+      new Promise((resolve) => {
+        const shim = process.platform === 'win32' && /\.(cmd|bat)$/i.test(file);
+        execFile(
+          shim ? '"' + file + '"' : file,
+          args,
+          { env, cwd, windowsHide: true, shell: shim, timeout: 10000, maxBuffer: 16384, encoding: 'utf8' },
+          (error, stdout) => resolve(error ? '' : stdout),
+        );
+      });
+    return cursorMethod(await read(['status', '--format', 'json']), await read(['about']));
+  }
   return new Promise((resolve) => {
     const shim = process.platform === 'win32' && /\.(cmd|bat)$/i.test(file);
     execFile(
@@ -44,4 +69,4 @@ async function requireClaudePlan(file, env, cwd, probe = check) {
   if (alternate || (await probe('claude', file, env, cwd)) !== 'account')
     throw new Error('Claude subscription could not be verified. Open Plan use → Claude Code to check sign-in. No message was sent.');
 }
-module.exports = { check, method, requireClaudePlan };
+module.exports = { check, method, requireClaudePlan, cursorMethod };

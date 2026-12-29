@@ -47,29 +47,27 @@ function Share({ window, label }) {
 }
 
 function PlanAccount({ id, onRead, state, onState }) {
+  const setting = id === 'cursor' ? 'cursorPlanRequired' : 'claudePlanRequired';
+  const provider = id === 'codex' ? 'ChatGPT' : id === 'cursor' ? 'Cursor' : 'Claude';
+  const toolName = id === 'codex' ? 'Codex' : id === 'cursor' ? 'Cursor Agent' : 'Claude Code';
   async function requirePlan(on) {
-    onState(await call('settings:set', { claudePlanRequired: on }));
+    onState(await call('settings:set', { [setting]: on }));
   }
   const [pending, setPending] = useState('');
   const [message, setMessage] = useState('');
-  const name = id === 'codex' ? 'ChatGPT' : 'Anthropic';
+  const name = id === 'claude' ? 'Anthropic' : provider;
   async function run(login) {
     setPending(login ? 'login' : 'check');
     setMessage('');
     try {
-      if (login && id === 'claude') await requirePlan(true);
+      if (login && id !== 'codex') await requirePlan(true);
       const result = login
-        ? await call(id === 'codex' ? 'limits:codex-login' : 'limits:claude-login')
+        ? await call(id === 'cursor' ? 'limits:cursor-login' : id === 'codex' ? 'limits:codex-login' : 'limits:claude-login')
         : await call('limits:account-status', id);
-      const provider = id === 'codex' ? 'ChatGPT' : 'Claude';
+
       setMessage(
         {
-          account:
-            (login ? 'Sign-in finished. ' : '') +
-            'Signed in with ' +
-            provider +
-            '. Open New chat and choose ' +
-            (id === 'codex' ? 'Codex.' : 'Claude Code.'),
+          account: (login ? 'Sign-in finished. ' : '') + 'Signed in with ' + provider + '. Open New chat and choose ' + toolName + '.',
           key: 'This tool uses an API key. Requests may be billed separately. Sign in with your subscription before chatting.',
           out: 'You are signed out. Sign in to use your account.',
           unknown: 'Could not verify the sign-in method. Check your account in the coding tool.',
@@ -89,15 +87,15 @@ function PlanAccount({ id, onRead, state, onState }) {
         <small className="usage-muted">
           Check the local sign-in or open your browser to sign in. Usage figures can be from an earlier session.
         </small>
-        {id === 'claude' && (
+        {id !== 'codex' && (
           <>
             <label>
               <input
                 type="checkbox"
-                checked={!!state.claudePlanRequired}
+                checked={!!state[setting]}
                 onChange={(e) => requirePlan(e.target.checked).catch((err) => setMessage(err.message))}
               />{' '}
-              Require a Claude subscription for new chats
+              Require a {provider} subscription for new chats
             </label>
             <small className="usage-muted">
               Signing in turns this on. Checks the account when opening a local chat. Extra usage and terminal billing are separate.
@@ -163,7 +161,7 @@ function Detail({ tool, now, state, onState, onRead, toast, wantSwitch }) {
       )}
       {tool.why && <p className="usage-why">{tool.why}</p>}
       {tool.source && <p className="usage-source">{SOURCE_WORDS[tool.source]}</p>}
-      {(tool.tool === 'claude' || tool.tool === 'codex') && (
+      {['claude', 'codex', 'cursor'].includes(tool.tool) && (
         <PlanAccount state={state} onState={onState} key={tool.tool} id={tool.tool} onRead={onRead} />
       )}
       {tool.ask && (

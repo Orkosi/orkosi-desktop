@@ -46,3 +46,12 @@ test('Claude chat requires a known subscription and rejects alternate provider s
     return 'account';
   });
 });
+test('Cursor requires an authenticated CLI and a named paid tier', async () => {
+  const { cursorMethod, check } = require('../src/main/plan-auth');
+  const ok = JSON.stringify({ status: 'authenticated', isAuthenticated: true, hasAccessToken: true });
+  assert.equal(cursorMethod(ok, 'Subscription Tier   Pro'), 'account');
+  for (const plan of ['Free', 'Hobby', 'unknown', '']) assert.equal(cursorMethod(ok, 'Subscription Tier   ' + plan), 'unknown');
+  assert.equal(cursorMethod('{"isAuthenticated":false}', 'Subscription Tier   Pro'), 'out');
+  assert.equal(cursorMethod('invalid', 'Subscription Tier   Pro'), 'unknown');
+  assert.equal(await check('cursor', '/missing', { CURSOR_API_KEY: 'fixture' }, '/'), 'key');
+});
