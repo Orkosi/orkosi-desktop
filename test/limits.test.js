@@ -28,7 +28,7 @@ const {
   ASKS,
   WHY,
 } = require('../src/main/limits');
-const { readCursorToken, askCursor, claimsOf } = require('../src/main/limits-ask');
+const { readClaudeToken, readCursorToken, askCursor, claimsOf } = require('../src/main/limits-ask');
 const { installHookFiles, hasOwnStatusLine, createHookServer } = require('../src/main/agent-hooks');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'orkosi-limits-'));
@@ -686,4 +686,11 @@ test('switching Claude accounts hides the previous limits even when the previous
   assert.deepEqual(await shown(), [12]);
   delete env.ORKOSI_ACCOUNT_CLAUDE;
   assert.deepEqual(await shown(), [40]);
+});
+
+test('missing usage metadata does not claim that a Claude subscription is signed out', async () => {
+  for (const body of ['{}', 'invalid', '{"claudeAiOauth":{}}']) {
+    const run = (_file, _args, _options, done) => done(null, body);
+    await assert.rejects(readClaudeToken({ platform: 'darwin', run }), /Plan usage is unavailable.*Check sign-in.*\/usage/);
+  }
 });
