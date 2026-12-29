@@ -40,10 +40,11 @@ export async function launch({ userData, stage = 'dev', env = {}, opens = 'termi
   const packaged = process.env.ORKOSI_DESKTOP_APP || null;
   const app = await electron.launch({
     ...(packaged ? { executablePath: packaged } : {}),
-    // (a packaged app starts through its own launcher; a checkout starts Electron the way this system allows)
+    // Prevent Playwright from disabling sandboxing by default on Linux. Only a restricted fixture requests it.
+    chromiumSandbox: true,
     // (the app writes dates and numbers the way the computer does; a run reads them as one written in British
     // English, whatever the computer it runs on is set to: --lang where the system honours it, LANGUAGE on Linux)
-    args: packaged ? ['--lang=en-GB', ...args] : [...sandboxArgs(), '--lang=en-GB', root, ...args],
+    args: [...sandboxArgs(), '--lang=en-GB', ...(packaged ? [] : [root]), ...args],
     env: {
       ...fixtureEnv(userData, env),
       // (the git the app runs for the person holds the run's own settings, not this computer's: git-isolation.cjs)

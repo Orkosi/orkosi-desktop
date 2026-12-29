@@ -2,6 +2,7 @@
 # manifests also require the same bytes on every builder.
 * text=auto eol=lf
 *.png binary
+*.pdf binary
 *.jpg binary
 *.ico binary
 *.icns binary

@@ -219,10 +219,11 @@ The regular workflow produces candidates. Verify the actual downloaded files bef
 - **Windows** uses Microsoft Artifact Signing, a Windows certificate store identity or a protected PFX on a
   Windows runner. The app and installer must both have a valid timestamped signature from the selected publisher.
 - **Linux**: nothing to sign. The `.deb` installs the sandbox helper with the rights it needs. An unpacked
-  `.tar.gz` on a system that does not let such a program build its sandbox (Ubuntu 24.04 and later) stopped before
-  it showed anything, up to 0.13.2. From 0.13.3 `orkosi` is a small launcher (`build/linux-launcher.sh`, put in
-  place by `scripts/after-pack.cjs`; the program is `orkosi-bin`) that starts the app the way the system allows and
-  prints the one command that turns the sandbox on.
+  `.tar.gz` or AppImage can face restrictions on user namespaces. The launcher (`build/linux-launcher.sh`)
+  checks for a usable helper or permission to create a namespace. If blocked, it recommends the `.deb` on
+  Debian or Ubuntu, or [support](https://orkosi.com/support). Keep the system's security settings enabled.
+  The archive installer checks the sandbox before replacing an older copy. A blocked upgrade leaves the old
+  installation intact. On a clean destination, explicit `--no-open` can still stage files for another host.
 
 ## Updates
 

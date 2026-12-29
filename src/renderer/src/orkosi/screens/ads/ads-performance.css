@@ -1,0 +1,186 @@
+.ap-line,
+.ap-axis {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+}
+.ap-line .input {
+  width: auto;
+  max-width: min(100%, 300px);
+}
+.ap-line button[aria-pressed='true'],
+.ap-tiles button[aria-pressed='true'],
+.ap-all button[aria-pressed='true'] {
+  background: var(--active);
+  border-color: var(--link);
+  color: var(--link);
+}
+.ap-tiles,
+.ap-all {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(138px, 100%), 1fr));
+  gap: 8px;
+}
+.ap-all {
+  grid-template-columns: repeat(auto-fill, minmax(min(208px, 100%), 1fr));
+  margin-top: 10px;
+}
+.ap-tiles button,
+.ap-all button,
+.ap-table button {
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.ap-tiles button,
+.ap-all button {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 12px;
+  color: var(--muted);
+}
+.ap-tiles strong,
+.ap-all strong {
+  display: block;
+  color: var(--text);
+  font-size: 17px;
+  margin-top: 5px;
+}
+.ap-all strong {
+  font-size: 14px;
+}
+.ap-tiles button:hover,
+.ap-all button:hover,
+.ap-table tr:hover {
+  background: var(--hover);
+}
+.ap-history {
+  padding: 10px 0;
+}
+.ap-history .muted {
+  margin-left: auto;
+}
+.ap-plot {
+  height: 156px;
+  position: relative;
+}
+.ap-plot svg,
+.ap-plot input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+.ap-plot input {
+  opacity: 0;
+  cursor: crosshair;
+}
+.ap-plot:focus-within {
+  outline: 2px solid var(--link);
+}
+.ap-axis {
+  justify-content: space-between;
+  color: var(--muted);
+}
+.ap-warn {
+  color: var(--warn);
+}
+.ap summary {
+  cursor: pointer;
+  color: var(--link);
+  font-weight: 600;
+}
+.ap-table {
+  overflow: auto;
+  max-height: 460px;
+}
+.ap-table table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  font-size: 12px;
+}
+.ap-table th,
+.ap-table td {
+  text-align: right;
+  white-space: nowrap;
+  padding: 9px;
+  border-bottom: 1px solid var(--border);
+}
+.ap-table th {
+  position: sticky;
+  top: 0;
+  background: var(--card);
+  color: var(--muted);
+  z-index: 1;
+}
+.ap-table :is(th, td):first-child {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  background: var(--card);
+}
+.ap-table button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: none;
+  white-space: normal;
+  min-width: 160px;
+  max-width: 260px;
+  padding: 0;
+  color: var(--link);
+}
+.ap-table small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.ap-graph {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
+  margin: 6px 26px 0 0;
+}
+.ap-ticks {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: right;
+  font-size: 11px;
+  color: var(--muted);
+}
+.ap-axis {
+  grid-column: 2;
+  position: relative;
+  height: 22px;
+  font-size: 11px;
+}
+.ap-axis span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.ap-history > .muted {
+  font-size: 12px;
+}
+.ap-all:empty {
+  display: none;
+}
+.ap-key {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: var(--warn);
+}
+.ap .ok-panel-head p {
+  overflow-wrap: anywhere;
+}

@@ -220,9 +220,9 @@ function createSession({
   };
   const keep = (next) => {
     const was = Boolean(tokens);
+    write(next);
     tokens = next;
     loaded = true;
-    write(next);
     if (!next) {
       user = null;
       identity++;
@@ -604,10 +604,15 @@ function createSession({
       return true;
     },
     /** The second step of "Continue with Google / GitHub": the one-time code the browser came back with. */
-    async signInProvider(code, verifier) {
-      return taken(
-        await send('POST', '/auth/oauth/app-session', { body: { code: String(code), verifier: String(verifier) }, auth: false }),
-      );
+    async signInProvider(code, verifier, active = () => true) {
+      const before = identity;
+      const stage = origin();
+      const response = await send('POST', '/auth/oauth/app-session', {
+        body: { code: String(code), verifier: String(verifier) },
+        auth: false,
+      });
+      if (before !== identity || stage !== origin() || !active()) throw changed();
+      return taken(response);
     },
     /** Who is signed in, and the workspaces they may act for. */
     async me() {

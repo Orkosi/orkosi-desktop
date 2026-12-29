@@ -155,9 +155,17 @@ export default function Workspace({
   }, [active, loadPull]);
   useEffect(() => {
     const patch = (id, change) => setTerms((list) => list.map((t) => (t.id === id ? { ...t, ...change } : t)));
-    const offExit = desktop.on('terminal:exit', (msg) => patch(msg.id, { running: false, exitCode: msg.exitCode }));
+    const offExit = desktop.on('terminal:exit', (msg) => {
+      patch(msg.id, { running: false, exitCode: msg.exitCode });
+      if (msg.workspaceId === workspace.id) loadStatus();
+    });
     const offActivity = desktop.on('terminal:activity', (msg) =>
-      patch(msg.id, { activity: msg.activity, why: msg.why, ask: msg.ask || null }),
+      patch(msg.id, {
+        activity: msg.activity,
+        why: msg.why,
+        ask: msg.ask || null,
+        ...(msg.running ? { running: true, exitCode: null, startedAt: msg.startedAt, chat: msg.chat } : {}),
+      }),
     );
     const offChat = desktop.on('terminal:chat', (msg) => patch(msg.id, { chat: true }));
     const offTopic = desktop.on('terminal:topic', (msg) => patch(msg.id, { topic: msg.topic }));
@@ -168,7 +176,7 @@ export default function Workspace({
     const offMode = desktop.on('terminal:mode', (msg) => patch(msg.id, { mode: msg.mode }));
     const offSite = desktop.on('terminal:site', (msg) => patch(msg.id, { site: msg.site }));
     return () => (offExit(), offActivity(), offChat(), offTopic(), offModels(), offSession(), offMode(), offSite());
-  }, []);
+  }, [workspace.id, loadStatus]);
   // a terminal the app started itself (a schedule's tool) joins the tabs of its folder
   useEffect(
     () =>
@@ -658,7 +666,7 @@ export default function Workspace({
             {t.activity === 'waiting' && t.id !== inFront && (
               <span className="dot dot-wait" title={t.why === 'done' ? 'Finished' : 'Asks for you'} />
             )}
-            {!t.running && (
+            {!t.running && !t.restartable && !t.direct && (
               <span className="tab-ended" title="Ended">
                 <Icon name="circle-stop" size={12} />
               </span>
@@ -1053,6 +1061,7 @@ export default function Workspace({
                       focused={drawn && !file && t.id === inFront}
                       place={split ? place : 0}
                       term={t}
+                      product={workspace.product || null}
                       toolName={allAgents.find((a) => a.id === t.agent)?.name || t.title}
                       above={chatFront && t.id === inFront ? actions : null}
                       toast={toast}

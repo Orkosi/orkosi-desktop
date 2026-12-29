@@ -26,7 +26,9 @@ const SAME = 'A task with this title is already open, so it was not created agai
 
 /** @param {{ onClose: () => void, onMade: (id: number|null) => void, start?: { title?: string, description?: string } }} props */
 export function NewTask({ onClose, onMade, start = {} }) {
-  const { product, products, toast, wall } = useOrkosi();
+  const { me, product, products, toast, wall } = useOrkosi();
+  const active = me?.active_tenant_id || me?.tenant_id;
+  const testWorkspace = me?.companies?.find((company) => company.id === active)?.is_test_fleet === true;
   const [form, setForm] = useState({
     title: start.title || '',
     description: start.description || '',
@@ -90,6 +92,7 @@ export function NewTask({ onClose, onMade, start = {} }) {
       disabled={form.title.trim().length < 3 || !form.product || needsDetails}
       yes="Submit task"
     >
+      {testWorkspace && <p role="status">This is a test workspace. Task creation may be unavailable for this account.</p>}
       <Field label="What needs to be done?">
         <input
           className="input"
@@ -201,8 +204,8 @@ function usePrice(form) {
         const cost = quoteWords(quote);
         const short =
           quote?.sufficient === false ? ` Your balance is ${creditsFigure(quote.balance_credits)}, which may not be enough.` : '';
-        const estimate = quote?.words ? cost.replace(/\.$/, '') : `${cost}, billed on what it actually uses`;
-        setWords(cost ? `${estimate}.${short}` : '');
+        const terms = quote?.words ? cost.replace(/[.]$/, '') : `${cost}, billed on what it actually uses`;
+        setWords(cost ? `${terms}.${short}` : '');
       } catch {
         // (a price that cannot be read does not stand in the way of the task: the server holds it when credits are short)
         if (mine === turn.current) setWords('');

@@ -52,6 +52,17 @@ function Share({ window, label }) {
  */
 function Detail({ tool, now, state, onState, onRead, toast, wantSwitch }) {
   const ask = useRef(null);
+  const [login, setLogin] = useState('');
+  async function signIn() {
+    setLogin('pending');
+    try {
+      await call('limits:claude-login');
+      setLogin('done');
+      await onRead(true);
+    } catch (error) {
+      setLogin(error.message);
+    }
+  }
   useEffect(() => {
     if (!wantSwitch.current) return;
     wantSwitch.current = false;
@@ -100,6 +111,23 @@ function Detail({ tool, now, state, onState, onRead, toast, wantSwitch }) {
               {tool.ask.keychain ? ' On a Mac the system asks once whether Orkosi may read that sign-in from the keychain.' : ''}
             </small>
             {tool.ask.error && <small className="warn">{tool.ask.error}</small>}
+            {tool.tool === 'claude' && (!tool.windows.length || tool.ask.error) && (
+              <>
+                <small>Claude Code opens your browser to sign in to a Claude plan. API keys do not report plan use.</small>
+                <button type="button" className="btn btn-sm" disabled={login === 'pending'} onClick={signIn}>
+                  {login === 'pending' ? 'Finish sign-in in your browser' : 'Sign in with Anthropic'}
+                </button>
+                {login && login !== 'pending' && (
+                  <small role="status">
+                    {login === 'done'
+                      ? tool.ask.on
+                        ? 'Sign-in finished.'
+                        : 'Sign-in finished. Turn on the switch to check plan use.'
+                      : login}
+                  </small>
+                )}
+              </>
+            )}
           </div>
           <Switch
             label={tool.ask.words}

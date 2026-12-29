@@ -138,6 +138,7 @@ function EndLine({ end }) {
 export default function ChatView({
   id,
   workspaceId,
+  product = null,
   active,
   focused = active,
   place = 0,
@@ -239,10 +240,10 @@ export default function ChatView({
 
   // a tool that does not name its conversation file writes it a moment after it starts: asked for until found
   useEffect(() => {
-    if (direct || chat.known || !term?.running) return undefined;
+    if (direct || (chat.known && (term?.chat || term?.remote)) || !term?.running) return undefined;
     const timer = setInterval(() => call('chat:find', id).catch(() => {}), 2000);
     return () => clearInterval(timer);
-  }, [direct, chat.known, term?.running, id]);
+  }, [direct, chat.known, term?.chat, term?.remote, term?.running, id]);
 
   // a message of the person that arrived is no longer "being sent"
   useEffect(() => {
@@ -267,7 +268,33 @@ export default function ChatView({
 
   const running = Boolean(term?.running);
   // a chat of the app whose program ended is started again, where it was, by the next message
-  const open = direct || running;
+  const ended = !direct && !running;
+  const canRestart = ended && term?.restartable;
+  const [restarting, setRestarting] = useState(false);
+  const [restartError, setRestartError] = useState('');
+  const [plan, setPlan] = useState(null);
+  const startedAt = term?.startedAt;
+  const revision = term?.revision;
+  useEffect(() => {
+    if (!canRestart) return undefined;
+    let active = true;
+    call('chat:continuation', { id, workspaceId, revision, product, startedAt })
+      .then((session) => active && setPlan({ startedAt, session }))
+      .catch((err) => active && setPlan({ startedAt, error: err.message }));
+    return () => {
+      active = false;
+    };
+  }, [canRestart, id, workspaceId, revision, product, startedAt]);
+  const ready = canRestart && plan?.startedAt === startedAt;
+  const open = direct || running || (ready && !plan.error);
+  const status = !canRestart
+    ? 'This session has ended.'
+    : !ready
+      ? 'Checking the conversation…'
+      : plan.error ||
+        (plan.session
+          ? `Send a message to resume this ${toolName} conversation.`
+          : `Your next message starts a new ${toolName} conversation in this folder. Earlier messages won’t be sent.`);
   const working = (direct || running) && term?.activity === 'working';
   const asks = (direct || running) && term?.activity === 'waiting' && term?.why === 'asks';
   // the rows with each call's answer on it: what the tool is doing now, and how the last turn ended
@@ -275,7 +302,7 @@ export default function ChatView({
   const doing = working ? doingWords(rows) : '';
   const end = useMemo(() => turnEndOf(rows, working), [rows, working]);
   // the calls still going (a command without its answer, a sub-agent at work in the background): the pill
-  const going = useMemo(() => (open ? liveSteps(rows) : { steps: [], words: '' }), [rows, open]);
+  const going = useMemo(() => (direct || running ? liveSteps(rows) : { steps: [], words: '' }), [rows, direct, running]);
   // when the turn began: the moment the tool started working, else the person's last message
   const [workSince, setWorkSince] = useState(null);
   useEffect(() => {
@@ -306,6 +333,16 @@ export default function ChatView({
   /** Enter: the message goes to the tool; while the tool works it joins the queue instead. `now`: sent at once (asked first). */
   const sending = useRef(false);
   const edits = useRef(0);
+  // Some tools accept a launch and fail later, before recording the message.
+  // Keep the text available without overwriting anything already being typed.
+  useEffect(() => {
+    if (!canRestart || term?.exitCode === 0) return;
+    const failed = pending.find((p) => p.restart === startedAt);
+    if (!failed) return;
+    setPending((list) => list.filter((p) => p !== failed));
+    setDraft((was) => (was ? failed.text + '\n' + was : failed.text));
+    setRestartError('The tool could not restart. Your message is still here.');
+  }, [canRestart, term?.exitCode, pending, startedAt]);
   const send = async (now = false) => {
     const text = draft;
     const version = edits.current;
@@ -313,6 +350,8 @@ export default function ChatView({
     const el = input.current;
     const selection = [el.selectionStart, el.selectionEnd, el.selectionDirection];
     sending.current = true;
+    setRestartError('');
+    if (ended) setRestarting(true);
     slash.close();
     try {
       if (working) {
@@ -320,16 +359,20 @@ export default function ChatView({
         if (!got) return;
         if (now && got.list.length) setSendNow(got.list.at(-1));
       } else {
-        const sent = await call('chat:send', { id, text, revision: term?.revision });
-        if (sent !== true) throw Error('Message not sent. Review this session and retry.');
+        const sent = ended
+          ? await call('chat:restart', { id, text, workspaceId, revision, product, startedAt, session: plan.session })
+          : await call('chat:send', { id, text, revision });
+        if (ended ? !sent?.startedAt : sent !== true) throw Error('Message not sent. Review this session and retry.');
         stick.current = true;
-        setPending((list) => [...list, { text, at: new Date().toISOString() }]);
+        setPending((list) => [...list, { text, at: new Date().toISOString(), restart: sent.startedAt }]);
       }
       if (version === edits.current) setDraft((was) => (was === text ? '' : was));
     } catch (err) {
-      toast(err.message);
+      if (ended) setRestartError(err.message);
+      else toast(err.message);
     } finally {
       sending.current = false;
+      setRestarting(false);
       if (el.isConnected && el.value === text && document.activeElement?.matches('.chat-form button[type=submit]')) {
         el.focus();
         el.setSelectionRange(...selection);
@@ -378,7 +421,7 @@ export default function ChatView({
     const pickedTool = pickerTools.find((t) => t.id === next.tool) || { id: next.tool, name: next.tool };
     const picked = modelOf(pickedTool, next.model);
     const effect = choiceEffect(
-      { agent: term?.agent || null, direct, hasMessages: chat.items.length > 0 || pending.length > 0, running: open, working },
+      { agent: term?.agent || null, direct, hasMessages: chat.items.length > 0 || pending.length > 0, running: direct || running, working },
       next,
     );
     const line = effectWords(effect, {
@@ -462,7 +505,11 @@ export default function ChatView({
 
   const todos = todoListOf(chat.items);
   const placeholder = !open
-    ? 'This session has ended'
+    ? canRestart
+      ? ready
+        ? 'Chat unavailable'
+        : 'Checking this chat…'
+      : 'This session has ended'
     : working
       ? `Write the next message: it is sent when ${toolName} has finished`
       : 'Ask anything, @ or /';
@@ -500,7 +547,11 @@ export default function ChatView({
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
         }}
       >
-        {!chat.known ? (
+        {restarting && !chat.known ? (
+          <div className="empty chat-empty" role="status">
+            Starting {toolName}…
+          </div>
+        ) : !chat.known && !ended && !pending.length ? (
           direct ? (
             <div className="empty chat-empty">
               <Icon name="loader-circle" size={28} className="spin" />
@@ -523,7 +574,16 @@ export default function ChatView({
                 Earlier messages are {direct ? '' : 'in the terminal and '}in {toolName}&apos;s own history.
               </div>
             )}
-            {chat.items.length === 0 && pending.length === 0 && !working && (
+            {ended && !chat.items.length && !pending.length && (
+              <div className="chat-hello">
+                <Icon name="message-square" size={26} />
+                <h2>
+                  {toolName} stopped{term.exitCode ? ' with an error' : ''}
+                </h2>
+                <p>No messages were available to display. Your files are still in this folder.</p>
+              </div>
+            )}
+            {!ended && chat.items.length === 0 && pending.length === 0 && !working && (
               <div className="chat-hello">
                 <Icon name="message-square" size={26} />
                 <h2>What should {toolName} do here?</h2>
@@ -541,8 +601,14 @@ export default function ChatView({
             {pending.map((p) => (
               <div
                 key={p.at}
-                className="chat-msg is-user is-pending"
-                title={direct ? 'Being given to the tool' : 'Typed into the terminal; shown here as sent once the tool has read it'}
+                className={`chat-msg is-user${ended ? '' : ' is-pending'}`}
+                title={
+                  ended
+                    ? 'Sent to the tool'
+                    : direct
+                      ? 'Being given to the tool'
+                      : 'Typed into the terminal; shown here as sent once the tool has read it'
+                }
               >
                 <div className="chat-bubble">{p.text}</div>
               </div>
@@ -558,7 +624,11 @@ export default function ChatView({
               </div>
             )}
             {working && !live.text && !live.thinking && <WorkingRow since={workSince} now={doing} />}
-            {!direct && !running && <div className="chat-note">This session has ended.</div>}
+            {ended && (
+              <div className="chat-note" role="status">
+                {status}
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -627,6 +697,11 @@ export default function ChatView({
         </div>
       )}
       <SlashPicker slash={slash} />
+      {restartError && (
+        <div className="chat-note" role="alert">
+          {restartError}
+        </div>
+      )}
       <Composer
         draft={draft}
         setDraft={setDraft}
