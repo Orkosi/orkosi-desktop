@@ -437,10 +437,7 @@ const taskRoutes = {
           low: 140,
           high: 900,
           range_only: true,
-          words:
-            body.output_type === 'report'
-              ? 'between 1 and 2 credits, billed on what it actually uses'
-              : 'between 140 and 900 credits, billed on what it actually uses',
+          words: 'between 140 and 900 credits, billed on what it actually uses',
         },
         live: { credits: used },
         budget: {
