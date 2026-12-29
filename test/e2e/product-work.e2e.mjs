@@ -85,6 +85,7 @@ test('local folders, selection and new tasks stay with their product after a swi
     assert.doesNotMatch(await run.shell.innerText('.nav-work'), /book covers|Book list/);
     await run.shell.getByRole('button', { name: 'Unassigned', exact: true }).click();
     await run.shell.waitForSelector('.ws-row:has-text("Earlier work")');
+    assert.equal(await run.shell.innerText('.rail .nav-product .nav-words'), 'Unassigned');
     assert.doesNotMatch(await run.shell.innerText('.nav-work'), /coffee-notes|opening hours|Book list/);
   } finally {
     await close(run.app);

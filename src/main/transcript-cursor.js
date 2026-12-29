@@ -256,7 +256,7 @@ const real = (dir) => {
  * @param {{ cwd: string, home?: string }} a
  * @returns {{ file: string, id: string, at: number, createdAt: number }[]}
  */
-function cursorSessions({ cwd, home = cursorHome() }) {
+function cursorSessions({ cwd, home = cursorHome(), requireCreatedAt = false }) {
   const out = [];
   const wanted = new Set([real(cwd), path.resolve(cwd)]);
   const folders = new Set([...wanted].map((p) => path.join(home, 'chats', cursorFolder(p))));
@@ -275,6 +275,7 @@ function cursorSessions({ cwd, home = cursorHome() }) {
         const store = path.join(dir, 'store.db');
         if (!isObject(meta) || !fs.statSync(store).isFile()) continue;
         if (typeof meta.cwd === 'string' && !wanted.has(meta.cwd) && !wanted.has(real(meta.cwd))) continue;
+        if (requireCreatedAt && !Number(meta.createdAtMs)) continue;
         const at = Number(meta.updatedAtMs) || Number(meta.createdAtMs) || fs.statSync(store).mtimeMs;
         out.push({ file: store, id: name, at, createdAt: Number(meta.createdAtMs) || at });
       } catch {
