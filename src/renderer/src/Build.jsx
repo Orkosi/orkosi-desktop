@@ -155,8 +155,8 @@ export default function BuildTab(props) {
   const [available, setAvailable] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [all, setAll] = useState([]);
-  const [local, setLocal] = useState(null);
-  useEffect(() => setLocal(null), [front?.slug]);
+  const { local, setLocal } = props;
+  useEffect(() => setLocal(null), [front?.slug, setLocal]);
   const [handoff, setHandoff] = useState(null);
   const [letGo, setLetGo] = useState(waitingKept);
   useEffect(() => {
@@ -193,6 +193,9 @@ export default function BuildTab(props) {
   // folders together by their saved slug without allowing new server tasks there.
   const extras = [...new Set(all.map((w) => w.product || ''))].filter((slug) => !products?.some((p) => p.slug === slug));
   const localSlug = local && local.front === known?.slug && extras.includes(local.slug) ? local.slug : null;
+  useEffect(() => {
+    if (local && localSlug === null) setLocal(null);
+  }, [local, localSlug, setLocal]);
   const product = localSlug === null ? known?.slug || '' : '';
   const folderProduct = localSlug ?? product;
   const selected = product ? known : folderProduct ? { slug: folderProduct } : null;
@@ -592,6 +595,7 @@ function ProductWork({
             productSlug: task.product_slug,
             builtBy: task.built_by || null,
           }).catch(() => null);
+          if (!mounted.current) return;
           if (now) setReady(now);
           if (now && now.checks.some((c) => !c.ok)) {
             setReadyAsk({ task, ready: now, tool: tool || null });
@@ -599,6 +603,7 @@ function ProductWork({
           }
         }
         if (has && !has.git) throw new Error('git is not installed on this computer. Install it, then try again.');
+        if (!mounted.current) return;
         const opened = await call('ws:open', { taskId: task.id, agent: tool, productSlug: task.product_slug });
         const { workspace } = opened;
         await loadWorkspaces();

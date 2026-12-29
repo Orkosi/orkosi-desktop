@@ -40,6 +40,7 @@ function createTerminals({ verifyChat, emit, pty = loadPty, host = () => null, o
     workspaceId: s.workspaceId,
     revision: s.revision,
     title: s.title,
+    ...(s.context ? { model: s.context.model, restartable: true } : {}),
     kind: s.kind,
     agent: s.agent,
     running: s.running,
@@ -77,6 +78,9 @@ function createTerminals({ verifyChat, emit, pty = loadPty, host = () => null, o
     remote = false,
     forward = null,
     account = null,
+    context = null,
+    restart = null,
+    selectedSession = null,
   }) {
     if (kind === 'agent') verifyChat?.({ workspaceId, revision });
     const brings = forward ? { port: Number(forward.port), local: Number(forward.local) } : null;
@@ -87,7 +91,26 @@ function createTerminals({ verifyChat, emit, pty = loadPty, host = () => null, o
       argv = ['/d', '/s', '/c', command, ...argv];
       command = process.env.COMSPEC || 'cmd.exe';
     }
-    const id = crypto.randomUUID();
+    // A restart is a main-process capability. Never let a renderer choose a process id.
+    const previous = restart && sessions.get(restart.id);
+    if (
+      restart &&
+      (!previous ||
+        previous.running ||
+        previous.startedAt !== restart.startedAt ||
+        previous.kind !== 'agent' ||
+        previous.workspaceId !== workspaceId ||
+        previous.agent !== agent ||
+        previous.account !== account ||
+        !file ||
+        kind !== 'agent')
+    )
+      throw new Error('This conversation changed. Review it before sending again.');
+    const id = previous?.id || crypto.randomUUID();
+    const startedAt = Math.max(Date.now(), (previous?.startedAt || 0) + 1);
+    const transcript = restart?.file || selectedSession?.file || null;
+    const sessionId = restart?.session || selectedSession?.id || null;
+    previous?.home?.forget(id);
     const startedBy = path.basename(command);
     const home = hosted();
     const proc = (home ? home.pty : pty()).spawn(command, argv, {
@@ -100,7 +123,8 @@ function createTerminals({ verifyChat, emit, pty = loadPty, host = () => null, o
         kind,
         agent: agent || null,
         startedBy,
-        startedAt: Date.now(),
+        startedAt,
+        ...(context ? { context, transcript, sessionId, topic: previous?.topic || null } : {}),
         remote: Boolean(remote),
         ...(brings ? { forward: brings } : {}),
         ...(account ? { account: String(account) } : {}),
@@ -133,10 +157,12 @@ function createTerminals({ verifyChat, emit, pty = loadPty, host = () => null, o
       why: null, // why it waits: 'asks' (a question, a permission) or 'done' (the turn is finished)
       reported: false, // the tool reports its own state: nothing is guessed from its screen any more
       told: false, // the tool says its state in its own output (its title, a status report)
-      sessionId: null,
-      startedAt: Date.now(),
+      sessionId,
+      topic: previous?.topic || null,
+      context,
+      startedAt,
       cwd,
-      transcript: null, // the file the tool writes its conversation to, once it named it
+      transcript, // the file the tool writes its conversation to, once it named it
       startedBy,
       home, // the process it lives in, when that is not the app
       n: 0, // the number of the last piece of output
@@ -149,6 +175,7 @@ function createTerminals({ verifyChat, emit, pty = loadPty, host = () => null, o
       id: session.id,
       workspaceId: session.workspaceId,
       activity: session.activity,
+      ...(previous ? { running: true, exitCode: null, startedAt, chat: Boolean(transcript) } : {}),
       why: null,
       ask: null,
       agent: session.agent || null,
@@ -195,9 +222,11 @@ function createTerminals({ verifyChat, emit, pty = loadPty, host = () => null, o
     });
     proc.onExit(({ exitCode }) => {
       session.running = false;
+      session.endedAt = Date.now();
+      if (session.context) session.home?.setMeta(session.id, { endedAt: session.endedAt });
       session.exitCode = exitCode;
       if (session.activity === 'working') setActivity(session, 'waiting');
-      emit('terminal:exit', { id: session.id, exitCode });
+      emit('terminal:exit', { id: session.id, exitCode, ...(session.context ? { workspaceId: session.workspaceId } : {}) });
     });
   }
 
@@ -221,6 +250,8 @@ function createTerminals({ verifyChat, emit, pty = loadPty, host = () => null, o
       const session = {
         id: k.id,
         revision: meta.revision,
+        context: meta.context || null,
+        endedAt: meta.endedAt,
         uiWork: meta.uiWork || false,
         workspaceId: meta.workspaceId,
         title: meta.title || 'Terminal',
@@ -356,11 +387,24 @@ function createTerminals({ verifyChat, emit, pty = loadPty, host = () => null, o
       emit('terminal:topic', { id: s.id, workspaceId: s.workspaceId, agent: s.agent || null, topic: words });
       return true;
     },
-    /** What is needed to find the conversation file of a tool that does not name it. */
+    /** Only processes launched here with the original checkout and tool choices can be replaced. */
+    continuationOf(id) {
+      const s = sessions.get(id);
+      if (!s?.context || s.running || s.remote || s.kind !== 'agent') return null;
+      return { ...describe(s), context: s.context, endedAt: s.endedAt, uiWork: s.uiWork };
+    },
     startOf(id) {
       const s = sessions.get(id);
       return s
-        ? { agent: s.agent, startedAt: s.startedAt, workspaceId: s.workspaceId, running: s.running, account: s.account || null }
+        ? {
+            sessionId: s.sessionId,
+            endedAt: s.endedAt,
+            agent: s.agent,
+            startedAt: s.startedAt,
+            workspaceId: s.workspaceId,
+            running: s.running,
+            account: s.account || null,
+          }
         : null;
     },
     /** What the tool asks leave for (its own report of a permission request), while it waits for the answer. */
@@ -426,9 +470,10 @@ function createTerminals({ verifyChat, emit, pty = loadPty, host = () => null, o
     sayAtRest(id, text, { restMs = 1500, mostMs = 20000, everyMs = 200 } = {}) {
       require('./chat-input').messageText(text);
       const began = Date.now();
+      const original = sessions.get(id);
       const timer = setInterval(() => {
         const s = sessions.get(id);
-        if (!s?.running) return clearInterval(timer);
+        if (s !== original || !s?.running) return clearInterval(timer);
         const atRest = s.lastOutput > 0 && Date.now() - s.lastOutput >= restMs;
         if (!atRest && Date.now() - began < mostMs) return undefined;
         clearInterval(timer);

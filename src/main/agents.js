@@ -178,13 +178,8 @@ const AGENTS = Object.freeze([
     args: ({ message, mcpConfig, settings, resume, sessionId, fork }) => [
       ...(mcpConfig ? ['--mcp-config', mcpConfig] : []),
       ...(settings ? ['--settings', settings] : []),
-      ...(resume
-        ? sessionId
-          ? [...(fork ? ['--fork-session'] : []), '--resume', sessionId]
-          : ['--continue']
-        : message
-          ? ['--', message]
-          : []),
+      ...(resume ? (sessionId ? [...(fork ? ['--fork-session'] : []), '--resume', sessionId] : ['--continue']) : []),
+      ...(message ? ['--', message] : []),
     ],
     canResume: true,
     // a conversation of its own can be continued as a new one (a fork), by its own flag
@@ -218,7 +213,8 @@ const AGENTS = Object.freeze([
       ...(fast === true ? ['-c', 'service_tier="fast"'] : []),
       // `codex resume --last`: the most recent conversation of this folder, without the picker;
       // `codex resume <id>`: the one the person chose from the earlier conversations
-      ...(resume ? ['resume', chosen || '--last'] : message ? ['--', message] : []),
+      ...(resume ? ['resume', chosen || '--last'] : []),
+      ...(message ? ['--', message] : []),
     ],
     canResume: true,
     // its conversation can be shown as a chat: the session file it writes is found (transcript-codex.js)
@@ -238,9 +234,10 @@ const AGENTS = Object.freeze([
     },
     docs: 'https://github.com/google-gemini/gemini-cli',
     // --resume with no value: the latest conversation of this project; -m: the model (its documentation)
-    args: ({ message, resume, model }) => [
+    args: ({ message, resume, model, chosen }) => [
       ...(modelArg(model) ? ['-m', modelArg(model)] : []),
-      ...(resume ? ['--resume'] : message ? ['--prompt-interactive', message] : []),
+      ...(resume ? ['--resume', ...(chosen ? [chosen] : [])] : []),
+      ...(message ? ['--prompt-interactive', message] : []),
     ],
     canResume: true,
     // its conversation can be shown as a chat: the session file it writes is found (transcript-gemini.js)
@@ -256,9 +253,10 @@ const AGENTS = Object.freeze([
     docs: 'https://cursor.com/cli',
     // --continue: the previous conversation; --model: one id of its own list, which names the level and whether
     // it is the fast one (cursor-agent --help, --list-models)
-    args: ({ message, resume, model }) => [
+    args: ({ message, resume, model, chosen }) => [
       ...(modelArg(model) ? ['--model', modelArg(model)] : []),
-      ...(resume ? ['--continue'] : message ? ['--', message] : []),
+      ...(resume ? (chosen ? ['--resume', chosen] : ['--continue']) : []),
+      ...(message ? ['--', message] : []),
     ],
     canResume: true,
     // its conversation can be shown as a chat: the store it writes is found (transcript-cursor.js); on another
@@ -277,9 +275,10 @@ const AGENTS = Object.freeze([
     },
     docs: 'https://opencode.ai/docs',
     // --continue: the last conversation; --model provider/model (opencode.ai/docs/cli)
-    args: ({ message, resume, model }) => [
+    args: ({ message, resume, model, chosen }) => [
       ...(modelArg(model) ? ['--model', modelArg(model)] : []),
-      ...(resume ? ['--continue'] : message ? ['--prompt', message] : []),
+      ...(resume ? (chosen ? ['--session', chosen] : ['--continue']) : []),
+      ...(message ? ['--prompt', message] : []),
     ],
     canResume: true,
     // its conversation can be shown as a chat: its session is found in its database (transcript-opencode.js);
@@ -377,11 +376,11 @@ function launchOf(id, ctx) {
     resume,
     fork: Boolean(resume && ctx.fork && agent.canFork),
     // a continued conversation keeps the model it had: a choice is given only to a new one
-    model: resume ? null : ctx.model || null,
-    effort: resume ? null : ctx.effort || null,
-    fast: !resume && ctx.fast === true,
+    model: resume && !ctx.restarting ? null : ctx.model || null,
+    effort: resume && !ctx.restarting ? null : ctx.effort || null,
+    fast: (!resume || ctx.restarting) && ctx.fast === true,
   };
-  if (!resume && full.message && full.message !== FIRST_MESSAGE) full.message = providerMessage(id, full.message, full);
+  if ((!resume || ctx.restarting) && full.message && full.message !== FIRST_MESSAGE) full.message = providerMessage(id, full.message, full);
   return {
     file: ctx.file,
     ...(full.uiWork ? { uiWork: full.uiWork } : {}),

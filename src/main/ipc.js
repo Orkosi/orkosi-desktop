@@ -18,6 +18,7 @@ const { readAppLink } = require('./app-links');
 const { registerSessionIpc } = require('./session-ipc');
 const { AGENTS, FIRST_MESSAGE, detectAgents, detectEditors, launchOf, agentById } = require('./agents');
 const { resolvePath, childEnv, which } = require('./shell-env');
+const { continuation, launchContext, storeOf } = require('./chat-continuation');
 const { listSessions, aboutSession } = require('./sessions');
 const { searchSessions } = require('./session-search');
 const { createFileChanges } = require('./file-changes');
@@ -1347,11 +1348,13 @@ function registerIpc(ctx) {
   const startTerminal = async (
     { workspaceId, kind, agent, first, resume, session, fork, fromWorkspaceId, cols, rows, model, effort, fast },
     said = null,
+    restart = null,
   ) => {
     await ctx.ptyReady; // the terminals' own process, when there is one, is where this terminal starts
     const ws = workspaces.byId(workspaceId);
     if (!ws || !fs.existsSync(ws.dir)) throw new Error('The folder of this task is not on this computer.');
-    workspaces.answers.discard(workspaceId);
+    if (restart) restart.verify();
+    else workspaces.answers.discard(workspaceId);
     if (ws.remote) return startRemote(ws, { kind, agent, resume, cols, rows }, said);
     if (kind !== 'agent') {
       return terminals.start({
@@ -1369,7 +1372,7 @@ function registerIpc(ctx) {
     const found = (await detectAgents({ searchPath: await resolvePath() })).find((a) => a.id === tool.id);
     if (!found?.installed) throw new Error(`${tool.name} is not installed on this computer.`);
     // an earlier conversation to continue: only one this folder's list showed
-    const chosen = session ? pastFile(fromWorkspaceId || workspaceId, tool.id, session) && String(session) : null;
+    const chosen = restart?.session || (session ? pastFile(fromWorkspaceId || workspaceId, tool.id, session) && String(session) : null);
     if (session && !chosen) throw new Error('That conversation is no longer on this computer.');
     const connected = Boolean(key());
     // the tool reports its own state to this app (agent-hooks.js); without the listener the screen is read instead
@@ -1377,10 +1380,15 @@ function registerIpc(ctx) {
     // the account of the tool that is chosen now (accounts.js); a conversation had in another one is not known to it
     const account = accounts.current(tool.id);
     const sameAccount = (ws.sessionAccounts?.[tool.id] || '') === (account?.id || '');
-    // a conversation that is continued keeps the model it had: the tool is given one only for a new one
-    const wanted = resume || chosen ? { model: null, effort: null, fast: false } : startWith(workspaceId, tool.id, { model, effort, fast });
+    // Keep an in-place restart on its original options, even if the folder now defaults to a different model.
+    const wanted =
+      restart?.context ||
+      (resume || chosen ? { model: null, effort: null, fast: false } : startWith(workspaceId, tool.id, { model, effort, fast }));
+    if (restart && process.platform === 'win32' && /\.(cmd|bat)$/i.test(found.path))
+      throw new Error('Use the native coding tool executable to restart this conversation safely.');
     const launch = launchOf(tool.id, {
-      uiWork: ws.uiWork,
+      restarting: Boolean(restart),
+      uiWork: restart?.uiWork ?? ws.uiWork,
       file: found.path,
       model: wanted.model,
       effort: wanted.effort,
@@ -1399,8 +1407,22 @@ function registerIpc(ctx) {
       mcpUrl: connected ? mcpUrl(env()) : null,
       key: connected ? key() : null,
     });
+    const environment = await childEnv({
+      ...launch.env,
+      ...(await commandEnv(ws)),
+      ...(hooks ? { ORKOSI_HOOK_SCRIPT: hooks.script } : {}),
+    });
+    if (restart) {
+      if (ws.branch && (await git.run(['branch', '--show-current'], { cwd: ws.dir })).trim() !== ws.branch)
+        throw new Error('Switch back to the original branch to continue this chat.');
+      restart.verify();
+      if ((accounts.current(tool.id)?.id || null) !== (account?.id || null)) throw new Error('The coding tool account changed.');
+    }
     const made = terminals.start({
       workspaceId,
+      context: tool.canChat ? launchContext(ws, wanted) : null,
+      selectedSession: session && !fork && !fromWorkspaceId ? { id: chosen, file: pastFile(workspaceId, tool.id, chosen) } : null,
+      restart,
       revision: ws.revision,
       uiWork: launch.uiWork,
       cwd: ws.dir,
@@ -1410,11 +1432,7 @@ function registerIpc(ctx) {
       account: account?.id || null,
       file: launch.file,
       args: launch.args,
-      env: await childEnv({
-        ...launch.env,
-        ...(await commandEnv(ws)),
-        ...(hooks ? { ORKOSI_HOOK_SCRIPT: hooks.script } : {}),
-      }),
+      env: environment,
       cols,
       rows,
     });
@@ -1944,6 +1962,7 @@ function registerIpc(ctx) {
    * keeps its files (Codex, Gemini CLI, Cursor Agent, opencode: sessions.js), else (another computer) the mirror
    * of the file there (remote-chat.js).
    */
+  const restarting = new Map();
   const chatFile = (id) => {
     const t = terminals.startOf(id);
     if (!t) return null;
@@ -1954,7 +1973,10 @@ function registerIpc(ctx) {
       const ws = workspaces.byId(t.workspaceId);
       // (looked for where that terminal's tool keeps its files: its account's folder, when it started with one)
       const home = (t.account && accounts.byId(t.account)?.dir) || undefined;
-      file = ws ? findSession(format, { cwd: ws.dir, since: t.startedAt, home }) : null;
+      if (t.account && !home) return null;
+      if (ws && (format === 'cursor' || format === 'opencode')) {
+        file = storeOf(t, ws.dir, home)?.file || null;
+      } else file = ws ? findSession(format, { cwd: ws.dir, since: t.startedAt, home }) : null;
       if (file) terminals.setTranscript(id, file);
     }
     if (file) transcripts.follow(id, file, format); // also a terminal that outlived the app: its file is named again
@@ -1970,6 +1992,8 @@ function registerIpc(ctx) {
   handle('chat:find', (id) => direct.has(id) || Boolean(remoteChats.has(id) ? remoteChats.fileOf(id) : chatFile(id)));
   on('chat:close', (id) => {
     if (direct.has(id)) return;
+    const pending = restarting.get(id);
+    if (pending) pending.closed = true;
     transcripts.close(id);
     remoteChats.close(id);
   });
@@ -2021,6 +2045,33 @@ function registerIpc(ctx) {
     transcripts.forget(key);
   });
   ctx.beforeMessage = require('./git-review-ipc').registerGitReview({ handle, git, workspaces, files, store, direct, terminals });
+
+  handle('chat:continuation', (request) => continuation(ctx, request).session);
+  handle('chat:restart', async (request) => {
+    const { id, workspaceId, text, session } = request;
+    if (restarting.has(id)) throw new Error('The tool is already restarting.');
+    if (!require('./chat-input').messageText(text).trim()) return false;
+    const attempt = { closed: false };
+    const verify = () => {
+      if (attempt.closed) throw new Error('This chat was closed before the tool started.');
+      const current = continuation(ctx, request);
+      if (current.session !== session) throw new Error('The conversation changed. Reopen this chat before sending.');
+      return current;
+    };
+    const plan = verify();
+    restarting.set(id, attempt);
+    try {
+      await ctx.beforeMessage(id);
+      const made = await startTerminal({ workspaceId, kind: 'agent', agent: plan.agent, first: false }, text, { ...plan, verify });
+      if (!session) transcripts.separate(id);
+      // This acknowledges the launch generation only. The chat tracks its
+      // pending message until the transcript confirms it or that process exits.
+      workspaces.used(workspaceId);
+      return { startedAt: made.startedAt };
+    } finally {
+      restarting.delete(id);
+    }
+  });
   handle('chat:send', async ({ id, text, revision }) => {
     const { messageText, verifyRevision } = require('./chat-input');
     const verify = () => verifyRevision(direct.get(id) || terminals.list().find((t) => t.id === id), workspaces, revision);
@@ -2028,7 +2079,10 @@ function registerIpc(ctx) {
     verify();
     await ctx.beforeMessage(id);
     verify();
-    if (!direct.has(id)) return terminals.say(id, text);
+    if (!direct.has(id)) {
+      if (restarting.has(id) || !terminals.startOf(id)?.agent) return false;
+      return terminals.say(id, text);
+    }
     direct.say(id, text);
     const at = direct.get(id);
     if (at) workspaces.used(at.workspaceId);

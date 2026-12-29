@@ -182,6 +182,8 @@ const INVOKE = [
   'chat:open',
   'chat:find',
   'chat:send',
+  'chat:continuation',
+  'chat:restart',
   'chat:attach',
   'chat:stop',
   'chat:answer',
