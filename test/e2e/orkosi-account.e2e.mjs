@@ -254,7 +254,7 @@ test('Settings: products, starting one, the setup and the copied website', { tim
     wroteNothing();
     await yes('Start building');
     await said('Seatly is being set up.');
-    wrote('POST /onboarding/wizard/complete');
+    assert.equal(run.asked().filter((route) => route === 'POST /onboarding/wizard/complete').length, 1);
     assert.equal(state.accountLaunched.company_name, 'Seatly');
     assert.equal(state.accountLaunched.description, 'Book a table for two at a small cafe with outdoor seating.');
     await products.getByText('Being set up').waitFor(); // (the form is gone: it cannot be started twice)

@@ -691,11 +691,14 @@ function createWorkspaces({ api, git, store, envId, scope = () => null }) {
   const folderId = (dir) => `folder:${dir}`;
 
   /** Adds a folder the person picked. A git repository is opened at its top folder. */
-  async function addFolder(dir, product) {
+  async function addFolder(dir, product, { newIdea = false } = {}) {
     const picked = path.resolve(String(dir || ''));
     if (!fs.existsSync(picked) || !fs.statSync(picked).isDirectory()) throw new Error('That folder does not exist.');
     const top = systemPath(await git.run(['rev-parse', '--show-toplevel'], { cwd: picked, allowFail: true }));
     const at = top || picked;
+    // Never open the parent repository or replace a folder's existing conversation for a new idea.
+    if (newIdea && (product || top || byId(folderId(at)) || fs.readdirSync(at).length))
+      throw new Error('Choose a new empty folder outside an existing project.');
     return save({
       ...folderOwner(folderId(at), product),
       id: folderId(at),

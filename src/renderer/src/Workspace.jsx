@@ -55,6 +55,8 @@ export const shortPath = (dir) => {
 export default function Workspace({
   active,
   workspace,
+  idea,
+  setIdea,
   agents: toolsHere,
   allAgents,
   editors = [],
@@ -1021,6 +1023,8 @@ export default function Workspace({
                 {tool && !remote && (
                   <StartBox
                     workspaceId={workspace.id}
+                    idea={idea}
+                    setIdea={setIdea}
                     tools={agents}
                     agent={agent}
                     onAgent={setAgent}

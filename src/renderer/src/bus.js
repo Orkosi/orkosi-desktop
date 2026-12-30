@@ -22,3 +22,7 @@ export const onBuildTaskHere = (listener) => hear('build-task', listener);
 /** Starts a chat with the coding tool in a folder of this computer: the "New chat" of the left bar, from a screen. */
 export const startChat = () => tell('new-chat', {});
 export const onStartChat = (listener) => hear('new-chat', listener);
+
+/** A standalone local draft. The text is never persisted as a hosted product or sent to a tool here. */
+export const openLocalIdea = (folder, words) => tell('local-idea', { folder, words });
+export const onLocalIdea = (listener) => hear('local-idea', listener);

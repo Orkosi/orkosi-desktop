@@ -10,12 +10,15 @@ import { useToolModels } from './use-tool-models.js';
 import { modelOf } from './model-choice.js';
 
 /**
- * @param {{ workspaceId: string, tools: { id: string, name: string, direct?: boolean }[], agent: string,
+ * @param {{ idea?: { words: string } | null, setIdea?: (value: null) => void, workspaceId: string, tools: { id: string, name: string, direct?: boolean }[], agent: string,
  *   onAgent: (id: string) => void, onStart: (what: { agent: string, model: string|null, effort: string|null, fast: boolean, mode: string|null, message: string|null }) => Promise<void>,
  *   under: object|null, toast: (words: string, tone?: string) => void, isTask?: boolean }} props
  */
-export default function StartBox({ workspaceId, tools, agent, onAgent, onStart, under, toast, isTask = false }) {
-  const [draft, setDraft] = useState('');
+export default function StartBox({ workspaceId, idea, setIdea, tools, agent, onAgent, onStart, under, toast, isTask = false }) {
+  const [draft, setDraft] = useState(idea?.words || '');
+  useEffect(() => {
+    if (idea) setIdea(null);
+  }, [idea, setIdea]);
   const [choice, setChoice] = useState({ model: null, effort: null, fast: false });
   const [mode, setMode] = useState('ask');
   const [busy, setBusy] = useState(false);

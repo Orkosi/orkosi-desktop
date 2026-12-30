@@ -418,6 +418,8 @@ test('a folder of the person’s own: opened at its top, a branch gets its own f
   const git = createGit({ env: async () => process.env });
   const workspaces = createWorkspaces({ api: {}, git, store, envId: () => 'dev' });
 
+  await assert.rejects(workspaces.addFolder(path.join(repo, 'pages'), '', { newIdea: true }), /new empty folder/);
+  await assert.rejects(workspaces.addFolder(dir, '', { newIdea: true }), /new empty folder/);
   // picked two folders down: the repository is what opens
   const folder = await workspaces.addFolder(path.join(repo, 'pages'), 'coffee');
   await assert.rejects(workspaces.addFolder(repo, 'books'), /already open/);

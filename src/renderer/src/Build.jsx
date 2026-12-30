@@ -24,7 +24,7 @@ import NewTask from './NewTask.jsx';
 import OwnToolAsk from './OwnToolAsk.jsx';
 import StopAsk from './StopAsk.jsx';
 import { ReadyAsk } from './Ready.jsx';
-import { onBuildTaskHere, onStartChat, showPage } from './bus.js';
+import { onBuildTaskHere, onLocalIdea, onStartChat, showPage } from './bus.js';
 import { FINDABLE } from './orkosi/nav.js';
 import Welcome from './Welcome.jsx';
 import RowMarks, { useUnread } from './RowMarks.jsx';
@@ -192,6 +192,20 @@ export default function BuildTab(props) {
   // Unlinked work stays accessible. If a product is offline or archived, keep its
   // folders together by their saved slug without allowing new server tasks there.
   const extras = [...new Set(all.map((w) => w.product || ''))].filter((slug) => !products?.some((p) => p.slug === slug));
+  const [idea, setIdea] = useState(null);
+  const { onState, toast } = props;
+  useEffect(
+    () =>
+      onLocalIdea(({ folder, words }) => {
+        setAll((rows) => [...rows.filter((row) => row.id !== folder.id), folder]);
+        setLocal({ front: known?.slug, slug: '' });
+        setIdea({ id: folder.id, words });
+        call('app:set-tab', 'build')
+          .then(onState)
+          .catch((err) => toast(err.message));
+      }),
+    [known?.slug, setLocal, onState, toast],
+  );
   const localSlug = local && local.front === known?.slug && extras.includes(local.slug) ? local.slug : null;
   useEffect(() => {
     if (local && localSlug === null) setLocal(null);
@@ -233,6 +247,8 @@ export default function BuildTab(props) {
     <ProductWork
       key={folderProduct}
       {...props}
+      idea={folderProduct === '' ? idea : null}
+      setIdea={setIdea}
       folderProduct={folderProduct}
       letGo={letGo}
       setLetGo={setLetGo}
@@ -260,6 +276,8 @@ export default function BuildTab(props) {
 }
 
 function ProductWork({
+  idea,
+  setIdea,
   folderProduct,
   letGo,
   setLetGo,
@@ -568,6 +586,9 @@ function ProductWork({
       window.removeEventListener('orkosi:usage', usage)
     );
   }, []);
+  useEffect(() => {
+    if (idea) setCurrent(idea.id);
+  }, [idea]);
   const initialGo = useRef(goFolder);
   useEffect(() => onFolder?.(current), [current, onFolder]);
   useEffect(() => {
@@ -1205,6 +1226,8 @@ function ProductWork({
                 key={ws.id}
                 active={active}
                 workspace={ws}
+                idea={idea?.id === ws.id ? idea : null}
+                setIdea={setIdea}
                 agents={agents}
                 allAgents={tools?.agents || []}
                 editors={tools?.editors || []}
