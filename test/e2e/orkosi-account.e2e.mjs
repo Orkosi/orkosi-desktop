@@ -247,6 +247,28 @@ test('Settings: products, starting one, the setup and the copied website', { tim
     await press('Seatly');
     await field('Description', products).fill('Book a table for two at a small cafe with outdoor seating.');
     await field('Who it is for', products).fill('Couples');
+    await field('Target market', products).selectOption('PT');
+    await field('Site language', products).selectOption('en');
+    await field('Target market', products).selectOption('DE');
+    assert.equal(await field('Site language', products).inputValue(), 'en');
+    await field('Target market', products).selectOption('PT');
+    await products.getByRole('button', { name: 'Social media', exact: true }).click();
+    await field('Brand preset', products).selectOption('threshold');
+    assert.equal(await field('Main colour', products).inputValue(), '#1f3bd6');
+    if (process.env.SHOTS) await run.shell.locator('.toast-close').first().waitFor({ state: 'hidden' });
+    await run.shot('product-market');
+    await press('Review layouts', products);
+    await products.getByRole('combobox', { name: /Page layout/ }).selectOption('table');
+    assert.equal(state.accountLook.look_family, 'threshold');
+    assert.equal(state.accountQuotedGoals, 'hosting,social');
+    assert.equal(await products.getByRole('option', { name: 'Menu board · Suggested' }).count(), 1);
+    await field('Name', products).fill('Seatly Cafe');
+    await press('Review layouts', products);
+    const layout = products.getByRole('combobox', { name: /Page layout/ });
+    assert.equal(await layout.inputValue(), '');
+    await field('Name', products).fill('Seatly');
+    await press('Review layouts', products);
+    await layout.selectOption('table');
     await run.shot('product-review');
     run.asked();
     await press('Start building');
@@ -257,6 +279,15 @@ test('Settings: products, starting one, the setup and the copied website', { tim
     wrote('POST /onboarding/wizard/complete');
     assert.equal(state.accountLaunched.company_name, 'Seatly');
     assert.equal(state.accountLaunched.description, 'Book a table for two at a small cafe with outdoor seating.');
+    assert.equal(state.launchedDraft.country, 'PT');
+    assert.equal(state.launchedDraft.site_locale, 'en');
+    assert.equal(state.launchedDraft.site_locale_explicit, true);
+    assert.deepEqual(state.launchedDraft.plan_features, ['hosting', 'social']);
+    assert.equal(state.launchedDraft.landing_template, 'table');
+    assert.equal(state.launchedDraft.landing_template_source, 'user');
+    assert.equal(state.accountLaunched.brand.site_locale, 'en');
+    assert.equal(state.accountLaunched.brand.preset, 'threshold');
+    assert.equal(state.accountLaunched.brand.typography.display.family, 'Inter Tight');
     await products.getByText('Being set up').waitFor(); // (the form is gone: it cannot be started twice)
 
     // ── one from a website, whose price is paid in the browser ──────────────────────────────────────────────────
@@ -279,6 +310,10 @@ test('Settings: products, starting one, the setup and the copied website', { tim
     wroteNothing();
     await yes('Save and open the browser');
     await products.getByText('Finish it in your browser').waitFor();
+    assert.equal(state.accountDraft.country, undefined);
+    assert.equal(state.accountDraft.site_locale, undefined);
+    assert.equal(state.accountDraft.brand_preset, undefined);
+    assert.equal(state.accountDraft.landing_template, undefined);
     assert.match((await opened())[0], /\/onboarding\/wizard\/9300$/);
     assert.ok(!run.asked().includes('POST /onboarding/wizard/complete'));
     await press('I am done, look again');
@@ -430,11 +465,16 @@ test('Full wizard and saving a native draft both allow a return without launchin
     await press('Continue');
     await field('Name', products).fill('Issue tracker');
     await field('Who it is for', products).fill('Small teams');
+    await field('Target market', products).selectOption('PT');
+    await products.getByRole('button', { name: 'SEO', exact: true }).click();
     await press('Save for later');
     await yes('Save draft');
     await press('New product');
     await products.getByText('Issue tracker', { exact: true }).waitFor();
     assert.equal(state.accountDraft.target_audience, 'Small teams');
+    assert.equal(state.accountDraft.site_locale, 'pt');
+    assert.equal(state.accountDraft.site_locale_explicit, false);
+    assert.deepEqual(state.accountDraft.plan_features, ['hosting', 'seo']);
     assert.equal(state.accountDraft.completed, false);
     assert.ok(!run.asked().includes('POST /onboarding/wizard/complete'));
     run.clean();

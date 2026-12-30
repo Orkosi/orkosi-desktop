@@ -17,7 +17,8 @@ import { useOrkosi } from '../../context.js';
 import { call } from '../../../desktop.js';
 import { Columns, Field, Icon, Load, Panel, Picture, useAct, useConfirm, useLoad } from '../../kit.jsx';
 import { Note, hostOf } from './_parts.jsx';
-import { draftOf, launchOf, stateOf } from './_products.js';
+import { Audience, Layout, Look, ProductGoals } from './_product-choices.jsx';
+import { draftOf, launchOf, stateOf, reviewed, layoutFacts, LANGUAGES } from './_products.js';
 
 export function Review({ from, kinds, brands, onDone }) {
   const { go, toast, origin, reloadProducts, setProduct } = useOrkosi();
@@ -27,8 +28,26 @@ export function Review({ from, kinds, brands, onDone }) {
   const [payment, setPayment] = useState(null);
   const [started, setStarted] = useState(null);
   const [waiting, setWaiting] = useState(false);
-  const set = (key) => (e) => setA({ ...a, [key]: e.target.value });
-  const quote = useLoad(async () => itemOf(await api.get('/billing/products/quote', { product_type: a.type || undefined })), [a.type]);
+  const layoutKey = JSON.stringify(layoutFacts(a));
+  const change = (patch) => {
+    const next = { ...a, ...patch };
+    if (JSON.stringify(layoutFacts(next)) !== layoutKey) next.layout = '';
+    setA(next);
+  };
+  const set = (key) => (e) => change({ [key]: e.target.value });
+  const markets = useLoad(async () => {
+    const meta = (await api.get('/onboarding/wizard/market-tags'))?.meta;
+    return {
+      ...meta,
+      markets: Array.isArray(meta?.markets) ? meta.markets.filter((row) => row?.code && row.label && LANGUAGES[row.locale]) : [],
+    };
+  }, []);
+  const values = reviewed(a, markets.data);
+  const features = a.goals.join(',');
+  const quote = useLoad(
+    async () => itemOf(await api.get('/billing/products/quote', { product_type: a.type || undefined, features })),
+    [a.type, features],
+  );
   const kept = useLoad(() => api.get('/onboarding/brand/state').then(itemOf, () => null), []);
   // (a website can only become a kind that has pages; a kind that is not sold yet is not offered)
   const offered = kinds.filter((k) => k.in_catalogue && !k.coming_soon && (!a.importId || k.kind === 'app'));
@@ -36,7 +55,7 @@ export function Review({ from, kinds, brands, onDone }) {
   const q = quote.data;
   const paid = q?.kind === 'billed_line';
   const refused = q?.kind === 'not_allowed';
-  const ok = a.name.trim() && chosen && !kept.loading && (paid || q?.kind === 'included');
+  const ok = a.name.trim() && chosen && !kept.loading && !markets.loading && (paid || q?.kind === 'included');
 
   // The host id of a paid launch is the draft row. Never guess from a name or the newest product.
   const open = async (result) => {
@@ -56,9 +75,9 @@ export function Review({ from, kinds, brands, onDone }) {
     go('setup');
   };
   const save = async () => {
-    const draft = itemOf(await api.put('/products/drafts', draftOf(a)));
+    const draft = itemOf(await api.put('/products/drafts', draftOf(values)));
     if (!/^[1-9]\d*$/.test(String(draft?.draftId))) throw new Error('The draft could not be saved. Try again.');
-    await api.post('/onboarding/brand/state', stateOf(a));
+    await api.post('/onboarding/brand/state', stateOf(values));
     return draft;
   };
   const start = async (saveOnly = false) => {
@@ -96,11 +115,11 @@ export function Review({ from, kinds, brands, onDone }) {
         await call('open:external', url);
         return null;
       }
-      return itemOf(await api.post('/onboarding/wizard/complete', launchOf(a, draft.draftId), undefined, { slow: true }));
+      return itemOf(await api.post('/onboarding/wizard/complete', launchOf(values, draft.draftId), undefined, { slow: true }));
     });
     if (!made) return;
     setStarted(made);
-    api.post('/onboarding/brand/state', stateOf(a, true)).catch(() => {}); // (started: the kept answers are finished)
+    api.post('/onboarding/brand/state', stateOf(values, true)).catch(() => {}); // (started: the kept answers are finished)
     toast(`${a.name.trim()} is being set up.`, 'ok');
     await open(made);
   };
@@ -142,7 +161,7 @@ export function Review({ from, kinds, brands, onDone }) {
           <div className="ac-bar" role="group" aria-label="Proposed names">
             <span className="muted">Proposed:</span>
             {a.names.map((n) => (
-              <button key={n} type="button" className="btn btn-sm" aria-pressed={a.name === n} onClick={() => setA({ ...a, name: n })}>
+              <button key={n} type="button" className="btn btn-sm" aria-pressed={a.name === n} onClick={() => change({ name: n })}>
                 {n}
               </button>
             ))}
@@ -161,7 +180,7 @@ export function Review({ from, kinds, brands, onDone }) {
           <select
             className="input select"
             value={chosen ? a.type : ''}
-            onChange={(e) => setA({ ...a, type: e.target.value, typeSource: a.importId ? 'user' : null })}
+            onChange={(e) => change({ type: e.target.value, typeSource: a.importId ? 'user' : null })}
           >
             {!chosen && <option value="">Pick one</option>}
             {offered.map((k) => (
@@ -177,6 +196,13 @@ export function Review({ from, kinds, brands, onDone }) {
           </Note>
         )}
       </Panel>
+      <Audience answers={a} change={change} catalogue={markets.data} />
+      {!markets.loading && !markets.data?.markets?.length && (
+        <button type="button" className="btn btn-sm" onClick={() => markets.reload()}>
+          Retry markets
+        </button>
+      )}
+      <ProductGoals answers={a} change={change} />
       <Panel title="Its brand" hint="You can change all of it later in the brand kit.">
         {brands.length > 0 && (
           <Field label="Brand">
@@ -190,6 +216,7 @@ export function Review({ from, kinds, brands, onDone }) {
             </select>
           </Field>
         )}
+        {a.cloneMode !== 'faithful' && <Look answers={a} change={change} from={from} />}
         <Columns>
           <Field label="Main colour">
             <input className="ac-colour" type="color" value={a.primary} onChange={set('primary')} />
@@ -204,6 +231,7 @@ export function Review({ from, kinds, brands, onDone }) {
           </div>
         )}
       </Panel>
+      {!a.importId && <Layout key={layoutKey} answers={a} change={change} />}
       <Panel title="What it costs">
         <Load state={quote}>
           {() => (
@@ -213,7 +241,7 @@ export function Review({ from, kinds, brands, onDone }) {
                 <button
                   type="button"
                   className="btn"
-                  disabled={busy || !a.name.trim() || !chosen || kept.loading}
+                  disabled={busy || !a.name.trim() || !chosen || kept.loading || markets.loading}
                   onClick={() => start(true)}
                 >
                   Save for later

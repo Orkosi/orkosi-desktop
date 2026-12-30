@@ -358,9 +358,44 @@ const productRoutes = {
     state.accountLeaving = state.accountLeaving.filter((r) => r.product_slug !== params.slug);
     return { data: { id: 1 } };
   },
-  'GET /billing/products/quote': ({ state }) => ({
-    data: { products: state.products.length, currency: 'usd', charge: null, ...QUOTES[state.accountQuote] },
+  'GET /onboarding/wizard/market-tags': () => ({
+    data: [],
+    meta: {
+      default_market: 'US',
+      markets: [
+        { code: 'US', label: 'United States', locale: 'en' },
+        { code: 'PT', label: 'Portugal', locale: 'pt' },
+        { code: 'DE', label: 'Germany', locale: 'de' },
+      ],
+    },
   }),
+  'GET /brand-presets': () => ({
+    data: [
+      {
+        slug: 'threshold',
+        name: 'Threshold',
+        mode: 'light',
+        palette: { primary: '#1F3BD6', accent: '#F59E0B' },
+        typography: { display: 'Inter Tight', body: 'Inter' },
+      },
+    ],
+  }),
+  'POST /onboarding/landing-template': ({ body, state }) => {
+    state.accountLook = body;
+    return {
+      data: {
+        suggested: { key: 'menu' },
+        options: [
+          { id: 'menu', label: 'Menu board', description: 'Let guests browse your menu before booking.' },
+          { id: 'table', label: 'Table booking', description: 'Lead with the reservation form.' },
+        ],
+      },
+    };
+  },
+  'GET /billing/products/quote': ({ state, query }) => {
+    state.accountQuotedGoals = query.features;
+    return { data: { products: state.products.length, currency: 'usd', charge: null, ...QUOTES[state.accountQuote] } };
+  },
   'GET /onboarding/brand/state': ({ state }) => ({
     data: state.accountDraft
       ? { exists: true, open_draft_id: 9300, ...state.accountDraft }
@@ -419,6 +454,7 @@ const productRoutes = {
       products: [slug],
     });
     state.accountLaunched = body;
+    state.launchedDraft = state.accountDraft;
     state.accountDraft = null;
     return [
       201,
