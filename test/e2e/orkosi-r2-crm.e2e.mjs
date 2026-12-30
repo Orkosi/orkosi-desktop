@@ -145,6 +145,10 @@ test('CRM board and Bookings agenda and statistics at the level of the website',
     await look('stats');
     await place.getByRole('region', { name: 'Per person' }).scrollIntoViewIfNeeded();
     await look('stats-charts');
+    // 90 days first: on the 30th of a month "30 days" and "This month" are the same range, so no new request
+    await place.getByRole('tab', { name: '90 days' }).click();
+    await settled();
+    await askedSoon(/GET .*\/bookings\/stats/);
     // this month: a period that starts on the first
     await place.getByRole('tab', { name: 'This month' }).click();
     await settled();
