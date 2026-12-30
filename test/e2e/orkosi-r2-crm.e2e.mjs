@@ -28,6 +28,12 @@ test('CRM board and Bookings agenda and statistics at the level of the website',
         `${route} was asked: ${JSON.stringify(all.slice(-12))}`,
       );
   };
+  // a request fired by a press may land a tick after the screen settles: wait for it (8 s) before asserting
+  const askedSoon = async (route) => {
+    for (let i = 0; i < 80 && !run.asked().some((r) => route.test(typeof r === 'string' ? r : JSON.stringify(r))); i++)
+      await new Promise((ok) => setTimeout(ok, 100));
+    asked(route);
+  };
   const look = async (name) => {
     await run.shot(`${name}-light`);
     await shell.emulateMedia({ colorScheme: 'dark' });
@@ -115,7 +121,7 @@ test('CRM board and Bookings agenda and statistics at the level of the website',
     // ── statistics: the five figures, the bars, the donuts, the rankings ───────────────────────────────────────
     await place.getByRole('tab', { name: 'Statistics' }).click();
     await settled();
-    asked(/GET .*\/bookings\/stats/);
+    await askedSoon(/GET .*\/bookings\/stats/);
     await place.getByText('Revenue from appointments').waitFor();
     // no-shows: 1 of the 11 that were due (confirmed + completed + no_show) is 9%
     await place.getByText('9%').first().waitFor();
@@ -137,7 +143,7 @@ test('CRM board and Bookings agenda and statistics at the level of the website',
     // this month: a period that starts on the first
     await place.getByRole('tab', { name: 'This month' }).click();
     await settled();
-    asked(/GET .*\/bookings\/stats/);
+    await askedSoon(/GET .*\/bookings\/stats/);
     await place
       .getByText(/^1 [A-Z][a-z]{2} to /)
       .first()
