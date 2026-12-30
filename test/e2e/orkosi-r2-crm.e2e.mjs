@@ -30,9 +30,14 @@ test('CRM board and Bookings agenda and statistics at the level of the website',
   };
   // a request fired by a press may land a tick after the screen settles: wait for it (8 s) before asserting
   const askedSoon = async (route) => {
-    for (let i = 0; i < 80 && !run.asked().some((r) => route.test(typeof r === 'string' ? r : JSON.stringify(r))); i++)
-      await new Promise((ok) => setTimeout(ok, 100));
-    asked(route);
+    // run.asked() empties its list on every call: keep what each poll returns
+    const seen = [];
+    const hit = () => seen.some((r) => route.test(typeof r === 'string' ? r : JSON.stringify(r)));
+    for (let i = 0; i < 80 && !hit(); i++) {
+      seen.push(...run.asked());
+      if (!hit()) await new Promise((ok) => setTimeout(ok, 100));
+    }
+    assert.ok(hit(), `${route} was asked: ${JSON.stringify(seen.slice(-12))}`);
   };
   const look = async (name) => {
     await run.shot(`${name}-light`);
