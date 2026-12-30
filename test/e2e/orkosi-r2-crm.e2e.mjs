@@ -28,6 +28,17 @@ test('CRM board and Bookings agenda and statistics at the level of the website',
         `${route} was asked: ${JSON.stringify(all.slice(-12))}`,
       );
   };
+  // a request fired by a press may land a tick after the screen settles: wait for it (8 s) before asserting
+  const askedSoon = async (route) => {
+    // run.asked() empties its list on every call: keep what each poll returns
+    const seen = [];
+    const hit = () => seen.some((r) => route.test(typeof r === 'string' ? r : JSON.stringify(r)));
+    for (let i = 0; i < 80 && !hit(); i++) {
+      seen.push(...run.asked());
+      if (!hit()) await new Promise((ok) => setTimeout(ok, 100));
+    }
+    assert.ok(hit(), `${route} was asked: ${JSON.stringify(seen.slice(-12))}`);
+  };
   const look = async (name) => {
     await run.shot(`${name}-light`);
     await shell.emulateMedia({ colorScheme: 'dark' });
@@ -115,7 +126,7 @@ test('CRM board and Bookings agenda and statistics at the level of the website',
     // ── statistics: the five figures, the bars, the donuts, the rankings ───────────────────────────────────────
     await place.getByRole('tab', { name: 'Statistics' }).click();
     await settled();
-    asked(/GET .*\/bookings\/stats/);
+    await askedSoon(/GET .*\/bookings\/stats/);
     await place.getByText('Revenue from appointments').waitFor();
     // no-shows: 1 of the 11 that were due (confirmed + completed + no_show) is 9%
     await place.getByText('9%').first().waitFor();
@@ -134,10 +145,14 @@ test('CRM board and Bookings agenda and statistics at the level of the website',
     await look('stats');
     await place.getByRole('region', { name: 'Per person' }).scrollIntoViewIfNeeded();
     await look('stats-charts');
+    // 90 days first: on the 30th of a month "30 days" and "This month" are the same range, so no new request
+    await place.getByRole('tab', { name: '90 days' }).click();
+    await settled();
+    await askedSoon(/GET .*\/bookings\/stats/);
     // this month: a period that starts on the first
     await place.getByRole('tab', { name: 'This month' }).click();
     await settled();
-    asked(/GET .*\/bookings\/stats/);
+    await askedSoon(/GET .*\/bookings\/stats/);
     await place
       .getByText(/^1 [A-Z][a-z]{2} to /)
       .first()
