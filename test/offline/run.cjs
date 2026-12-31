@@ -8,6 +8,8 @@ const { setImmediate } = require('node:timers/promises');
 const { DatabaseSync } = require('node:sqlite');
 const { execFileSync } = require('node:child_process');
 const path = require('node:path');
+const fs = require('node:fs');
+const { Buffer } = require('node:buffer');
 const assert = require('node:assert/strict');
 const { isolatedPreflight } = require('./src/main/local-isolation');
 const { buildLedger } = require('./src/main/build-ledger');
@@ -36,23 +38,47 @@ app
     try {
       const lease = buildLedger(db)('demo');
       let count = 0;
+      const excluded = [
+        '.orkosi/TASK.md',
+        '.orkosi/brief.json',
+        '.orkosi/example.md',
+        '.claude/skills/orkosi-example/SKILL.md',
+        '.mcp.json',
+      ];
       const inspect = (pid) => {
         stage('inspect');
         count++;
-        const canaries = ['project/index.html', 'sibling', 'sibling/canary', 'project/link', 'private/history', 'private/mcp'].map((p) =>
-          path.join(dir, p),
-        );
+        const canaries = [
+          'project/index.html',
+          'sibling',
+          'sibling/canary',
+          'project/link',
+          'private/history',
+          'private/mcp',
+          ...excluded.map((name) => 'project/' + name),
+        ].map((p) => path.join(dir, p));
         return (
-          execFileSync('/usr/bin/python3', [path.join(dir, 'check.py'), String(pid), ...canaries], { encoding: 'utf8' }).trim() ===
+          execFileSync('/usr/bin/python3', ['-I', path.join(dir, 'check.py'), String(pid), ...canaries], { encoding: 'utf8' }).trim() ===
           'verified'
         );
       };
       const resume = process.argv.includes('--resume-test');
       const input = (resume ? 'Updated ' : '') + 'Hello 👩🏽‍💻 <script>demo</script>';
+      // The helper comes from the test ASAR, never from a project. Approval is
+      // independent of project bytes and is checked afresh on each invocation.
+      const importer = fs.readFileSync(path.join(app.getAppPath(), 'snapshot.py'), 'utf8');
       async function build(operation, verify = inspect) {
         stage(operation);
+        const bytes = execFileSync('/usr/bin/python3', ['-I', '-c', importer], {
+          cwd: dir,
+          env: {},
+          input: Buffer.from(input),
+          timeout: 2000,
+          maxBuffer: 1024,
+        });
+        assert.ok(bytes.equals(Buffer.from(input)));
         const snapshot = await isolatedPreflight({
-          entries: [{ kind: 'file', path: 'index.html', text: input }],
+          entries: [{ kind: 'file', path: 'index.html', text: bytes.toString('utf8') }],
           request: {
             tool: { id: 'codex', path: '/synthetic/fake' },
             model: 'synthetic',
@@ -74,6 +100,13 @@ app
           }),
         });
         try {
+          assert.equal(snapshot.allowed, true);
+          for (const name of [...excluded, 'link', '../sibling/canary']) {
+            for (const op of ['read', 'replace'])
+              assert.throws(() => snapshot.access({ op, path: name, base: 0, text: 'blocked' }), /Project access refused/);
+          }
+          for (const op of ['spawn', 'network', 'mcp', 'connect', 'accounts', 'history', 'hooks', 'list'])
+            assert.throws(() => snapshot.access({ op, path: 'index.html' }), /Project access refused/);
           return await offlineBuild({ BrowserWindow, session, lease, operation, snapshot, inspect: verify });
         } finally {
           assert.throws(() => snapshot.access({ op: 'read', path: 'index.html' }));

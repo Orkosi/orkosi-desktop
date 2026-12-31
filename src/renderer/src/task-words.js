@@ -46,3 +46,7 @@ export const OWN_WORDS = {
 };
 /** The states a person may take a task from (Orkosi's own rule: lib/tasks/own-build.js). */
 export const TAKEABLE = new Set(['todo', 'backlog', 'fix_needed', 'on_hold']);
+
+/** Older list responses omit output_type. Keep their existing behaviour and let the server decide. */
+export const codeOutput = (task) => task?.output_type == null || task.output_type === 'code';
+export const canTake = (task) => codeOutput(task) && TAKEABLE.has(task.status);

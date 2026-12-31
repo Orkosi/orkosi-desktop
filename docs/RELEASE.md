@@ -158,6 +158,18 @@ where:
   architectures. Windows source tests and Linux checks on this revision still had failures. The
   installer run created no release because it was a pull request.
 
+- For the 0.16.0 candidate at [56d9cfe](https://github.com/Orkosi/orkosi-desktop/commit/56d9cfe0ddbc7c00e07095628b4d224889596a0c),
+  all 28 [desktop checks](https://github.com/Orkosi/orkosi-desktop/actions/runs/52122780951) and all seven
+  [build and installer jobs](https://github.com/Orkosi/orkosi-desktop/actions/runs/52122780964) passed.
+  This includes the six source groups on Windows x64, Intel macOS and Ubuntu x64, the installed app on
+  Intel macOS and both Windows architectures, and the installed Linux tests on both architectures.
+  An Apple silicon Mac ran 1,088 applicable unit tests and all 163 source end-to-end tests, including
+  the website task contract. Its installer checked the disk image against the release checksum and
+  installed a locally sealed copy in a separate folder. The final Mac files were rebuilt from the same
+  application code using Developer ID signing. Apple accepted both apps and both disk images. The apps
+  inside the images and update archives passed Gatekeeper and stapled ticket checks. Windows installers
+  still have no publisher signature.
+
 ## The builds GitHub can make
 
 [Desktop checks](../.github/workflows/desktop.yml) run on pull requests and pushes to `main`.
@@ -175,6 +187,14 @@ not prevent later suites in its group from running. On Windows, shell fixtures r
 Individual tests for OS-specific facilities still apply only on supported systems. The local port list,
 for example, uses `ss` or `lsof` on Linux and `lsof` on macOS.
 
+[Installed upgrades](../.github/workflows/updater-proof.yml) exercise the real x64 AppImage and Windows
+installers on disposable runners. For a new candidate, update `scripts/updater-candidate.json` with the
+successful release run ID, source commit, version, both artifact IDs and digests, and the SHA-256 values
+of the x64 installers in the release checksum list. Open a pull request while the artifacts are available.
+The test builds a lower version of the same source, downloads the candidate from a local feed through
+Settings and checks that the new program starts with the same profile. The public 0.15.3 app predates
+self-update. The test does not cover migration from it or a Mac update.
+
 [Release](../.github/workflows/release.yml) runs for version tags and for changes to the packaging workflow,
 distribution scripts or builder configuration in pull requests to `dev`. Each builder checks its source and
 produces its platform's files. The Windows and Linux builders use `--also-archive` to package the same app
@@ -190,33 +210,20 @@ Rui reviews and publishes the draft. Pull requests cannot create or change a rel
 
 ## Signing: what each system asks for
 
-None of this exists yet; until it does every system warns once on first open.
+[Signing a desktop release](SIGNING.md) covers the credentials and commands for both platforms.
+The regular workflow produces candidates. Verify the actual downloaded files before claiming a signed release.
 
-- **macOS**: an Apple Developer ID Application certificate and Apple's check of the app (notarization). Without
-  them a downloaded copy is refused on its first open ("Apple could not verify Orkosi is free of malware") and
-  opens only after Open Anyway in System Settings, Privacy and Security (macOS 15 and later no longer offer
-  right-click, Open). The build does both by itself once the two things below are on the Mac that builds
-  (`scripts/mac-signing.mjs` asks the keychain; `npm run dist -- mac` says in its first line which of the three
-  cases it is). Nothing in `electron-builder.yml` has to change. This path was written without a certificate at
-  hand: the first build with one is its first real run.
-  1. The certificate. Join the Apple Developer Program with the company's Apple account
-     (developer.apple.com/programs, 99 USD a year). Then in Xcode: Settings, Accounts, add that account, Manage
-     Certificates, the plus button, "Developer ID Application". `security find-identity -v -p codesigning` lists it.
-  2. The sign-in for Apple's notary, stored in the keychain under the name `orkosi-notary`. Make an app-specific
-     password at account.apple.com (Sign-In and Security, App-Specific Passwords), then run
-     `xcrun notarytool store-credentials orkosi-notary --apple-id <the Apple account> --team-id <the ten characters in the certificate's name>`
-     and paste the password when it asks. It is kept by the keychain and never written to a file of this repository.
-  3. `npm run dist -- mac`: the app is signed with the hardened runtime, sent to the notary, and Apple's answer is
-     stapled to the app and to the `.dmg`, so both open without a refusal and without a network.
-     `spctl --assess --type open --context context:primary-signature -v release/Orkosi-<version>-arm64.dmg`
-     answers "accepted, source=Notarized Developer ID".
-- **Windows** supports a signing certificate on a Windows runner. See [Signing a tag](SIGNING.md) for both Windows
-  and macOS. Each platform can require verified signatures independently.
+- **macOS** uses a Developer ID Application certificate and notarization. The build checks the app and the disk image.
+  `spctl --assess --type open --context context:primary-signature -v release/Orkosi-<version>-mac-arm64.dmg`
+  should report “accepted” and “Notarized Developer ID”.
+- **Windows** uses Microsoft Artifact Signing, a Windows certificate store identity or a protected PFX on a
+  Windows runner. The app and installer must both have a valid timestamped signature from the selected publisher.
 - **Linux**: nothing to sign. The `.deb` installs the sandbox helper with the rights it needs. An unpacked
-  `.tar.gz` on a system that does not let such a program build its sandbox (Ubuntu 24.04 and later) stopped before
-  it showed anything, up to 0.13.2. From 0.13.3 `orkosi` is a small launcher (`build/linux-launcher.sh`, put in
-  place by `scripts/after-pack.cjs`; the program is `orkosi-bin`) that starts the app the way the system allows and
-  prints the one command that turns the sandbox on.
+  `.tar.gz` or AppImage can face restrictions on user namespaces. The launcher (`build/linux-launcher.sh`)
+  checks for a usable helper or permission to create a namespace. If blocked, it recommends the `.deb` on
+  Debian or Ubuntu, or [support](https://orkosi.com/support). Keep the system's security settings enabled.
+  The archive installer checks the sandbox before replacing an older copy. A blocked upgrade leaves the old
+  installation intact. On a clean destination, explicit `--no-open` can still stage files for another host.
 
 ## Updates
 
@@ -230,12 +237,11 @@ bar, "Cancel"), checks it against the sha512 of the feed, and puts it in place a
 app next quits). A file that does not match, the network gone mid download, or a feed with no file for this computer
 is said in one plain line and nothing is installed. The copies that can:
 
-| System  | Which copy                                 | Why the others cannot                                          |
-| ------- | ------------------------------------------ | -------------------------------------------------------------- |
-| macOS   | signed with a Developer ID (and notarized) | Apple's updater refuses a copy without one; today's builds are |
-|         |                                            | sealed locally, so none can until "Signing" above is done      |
-| Windows | put in place by the `.exe` installer       | a copy unpacked from the `.zip` has no installer to run        |
-| Linux   | the `.AppImage`                            | a copy unpacked from the `.tar.gz` is not one file to replace  |
+| System  | Which copy                                 | Why the others cannot                                         |
+| ------- | ------------------------------------------ | ------------------------------------------------------------- |
+| macOS   | signed with a Developer ID (and notarized) | Apple's updater requires a valid publisher signature          |
+| Windows | put in place by the `.exe` installer       | a copy unpacked from the `.zip` has no installer to run       |
+| Linux   | the `.AppImage`                            | a copy unpacked from the `.tar.gz` is not one file to replace |
 
 The copy reads itself at start (`codesign` on a Mac, the uninstaller beside the program on Windows, `APPIMAGE` on
 Linux); the others keep offering the download as before and say why in one line. The feed is the release page of

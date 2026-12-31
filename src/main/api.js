@@ -75,19 +75,21 @@ function createApi({ base, key, fetch: fetchImpl = fetch, userAgent = 'orkosi-de
     listProducts: async () => data(await request('GET', `/products${query({ limit: 100 })}`)) || [],
     listTasks: async ({ product, status, limit = 100 } = {}) =>
       data(await request('GET', `/tasks${query({ product_slug: product, status, limit })}`)) || [],
+    integrationStatus: async (taskId) => data(await request('GET', `/tasks/${id(taskId)}/integrations/status`)),
+    integrationCall: async (taskId, body) => data(await request('POST', `/tasks/${id(taskId)}/integrations/call`, body)),
     getTask: async (taskId) => data(await request('GET', `/tasks/${id(taskId)}`)),
     /**
      * A new task of a product, through the one door every task is created by. A refusal comes back in the door's own
      * words (a very similar task is open, the workspace has no credits, the product has no repository).
      */
-    createTask: async ({ product, title, description, code = false }) =>
+    createTask: async ({ product, title, description, here = false, tool }) =>
       data(
         await request('POST', '/tasks', {
           product_slug: String(product),
           title: String(title),
           description: String(description || ''),
-          // a task its writer builds with a coding tool is code by their own word: the door does not guess its kind
-          ...(code ? { output_type: 'code' } : {}),
+          // Reserve on creation so a remote worker cannot claim the task before this computer opens it.
+          ...(here ? { output_type: 'code', builder: 'own_tool', tool } : {}),
         }),
       ),
     /** The task's report as Orkosi wrote it: { title, status, pr_url, completed_at, markdown }. */

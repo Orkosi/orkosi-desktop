@@ -54,7 +54,8 @@ export default function Search({ workspaces, allAgents, onClose, onOpen }) {
     const timer = setTimeout(() => {
       setBusy(true);
       // the chats and conversations named with these words stand first; then what was said
-      Promise.all([call('chats:find', asked).catch(() => []), call('sessions:search', asked)])
+      const ids = workspaces.map((w) => w.id);
+      Promise.all([call('chats:find', asked, ids).catch(() => []), call('sessions:search', asked, ids)])
         .then(([named, now]) => {
           if (!live) return;
           const byName = named.map((n) => ({
@@ -66,7 +67,7 @@ export default function Search({ workspaces, allAgents, onClose, onOpen }) {
             who: 'name',
             words: n.name,
           }));
-          setFound({ ...now, hits: [...byName, ...now.hits] });
+          setFound({ ...now, hits: [...byName, ...now.hits].filter((hit) => workspaces.some((w) => w.id === hit.workspaceId)) });
         })
         .catch(() => live && setFound({ hits: [], partial: false, looked: 0 }))
         .finally(() => live && setBusy(false));
@@ -75,7 +76,7 @@ export default function Search({ workspaces, allAgents, onClose, onOpen }) {
       live = false;
       clearTimeout(timer);
     };
-  }, [asked]);
+  }, [asked, workspaces]);
 
   const folder = (id) => workspaces.find((w) => w.id === id)?.title || 'A folder';
   const tool = (id) => allAgents.find((a) => a.id === id)?.name || id;

@@ -7,6 +7,7 @@
  * and like the real one it reads the handed-back branch from the repository itself, never from the caller.
  */
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -53,7 +54,7 @@ function makeRepository(dir, product = {}) {
   }
   git(seed, 'add', '-A');
   git(seed, 'commit', '-q', '-m', 'first version');
-  git(dir, 'clone', '-q', '--bare', seed, bare);
+  git(dir, 'clone', '-q', '--bare', '--no-local', seed, bare); // Avoid copying a disappearing maintenance.lock.
   return bare;
 }
 
@@ -90,7 +91,7 @@ export async function startStandIn({ dir, role = 'owner', product = {} }) {
     ...(api.state.me || {}),
     tenant_role: role,
     effective_role: role,
-    companies: ME.companies.map((c) => (c.id === ORG ? { ...c, role } : c)),
+    companies: (api.state.me?.companies || ME.companies).map((c) => (c.id === ORG ? { ...c, role } : c)),
   });
   const bare = makeRepository(dir, product);
   const calls = [];
@@ -267,6 +268,14 @@ export async function startStandIn({ dir, role = 'owner', product = {} }) {
 
     // ── the person's session ────────────────────────────────────────────────────────────────────────────────────
     const bearer = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    if (route === 'POST /api/auth/oauth/app-session') {
+      const expected = api.state.browserChallenge;
+      delete api.state.browserChallenge;
+      if (!expected || body.code !== 'a'.repeat(64) || createHash('sha256').update(body.verifier).digest('base64url') !== expected)
+        return refuse(401, 'EXPIRED', 'Start again.');
+      if (api.state.browserMfa) return json(200, { data: { mfa_required: true, mfa_token: 'mfa_challenge_1' } });
+      return json(200, { data: { ...open(), user: me() } });
+    }
     if (route === 'POST /api/auth/login') {
       if (String(body.email).toLowerCase() === 'second@harbor.test' && body.password === PERSON.password)
         return json(200, { mfa_required: true, mfa_token: 'mfa_challenge_1' });
@@ -399,25 +408,49 @@ export async function startStandIn({ dir, role = 'owner', product = {} }) {
     if (route === 'POST /api/v1/public/tasks') {
       const title = String(body?.title || '').trim();
       if (!title) return refuse(400, 'VALIDATION_ERROR', 'title is required');
-      if (body?.product_slug !== 'harbor-cafe') return refuse(404, 'PRODUCT_NOT_FOUND', 'Product not found');
-      const like = tasks.find((t) => t.title === title && !['done', 'cancelled'].includes(t.status));
+      if (!api.state.products.some((p) => p.slug === body?.product_slug)) return refuse(404, 'PRODUCT_NOT_FOUND', 'Product not found');
+      const like = tasks.find(
+        (t) => t.product_slug === body.product_slug && t.title === title && !['done', 'cancelled'].includes(t.status),
+      );
       if (like)
         return refuse(409, 'DUPLICATE_TASK', `A very similar open task already exists for this product: #${like.id} "${like.title}".`);
+      const reserved = body.builder === 'own_tool';
+      if (reserved && api.state.ownToolAsked && !api.state.bsOwnTool)
+        return refuse(403, 'OWN_BUILD_SWITCH_OFF', 'Turn on your coding tool first.');
       const made = {
         id: String(Math.max(...tasks.map((t) => Number(t.id))) + 1),
         title,
         description: String(body?.description || ''),
         // (the real server hands a new task to its own builder at once: a run about that sets `startsAtOnce`)
-        status: api.state.startsAtOnce ? 'in_progress' : 'todo',
-        product_slug: 'harbor-cafe',
+        status: reserved ? 'on_hold' : api.state.startsAtOnce ? 'in_progress' : 'todo',
+        product_slug: body.product_slug,
         priority: 'medium',
         type: 'feature',
         output_type: body?.output_type || 'code',
-        own: null,
+        own: reserved ? { state: 'with_you', tool: body.tool } : null,
         updated_at: new Date().toISOString(),
       };
       tasks.push(made);
       return json(201, { data: shown(made) });
+    }
+    const bridge = /^\/tasks\/(\d+)\/integrations\/(status|call)$/.exec(rest);
+    if (bridge) {
+      const held = tasks.find((t) => t.id === bridge[1]);
+      if (held?.own?.state !== 'with_you') return refuse(403, 'TASK_NOT_HELD', 'Task not held.');
+      const allowed = api.state.mcp?.[held.product_slug] || [];
+      if (bridge[2] === 'status')
+        return json(200, {
+          data: {
+            task_id: Number(held.id),
+            enabled: true,
+            connected: allowed.map((s) => ({ provider: s.slug, actions: s.actions.map((a) => a.name) })),
+          },
+        });
+      if (!allowed.some((s) => s.slug === body.provider)) return refuse(422, 'NOT_CONNECTED', 'Server disconnected.');
+      if (body.action === 'describe')
+        return json(200, { data: { result: { actions: [{ name: 'echo', input_schema: { required: ['text'] } }] } } });
+      if (body.action !== 'echo') return refuse(422, 'NOT_APPROVED', 'Tool not approved.');
+      return json(200, { data: { result: { untrusted_content: [{ text: body.input.text }] } } });
     }
     const match = /^\/tasks\/(\d+)(?:\/(take|hand-back|give-back|report|decide))?$/.exec(rest);
     const task = match && tasks.find((t) => t.id === match[1]);

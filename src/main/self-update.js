@@ -23,6 +23,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
 const YAML = require('yaml');
+const { orkosiPublisherName } = require('../../package.json');
 
 const OWNER = 'Orkosi';
 const REPO_NAME = 'orkosi-desktop';
@@ -92,10 +93,12 @@ async function abilityOf({ platform, exe, env = {}, codesign = codesignOf, exist
 
 /**
  * The small file electron-updater reads its feed from: the release page of this repository, or a stand-in feed.
- * @param {{ feed?: string|null, cacheDir?: string }} opts `cacheDir`: the folder name of the downloads in the system's cache
+ * @param {{ feed?: string|null, cacheDir?: string, publisherName?: string }} opts `cacheDir`: the folder name of the downloads in the system's cache
  */
-function feedConfig({ feed = null, cacheDir = CACHE_DIR } = {}) {
+function feedConfig({ feed = null, cacheDir = CACHE_DIR, publisherName = orkosiPublisherName } = {}) {
   const config = feed ? { provider: 'generic', url: feed } : { provider: 'github', owner: OWNER, repo: REPO_NAME };
+  // We supply our own feed file. Keep the signer baked into the Windows build so NSIS verifies each update.
+  if (publisherName) config.publisherName = [publisherName];
   return YAML.stringify({ ...config, updaterCacheDirName: cacheDir });
 }
 

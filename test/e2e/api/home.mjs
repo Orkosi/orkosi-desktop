@@ -293,7 +293,19 @@ const taskRoutes = {
   },
   'POST /tasks/followups/create-all': () => ({ data: { filed: [], existing: 1, failed: [], tasks: 1 } }),
   'POST /tasks/estimate': ({ body }) => ({
-    data: { credits: 320, low: 140, high: 900, confidence: 'range', balance_credits: 48200, sufficient: true, title: body.title },
+    data: {
+      credits: 320,
+      low: 140,
+      high: 900,
+      confidence: 'range',
+      words:
+        body.output_type === 'report'
+          ? 'between 1 and 2 credits, billed on what it actually uses'
+          : 'between 140 and 900 credits, billed on what it actually uses',
+      balance_credits: 48200,
+      sufficient: true,
+      title: body.title,
+    },
   }),
   'POST /customer/agents/tasks': ({ body, state }) => {
     limitHit(state, 'credits'); // (a free workspace out of credits: the refusal names the limit)
@@ -339,10 +351,10 @@ const taskRoutes = {
       id: t.id,
       title: t.title,
       current_status: t.status,
-      stage: on ? 'building' : t.status,
+      stage: on ? 'writing' : t.status,
       progress_percentage: on ? 42 : over ? 100 : 0,
       step_label: on ? 'Writing the form' : null,
-      doing_now: on ? 'Writing the form where people ask for an evening' : null,
+      doing_now: on ? { kind: 'writing', text: 'Writing the form where people ask for an evening', since: ago(1) } : null,
       attempt: { n: 1, max: 5 },
       timeline: [
         step('understanding', 'Understanding your request', on || over ? ago(1) : null),
@@ -489,6 +501,20 @@ const taskRoutes = {
               mime_type: 'text/markdown',
               metadata: {},
               created_at: ago(26),
+            },
+            {
+              id: 72,
+              output_type: 'data',
+              filename: 'items.csv',
+              content_preview: 'item,count\n# Mugs,12\nPlates,18',
+              mime_type: 'text/csv; charset=utf-8',
+            },
+            {
+              id: 73,
+              output_type: 'data',
+              filename: 'items.json',
+              content_preview: '[\n  {"item":"**Mugs**","count":12}\n]',
+              mime_type: 'application/json; charset=utf-8',
             },
           ],
   }),

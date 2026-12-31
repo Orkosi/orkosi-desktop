@@ -9,10 +9,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { ME } from './api/core.mjs';
 import { signedIn } from './orkosi-helper.mjs';
 
 test('Home: tasks, the overview, the mission, the journey and the widgets', { timeout: 240000 }, async () => {
-  const run = await signedIn({ name: 'home' });
+  const run = await signedIn({
+    name: 'home',
+    before: ({ api }) => {
+      api.state.me = { ...api.state.me, companies: ME.companies.map((c) => ({ ...c, is_test_fleet: c.id === ME.active_tenant_id })) };
+    },
+  });
   const { shell } = run;
   const state = run.standIn.api.state;
   const taskOf = (id) => state.homeTasks.find((t) => t.id === String(id));
@@ -108,6 +114,10 @@ test('Home: tasks, the overview, the mission, the journey and the widgets', { ti
     await press('All tasks');
     await tasks.getByText('New photo for the top of the site').click();
     await said('It shows the terrace in the morning');
+    assert.deepEqual(await tasks.locator('.hm-output pre').allInnerTexts(), [
+      'item,count\n# Mugs,12\nPlates,18',
+      '[\n  {"item":"**Mugs**","count":12}\n]',
+    ]);
     await run.shot('task-done');
     await tasks.getByRole('button', { name: 'Start', exact: true }).click();
     await yes('Start it');
@@ -122,10 +132,23 @@ test('Home: tasks, the overview, the mission, the journey and the widgets', { ti
     await press('New task', tasks);
     const dialog = shell.locator('.dialog');
     await dialog.getByLabel('What needs to be done?').fill('Add opening hours to the home page');
-    await dialog.getByText('Between 140 and 900 credits').waitFor();
+    await dialog.getByText('This is a test workspace.').waitFor();
+    await dialog.getByText('Between 140 and 900 credits, billed on what it actually uses.', { exact: true }).waitFor();
     await yes('Submit task');
     await dialog.getByText('Task #501 already asks for this.').waitFor();
     await dialog.getByLabel('What needs to be done?').fill('Show the tide times by the door');
+    const kind = dialog.getByLabel('Kind of work');
+    const submit = dialog.getByRole('button', { name: 'Submit task' });
+    await kind.selectOption('bug');
+    assert.ok(await submit.isEnabled());
+    await kind.selectOption('other');
+    assert.ok(await submit.isDisabled());
+    await kind.selectOption('research');
+    const details = dialog.getByLabel('Details (required)');
+    await details.fill(' SHOW  the tide times by the door ');
+    assert.ok(await submit.isDisabled());
+    await details.fill('Compare the morning and evening tides.');
+    await dialog.getByText('Between 1 and 2 credits, billed on what it actually uses.', { exact: true }).waitFor();
     const note = path.join(run.dir, 'tides.txt');
     fs.writeFileSync(note, 'High water at nine.');
     await dialog.locator('input[type="file"]').setInputFiles(note);
@@ -137,6 +160,8 @@ test('Home: tasks, the overview, the mission, the journey and the widgets', { ti
     await tasks.getByText('tides.txt').waitFor();
     wrote('POST /customer/agents/tasks');
     const made = state.homeTasks.find((t) => t.title === 'Show the tide times by the door');
+    assert.equal(made.output_type, 'report');
+    assert.equal(await tasks.getByRole('button', { name: 'Build it on this computer', exact: true }).count(), 0);
     assert.equal(made.product_slug, 'harbor-cafe');
     assert.equal(state.homeFiles[made.id][0].original_name, 'tides.txt');
 
@@ -286,4 +311,54 @@ test('editing a held platform request saves only the builder note and leaves the
   } finally {
     await run.done();
   }
+});
+
+test('structured task progress updates in place from generation to completion', { timeout: 90000 }, async () => {
+  const run = await signedIn({ name: 'task-progress' });
+  try {
+    const { shell } = run;
+    const task = run.standIn.api.state.homeTasks.find((t) => t.id === '505');
+    task.attempt_count = '1';
+    const tasks = await run.open('g-home', 'tasks');
+    await tasks.getByText(task.title, { exact: true }).click();
+    const progress = tasks.getByText('Writing the form where people ask for an evening', { exact: true });
+    await progress.waitFor({ timeout: 10000 });
+    await run.shot('generating');
+    Object.assign(task, { status: 'done', outcome_line: 'The booking form is ready.', completed_at: new Date().toISOString() });
+    // Task polling only runs in a focused page. Keep it active even on a shared CI desktop.
+    const session = await shell.context().newCDPSession(shell);
+    await session.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+    await tasks.getByText(task.outcome_line, { exact: true }).first().waitFor({ timeout: 40000 });
+    await tasks.getByText(/2 files changed/).waitFor();
+    assert.equal(await progress.count(), 0);
+    assert.ok(!(await tasks.innerText()).includes('[object Object]'));
+    await run.shot('completed');
+    run.clean();
+  } finally {
+    await run.done();
+  }
+});
+
+test('failed setup closes the signed-in fixture and removes its folder', async () => {
+  let folder;
+  let closed = false;
+  await assert.rejects(
+    signedIn({
+      name: 'setup-failure',
+      before(stand) {
+        const close = stand.close;
+        stand.close = async () => {
+          await close();
+          closed = true;
+        };
+      },
+      env(dir) {
+        folder = dir;
+        throw new Error('Fixture setup failed');
+      },
+    }),
+    /Fixture setup failed/,
+  );
+  assert.equal(closed, true);
+  assert.equal(fs.existsSync(folder), false);
 });

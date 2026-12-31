@@ -74,6 +74,14 @@ test('the feed file: the app’s own release page, or the stand-in of a test run
   );
 });
 
+test('the Windows publisher is pinned for the real updater and a local test feed', () => {
+  const { parse } = require('yaml');
+  const publisherName = 'Orkosi, Lda';
+  for (const feed of [null, 'http://127.0.0.1:1/feed/']) {
+    assert.deepEqual(parse(feedConfig({ publisherName, feed })).publisherName, [publisherName]);
+  }
+});
+
 test('what went wrong is said in plain words, never as a code', () => {
   const code = (c, message) => Object.assign(new Error(message), { code: c });
   assert.equal(problemOf(code('ERR_CHECKSUM_MISMATCH', 'sha512 checksum mismatch, expected abc, got def')), PROBLEM.checksum);

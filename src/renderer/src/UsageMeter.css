@@ -257,3 +257,10 @@
 .usage-more:hover {
   background: var(--hover);
 }
+
+.plan-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 5px 0;
+}

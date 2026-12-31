@@ -73,7 +73,7 @@ function createAccounts({ get, set, root }) {
      * A new account of a tool: a folder of its own, made here and now, and chosen.
      * @param {string} tool @param {string} name
      */
-    add(tool, name) {
+    add(tool, name, select = true) {
       if (!TOOLS[tool]) throw new Error('Accounts are for Claude Code and Codex.');
       const said = String(name || '')
         .replace(/\s+/g, ' ')
@@ -89,7 +89,7 @@ function createAccounts({ get, set, root }) {
         id = `${tool}-${slugOf(said)}-${n}`;
       const dir = path.join(root, id);
       fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); // the tool keeps its sign-in there: the person's alone
-      set({ accounts: [...was.accounts, { id, tool, name: said, dir }], current: { ...was.current, [tool]: id } });
+      set({ accounts: [...was.accounts, { id, tool, name: said, dir }], current: select ? { ...was.current, [tool]: id } : was.current });
       return list();
     },
     /** Which account a tool starts with from now on. `id` null: the computer's own. */

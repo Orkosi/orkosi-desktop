@@ -97,6 +97,7 @@ const { createLimits } = require('./limits');
 const { installCommand } = require('./orchestrate');
 const { createTranscripts, transcriptFile, summaryOf } = require('./transcript');
 const { createMainWindow } = require('./window');
+const { protocolOwner, ensureBrowserReturn } = require('./protocol-owner');
 const { createBrowserSignIn, readCallback } = require('./browser-sign-in');
 const { readAppLink, linkIn: appLinkIn } = require('./app-links');
 const { childEnv, alwaysIn } = require('./shell-env');
@@ -131,12 +132,8 @@ function start() {
   let main = null;
   /** @type {string | null} an address (a sign-in's answer, or a link to a place in the app) that arrived before the window existed */
   let earlyLink = null;
-
-  if (process.defaultApp) {
-    if (process.argv.length >= 2) app.setAsDefaultProtocolClient(APP_SCHEME, process.execPath, [path.resolve(process.argv[1])]);
-  } else {
-    app.setAsDefaultProtocolClient(APP_SCHEME);
-  }
+  let pendingCallback = null;
+  let signInReady = false;
 
   const linkIn = (argv) => appLinkIn(argv, APP_SCHEME);
 
@@ -189,12 +186,28 @@ function start() {
       return;
     }
     main.focus();
-    const result = await ctx.provider.finish(callback);
-    if (!result.ok) return main.send('session:provider-failed', { message: result.message });
-    const who = await ctx.sessionIpc.arrived(result.value).catch((err) => ({ signedIn: false, message: err.message }));
-    if (!who.signedIn) return main.send('session:provider-failed', { message: who.message || 'The sign-in could not be completed.' });
-    ctx.setTab('orkosi');
-    return main.send('session:changed', who);
+    if (!signInReady) {
+      if (ctx.provider.waiting()) pendingCallback = callback;
+      return;
+    }
+    await completeSignIn(callback);
+  }
+
+  async function completeSignIn(callback) {
+    const stage = ctx.env().origin;
+    try {
+      const result = await ctx.provider.finish(callback);
+      if (result.stale || stage !== ctx.env().origin) return;
+      if (!result.ok) return main.send('session:provider-failed', { message: result.message });
+      if (result.value?.step) return main.send('session:provider-step', result.value);
+      const who = await ctx.sessionIpc.arrived(result.value);
+      if (stage !== ctx.env().origin) return;
+      if (!who.signedIn) throw new Error('The sign-in could not be completed.');
+      ctx.setTab('orkosi');
+      main.send('session:changed', who);
+    } catch (err) {
+      main.send('session:provider-failed', { message: err.message });
+    }
   }
 
   app.whenReady().then(() => {
@@ -463,7 +476,13 @@ function start() {
     let hooks = null;
     // how much of each coding tool's plan is used, as the tools themselves report it (limits.js)
     const { resolvePath: toolPath, which: whichTool, childEnv: toolEnv } = require('./shell-env');
-    const limits = createLimits({ env: () => toolEnv(), store, searchPath: () => toolPath(), which: whichTool });
+    const limits = createLimits({
+      env: () => toolEnv(),
+      store,
+      searchPath: () => toolPath(),
+      which: whichTool,
+      signIn: require('./plan-auth').status,
+    });
     createHookServer({
       port: store.get('hookPort'),
       token: store.secret('hookToken') || undefined,
@@ -507,10 +526,32 @@ function start() {
       main?.send('app:tab', tab);
     };
 
+    protocolOwner(app, env());
+    const fixture = process.env.ORKOSI_DESKTOP_USER_DATA && ['127.0.0.1', 'localhost', '[::1]'].includes(new URL(env().origin).hostname);
+    const pendingName = 'browser-sign-in';
     const provider = createBrowserSignIn({
+      // Only a throwaway loopback fixture may use an unencrypted verifier.
+      read: () => {
+        if (!fixture && !store.encrypts()) return null;
+        try {
+          return JSON.parse(store.secret(pendingName) || 'null');
+        } catch {
+          return null;
+        }
+      },
+      save: (value) => {
+        if (fixture || store.encrypts()) store.setSecret(pendingName, value ? JSON.stringify(value) : null);
+      },
+      ...(fixture && Number(process.env.ORKOSI_DESKTOP_TEST_AUTH_MS) > 0
+        ? { lifetime: Number(process.env.ORKOSI_DESKTOP_TEST_AUTH_MS) }
+        : {}),
+      expired: (message) => main?.send('session:provider-failed', { message }),
       origin: () => env().origin,
-      openExternal: (url) => shell.openExternal(url),
-      exchange: (code, verifier) => session.signInProvider(code, verifier),
+      openExternal: (url) => {
+        ensureBrowserReturn(app, env());
+        return shell.openExternal(url);
+      },
+      exchange: (code, verifier, active) => session.signInProvider(code, verifier, active),
     });
 
     main = createMainWindow({ store, devUrl });
@@ -538,6 +579,14 @@ function start() {
       host: () => host,
       session,
       provider,
+      readyForSignIn() {
+        signInReady = true;
+        const callback = pendingCallback;
+        pendingCallback = null;
+        const name = provider.provider();
+        if (callback && name) void completeSignIn(callback);
+        return name;
+      },
       setTab,
       links,
       window: main,

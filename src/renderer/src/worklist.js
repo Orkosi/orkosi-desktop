@@ -3,7 +3,7 @@
  * in a folder) and the tasks of the product in front that are not here, one line each, under the day each was last
  * touched. Nothing here draws: Build.jsx draws the lines, Welcome.jsx the steps.
  */
-import { TAKEABLE } from './task-words.js';
+import { canTake } from './task-words.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -43,7 +43,7 @@ const FINE = new Set(['approved', 'verified', 'merged', 'done']);
 
 /** What a task that is not on this computer is doing, in one word the list can draw: its dot and its small icon. */
 export function farStateOf(task) {
-  if (TAKEABLE.has(task.status)) return 'ready';
+  if (canTake(task)) return 'ready';
   if (ASKS.has(task.status)) return 'asks';
   if (AT_WORK.has(task.status)) return 'working';
   if (FINE.has(task.status)) return 'done';
@@ -64,9 +64,9 @@ export function linesOf({ workspaces = [], tasks = [], waiting = [], most = 8, a
     .filter((t) => !here.has(Number(t.id)) && !asked.has(Number(t.id)) && !OVER.has(t.status))
     .map((t) => ({ key: `t${t.id}`, at: Date.parse(t.updated_at || t.created_at || '') || 0, task: t }))
     .sort((a, b) => b.at - a.at);
-  const ready = far.filter((line) => TAKEABLE.has(line.task.status));
+  const ready = far.filter((line) => canTake(line.task));
   const room = Math.max(0, most - ready.length);
-  const rest = far.filter((line) => !TAKEABLE.has(line.task.status));
+  const rest = far.filter((line) => !canTake(line.task));
   const shown = all ? far : [...ready, ...rest.slice(0, room)];
   return {
     lines: [...workspaces.map((w) => ({ key: `w${w.id}`, at: atOf(w), workspace: w })), ...shown],
@@ -123,7 +123,7 @@ export function whoOf(cards = []) {
 }
 
 /**
- * The lines under who does each, as the left bar draws them: "You" first (the work on this computer, a task you took
+ * The lines under who does each, as the left bar draws them: the product first (the work on this computer, a task you took
  * on another computer, a task assigned to you), then every agent of the workspace (the first one first, also one with
  * nothing to do), then a person of the workspace who has a task, "Orkosi" (a task no agent is named for: Orkosi's
  * own builder has it) and "Nobody yet". Inside a group the newest line stands first.
@@ -131,14 +131,14 @@ export function whoOf(cards = []) {
  * @returns {Array<{ key: string, kind: 'you'|'agent'|'person'|'orkosi'|'nobody', name: string, role: string,
  *   agent?: object, lines: Array<object>, working: number, asks: number }>}
  */
-export function groupsOf({ lines = [], agents = [], who = new Map(), people = [], me = null, workingOf = () => false }) {
+export function groupsOf({ product, lines = [], agents = [], who = new Map(), people = [], me = null, workingOf = () => false }) {
   const groups = new Map();
   const group = (key, make) => {
     if (!groups.has(key)) groups.set(key, { key, role: '', lines: [], working: 0, asks: 0, ...make() });
     return groups.get(key);
   };
   const myId = me?.id != null ? String(me.id) : null;
-  const you = group('you', () => ({ kind: 'you', name: 'You' }));
+  const you = group('you', () => ({ kind: 'you', name: product?.name || product?.slug || 'Unassigned' }));
   const active = (Array.isArray(agents) ? agents : []).filter((a) => a && a.id != null && a.status !== 'archived');
   for (const a of [...active].sort(
     (x, y) => Number(Boolean(y.is_primary)) - Number(Boolean(x.is_primary)) || String(x.name).localeCompare(String(y.name)),

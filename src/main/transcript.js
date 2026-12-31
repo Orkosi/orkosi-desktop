@@ -343,7 +343,7 @@ function createTranscripts({ emit, everyMs = 400, files = fs, onTitle = () => {}
     if (!f.store) f.store = STORES[f.format](f.file);
     f.read = true;
     const read = f.store.look();
-    if (read.reset) f.items = [];
+    if (read.reset) f.items = f.previous || [];
     const added = [];
     for (const item of read.items) {
       if (item.kind === 'title') f.title = item.text;
@@ -387,6 +387,14 @@ function createTranscripts({ emit, everyMs = 400, files = fs, onTitle = () => {}
   }
 
   return {
+    // Keep history on screen when the next process needs a fresh provider context.
+    separate(id) {
+      const f = entry(id);
+      f.previous = f.items.length
+        ? [...f.items, { kind: 'note', id: 'context-' + Date.now(), text: 'New conversation in the same folder.' }]
+        : [];
+      f.file = null;
+    },
     /**
      * The session of a terminal names its conversation file (a new session: a new file, the chat starts again).
      * `format`: whose file it is ('claude', 'codex', 'gemini'; 'cursor' and 'opencode' name a store, see STORES).
@@ -394,9 +402,10 @@ function createTranscripts({ emit, everyMs = 400, files = fs, onTitle = () => {}
     follow(id, file, format = 'claude') {
       const f = entry(id);
       if (!file || f.file === file) return false;
-      Object.assign(f, fresh(format), { file });
+      Object.assign(f, fresh(format), { file, items: f.previous || [] });
       if (f.shown > 0) {
-        const items = look(id);
+        look(id);
+        const items = f.items;
         emit('chat:items', {
           source: f.format,
           id,

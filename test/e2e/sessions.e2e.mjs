@@ -21,6 +21,10 @@ const OLD = '0f2a9c1e-5b7d-4e3a-9f10-aa11bb22cc33';
 // a stand-in coding tool: a new conversation gets a new record; `--resume <id>` goes on writing that one's
 const fakeTool = (projects) => String.raw`#!/bin/sh
 if [ "$1" = "--version" ]; then echo "9.9.9 (stand-in)"; exit 0; fi
+if [ "$1" = "auth" ] && [ "$2" = "status" ]; then
+  echo '{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty","subscriptionType":"max"}'
+  exit 0
+fi
 S=5e55104e-0000-4000-8000-00000000beef
 R=
 while [ $# -gt 0 ]; do case "$1" in --resume) S="$2"; R=1; shift;; esac; shift; done

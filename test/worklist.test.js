@@ -73,6 +73,10 @@ test('the lines: a task that can be taken is always listed, the others the newes
 test('what a task that is not here is doing, in one word', async () => {
   const { farStateOf } = await load();
   const of = (status) => farStateOf({ status });
+  assert.equal(farStateOf({ status: 'todo', output_type: 'code' }), 'ready');
+  for (const output_type of ['report', 'design', 'infra', 'email', 'data', 'text']) {
+    assert.equal(farStateOf({ status: 'todo', output_type }), 'idle');
+  }
   assert.deepEqual(['todo', 'backlog', 'fix_needed', 'on_hold'].map(of), ['ready', 'ready', 'ready', 'ready']);
   assert.deepEqual(['in_progress', 'review', 'merging'].map(of), ['working', 'working', 'working']);
   assert.deepEqual(['waiting_for_user', 'pending_approval', 'blocked'].map(of), ['asks', 'asks', 'asks']);
@@ -149,6 +153,7 @@ test('the lines under who does each: you, the agents, a person, Orkosi, nobody',
   assert.equal(who.size, 6);
   const { lines } = linesOf({ workspaces, tasks, all: true });
   const groups = groupsOf({
+    product: { name: 'Quay Books' },
     lines,
     who,
     agents: [
@@ -163,7 +168,7 @@ test('the lines under who does each: you, the agents, a person, Orkosi, nobody',
   assert.deepEqual(
     groups.map((g) => [g.kind, g.name, g.lines.map((l) => l.key), g.working]),
     [
-      ['you', 'You', ['w1', 't507', 't508'], 1],
+      ['you', 'Quay Books', ['w1', 't507', 't508'], 1],
       ['agent', 'Nova', ['t502', 't503'], 1],
       ['agent', 'Atlas', [], 0],
       ['agent', 'Left since', ['t504'], 1],
@@ -181,7 +186,7 @@ test('the lines under who does each: you, the agents, a person, Orkosi, nobody',
   assert.deepEqual(
     plain.map((g) => [g.name, g.lines.length]),
     [
-      ['You', 2],
+      ['Unassigned', 2],
       ['Orkosi', 7],
     ],
   );

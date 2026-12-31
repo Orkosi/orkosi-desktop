@@ -49,15 +49,18 @@ function registerChatsIpc({ handle, store, workspaces, main, startDirect, startT
   handle('chats:forget', (key) => tell(marks.forget(String(key || ''))));
   // the rows and conversations whose given name holds the words (the search of what was said is session-search.js):
   // each with the folder it is of, so the window can open it there
-  handle('chats:find', async (query) => {
+  handle('chats:find', async (query, ids) => {
     const named = marks.findNamed(String(query || '').slice(0, 200));
     if (!named.length) return [];
-    const folders = workspaces.list().map((w) => ({ id: w.id, dir: w.dir }));
+    const folders = workspaces
+      .list()
+      .filter((w) => ids.includes(w.id))
+      .map((w) => ({ id: w.id, dir: w.dir }));
     let files = null; // the conversation files of every folder, read once and only when a conversation is named
     const out = [];
     for (const { key, name } of named) {
       if (key.startsWith('w')) {
-        if (workspaces.byId(key.slice(1))) out.push({ key, name, workspaceId: key.slice(1), agent: null, id: null });
+        if (folders.some((w) => w.id === key.slice(1))) out.push({ key, name, workspaceId: key.slice(1), agent: null, id: null });
         continue;
       }
       const [, agent, id] = key.split(':');

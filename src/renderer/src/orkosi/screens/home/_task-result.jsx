@@ -42,6 +42,8 @@ export function Result({ task, status }) {
       {outputs.map((o) => {
         const file = `/tasks/${task.id}/outputs/${o.id}/download`;
         const cut = o.content_length > String(o.content_preview || '').length;
+        const preview = cut ? `${o.content_preview}…` : o.content_preview;
+        const structured = o.output_type === 'data' || /^(text\/csv|application\/json)\b/i.test(o.mime_type || '');
         return (
           <article key={o.id} className="hm-output">
             <header>
@@ -53,7 +55,7 @@ export function Result({ task, status }) {
             {/^image\//.test(o.mime_type || '') && (
               <Picture src={o.metadata?.url || `/api${file}`} alt={o.filename || 'The picture it made'} fit="contain" />
             )}
-            {isText(o) && o.content_preview && <Prose text={cut ? `${o.content_preview}…` : o.content_preview} />}
+            {o.content_preview && (structured ? <pre className="hm-data">{preview}</pre> : <Prose text={preview} />)}
             <div className="row">
               {isText(o) && !cut && <Copy text={o.content_preview} />}
               <button

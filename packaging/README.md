@@ -25,6 +25,10 @@ node scripts/packaging.mjs --version <version> --sums /tmp/SHA256SUMS.txt
 node scripts/packaging.mjs --check      # the committed files are the generator's
 ```
 
+The generator keeps a single version under `winget/manifests/o/Orkosi/Orkosi/`. It verifies the old files
+against the previous checksum list before moving the folder to the new version. Review extra files and
+local edits before running it again. The check fails if more than one version is present.
+
 Commit what changed under `packaging/` with the version's pull request.
 
 ## Homebrew, once: the tap

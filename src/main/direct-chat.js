@@ -84,6 +84,7 @@ function createDirectChats({ verifyChat, emit, spawn, newId = () => crypto.rando
     // whether the tool's fast mode can be turned on from here (its own answer; today it says it cannot over this channel)
     fast: s.fast,
     session: s.sessionId,
+    account: s.account || null,
     fork: s.fork,
     exitCode: s.exitCode ?? null,
   });
@@ -419,7 +420,7 @@ function createDirectChats({ verifyChat, emit, spawn, newId = () => crypto.rando
     const shim = process.platform === 'win32' && /\.(cmd|bat)$/i.test(s.file);
     const child = spawn(shim ? process.env.COMSPEC || 'cmd.exe' : s.file, shim ? ['/d', '/s', '/c', s.file, ...args] : args, {
       cwd: s.cwd,
-      env: envOf(s.env),
+      env: envOf({ ...s.env, ORKOSI_TERMINAL_ID: s.id }),
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
     });
@@ -564,6 +565,7 @@ function createDirectChats({ verifyChat, emit, spawn, newId = () => crypto.rando
       cwd: o.cwd,
       file: o.file,
       env: o.env,
+      account: o.account || null,
       agent: o.agent,
       title: o.title,
       topic: o.topic || null,

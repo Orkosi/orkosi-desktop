@@ -1,0 +1,15 @@
+{
+  "run": 52122780964,
+  "commit": "56d9cfe0ddbc7c00e07095628b4d224889596a0c",
+  "version": "0.16.0",
+  "linux": {
+    "artifact": 17981767077,
+    "digest": "sha256:d9a7f68d07a2e87b08e22e7a9865e58ff745b6b329c0815bfabb18451b373f47",
+    "sha256": "82c5176088562f98d26914301067daaf56c40edaa71b3735abf1db3f81fa4188"
+  },
+  "win": {
+    "artifact": 17981432117,
+    "digest": "sha256:162ea4f6144ea7585961f7fff57b0c9ef3123285063eb8b0c3ff6269e329b6b0",
+    "sha256": "9e87eb406ff17d383da13c3b1347c63e1d1674bb9af2124b56462e4b5d329f4e"
+  }
+}

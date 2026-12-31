@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { Icon, Mark } from './icons.jsx';
 import { ToolIcon } from './ToolIcon.jsx';
 import { call } from './desktop.js';
-import { STATUS_WORDS, TAKEABLE } from './task-words.js';
+import { STATUS_WORDS, canTake } from './task-words.js';
 import { showPage } from './bus.js';
 import { ReadyLines } from './Ready.jsx';
 
@@ -121,7 +121,7 @@ export default function Welcome({
     Promise.resolve(onLook()).finally(() => setBusy(''));
   };
 
-  const takeable = (tasks || []).filter((t) => TAKEABLE.has(t.status) && !hereOf(t.id));
+  const takeable = (tasks || []).filter((t) => canTake(t) && !hereOf(t.id));
   const mine = (tasks || []).filter((t) => hereOf(t.id));
   const missing = (tools?.agents || []).filter((a) => !a.installed && !a.more);
 

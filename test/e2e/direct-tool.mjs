@@ -32,6 +32,31 @@ if (process.argv[2] === '--help') {
   process.exit(0);
 }
 const args = process.argv.slice(2);
+const profile=process.env.ORKOSI_ACCOUNT_CLAUDE;
+const loginFile=path.join(profile||path.join(__dirname,'..'),'claude-login-ok');
+if (args.join(' ')==='auth logout'&&profile){fs.rmSync(loginFile,{force:true});process.exit(0)}
+if (args.join(' ') === 'auth status --json') {
+  const logged = fs.existsSync(loginFile);if(profile && !logged){console.log(JSON.stringify({loggedIn:false,configDirectory:profile}));process.exit(1)}
+  console.log(JSON.stringify({ loggedIn:true, configDirectory:profile, authMethod:logged?'claude.ai':'api_key', apiProvider:'firstParty',subscriptionType:logged?'max':null,planTier:'max_20x',storedClaudeAiLogin:logged,analyticsDisabled:true,projectsDirectory:'/fixture',consoleProfileSignInOffered:true,consoleProfileSignInFirst:true,storedLoginOrganizationUuid:'fixture',email:'private-cli-output' }));
+  process.exit(0);
+}
+if (args.join(' ') === 'login status') {
+  const logged = fs.existsSync(path.join(__dirname, '..', 'codex-login-ok'));
+  console.error(logged ? 'Logged in using ChatGPT' : 'Not logged in');
+  process.exit(logged ? 0 : 1);
+}
+if (args.join(' ') === 'login') {
+  fs.writeFileSync(path.join(__dirname, '..', 'codex-login-ok'), 'ok');
+  process.exit(0);
+}
+if (args.join(' ') === 'auth login --claudeai') {
+  if (fs.existsSync(path.join(__dirname, '..', 'deny-login'))) {
+    console.error('private-cli-output');
+    process.exit(1);
+  }
+  fs.writeFileSync(loginFile, 'ok');
+  process.exit(0);
+}
 const after = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : null);
 const notes = path.join(__dirname, '..');
 const keep = (file, value) => fs.appendFileSync(path.join(notes, file), JSON.stringify(value) + '\n');
@@ -41,6 +66,7 @@ const forked = args.includes('--resume') && args.includes('--fork-session');
 const source = after('--resume') || after('--session-id') || 'none';
 const session = forked ? require('node:crypto').randomUUID() : source;
 keep('direct-starts.jsonl', {
+  profile:profile ? process.env.CLAUDE_CONFIG_DIR : undefined,
   args,
   cwd: process.cwd(),
   resumed: args.includes('--resume'),
@@ -158,7 +184,10 @@ async function turn(text) {
   }
   say({ type: 'user', uuid: id(), session_id: session, parent_tool_use_id: null, isReplay: true, message: { role: 'user', content: [{ type: 'text', text }] } });
   say({ type: 'stream_event', session_id: session, parent_tool_use_id: null, event: { type: 'message_start' } });
-  if (/tests/.test(text)) {
+  // The guidance appended by Desktop can itself mention pages, tests or a plan.
+  // Match fixture commands only in the request, but replay and echo the entire input.
+  const request = text.split('\n\n## UI defaults v1\n', 1)[0];
+  if (/tests/.test(request)) {
     const tool = 'toolu_run_' + (n + 1);
     assistant([
       { type: 'text', text: 'I will run the tests.' },
@@ -177,7 +206,7 @@ async function turn(text) {
   }
   // a question with choices: like the real tool, the recommended one is first and its label ends in "(Recommended)";
   // "… which …" one choice of two, "… pages …" any of four, "… several …" two questions in one ask
-  if (/which|pages|several/.test(text)) {
+  if (/which|pages|several/.test(request)) {
     const colour = {
       question: 'Which colour should the button have?',
       header: 'Colour',
@@ -208,18 +237,18 @@ async function turn(text) {
         { label: 'Bank transfer', description: 'An invoice with the account number' },
       ],
     };
-    const questions = /several/.test(text) ? [payments, pages] : /pages/.test(text) ? [pages] : [colour];
+    const questions = /several/.test(request) ? [payments, pages] : /pages/.test(request) ? [pages] : [colour];
     const answer = await leave('AskUserQuestion', { questions });
     const chosen = answer.behavior === 'allow' ? questions.map((q) => answer.updatedInput?.answers?.[q.question]).filter(Boolean).join(' and ') : null;
     assistant([{ type: 'text', text: chosen ? 'You chose: ' + chosen : 'No answer: ' + (answer.message || '') }]);
     return result();
   }
-  if (/plan/.test(text)) {
+  if (/plan/.test(request)) {
     const answer = await leave('ExitPlanMode', { plan: '## The plan\n\n- Add the opening hours to the home page\n- Run the tests' });
     assistant([{ type: 'text', text: answer.behavior === 'allow' ? 'The plan was agreed: I start.' : 'I keep planning: ' + (answer.message || '') }]);
     return result();
   }
-  if (/helpers/.test(text)) {
+  if (/helpers/.test(request)) {
     // a helper of its own and a command, both open for a while: what the pill over the message box counts
     const helper = 'toolu_task_' + (n + 1);
     const cmd = 'toolu_cmd_' + (n + 2);
@@ -234,7 +263,7 @@ async function turn(text) {
     assistant([{ type: 'text', text: 'The hours are set in server.mjs; the lint is clean.' }]);
     return result();
   }
-  if (/wait/.test(text)) {
+  if (/wait/.test(request)) {
     for (let i = 1; i <= 50; i += 1) {
       delta('moment ' + i + ' ');
       await sleep(100);
@@ -242,7 +271,7 @@ async function turn(text) {
     assistant([{ type: 'text', text: 'Done waiting: ' + text }]);
     return result();
   }
-  if (/todo/.test(text)) {
+  if (/todo/.test(request)) {
     const steps = [
       ['in_progress', 'pending', 'pending'],
       ['completed', 'in_progress', 'pending'],
@@ -262,7 +291,7 @@ async function turn(text) {
     assistant([{ type: 'text', text: 'Two of three are done.' }]);
     return result();
   }
-  if (/slow/.test(text)) {
+  if (/slow/.test(request)) {
     stopped = false;
     for (let i = 1; i <= 600 && !stopped; i += 1) {
       delta('step ' + i + ' ');
