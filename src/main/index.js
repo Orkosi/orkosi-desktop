@@ -476,7 +476,13 @@ function start() {
     let hooks = null;
     // how much of each coding tool's plan is used, as the tools themselves report it (limits.js)
     const { resolvePath: toolPath, which: whichTool, childEnv: toolEnv } = require('./shell-env');
-    const limits = createLimits({ env: () => toolEnv(), store, searchPath: () => toolPath(), which: whichTool });
+    const limits = createLimits({
+      env: () => toolEnv(),
+      store,
+      searchPath: () => toolPath(),
+      which: whichTool,
+      signIn: require('./plan-auth').status,
+    });
     createHookServer({
       port: store.get('hookPort'),
       token: store.secret('hookToken') || undefined,

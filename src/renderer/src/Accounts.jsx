@@ -24,9 +24,9 @@ export default function Accounts({ toast }) {
     <div className="card">
       <h2>Accounts of a coding tool</h2>
       <p className="muted">
-        A work account and a personal one, say. Each account is a folder of the tool&apos;s own settings on this computer: the tool signs in
-        there itself, in its terminal, the first time it starts with it. Orkosi never sees that sign-in. The account chosen here is the one
-        the tool starts with from now on; a tool that runs keeps its own.
+        A work account and a personal one, say. Each account has a separate settings folder on this computer. Open Plan use → Claude Code to
+        add a Claude subscription or sign in with Anthropic. Codex signs in through its terminal. The account chosen here is the one the
+        tool starts with from now on; a tool that runs keeps its own.
       </p>
       <ul className="list accounts" aria-label="Accounts of a coding tool">
         {tools.map((t) => {

@@ -3,9 +3,9 @@
  * answers its own list of models the way the real one does (read from the real tools on a Mac), records what it
  * was started with, and then waits in its terminal. No subscription is spent.
  *
- *   codex          `--version`; `app-server` speaks JSON lines: `initialize`, then `model/list` with the shape Codex
+ *   codex          `--version`; `login status` (the usage meter asks); `app-server` speaks JSON lines: `initialize`, then `model/list` with the shape Codex
  *                  0.180.0 answers; anything else is a session: its arguments go to codex-starts.jsonl
- *   cursor-agent   `--version`; `about` names its plan (the usage meter asks); `--list-models` prints the lines Cursor
+ *   cursor-agent   `--version`; `about` names its plan and `status` its sign-in (the usage meter asks); `--list-models` prints the lines Cursor
  *                  Agent 2026.12.23 prints; anything else is a session: its arguments go to cursor-starts.jsonl
  */
 import fs from 'node:fs';
@@ -18,6 +18,11 @@ const args = process.argv.slice(2);
 const notes = path.join(__dirname, '..');
 if (args[0] === '--version') {
   console.log('codex-cli 0.180.0 (stand-in)');
+  process.exit(0);
+}
+// the sign-in the usage meter asks for: a status, never a session
+if (args.join(' ') === 'login status') {
+  console.log('Logged in using ChatGPT');
   process.exit(0);
 }
 if (args[0] === '--help') {
@@ -67,6 +72,7 @@ process.stdin.on('end', () => process.exit(0));
 const CURSOR = `#!/bin/sh
 if [ "$1" = "--version" ]; then echo "2026.12.23 (stand-in)"; exit 0; fi
 if [ "$1" = "about" ]; then printf 'About Cursor CLI\\n\\nCLI Version         2026.12.23\\nModel               Auto\\nSubscription Tier   Pro\\nOS                  darwin\\n'; exit 0; fi
+if [ "$1" = "status" ]; then echo '{"status":"authenticated","isAuthenticated":true,"hasAccessToken":true}'; exit 0; fi
 if [ "$1" = "--help" ]; then echo "Usage: agent [options] [command] [prompt...]"; echo "  --model <model>  Model to use"; echo "  --list-models    List available models and exit"; exit 0; fi
 if [ "$1" = "--list-models" ]; then
 cat <<'EOF'

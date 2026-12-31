@@ -23,6 +23,7 @@
  */
 
 const fs = require('node:fs');
+const os = require('node:os');
 const { execFile } = require('node:child_process');
 const { codexHome, codexDays, jsonlOf } = require('./sessions');
 const { agentById } = require('./agents');
@@ -33,7 +34,8 @@ const FILES_LOOKED = 12; // of Codex's newest session files
 const CODEX_DAYS = 8; // a week and a day: a record of its longest window is found until that window is over
 const ASK_EVERY = 5 * 60 * 1000; // a network address, at a modest pace
 const ASK_FRESH = 60 * 1000; // and no sooner than this when the person presses refresh
-const PLAN_EVERY = 10 * 60 * 1000; // Cursor's own command
+const PLAN_EVERY = 10 * 60 * 1000; // Cursor's own command, and each tool's sign-in status
+const NO_SIGN_IN = Object.freeze({ signedIn: false, plan: null });
 
 const TOOLS = ['claude', 'codex', 'cursor', 'gemini', 'opencode'];
 const WHY = {
@@ -44,6 +46,7 @@ const WHY = {
   codex: 'Codex has not written a rate-limit record on this computer yet: it does so at the end of each turn.',
   claude:
     'Claude Code reports its limits here at the end of each turn of a chat or a terminal started in this app. Nothing has been heard yet.',
+  signedIn: (maker, rest) => `Signed in with ${maker}. ${rest}`,
   expired: (name) => `${name}’s last report is older than its window: unknown until it reports again.`,
 };
 const PLANS = {
@@ -314,6 +317,7 @@ const ASKS = {
  *   run?: typeof execFile, fetch?: typeof globalThis.fetch, token?: () => Promise<string>,
  *   cursorToken?: () => Promise<{ token: string, subject: string }>, platform?: string }} [deps]
  *   `token`, `cursorToken`: the sign-ins, read at the moment of a call (stand-ins in the tests)
+ *   `signIn(tool, file, env, cwd)`: the tool's own sign-in status (plan-auth.js `status`); none unless given
  */
 function createLimits({
   env = () => process.env,
@@ -326,6 +330,7 @@ function createLimits({
   token = null,
   cursorToken = null,
   platform = process.platform,
+  signIn = async () => null,
 } = {}) {
   // A chat started before an account change still reports to the original account.
   const claudeAccounts = new Map();
@@ -337,6 +342,7 @@ function createLimits({
   let cursor = { plan: null, at: 0 }; // what Cursor Agent's `about` named, and when
   let cursorSite = { info: null, at: 0 }; // what Cursor's own site answered, and when
   const asked = { claude: { at: 0, error: null }, cursor: { at: 0, error: null } };
+  const signIns = new Map(); // tool + its account folder → what its own status command last answered
 
   const keepClaude = (info, at, source, home) => {
     if (!info) return false;
@@ -381,6 +387,32 @@ function createLimits({
     });
   const askOf = (id, on) => ({ ...ASKS[id], on, error: on ? asked[id].error : null, keychain: platform === 'darwin' });
 
+  /**
+   * The sign-in of a tool as the tool itself answers (plan-auth.js: no model call), kept per account at the pace
+   * of a plan; a refresh asks again. Only a verified subscription sign-in counts, never an API key.
+   */
+  function signedInOf(tool, file, e, home, force) {
+    if (!file) return Promise.resolve(NO_SIGN_IN);
+    const key = `${tool}\n${home || ''}`;
+    const had = signIns.get(key) || { at: null, value: NO_SIGN_IN, probe: null };
+    signIns.set(key, had);
+    if (!force && had.at != null && now() - had.at < PLAN_EVERY) return Promise.resolve(had.value);
+    if (!had.probe)
+      had.probe = Promise.resolve()
+        .then(() => signIn(tool, file, e, home || os.homedir()))
+        .then(
+          (got) => ({ signedIn: got?.method === 'account', plan: got?.method === 'account' ? planName(got.plan) : null }),
+          () => NO_SIGN_IN,
+        )
+        .then((value) => {
+          had.at = now();
+          had.value = value;
+          had.probe = null;
+          return value;
+        });
+    return had.probe;
+  }
+
   function cursorPlan(file, force) {
     const t = now();
     if (!file || t - cursor.at < (force ? ASK_FRESH : PLAN_EVERY)) return Promise.resolve(cursor.plan);
@@ -398,6 +430,7 @@ function createLimits({
     tool: id,
     name: agentById(id)?.name || id,
     plan: null,
+    signedIn: false,
     windows: [],
     credits: null,
     readAt: null,
@@ -407,8 +440,10 @@ function createLimits({
   });
 
   return {
-    resetClaudeLogin() {
-      claudeAccounts.delete('');
+    resetClaudeLogin(home) {
+      claudeAccounts.delete(home || '');
+      signIns.delete(`claude\n${home || ''}`);
+      if (home) return;
       asked.claude = { at: 0, error: null };
     },
     /** Claude Code's `rate_limit_event`, heard on the stream of a chat of this app. */
@@ -438,11 +473,19 @@ function createLimits({
       // The optional keychain query is for the computer's default sign-in only.
       const askC = !home && store.get(ASKS.claude.setting) === true;
       if (askC && found.claude) await askClaude(force);
+      // the three sign-ins are asked together: each is the tool's own status command, none a model call
+      const [claudeIn, codexIn, cursorIn] = await Promise.all([
+        signedInOf('claude', found.claude, home ? require('./plan-auth').profileEnv(e, { dir: home }) : e, home, force),
+        signedInOf('codex', found.codex, e, e.ORKOSI_ACCOUNT_CODEX, force),
+        signedInOf('cursor', found.cursor, e, null, force),
+      ]);
       const kept = fresh([...claude.values()], t).sort((a, b) => (a.id === 'five_hour' ? -1 : b.id === 'five_hour' ? 1 : 0));
       if (found.claude || claude.size) {
         const readAt = kept.length ? Math.max(...kept.map((w) => w.at)) : null;
         tools.push(
           row('claude', {
+            plan: claudeIn.plan,
+            signedIn: claudeIn.signedIn,
             windows: kept.map((w) => ({
               id: w.id,
               name: w.name,
@@ -454,7 +497,13 @@ function createLimits({
             readAt,
             source: kept.some((w) => w.source === 'anthropic') ? 'anthropic' : kept.length ? 'claude' : null,
             reached: account.reached && kept.some((w) => w.reached),
-            why: kept.length ? null : claude.size ? WHY.expired('Claude Code') : WHY.claude,
+            why: kept.length
+              ? null
+              : claude.size
+                ? WHY.expired('Claude Code')
+                : claudeIn.signedIn
+                  ? WHY.signedIn('Claude', WHY.claude)
+                  : WHY.claude,
             ask: home ? null : askOf('claude', askC),
           }),
         );
@@ -467,12 +516,13 @@ function createLimits({
         tools.push(
           row('codex', {
             plan: codex?.info.plan || null,
+            signedIn: codexIn.signedIn,
             windows,
             credits: codex?.info.credits || null,
             readAt: codex ? codex.at : null,
             source: windows.length ? 'codex' : null,
             reached: Boolean(codex?.info.reached) && windows.some((w) => w.reached),
-            why: windows.length ? null : codex ? WHY.expired('Codex') : WHY.codex,
+            why: windows.length ? null : codex ? WHY.expired('Codex') : codexIn.signedIn ? WHY.signedIn('ChatGPT', WHY.codex) : WHY.codex,
           }),
         );
       }
@@ -483,10 +533,12 @@ function createLimits({
         if (askS) await askCursorSite(force, e);
         const site = askS ? cursorSite : { info: null, at: 0 };
         const windows = site.info ? fresh(site.info.windows, t) : [];
-        const plan = site.info?.plan || (await cursorPlan(found.cursor, force));
+        const plan = site.info?.plan || cursorIn.plan || (await cursorPlan(found.cursor, force));
+        const cursorWhy = plan ? WHY.cursor : WHY['cursor-no-plan'];
         tools.push(
           row('cursor', {
             plan,
+            signedIn: cursorIn.signedIn,
             windows,
             readAt: windows.length || site.info?.unlimited ? site.at : null,
             source: windows.length ? 'cursor-site' : null,
@@ -497,9 +549,9 @@ function createLimits({
                 ? 'Cursor says this plan has no limit.'
                 : site.info
                   ? WHY.expired('Cursor')
-                  : plan
-                    ? WHY.cursor
-                    : WHY['cursor-no-plan'],
+                  : cursorIn.signedIn
+                    ? WHY.signedIn('Cursor', cursorWhy)
+                    : cursorWhy,
             ask: askOf('cursor', askS),
           }),
         );

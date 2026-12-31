@@ -694,3 +694,81 @@ test('missing usage metadata does not claim that a Claude subscription is signed
     await assert.rejects(readClaudeToken({ platform: 'darwin', run }), /Plan usage is unavailable.*Check sign-in.*\/usage/);
   }
 });
+
+test('a verified sign-in is said before any usage, for each tool alike; a key, a signed-out or an expired one is not', async () => {
+  let t = 1_000_000;
+  const env = {};
+  const answers = {
+    claude: { method: 'account', plan: 'max' },
+    codex: { method: 'account', plan: null },
+    cursor: { method: 'account', plan: 'Pro' },
+  };
+  const calls = [];
+  const limits = createLimits({
+    env: () => env,
+    now: () => t,
+    which: (bin) => `/bin/${bin}`,
+    run: (_file, _args, _options, done) => done(new Error('no about')),
+    signIn: async (tool, file, e, cwd) => {
+      calls.push({ tool, dir: e.CLAUDE_CONFIG_DIR || null, cwd });
+      return answers[tool];
+    },
+  });
+  const rows = async (fresh = false) => Object.fromEntries((await limits.read({ fresh })).tools.map((r) => [r.tool, r]));
+  let r = await rows();
+  // the system default sign-in is named too, not only a named profile
+  assert.deepEqual([r.claude.plan, r.claude.signedIn, r.claude.windows.length], ['Max', true, 0]);
+  assert.match(r.claude.why, /^Signed in with Claude\. /);
+  assert.deepEqual([r.codex.plan, r.codex.signedIn], [null, true]);
+  assert.match(r.codex.why, /^Signed in with ChatGPT\. /);
+  assert.deepEqual([r.cursor.plan, r.cursor.signedIn], ['Pro', true]);
+  assert.match(r.cursor.why, /^Signed in with Cursor\. /);
+  assert.equal(r.gemini.signedIn, false);
+
+  // kept at the pace of a plan: a second look asks no tool again; a refresh does
+  const asked = calls.length;
+  await rows();
+  assert.equal(calls.length, asked);
+  answers.claude = { method: 'key', plan: 'max' }; // an API key never names a tier, whatever came with it
+  answers.codex = { method: 'out', plan: null };
+  answers.cursor = { method: 'unknown', plan: 'Pro' }; // an expired or unreadable sign-in
+  r = await rows(true);
+  assert.equal(calls.length, asked + 3);
+  for (const id of ['claude', 'codex', 'cursor']) {
+    assert.equal(r[id].signedIn, false, id);
+    assert.equal(r[id].plan, null, id);
+    assert.doesNotMatch(r[id].why, /Signed in/);
+  }
+
+  // another account is asked for itself, in its own folder, and never shows the previous one's tier
+  answers.claude = { method: 'account', plan: 'pro' };
+  env.ORKOSI_ACCOUNT_CLAUDE = '/accounts/work';
+  env.CLAUDE_CONFIG_DIR = '/elsewhere';
+  r = await rows();
+  assert.deepEqual([r.claude.plan, r.claude.signedIn], ['Pro', true]);
+  assert.deepEqual(calls.at(-1), { tool: 'claude', dir: '/accounts/work', cwd: '/accounts/work' });
+  delete env.ORKOSI_ACCOUNT_CLAUDE;
+  assert.equal((await rows()).claude.signedIn, false); // the default's own answer, still kept
+
+  // signing out forgets what was kept for that account at once
+  env.ORKOSI_ACCOUNT_CLAUDE = '/accounts/work';
+  answers.claude = { method: 'out', plan: null };
+  assert.equal((await rows()).claude.signedIn, true);
+  limits.resetClaudeLogin('/accounts/work');
+  r = await rows();
+  assert.deepEqual([r.claude.plan, r.claude.signedIn], [null, false]);
+
+  // a status command that fails is no sign-in, and usage that is heard still shows with the tier beside it
+  answers.claude = { method: 'account', plan: 'team' };
+  t += 11 * 60 * 1000;
+  limits.heardStatusLine({ rate_limits: { five_hour: { used_percentage: 20 } } }, t, '/accounts/work');
+  r = await rows();
+  assert.deepEqual([r.claude.plan, r.claude.why, r.claude.windows[0].used], ['Team', null, 20]);
+  const broken = createLimits({
+    which: (bin) => (bin === 'claude' ? '/bin/claude' : null),
+    signIn: async () => {
+      throw new Error('spawn failed');
+    },
+  });
+  assert.equal((await broken.read()).tools[0].signedIn, false);
+});

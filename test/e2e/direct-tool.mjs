@@ -32,9 +32,12 @@ if (process.argv[2] === '--help') {
   process.exit(0);
 }
 const args = process.argv.slice(2);
+const profile=process.env.ORKOSI_ACCOUNT_CLAUDE;
+const loginFile=path.join(profile||path.join(__dirname,'..'),'claude-login-ok');
+if (args.join(' ')==='auth logout'&&profile){fs.rmSync(loginFile,{force:true});process.exit(0)}
 if (args.join(' ') === 'auth status --json') {
-  const logged = fs.existsSync(path.join(__dirname, '..', 'claude-login-ok'));
-  console.log(JSON.stringify({ loggedIn:true, authMethod:logged?'claude.ai':'api_key', apiProvider:'firstParty',subscriptionType:logged?'max':null,planTier:'max_20x',storedClaudeAiLogin:logged,analyticsDisabled:true,projectsDirectory:'/fixture',consoleProfileSignInOffered:true,consoleProfileSignInFirst:true,storedLoginOrganizationUuid:'fixture',email:'private-cli-output' }));
+  const logged = fs.existsSync(loginFile);if(profile && !logged){console.log(JSON.stringify({loggedIn:false,configDirectory:profile}));process.exit(1)}
+  console.log(JSON.stringify({ loggedIn:true, configDirectory:profile, authMethod:logged?'claude.ai':'api_key', apiProvider:'firstParty',subscriptionType:logged?'max':null,planTier:'max_20x',storedClaudeAiLogin:logged,analyticsDisabled:true,projectsDirectory:'/fixture',consoleProfileSignInOffered:true,consoleProfileSignInFirst:true,storedLoginOrganizationUuid:'fixture',email:'private-cli-output' }));
   process.exit(0);
 }
 if (args.join(' ') === 'login status') {
@@ -51,7 +54,7 @@ if (args.join(' ') === 'auth login --claudeai') {
     console.error('private-cli-output');
     process.exit(1);
   }
-  fs.writeFileSync(path.join(__dirname, '..', 'claude-login-ok'), 'ok');
+  fs.writeFileSync(loginFile, 'ok');
   process.exit(0);
 }
 const after = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : null);
@@ -63,6 +66,7 @@ const forked = args.includes('--resume') && args.includes('--fork-session');
 const source = after('--resume') || after('--session-id') || 'none';
 const session = forked ? require('node:crypto').randomUUID() : source;
 keep('direct-starts.jsonl', {
+  profile:profile ? process.env.CLAUDE_CONFIG_DIR : undefined,
   args,
   cwd: process.cwd(),
   resumed: args.includes('--resume'),
