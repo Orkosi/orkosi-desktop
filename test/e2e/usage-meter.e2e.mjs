@@ -173,7 +173,12 @@ test('the plan meter: each tool’s share as the tool reports it, the panel, the
     await shell.click('.usage-row:has-text("Claude Code")');
     // an API key is no subscription sign-in: no tier, no "Signed in"
     const claudeRow = async () => (await shell.innerText('.usage-row:has-text("Claude Code")')).replace(/\s+/g, ' ');
-    assert.equal(await claudeRow(), 'Claude Code not reported · Turn on');
+    // (the row follows the read that a check or a sign-out starts: it is waited for, then compared)
+    const claudeRowIs = async (words) => {
+      for (let i = 0; i < 50 && (await claudeRow()) !== words; i += 1) await shell.waitForTimeout(100);
+      assert.equal(await claudeRow(), words);
+    };
+    await claudeRowIs('Claude Code not reported · Turn on');
     const planShot = async (name) => shots && shell.locator(panel).screenshot({ path: path.join(shots, name + '.png') });
     await shell.click('button:has-text("Check sign-in")');
     await shell.waitForSelector('.usage-detail :text("uses an API key")');
@@ -416,7 +421,7 @@ test('the plan meter: each tool’s share as the tool reports it, the panel, the
     await shell.click('button:has-text("Check sign-in")');
     await shell.waitForSelector('.usage-detail :text("Signed in with Claude")', { timeout: 8000 });
     // the tier the tool itself named for this profile, before any usage was heard
-    assert.equal(await claudeRow(), 'Claude Code · Max Signed in');
+    await claudeRowIs('Claude Code · Max Signed in');
     assert.match((await shell.innerText('.usage-detail')).replace(/\s+/g, ' '), /^Claude Code Max plan Signed in with Claude\. /);
     await planShot('managed-active');
     const launchProfile = () =>
@@ -456,7 +461,7 @@ test('the plan meter: each tool’s share as the tool reports it, the panel, the
     await shell.getByRole('button', { name: 'Sign out', exact: true }).click();
     await shell.getByRole('button', { name: 'Confirm sign out' }).click();
     await shell.waitForSelector('.usage-detail :text("You are signed out")', { timeout: 8000 });
-    assert.equal(await claudeRow(), 'Claude Code not reported'); // signed out: the tier goes with the sign-in
+    await claudeRowIs('Claude Code not reported'); // signed out: the tier goes with the sign-in
     assert.ok(fs.existsSync(okFile) && fs.existsSync(path.join(folder, 'claude-login-ok')));
     assert.match((await launchProfile()).error.message, /Claude subscription/);
     await planShot('managed-out');
