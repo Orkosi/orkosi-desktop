@@ -171,6 +171,9 @@ test('the plan meter: each tool’s share as the tool reports it, the panel, the
 
     await shell.click(meter);
     await shell.click('.usage-row:has-text("Claude Code")');
+    // an API key is no subscription sign-in: no tier, no "Signed in"
+    const claudeRow = async () => (await shell.innerText('.usage-row:has-text("Claude Code")')).replace(/\s+/g, ' ');
+    assert.equal(await claudeRow(), 'Claude Code not reported · Turn on');
     const planShot = async (name) => shots && shell.locator(panel).screenshot({ path: path.join(shots, name + '.png') });
     await shell.click('button:has-text("Check sign-in")');
     await shell.waitForSelector('.usage-detail :text("uses an API key")');
@@ -230,18 +233,18 @@ test('the plan meter: each tool’s share as the tool reports it, the panel, the
     assert.equal(await shell.getAttribute(meter, 'aria-expanded'), 'true');
     const rows = await shell.locator(`${panel} .usage-row`).allInnerTexts();
     assert.equal(rows.length, 4);
-    assert.match(rows[0].replace(/\s+/g, ' '), /^Claude Code in 4h 0\dm 31%$/);
+    assert.match(rows[0].replace(/\s+/g, ' '), /^Claude Code · Max in 4h 0\dm 31%$/);
     assert.match(rows[1].replace(/\s+/g, ' '), /^Codex · Pro in 6d 16h 36%$/);
-    assert.match(rows[2].replace(/\s+/g, ' '), /^Cursor Agent · Pro not reported · Turn on$/);
+    assert.match(rows[2].replace(/\s+/g, ' '), /^Cursor Agent · Pro Signed in · Turn on$/);
     assert.match(rows[3].replace(/\s+/g, ' '), /^Gemini CLI not reported$/);
     assert.equal(await shell.evaluate(() => document.activeElement.matches('.usage-row.is-picked')), true);
     assert.equal(
       await shell.getAttribute(`${panel} .usage-row:has-text("Cursor Agent")`, 'aria-label'),
-      'Cursor Agent, Pro: not reported; a switch below turns it on',
+      'Cursor Agent, Pro: Signed in; a switch below turns it on',
     );
     const detail = `${panel} .usage-detail`;
     let words = (await shell.innerText(detail)).replace(/\s+/g, ' ');
-    assert.match(words, /Claude Code Updated just now 5-hour · resets in 4h 0\dm OK 31%/);
+    assert.match(words, /Claude Code Max plan Updated just now 5-hour · resets in 4h 0\dm OK 31%/);
     assert.match(words, /Weekly · resets in 2d [45]h OK 9%/);
     assert.match(words, /Resets \w{3} \d{1,2} \w{3}, \d{2}:\d{2}/); // the person's own clock
     assert.match(words, /From Claude Code, at the end of its last turn in this app\./);
@@ -269,7 +272,7 @@ test('the plan meter: each tool’s share as the tool reports it, the panel, the
     words = (await shell.innerText(detail)).replace(/\s+/g, ' ');
     assert.match(
       words,
-      /^Cursor Agent Pro plan Cursor Agent names its plan but does not report how much of it is used\. Cursor account .*Ask Cursor for your plan use with the sign-in Cursor Agent keeps on this computer/,
+      /^Cursor Agent Pro plan Signed in with Cursor\. Cursor Agent names its plan but does not report how much of it is used\. Cursor account .*Ask Cursor for your plan use with the sign-in Cursor Agent keeps on this computer/,
     );
     assert.match(words, /sent to cursor\.com and nowhere else/);
     assert.equal(await shell.isChecked(`${detail} input[role="switch"]`), false);
@@ -398,6 +401,69 @@ test('the plan meter: each tool’s share as the tool reports it, the panel, the
     const restore = await shell.evaluate(() => window.desktop.invoke('accounts:choose', { tool: 'claude', id: null }));
     assert.equal(restore.ok, true);
     await shell.waitForSelector(`${meter}:has-text("31%")`, { timeout: 5000 });
+    await shell.click(meter);
+    await shell.click('.usage-row:has-text("Claude Code")');
+    const picker = shell.getByLabel('Claude account for new chats');
+    await shell.getByRole('button', { name: 'Add Claude account' }).click();
+    await shell.getByLabel('Claude account name').fill('Studio');
+    await planShot('managed-add');
+    await shell.click('button:has-text("Sign in with Anthropic")');
+    await shell.waitForFunction(
+      () => document.querySelector('[aria-label="Claude account for new chats"]')?.value === 'claude-studio',
+      null,
+      { timeout: 8000 },
+    );
+    await shell.click('button:has-text("Check sign-in")');
+    await shell.waitForSelector('.usage-detail :text("Signed in with Claude")', { timeout: 8000 });
+    // the tier the tool itself named for this profile, before any usage was heard
+    assert.equal(await claudeRow(), 'Claude Code · Max Signed in');
+    assert.match((await shell.innerText('.usage-detail')).replace(/\s+/g, ' '), /^Claude Code Max plan Signed in with Claude\. /);
+    await planShot('managed-active');
+    const launchProfile = () =>
+      shell.evaluate(async () => {
+        const workspaceId = (await window.desktop.invoke('ws:list')).value[0].id;
+        return window.desktop.invoke('chat:start', { workspaceId, agent: 'claude', message: 'hello' });
+      });
+    const run = await launchProfile();
+    assert.equal(run.ok, true, JSON.stringify(run.error));
+    assert.equal(run.value.account, 'claude-studio');
+    const folder = path.join(userData, 'accounts', 'claude-studio');
+    const started = () =>
+      fs
+        .readFileSync(path.join(dir, 'direct-starts.jsonl'), 'utf8')
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line));
+    for (let i = 0; i < 80 && !started().some((row) => row.profile === folder); i++) await shell.waitForTimeout(100);
+    assert.ok(started().some((row) => row.profile === folder && row.own.length === 0));
+    const terminalProfile = () =>
+      shell.evaluate(async () => {
+        const workspaceId = (await window.desktop.invoke('ws:list')).value[0].id;
+        return window.desktop.invoke('term:start', { workspaceId, kind: 'agent', agent: 'claude', first: false });
+      });
+    const beforeTerminal = started().filter((row) => row.profile === folder).length;
+    const term = await terminalProfile();
+    assert.equal(term.ok, true, JSON.stringify(term.error));
+    assert.equal(term.value.account, 'claude-studio');
+    for (let i = 0; i < 80 && started().filter((row) => row.profile === folder).length === beforeTerminal; i++)
+      await shell.waitForTimeout(100);
+    assert.ok(started().filter((row) => row.profile === folder).length > beforeTerminal);
+    await picker.selectOption('claude-other');
+    await shell.waitForFunction(() => document.querySelector('[aria-label="Claude account for new chats"]')?.value === 'claude-other');
+    assert.match((await launchProfile()).error.message, /Claude subscription/);
+    await shell.click('button:has-text("Sign in with Anthropic")');
+    await shell.waitForSelector('.usage-detail :text("Sign-in finished")', { timeout: 8000 });
+    await shell.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await shell.getByRole('button', { name: 'Confirm sign out' }).click();
+    await shell.waitForSelector('.usage-detail :text("You are signed out")', { timeout: 8000 });
+    assert.equal(await claudeRow(), 'Claude Code not reported'); // signed out: the tier goes with the sign-in
+    assert.ok(fs.existsSync(okFile) && fs.existsSync(path.join(folder, 'claude-login-ok')));
+    assert.match((await launchProfile()).error.message, /Claude subscription/);
+    await planShot('managed-out');
+    assert.match((await terminalProfile()).error.message, /Claude subscription/);
+    const stale = await shell.evaluate(() => window.desktop.invoke('limits:claude-logout', { expected: 'claude-studio' }));
+    assert.match(stale.error.message, /account changed/);
+    assert.ok(fs.existsSync(path.join(folder, 'claude-login-ok')));
     assert.deepEqual(errors, []);
   } finally {
     await close(app);

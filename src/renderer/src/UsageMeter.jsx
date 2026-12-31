@@ -56,14 +56,54 @@ function PlanAccount({ id, onRead, state, onState }) {
   const [pending, setPending] = useState('');
   const [message, setMessage] = useState('');
   const name = id === 'claude' ? 'Anthropic' : provider;
-  async function run(login) {
-    setPending(login ? 'login' : 'check');
+  const [profiles, setProfiles] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const [label, setLabel] = useState('');
+  const [confirmOut, setConfirmOut] = useState(false);
+  useEffect(() => {
+    if (id !== 'claude') return;
+    let active = true;
+    call('accounts:list')
+      .then((rows) => {
+        if (active) setProfiles(rows.find((t) => t.tool === 'claude'));
+      })
+      .catch((err) => setMessage(err.message));
+    return () => {
+      active = false;
+    };
+  }, [id]);
+  const current = profiles?.current;
+  async function switchProfile(next) {
+    setPending('switch');
+    setMessage('');
+    setAdding(false);
+    setConfirmOut(false);
+    try {
+      const rows = await call('accounts:choose', { tool: 'claude', id: next || null });
+      setProfiles(rows.find((t) => t.tool === 'claude'));
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setPending('');
+    }
+  }
+  async function run(login, logout = false) {
+    setPending(logout ? 'logout' : login ? 'login' : 'check');
+    setConfirmOut(false);
     setMessage('');
     try {
-      if (login && id !== 'codex') await requirePlan(true);
-      const result = login
-        ? await call(id === 'cursor' ? 'limits:cursor-login' : id === 'codex' ? 'limits:codex-login' : 'limits:claude-login')
-        : await call('limits:account-status', id);
+      if (login && id !== 'codex' && !(id === 'claude' && (adding || current))) await requirePlan(true);
+      const result = logout
+        ? await call('limits:claude-logout', { expected: current })
+        : login
+          ? id === 'claude'
+            ? await call('limits:claude-login', { expected: current, name: adding ? label.trim() : undefined })
+            : await call(id === 'cursor' ? 'limits:cursor-login' : 'limits:codex-login')
+          : await call('limits:account-status', id);
+      if (adding && result === 'account') {
+        setAdding(false);
+        setLabel('');
+      }
 
       setMessage(
         {
@@ -73,10 +113,22 @@ function PlanAccount({ id, onRead, state, onState }) {
           unknown: 'Could not verify the sign-in method. Check your account in the coding tool.',
         }[result],
       );
-      if (login) await onRead(true);
+      await onRead(true); // the row says what the check just found
     } catch (error) {
       setMessage(error.message);
     } finally {
+      if (id === 'claude')
+        await call('accounts:list')
+          .then((rows) => {
+            const claude = rows.find((t) => t.tool === 'claude');
+            setProfiles(claude);
+            const staged = adding && claude?.accounts.find((a) => a.name.toLowerCase() === label.trim().replace(/\s+/g, ' ').toLowerCase());
+            if (staged && staged.id !== claude.current) {
+              setAdding(false);
+              setMessage('The active account is unchanged. Choose ' + staged.name + ' from the list to check sign-in or retry.');
+            }
+          })
+          .catch(() => {});
       setPending('');
     }
   }
@@ -84,10 +136,63 @@ function PlanAccount({ id, onRead, state, onState }) {
     <div className="usage-ask">
       <div className="usage-ask-words">
         <strong>{name} account</strong>
-        <small className="usage-muted">
-          Check the local sign-in or open your browser to sign in. Usage figures can be from an earlier session.
-        </small>
-        {id !== 'codex' && (
+        {id === 'claude' && profiles && (
+          <>
+            <div className="plan-account-actions">
+              <select
+                className="input select select-sm"
+                disabled={!!pending}
+                value={current || ''}
+                aria-label="Claude account for new chats"
+                onChange={(e) => switchProfile(e.target.value)}
+              >
+                <option value="">System default</option>
+                {profiles.accounts.map((account) => (
+                  <option key={account.id} value={account.id}>
+                    {account.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="btn btn-sm"
+                disabled={!!pending}
+                onClick={() => {
+                  setAdding(!adding);
+                  setMessage('');
+                  setConfirmOut(false);
+                }}
+              >
+                {adding ? 'Cancel' : 'Add Claude account'}
+              </button>
+            </div>
+            {adding ? (
+              <>
+                <input
+                  className="input"
+                  maxLength={30}
+                  aria-label="Claude account name"
+                  placeholder="Account name, e.g. Work"
+                  disabled={!!pending}
+                  value={label}
+                  onChange={(e) => setLabel(e.target.value)}
+                />
+                <small className="usage-muted">
+                  Claude Code opens your browser. The new account becomes active after verification. Your system login stays separate.
+                </small>
+              </>
+            ) : (
+              <small className="usage-muted">New chats use this account. Existing chats keep their original account.</small>
+            )}
+          </>
+        )}
+
+        {!(id === 'claude' && (current || adding)) && (
+          <small className="usage-muted">
+            Check the local sign-in or open your browser to sign in. Usage figures can be from an earlier session.
+          </small>
+        )}
+        {id !== 'codex' && !(id === 'claude' && (current || adding)) && (
           <>
             <label>
               <input
@@ -103,13 +208,41 @@ function PlanAccount({ id, onRead, state, onState }) {
           </>
         )}
         <div className="plan-account-actions">
-          <button type="button" className="btn btn-sm" disabled={!!pending} onClick={() => run(false)}>
+          <button type="button" className="btn btn-sm" disabled={!!pending || adding} onClick={() => run(false)}>
             {pending === 'check' ? 'Checking…' : 'Check sign-in'}
           </button>
-          <button type="button" className="btn btn-sm" disabled={!!pending} onClick={() => run(true)}>
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={!!pending || (id === 'claude' && (!profiles || (adding && !label.trim())))}
+            onClick={() => run(true)}
+          >
             {pending === 'login' ? 'Finish sign-in in your browser' : 'Sign in with ' + name}
           </button>
         </div>
+        {current && !adding && (
+          <>
+            <small className="usage-muted">
+              A verified Claude subscription is required for new local chats on this profile. Usage appears after a turn. Extra usage may
+              cost more.
+            </small>
+            <div className="plan-account-actions">
+              <button
+                type="button"
+                disabled={!!pending}
+                className="btn btn-sm"
+                onClick={() => (confirmOut ? run(false, true) : setConfirmOut(true))}
+              >
+                {confirmOut ? 'Confirm sign out' : 'Sign out'}
+              </button>
+              {confirmOut && (
+                <button type="button" className="btn btn-sm" onClick={() => setConfirmOut(false)}>
+                  Cancel
+                </button>
+              )}
+            </div>
+          </>
+        )}
         {message && <small role="status">{message}</small>}
       </div>
     </div>
@@ -277,6 +410,7 @@ export default function UsageMeter({ open, onToggle, onClose, onDetails, state, 
   const bar = barOf(tools, narrow);
   const shown = (picked && tools.find((t) => t.tool === picked)) || tools.find((t) => headline(t)) || tools[0];
   const keys = (event) => {
+    if (event.target.matches('input,select')) return;
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
     const rows = [...(panel.current?.querySelectorAll('.usage-row') || [])];
     if (!rows.length) return;
@@ -347,7 +481,7 @@ export default function UsageMeter({ open, onToggle, onClose, onDetails, state, 
                   key={t.tool}
                   className={`usage-row ${t.tool === shown.tool ? 'is-picked' : ''}`}
                   aria-pressed={t.tool === shown.tool}
-                  aria-label={`${t.name}${t.plan ? `, ${t.plan}` : ''}: ${head ? `${percentWords(head.used)} of its ${head.name.toLowerCase()} limit used, ${LEVEL_WORDS[level]}` : t.ask && !t.ask.on ? 'not reported; a switch below turns it on' : 'not reported'}`}
+                  aria-label={`${t.name}${t.plan ? `, ${t.plan}` : ''}: ${head ? `${percentWords(head.used)} of its ${head.name.toLowerCase()} limit used, ${LEVEL_WORDS[level]}` : `${t.signedIn ? 'Signed in' : 'not reported'}${t.ask && !t.ask.on ? '; a switch below turns it on' : ''}`}`}
                   onClick={(event) => {
                     // "Turn on" in the row: the keyboard lands on the switch of that tool, just below
                     const turnOn = Boolean(event.target.closest('.usage-turn-on'));
@@ -370,7 +504,7 @@ export default function UsageMeter({ open, onToggle, onClose, onDetails, state, 
                     </>
                   ) : (
                     <span className="usage-row-none">
-                      not reported
+                      {t.signedIn ? 'Signed in' : 'not reported'}
                       {t.ask && !t.ask.on && (
                         <>
                           {' · '}

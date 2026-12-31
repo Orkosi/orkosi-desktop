@@ -1411,7 +1411,7 @@ function registerIpc(ctx) {
       mcpUrl: connected ? mcpUrl(env()) : null,
       key: connected ? key() : null,
     });
-    const toolEnv = await childEnv({
+    let toolEnv = await childEnv({
       ...launch.env,
       ...(await commandEnv(ws)),
       ...(hooks ? { ORKOSI_HOOK_SCRIPT: hooks.script } : {}),
@@ -1422,8 +1422,11 @@ function registerIpc(ctx) {
       (await require('./plan-auth').check('cursor', found.path, toolEnv, ws.dir)) !== 'account'
     )
       throw new Error('Cursor subscription could not be verified. Open Plan use → Cursor Agent to check sign-in. No message was sent.');
-    if (tool.id === 'claude' && store.get('claudePlanRequired') === true)
+    if (tool.id === 'claude' && (account || store.get('claudePlanRequired') === true)) {
+      toolEnv = require('./plan-auth').profileEnv(toolEnv, account);
       await require('./plan-auth').requireClaudePlan(found.path, toolEnv, ws.dir);
+      if (accounts.current(tool.id)?.id !== account?.id) throw new Error('The Claude account changed. Start again.');
+    }
     if (restart) {
       if (ws.branch && (await git.run(['branch', '--show-current'], { cwd: ws.dir })).trim() !== ws.branch)
         throw new Error('Switch back to the original branch to continue this chat.');
@@ -1473,6 +1476,7 @@ function registerIpc(ctx) {
       revision: c.revision,
       ...(c.uiWork ? { uiWork: c.uiWork } : {}),
       agent: c.agent,
+      account: c.account || null,
       title: c.title,
       topic: c.topic,
       mode: c.mode,
@@ -1531,8 +1535,22 @@ function registerIpc(ctx) {
       if (!ws || ws.remote || !tool?.direct || typeof c.session !== 'string' || !fs.existsSync(ws.dir) || direct.has(c.id)) continue;
       toRestore.add(c.id); // still to come while the lines below wait
       const found = (await detectAgents({ searchPath: await resolvePath() })).find((a) => a.id === tool.id);
+      const profile = c.account ? accounts.byId(c.account) : null;
+      if (tool.id === 'claude' && c.account && profile?.tool !== 'claude') {
+        toRestore.delete(c.id);
+        continue;
+      }
+      const restoreEnv = (base) => {
+        if (tool.id !== 'claude') return base;
+        if (profile) return require('./plan-auth').profileEnv(base, profile);
+        delete base.ORKOSI_ACCOUNT_CLAUDE;
+        if (process.env.CLAUDE_CONFIG_DIR) base.CLAUDE_CONFIG_DIR = process.env.CLAUDE_CONFIG_DIR;
+        else delete base.CLAUDE_CONFIG_DIR;
+        return base;
+      };
       const file = found?.installed
-        ? listSessions({ cwd: ws.dir, env, agents: [tool.id], limit: 200 }).find((f) => f.id === c.session)?.file || null
+        ? listSessions({ cwd: ws.dir, env: restoreEnv({ ...env }), agents: [tool.id], limit: 200 }).find((f) => f.id === c.session)?.file ||
+          null
         : null;
       const items = file ? await itemsOfFile(file) : [];
       const childEnvNow = await childEnv(await commandEnv(ws));
@@ -1546,7 +1564,8 @@ function registerIpc(ctx) {
         workspaceId: ws.id,
         cwd: ws.dir,
         file: found.path,
-        env: childEnvNow,
+        account: c.account || null,
+        env: restoreEnv(childEnvNow),
         answers: workspaces.answers,
         agent: tool.id,
         title: typeof c.title === 'string' ? c.title : tool.name,
@@ -1596,12 +1615,14 @@ function registerIpc(ctx) {
     const asked = startWith(workspaceId, tool.id, { model, effort });
     const startModel = asked.model || keptModel(tool.id);
     const startEffort = asked.model ? asked.effort : keptEffort(tool.id, startModel);
-    const chatEnv = await childEnv(await commandEnv(ws));
-    if (tool.id === 'claude' && store.get('claudePlanRequired') === true) {
+    let chatEnv = await childEnv(await commandEnv(ws));
+    if (tool.id === 'claude' && (account || store.get('claudePlanRequired') === true)) {
+      chatEnv = require('./plan-auth').profileEnv(chatEnv, account);
       await require('./plan-auth').requireClaudePlan(found.path, chatEnv, ws.dir);
       if (accounts.current(tool.id)?.id !== account?.id) throw new Error('The coding account changed. Check again.');
     }
     const made = direct.start({
+      account: account?.id || null,
       workspaceId,
       revision: ws.revision,
       uiWork: ws.uiWork,
@@ -1920,17 +1941,32 @@ function registerIpc(ctx) {
   // how much of each tool's plan is used, as the tools report it (limits.js): the status bar and its panel
   // The installed tool owns browser authorization. Only fixed commands can run here.
   let signingIn = false;
-  async function planAccount(id, login) {
+  async function planAccount(id, login, input, logout = false) {
     if (signingIn) throw new Error('A sign-in is already open.');
     if (login) signingIn = true;
     try {
       const account = accounts.current(id)?.id;
-      if (account && login) throw new Error('Choose the default account first or sign in from the selected account’s terminal.');
-      const toolEnv = await childEnv();
+      if (account && login && id !== 'claude')
+        throw new Error('Choose the default account first or sign in from the selected account’s terminal.');
+      let profile = id === 'claude' ? accounts.current('claude') : null;
+      if (id === 'claude' && login && (input?.expected || null) !== (account || null))
+        throw new Error('The Claude account changed. Check again.');
+      if (logout && !profile) throw new Error('Sign out of the system default in Claude Code.');
+      let toolEnv = await childEnv();
       const found = (await detectAgents({ searchPath: await resolvePath(), env: toolEnv })).find((a) => a.id === id);
       if (!found?.installed || !found.path) throw new Error('Install ' + agentById(id).name + ' first.');
+      // Stage the folder without routing work there until the CLI confirms a subscription.
+      if (login && !logout && id === 'claude' && input?.name) {
+        const created = accounts
+          .add('claude', String(input.name), false)
+          .find((t) => t.tool === 'claude')
+          .accounts.at(-1);
+        profile = accounts.byId(created.id);
+      }
+      toolEnv = require('./plan-auth').profileEnv(toolEnv, profile);
       const ensureCurrent = () => {
-        if (accounts.current(id)?.id !== account) throw new Error('The coding account changed. Check again.');
+        if ((profile && accounts.byId(profile.id)?.dir !== profile.dir) || accounts.current(id)?.id !== account)
+          throw new Error('The coding account changed. Check again.');
       };
       ensureCurrent();
       const status = async () => {
@@ -1939,7 +1975,7 @@ function registerIpc(ctx) {
         return result;
       };
       if (!login) return await status();
-      const args = id === 'claude' ? ['auth', 'login', '--claudeai'] : ['login'];
+      const args = logout ? ['auth', 'logout'] : id === 'claude' ? ['auth', 'login', '--claudeai'] : ['login'];
       await new Promise((resolve, reject) => {
         const shim = process.platform === 'win32' && /\.(cmd|bat)$/i.test(found.path);
         const child = spawn(shim ? '"' + found.path + '"' : found.path, args, {
@@ -1955,18 +1991,24 @@ function registerIpc(ctx) {
         const finish = (code) => {
           app.removeListener('before-quit', stop);
           if (code === 0) resolve();
-          else reject(new Error('Sign-in did not finish. Retry in the coding tool.'));
+          else
+            reject(
+              new Error(logout ? 'Sign-out did not finish. Check sign-in again.' : 'Sign-in did not finish. Retry in the coding tool.'),
+            );
         };
         child.once('error', () => finish(null));
         child.once('close', finish);
       });
-      if (id === 'claude') ctx.limits.resetClaudeLogin();
-      return await status();
+      if (id === 'claude') ctx.limits.resetClaudeLogin(profile?.dir);
+      const result = await status();
+      if (profile && !logout && result === 'account' && profile.id !== account) changedAccounts(accounts.choose('claude', profile.id));
+      return result;
     } finally {
       if (login) signingIn = false;
     }
   }
-  handle('limits:claude-login', () => planAccount('claude', true));
+  handle('limits:claude-login', (input) => planAccount('claude', true, input));
+  handle('limits:claude-logout', (input) => planAccount('claude', true, input, true));
   handle('limits:cursor-login', () => planAccount('cursor', true));
   handle('limits:codex-login', () => planAccount('codex', true));
   handle('limits:account-status', (id) => {

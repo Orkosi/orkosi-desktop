@@ -129,3 +129,13 @@ test('the chosen account reaches every child process, and the app reads the conv
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+test('staging a browser login preserves the active account until verified', () => {
+  let kept;
+  const accounts = createAccounts({ get: () => kept, set: (next) => (kept = next), root: path.join(tmp(), 'accounts') });
+  accounts.add('claude', 'Personal');
+  const staged = accounts.add('claude', 'Studio', false)[0].accounts.at(-1);
+  assert.equal(accounts.current('claude').name, 'Personal');
+  assert.notEqual(accounts.env().CLAUDE_CONFIG_DIR, staged.dir);
+  accounts.choose('claude', staged.id);
+  assert.equal(accounts.env().CLAUDE_CONFIG_DIR, staged.dir);
+});
