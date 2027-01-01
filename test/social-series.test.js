@@ -239,3 +239,25 @@ test('a piece says what became of it, and of its post', async () => {
   });
   assert.equal(m.previewOutcome({ outcome: 'not_made', reason: 'unsupported' }).title, 'Not written');
 });
+
+test('a medium the plan makes at no length carries the plan’s sentence; every other medium carries none', async () => {
+  const { mediaOf } = await model();
+  const sentence = 'Your plan has no video generation. The Starter plan is the first that makes this video.';
+  const state = {
+    options: {
+      media: [
+        { id: 'image', label: 'Picture', filmed: false, blocked: null },
+        { id: 'video', label: 'Narrated video', filmed: true, blocked: sentence },
+      ],
+    },
+  };
+  assert.deepEqual(mediaOf({ media: ['image', 'video'] }, state), [
+    { id: 'image', label: 'Picture', filmed: false, blocked: null },
+    { id: 'video', label: 'Narrated video', filmed: true, blocked: sentence },
+  ]);
+  // a server that says nothing of the plan (an older one) blocks nothing
+  assert.equal(
+    mediaOf({ media: ['video'] }, { options: { media: [{ id: 'video', label: 'Narrated video', filmed: true }] } })[0].blocked,
+    null,
+  );
+});

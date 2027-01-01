@@ -197,16 +197,24 @@ export function SeriesDialog({ form, series, refused, state, onClose, onSaved, o
                     type="button"
                     className={`ss-choice ${on ? 'is-on' : ''}`}
                     aria-pressed={on}
-                    disabled={busy}
+                    // a medium the plan does not make is not offered; one a saved series holds can still be taken off
+                    disabled={busy || (Boolean(m.blocked) && !on)}
                     data-medium={m.id}
+                    data-blocked={m.blocked ? 'true' : undefined}
                     onClick={() => flip('media', m.id)}
                   >
                     <Icon name={mediumIcon(m.id)} size={16} />
                     <span>{m.label}</span>
+                    {m.blocked && <span className="muted ss-choice-note">Not in your plan</span>}
                   </button>
                 );
               })}
             </div>
+            {[...new Set(media.map((m) => m.blocked).filter(Boolean))].map((sentence) => (
+              <span key={sentence} className="muted" data-plan-refusal>
+                {sentence}
+              </span>
+            ))}
             {wrongAt('media') && (
               <span className="ok-field-error" role="alert">
                 {wrongAt('media')}

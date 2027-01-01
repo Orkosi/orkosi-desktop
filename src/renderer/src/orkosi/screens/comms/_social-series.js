@@ -114,7 +114,8 @@ export function mediaOf(form, state) {
   const all = state?.options?.media || [];
   return (form?.media || []).map((id) => {
     const known = all.find((m) => m.id === id);
-    return { id, label: known?.label || id, filmed: known?.filmed === true };
+    // `blocked`: the plan's own sentence when it makes no such medium whatever the settings, else null
+    return { id, label: known?.label || id, filmed: known?.filmed === true, blocked: known?.blocked || null };
   });
 }
 /** The label of every medium the server knows, by its id. */
