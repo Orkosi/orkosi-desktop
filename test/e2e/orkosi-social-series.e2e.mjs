@@ -60,6 +60,7 @@ test('Social: a series from its form to its first words', { timeout: 240000 }, a
     await kept.locator('[data-piece="71"]').getByText('Waits for approval').waitFor();
     await kept.locator('[data-piece="70"]').getByText('No page that can be named supports it.').waitFor();
     await kept.locator('[data-piece="71"]').getByText('Source: museum.example').waitFor();
+    await kept.locator('[data-piece="71"]').getByText('Figures: 1652 from museum.example (undated)').waitFor();
     asked('GET /marketing/social/series/31/pieces');
     await look('series-pieces');
     await kept.locator('[data-series="pieces-toggle"]').click();
@@ -79,6 +80,8 @@ test('Social: a series from its form to its first words', { timeout: 240000 }, a
     // the length starts on what the plan renders, and the longer ones are said under the plan that renders them
     await modal.locator('[data-series="cost-lines"] [data-medium="video"]').getByText('10 seconds').waitFor();
     assert.equal(await modal.locator('[data-series="length-plan"]').innerText(), '30, 45 and 60 seconds: from the Enterprise plan.');
+    await modal.locator('[data-series="length-plan"]').scrollIntoViewIfNeeded();
+    await look('series-length');
     assert.match(await modal.locator('[data-cost="week"]').innerText(), /\d/);
     asked('POST /marketing/social/series/estimate');
     assert.deepEqual(
@@ -121,6 +124,7 @@ test('Social: a series from its form to its first words', { timeout: 240000 }, a
     await modal.locator('[data-series="write"]').click();
     await modal.locator('[data-series="next-written"]').getByText('Take the order at the door, not at the till.').waitFor();
     await modal.locator('[data-caption="tiktok"]').getByText('The queue trick every small cafe can use.').waitFor();
+    await modal.locator('[data-series="next-figures"]').getByText('the business’s own record, no source').waitFor();
     asked('POST /marketing/social/series/32/next-piece');
     await look('series-next-piece');
     await modal.getByRole('button', { name: 'Close' }).click();

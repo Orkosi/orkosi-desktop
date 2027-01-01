@@ -237,6 +237,7 @@ export const seed = () => ({
       sources: [
         { title: 'Coffee houses of the old port', url: 'https://museum.example/coffee', site: 'museum.example', published_at: null },
       ],
+      figures: [{ figure: '1652', sources: [{ site: 'museum.example', published_at: null }] }],
       post: { id: 501, status: 'scheduled', waiting_for_approval: true, scheduled_at: ahead(5), published_at: null },
     },
     {
@@ -346,6 +347,8 @@ export const routes = {
         },
         hashtags: ['coffee', 'smallbusiness'],
         sources: [],
+        // a number of the business's own record: no source carried it
+        figures: [{ figure: '9', sources: [] }],
       },
     };
   },
