@@ -12,6 +12,7 @@
  */
 import { useState } from 'react';
 import { api, itemOf, seg } from '../../api.js';
+import { call } from '../../../desktop.js';
 import { useOrkosi } from '../../context.js';
 import { Badge, Empty, Failed, Icon, Modal, Out, Skeleton, Toggle, fmt, useAct, useLoad } from '../../kit.jsx';
 import { networkLabel } from '../../network-marks.js';
@@ -23,10 +24,12 @@ import {
   factsOf,
   figuresOf,
   formIcon,
+  madeOf,
   mediaLabels,
   mediaOf,
   needOf,
   pieceStatus,
+  postsOf,
   previewOutcome,
   refusalOf,
   statusOf,
@@ -36,7 +39,26 @@ import './social-series.css';
 
 const PIECES_PAGE = 10;
 
-/** What a series made, newest first. */
+/** What the piece made, small: the picture, or the first frame of the clip. A press opens the file itself. */
+function Made({ made, label }) {
+  return (
+    <button
+      type="button"
+      className="ss-made"
+      data-series="piece-made"
+      aria-label={`Open the ${String(label).toLowerCase()} of this piece`}
+      onClick={() => call('open:external', made.url).catch(() => {})}
+    >
+      {made.video ? (
+        <video src={`${made.url}#t=0.1`} width={64} height={64} preload="metadata" muted playsInline />
+      ) : (
+        <img src={made.url} alt="" width={64} height={64} loading="lazy" />
+      )}
+    </button>
+  );
+}
+
+/** What a series made, newest first: its picture or clip, what became of it, and of its post on each network. */
 function Pieces({ series, state }) {
   const { product } = useOrkosi();
   const list = usePages(
@@ -60,15 +82,32 @@ function Pieces({ series, state }) {
           const status = pieceStatus(p, fmt);
           const sources = (Array.isArray(p.sources) ? p.sources : []).map((s) => s.site || s.title).filter(Boolean);
           const figures = figuresOf(p);
+          const posts = postsOf(p, fmt);
+          const made = madeOf(p);
+          const label = labels.get(p.medium) || p.medium;
           return (
             <li key={p.id} data-piece={p.id} data-status={p.status}>
+              {made && <Made made={made} label={label} />}
               <span className="ss-words">
                 <strong>{p.subject || 'No subject'}</strong>
                 <span className="muted">
-                  {labels.get(p.medium) || p.medium} · {fmt.time(p.due_at)}
+                  {label} · {fmt.time(p.due_at)}
                   {p.credits > 0 && <> · {fmt.money(p.credits)}</>}
                 </span>
-                {status.detail && <span className="muted">{status.detail}</span>}
+                {posts.length < 2 && status.detail && <span className="muted">{status.detail}</span>}
+                {posts.length > 1 && (
+                  <ul className="ss-posts" data-series="piece-posts">
+                    {posts.map((post) => (
+                      <li key={post.id} data-post={post.id}>
+                        <Badge tone={post.tone}>{post.label}</Badge>
+                        <span className="muted">
+                          {post.network ? networkLabel(post.network) : 'Post'}
+                          {post.detail && <> · {post.detail}</>}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {sources.length > 0 && <span className="muted">Source: {sources.join(', ')}</span>}
                 {figures.length > 0 && (
                   <span className="muted" data-series="piece-figures">
@@ -77,9 +116,11 @@ function Pieces({ series, state }) {
                   </span>
                 )}
               </span>
-              <Badge tone={status.tone} status={p.status}>
-                {status.label}
-              </Badge>
+              {posts.length < 2 && (
+                <Badge tone={status.tone} status={p.status}>
+                  {status.label}
+                </Badge>
+              )}
             </li>
           );
         })}

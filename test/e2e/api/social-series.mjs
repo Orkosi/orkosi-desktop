@@ -9,6 +9,11 @@
 import { refuse } from './index.mjs';
 import { one, page } from './comms.mjs';
 
+/** A picture a piece made, held in the page itself: a small square of one colour. */
+const THUMB =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#8a5a3c"/></svg>');
+
 const SO = '/marketing/social';
 const ago = (hours) => new Date(Date.now() - hours * 3600000).toISOString();
 const ahead = (hours) => new Date(Date.now() + hours * 3600000).toISOString();
@@ -150,6 +155,10 @@ const boardOf = (state) => ({
       { code: 'en', label: 'English' },
       { code: 'pt', label: 'Portuguese' },
     ],
+    music: [
+      { id: 'lyria', label: 'Made for your brand', description: '', credits: 8, composed: true },
+      { id: 'calm-piano', label: 'Calm piano', description: '', credits: 0, composed: false },
+    ],
     modes: ['approve', 'publish'],
     every_days: { min: 1, max: 30 },
   },
@@ -170,6 +179,8 @@ const FIELDS = [
   'voice',
   'brand_logo',
   'end_card',
+  'picture_headline',
+  'music',
   'language',
   'picture_style',
   'account_ids',
@@ -230,6 +241,31 @@ export const seed = () => ({
   ],
   ssPieces: [
     {
+      // a piece posted to two networks: each post is read on its own, and the picture it made stands beside it
+      id: 72,
+      series_id: 31,
+      medium: 'image',
+      status: 'made',
+      subject: 'Why espresso is served with water',
+      due_at: ago(4),
+      credits: 12,
+      reason: null,
+      sources: [],
+      post: {
+        id: 502,
+        network: 'instagram',
+        status: 'published',
+        waiting_for_approval: false,
+        scheduled_at: null,
+        published_at: ago(3),
+        media: [{ url: THUMB, type: 'image' }],
+      },
+      posts: [
+        { id: 502, network: 'instagram', status: 'published', waiting_for_approval: false, scheduled_at: null, published_at: ago(3) },
+        { id: 503, network: 'tiktok', status: 'scheduled', waiting_for_approval: false, scheduled_at: ahead(2), published_at: null },
+      ],
+    },
+    {
       id: 71,
       series_id: 31,
       medium: 'image',
@@ -252,7 +288,7 @@ export const seed = () => ({
       subject: 'How sailors brewed coffee at sea',
       due_at: ago(76),
       credits: 0,
-      reason: 'No page that can be named supports it.',
+      reason: 'No page that can be named supports it. Also tried: Coffee rations of the navy; The galley stove.',
       sources: [],
       post: null,
     },

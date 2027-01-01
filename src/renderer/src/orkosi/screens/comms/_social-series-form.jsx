@@ -56,6 +56,9 @@ export function SeriesDialog({ form, series, refused, state, onClose, onSaved, o
   const media = mediaOf(form, state);
   const filmed = media.some((m) => m.filmed && draft.media.includes(m.id));
   const lengths = lengthsOf(state, draft.length_seconds);
+  // a headline is lettered on a picture or a story; a music bed lies under a narrated video, which Orkosi assembles
+  const still = draft.media.some((id) => id === 'image' || id === 'story');
+  const beds = draft.media.includes('video') ? state.options?.music || [] : [];
   const accounts = accountsOf(state, draft.media);
   const turningOn = draft.enabled && !saved?.enabled;
   const flip = (key, value) => set(key, draft[key].includes(value) ? draft[key].filter((v) => v !== value) : [...draft[key], value]);
@@ -241,6 +244,23 @@ export function SeriesDialog({ form, series, refused, state, onClose, onSaved, o
                 ))}
               </Line>
             )}
+            {beds.length > 0 && (
+              <Line
+                label="Music under a narrated video"
+                hint="Played quietly under the voice. Your plan decides whether a video can carry music."
+              >
+                <Pick
+                  label="Music under a narrated video"
+                  value={draft.music}
+                  disabled={busy}
+                  onChange={(v) => set('music', v)}
+                  options={[
+                    { id: '', label: 'No music' },
+                    ...beds.map((b) => ({ id: b.id, label: b.credits > 0 ? `${b.label}, ${fmt.money(b.credits)} a video` : b.label })),
+                  ]}
+                />
+              </Line>
+            )}
             <Line label="Language">
               <Pick
                 label="Language"
@@ -282,6 +302,15 @@ export function SeriesDialog({ form, series, refused, state, onClose, onSaved, o
                 hint="The logo of your brand kit, set in a corner of a picture, a story or a narrated video. Never drawn by a model."
                 onChange={(on) => set('brand_logo', on)}
               />
+              {still && (
+                <Toggle
+                  checked={draft.picture_headline}
+                  disabled={busy}
+                  label="The headline on the picture"
+                  hint="The headline of the piece, set on a picture or a story in your brand's typeface and colours. Never drawn by a model."
+                  onChange={(on) => set('picture_headline', on)}
+                />
+              )}
               {filmed && (
                 <Toggle
                   checked={draft.end_card}

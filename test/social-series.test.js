@@ -221,6 +221,54 @@ test('a refused save says every missing thing at its own field', async () => {
   assert.equal(m.refusalOf(null), null);
 });
 
+test('a made piece lists its post on each network and the picture or clip it made', async () => {
+  const m = await model();
+  const post = (id, network, more = {}) => ({ id, network, status: 'published', published_at: 'x', media: [], ...more });
+  const clip = { url: 'https://cdn.example/c.mp4', type: 'video' };
+  const piece = {
+    status: 'made',
+    post: { ...post(42, 'instagram'), media: [clip] },
+    posts: [post(42, 'instagram'), post(43, 'tiktok', { status: 'scheduled', published_at: null, scheduled_at: 'x' })],
+  };
+  assert.deepEqual(m.postsOf(piece, f), [
+    { id: 42, network: 'instagram', label: 'Posted', tone: 'ok', detail: '4 Jan, 09:00' },
+    { id: 43, network: 'tiktok', label: 'Scheduled', tone: 'info', detail: '4 Jan, 09:00' },
+  ]);
+  assert.deepEqual(m.madeOf(piece), { url: 'https://cdn.example/c.mp4', video: true });
+  // a piece with one post reads as before, one that was not made has neither a post nor a picture
+  assert.equal(m.postsOf({ status: 'made', post: post(9, 'instagram') }, f).length, 1);
+  assert.deepEqual(m.postsOf({ status: 'no_source', post: null }, f), []);
+  assert.equal(m.madeOf({ status: 'no_source', post: null }), null);
+  assert.deepEqual(m.madeOf({ post: { media: [{ url: 'https://cdn.example/p.png', type: 'image' }] } }), {
+    url: 'https://cdn.example/p.png',
+    video: false,
+  });
+  // the subjects a run tried and gave up on are the server's sentence, read under the piece
+  const none = m.pieceStatus({ status: 'no_source', reason: 'No page names it. Also tried: tea at sea; the first roastery.' });
+  assert.match(none.detail, /Also tried: tea at sea; the first roastery\./);
+});
+
+test('the headline on a picture and the music under a narrated video are choices of the series, off until asked for', async () => {
+  const m = await model();
+  const fresh = m.draftOf(form(), state());
+  assert.deepEqual([fresh.picture_headline, fresh.music], [false, '']);
+  const plain = m.bodyOf('harbor-cafe', fresh, form(), state());
+  assert.equal(plain.picture_headline, false);
+  assert.equal('music' in plain, false, 'no music is sent to a server that offers no list of beds');
+  const beds = state();
+  beds.options = { ...beds.options, music: [{ id: 'calm-piano', label: 'Calm piano', credits: 0 }] };
+  const chosen = m.draftOf(form(), beds, series({ media: ['video'], music: 'calm-piano', picture_headline: true }));
+  assert.deepEqual([chosen.picture_headline, chosen.music], [true, 'calm-piano']);
+  assert.equal(m.bodyOf('harbor-cafe', chosen, form(), beds).music, 'calm-piano');
+  assert.equal(m.bodyOf('harbor-cafe', chosen, form(), beds).picture_headline, true);
+  // only a narrated video carries a bed
+  assert.equal(m.bodyOf('harbor-cafe', { ...chosen, media: ['presenter'] }, form(), beds).music, null);
+  assert.equal(m.bodyOf('harbor-cafe', { ...chosen, media: ['image'] }, form(), beds).music, null);
+  // the bed moves the price, the headline does not
+  assert.notEqual(m.estimateKey(chosen), m.estimateKey({ ...chosen, music: '' }));
+  assert.equal(m.estimateKey(chosen), m.estimateKey({ ...chosen, picture_headline: false }));
+});
+
 test('a piece says what became of it, and of its post', async () => {
   const m = await model();
   assert.deepEqual(m.pieceStatus({ status: 'making' }), { label: 'Being made', tone: 'info', detail: null });
