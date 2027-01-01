@@ -114,7 +114,7 @@ test('the setup starts from the form or the saved series, and sends what the own
   const fresh = m.draftOf(form(), state());
   assert.deepEqual(
     [fresh.name, fresh.media, fresh.every_days, fresh.mode, fresh.enabled, fresh.length_seconds],
-    ['Tip of the trade', ['image'], '1', 'approve', false, '15'],
+    ['Tip of the trade', ['image'], '1', 'approve', false, '30'],
   );
   const body = m.bodyOf(
     'harbor-cafe',
@@ -260,4 +260,58 @@ test('a medium the plan makes at no length carries the plan’s sentence; every 
     mediaOf({ media: ['video'] }, { options: { media: [{ id: 'video', label: 'Narrated video', filmed: true }] } })[0].blocked,
     null,
   );
+});
+
+test('the lengths offered are the ones the plan renders, and a new series starts on what the plan makes', async () => {
+  const m = await model();
+  const no = 'Your plan makes videos of up to 10 seconds.';
+  const st = {
+    options: {
+      media: [
+        { id: 'video', label: 'Narrated video', filmed: true, blocked: null },
+        { id: 'image', label: 'Picture', filmed: false, blocked: null },
+      ],
+      lengths: [
+        { seconds: 10, blocked: null, plan: null },
+        { seconds: 15, blocked: no, plan: 'Self-Service' },
+        { seconds: 30, blocked: no, plan: 'Self-Service' },
+        { seconds: 45, blocked: no, plan: 'Enterprise' },
+      ],
+    },
+  };
+  const l = m.lengthsOf(st);
+  assert.deepEqual(l.offered, [10]);
+  assert.deepEqual(l.later.map(m.laterLengthText), [
+    '15 and 30 seconds: from the Self-Service plan.',
+    '45 seconds: from the Enterprise plan.',
+  ]);
+  // a saved series keeps the length it holds; a server that names no plan per length offers every length
+  assert.deepEqual(m.lengthsOf(st, 30).offered, [10, 30]);
+  assert.deepEqual(m.lengthsOf({ options: { lengths_seconds: [15, 30] } }), { offered: [15, 30], later: [] });
+  const filmedFirst = { id: 'history', label: 'History', media: ['video', 'image'], default_medium: 'video' };
+  assert.deepEqual([m.draftOf(filmedFirst, st).media, m.draftOf(filmedFirst, st).length_seconds], [['video'], '10']);
+  st.options.media[0].blocked = 'Your plan has no video generation.';
+  assert.deepEqual(m.draftOf(filmedFirst, st).media, ['image']);
+  assert.deepEqual(m.draftOf(filmedFirst, st, { media: ['video'] }).media, ['video']);
+});
+
+test('each figure of a piece is read with the source that carried it, dated or undated', async () => {
+  const { figuresOf } = await model();
+  const piece = {
+    figures: [
+      {
+        figure: '1928',
+        sources: [
+          { site: 'variety.com', published_at: '2023-10-16T00:00:00Z' },
+          { site: 'inverse.com', published_at: null },
+        ],
+      },
+      { figure: '12', sources: [] },
+    ],
+  };
+  assert.deepEqual(figuresOf(piece), [
+    { figure: '1928', sources: ['variety.com (2023)', 'inverse.com (undated)'] },
+    { figure: '12', sources: [] },
+  ]);
+  assert.deepEqual(figuresOf({}), []);
 });
