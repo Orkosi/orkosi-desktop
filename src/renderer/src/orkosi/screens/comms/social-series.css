@@ -1,0 +1,354 @@
+/*
+ * social-series.css: what the Series tab of Social has beyond the kit, comms.css and social-acct.css (the strip, the
+ * notes and the two ways a post goes out are the autopilot's): the tile behind a glyph, the gallery of forms, a
+ * pressed choice, the rows of a list with their words, the groups of the setup and the figures of the cost.
+ * Every colour is a token of styles.css.
+ */
+.ss-board {
+  container-type: inline-size;
+}
+.ss-lead {
+  max-width: 72ch;
+  margin: 0;
+}
+.ss-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.ss-title .muted {
+  font-weight: 400;
+  font-size: 13px;
+}
+.ss-tile {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--active);
+  color: var(--primary);
+}
+.ss-words {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.ss-words strong {
+  font-weight: 600;
+}
+.ss-hint {
+  font-size: 12px;
+  font-weight: 400;
+}
+.ss-warn {
+  color: var(--warn);
+  font-size: 12px;
+}
+
+/* ── a card of a series ──────────────────────────────────────────────────────────────────────────────────────── */
+.ss-card .sa-strip-head h2 {
+  font-size: 15px;
+}
+.ss-card .ok-toggle {
+  flex: none;
+}
+.ss-said {
+  margin: 0;
+  padding-left: 12px;
+  border-left: 2px solid var(--border);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.ss-card .sa-facts dd.ss-hint {
+  color: var(--muted);
+}
+.ss-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.ss-turned {
+  transform: rotate(180deg);
+}
+
+/* ── the forms a new series can take ─────────────────────────────────────────────────────────────────────────── */
+.ss-forms {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+.ss-form {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 120ms ease-out,
+    background-color 120ms ease-out;
+}
+.ss-form:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+.ss-form:focus-visible,
+.ss-choice:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.ss-form:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.ss-form strong {
+  font-size: 14px;
+}
+
+/* ── rows with their words: pieces, suggestions, accounts ────────────────────────────────────────────────────── */
+.ss-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.ss-rows > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+.ss-rows > li + li {
+  border-top: 1px solid var(--border);
+}
+.ss-rows .muted {
+  font-size: 12px;
+}
+.ss-account {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  cursor: pointer;
+}
+.ss-account input {
+  margin-top: 2px;
+}
+
+/* ── the setup ───────────────────────────────────────────────────────────────────────────────────────────────── */
+.ss-setup {
+  gap: 32px;
+}
+.ss-group {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.ss-group > header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.ss-group h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.ss-group > header .muted {
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+.ss-suggest {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.ss-suggest .ss-rows {
+  align-self: stretch;
+}
+.ss-suggest .muted {
+  margin: 0;
+  font-size: 12px;
+}
+.ss-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+.ss-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+.ss-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ss-choice {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    border-color 120ms ease-out,
+    background-color 120ms ease-out;
+}
+.ss-choice.is-small {
+  padding: 0 12px;
+}
+.ss-choice:hover:not(:disabled) {
+  background: var(--hover);
+}
+.ss-choice.is-on {
+  border-color: var(--primary);
+  background: var(--active);
+}
+.ss-short {
+  width: 112px;
+}
+.ss-ceiling {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ss-cost {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.ss-figures {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+.ss-figures dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ss-figures dd {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+}
+.ss-figures dd.muted {
+  font-size: 12px;
+  font-weight: 400;
+}
+.ss-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.ss-lines li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  padding: 8px 0;
+}
+.ss-lines li + li {
+  border-top: 1px solid var(--border);
+}
+.ss-lines li > span:first-child {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.ss-lines .ss-warn {
+  flex-basis: 100%;
+}
+.ss-missing {
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* ── the words of the next piece ─────────────────────────────────────────────────────────────────────────────── */
+.ss-subject {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.ss-part {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+}
+.ss-part h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.ss-part ol,
+.ss-part ul {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.ss-quote {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.ss-caption {
+  white-space: pre-line;
+}
+.ss-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ss-form,
+  .ss-choice {
+    transition: none;
+  }
+}
