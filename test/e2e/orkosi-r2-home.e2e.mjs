@@ -68,7 +68,8 @@ test('Home dashboards: the ring of tasks, the door tiles, the month chart, the j
     // the chart: visitors and sales of this month, the two facts in its line, both axes
     const chart = widgets.locator('[data-widget="visitors-sales"]');
     await chart.getByText(/visitors in 7 days · .* in sales this month/).waitFor();
-    await chart.locator('.r2-dual polyline').waitFor();
+    // (a line from the second day of the month on; the one figure of its first day is a point)
+    await chart.locator('.r2-dual polyline, .r2-dual circle.ok-chart-dot').waitFor();
     assert.ok((await chart.locator('.r2-dual rect.ok-chart-bar').count()) > 0, 'the sales are bars');
     assert.ok(
       run.asked().some((r) => /^GET \/customer-apps\/[^/]+\/insights\/revenue$/.test(r)),

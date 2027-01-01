@@ -317,7 +317,9 @@ export function DualChart({ rows, visitors, sales, currency, height = 200, label
               height={Math.max(0, H - pad.b - yS(r.sales_cents))}
             />
           ))}
-        {visitors && <polyline className="ok-chart-line" points={rows.map((r, i) => `${xOf(i)},${yV(r.visitors)}`).join(' ')} />}
+        {/* a line needs two days: on the first day of a month the one figure is a point, as the kit's charts draw it */}
+        {visitors && n === 1 && <circle className="ok-chart-dot is-0" cx={xOf(0)} cy={yV(rows[0].visitors)} r="2" />}
+        {visitors && n > 1 && <polyline className="ok-chart-line" points={rows.map((r, i) => `${xOf(i)},${yV(r.visitors)}`).join(' ')} />}
         {rows.map((r, i) => (
           <rect key={r.day} className="ok-chart-hit" x={xOf(i) - band / 2} width={band} y={0} height={H} onMouseEnter={() => setAt(i)} />
         ))}
