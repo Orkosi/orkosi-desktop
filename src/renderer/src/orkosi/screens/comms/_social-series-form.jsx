@@ -27,6 +27,8 @@ import {
   costLines,
   draftOf,
   draftProblem,
+  laterLengthText,
+  lengthsOf,
   mediaOf,
   mediumIcon,
   piecesAWeek,
@@ -53,6 +55,7 @@ export function SeriesDialog({ form, series, refused, state, onClose, onSaved, o
   const included = state.plan?.included !== false;
   const media = mediaOf(form, state);
   const filmed = media.some((m) => m.filmed && draft.media.includes(m.id));
+  const lengths = lengthsOf(state, draft.length_seconds);
   const accounts = accountsOf(state, draft.media);
   const turningOn = draft.enabled && !saved?.enabled;
   const flip = (key, value) => set(key, draft[key].includes(value) ? draft[key].filter((v) => v !== value) : [...draft[key], value]);
@@ -229,8 +232,13 @@ export function SeriesDialog({ form, series, refused, state, onClose, onSaved, o
                   value={draft.length_seconds}
                   disabled={busy}
                   onChange={(v) => set('length_seconds', v)}
-                  options={(state.options?.lengths_seconds || []).map((s) => ({ id: String(s), label: `${s} seconds` }))}
+                  options={lengths.offered.map((s) => ({ id: String(s), label: `${s} seconds` }))}
                 />
+                {lengths.later.map((row) => (
+                  <span key={row.plan} className="muted ss-choice-note" data-series="length-plan">
+                    {laterLengthText(row)}
+                  </span>
+                ))}
               </Line>
             )}
             <Line label="Language">

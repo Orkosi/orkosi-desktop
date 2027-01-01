@@ -143,21 +143,76 @@ export function factsOf(series, state, f = PLAIN) {
 }
 
 /**
+ * The lengths a video of this workspace may have. `offered`: what its plan renders (a saved series keeps its own
+ * length in the list); `later`: the longer ones, under the plan that first renders each. A server that names no plan
+ * per length offers all of them.
+ * @param {Record<string, any>} state @param {unknown} [current] the length the draft holds
+ * @returns {{ offered: number[], later: Array<{ plan: string, seconds: number[] }> }}
+ */
+export function lengthsOf(state, current) {
+  const options = state?.options || {};
+  const all = Array.isArray(options.lengths)
+    ? options.lengths
+    : (options.lengths_seconds || []).map((seconds) => ({ seconds, blocked: null, plan: null }));
+  const kept = Number(current) || 0;
+  const offered = all.filter((l) => !l.blocked || Number(l.seconds) === kept).map((l) => Number(l.seconds));
+  const later = [];
+  for (const l of all.filter((x) => x.blocked && x.plan && Number(x.seconds) !== kept)) {
+    const row = later.find((r) => r.plan === l.plan) || later[later.push({ plan: l.plan, seconds: [] }) - 1];
+    row.seconds.push(Number(l.seconds));
+  }
+  return { offered, later };
+}
+
+/** "45 and 60 seconds: from the Enterprise plan." One sentence per plan that renders longer videos. */
+export function laterLengthText({ plan, seconds }) {
+  const said = seconds.length > 1 ? `${seconds.slice(0, -1).join(', ')} and ${seconds[seconds.length - 1]}` : seconds[0];
+  return `${said} seconds: from the ${plan} plan.`;
+}
+
+/** Said of a number no named source carries: the check lets it through only as a fact of the brand record. */
+export const NO_FIGURE_SOURCE = 'the business’s own record, no source';
+
+/**
+ * Which source carried each number a piece states, as the piece record keeps it.
+ * @param {Record<string, any>} piece @returns {Array<{ figure: string, sources: string[] }>}
+ */
+export function figuresOf(piece) {
+  const rows = Array.isArray(piece?.figures) ? piece.figures : [];
+  const year = (d) => (d ? String(d).slice(0, 4) : '');
+  return rows
+    .filter((f) => f && f.figure)
+    .map((f) => ({
+      figure: String(f.figure),
+      sources: (Array.isArray(f.sources) ? f.sources : [])
+        .filter((x) => x && x.site)
+        .map((x) => (x.published_at ? `${x.site} (${year(x.published_at)})` : `${x.site} (undated)`)),
+    }));
+}
+
+/**
  * What the setup starts from: a saved series, or the defaults of a form. Every value is what a control holds.
  * @param {Record<string, any>} form @param {Record<string, any>} state @param {Record<string, any>|null} [series]
  */
 export function draftOf(form, state, series = null) {
-  const lengths = state?.options?.lengths_seconds || [];
   const s = series || {};
+  // a new series starts on what the plan makes: the middle of the lengths it renders, and the form's own first
+  // medium when the plan makes it, else the first of the form that it does
+  const lengths = lengthsOf(state, s.length_seconds).offered;
+  const first = lengths[Math.floor((lengths.length - 1) / 2)];
+  const open = mediaOf(form, state)
+    .filter((m) => !m.blocked)
+    .map((m) => m.id);
+  const start = open.length && !open.includes(form.default_medium) ? open[0] : form.default_medium;
   return {
     name: s.name || form.label,
     subject: s.subject || '',
     context: s.context || '',
     owner_material: s.owner_material || '',
-    media: Array.isArray(s.media) && s.media.length ? s.media : [form.default_medium],
+    media: Array.isArray(s.media) && s.media.length ? s.media : [start],
     every_days: String(s.every_days || 1),
     weekdays: Array.isArray(s.weekdays) ? s.weekdays : [],
-    length_seconds: String(s.length_seconds || lengths[0] || ''),
+    length_seconds: String(s.length_seconds || first || ''),
     captions: s.captions !== false,
     voice: s.voice !== false,
     language: s.language || '',

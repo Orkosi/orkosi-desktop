@@ -139,7 +139,13 @@ const boardOf = (state) => ({
   accounts: state.ssAccounts,
   options: {
     media: MEDIA,
-    lengths_seconds: [15, 30, 45, 60],
+    lengths_seconds: [10, 15, 30, 45, 60],
+    // the plan of this workspace renders a video of 15 seconds at most; the longer ones are another plan's
+    lengths: [10, 15, 30, 45, 60].map((seconds) =>
+      seconds <= 15
+        ? { seconds, blocked: null, plan: null }
+        : { seconds, blocked: 'Your plan makes videos of up to 15 seconds.', plan: 'Enterprise' },
+    ),
     languages: [
       { code: 'en', label: 'English' },
       { code: 'pt', label: 'Portuguese' },
@@ -231,6 +237,7 @@ export const seed = () => ({
       sources: [
         { title: 'Coffee houses of the old port', url: 'https://museum.example/coffee', site: 'museum.example', published_at: null },
       ],
+      figures: [{ figure: '1652', sources: [{ site: 'museum.example', published_at: null }] }],
       post: { id: 501, status: 'scheduled', waiting_for_approval: true, scheduled_at: ahead(5), published_at: null },
     },
     {
@@ -340,6 +347,8 @@ export const routes = {
         },
         hashtags: ['coffee', 'smallbusiness'],
         sources: [],
+        // a number of the business's own record: no source carried it
+        figures: [{ figure: '9', sources: [] }],
       },
     };
   },

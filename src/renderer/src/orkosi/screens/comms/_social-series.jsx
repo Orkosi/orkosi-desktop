@@ -18,7 +18,19 @@ import { networkLabel } from '../../network-marks.js';
 import { More, Pick, useDo, usePages } from './_parts.jsx';
 import { SOCIAL } from './_social-compose.jsx';
 import { SeriesDialog } from './_social-series-form.jsx';
-import { factsOf, formIcon, mediaLabels, mediaOf, needOf, pieceStatus, previewOutcome, refusalOf, statusOf } from './_social-series.js';
+import {
+  NO_FIGURE_SOURCE,
+  factsOf,
+  figuresOf,
+  formIcon,
+  mediaLabels,
+  mediaOf,
+  needOf,
+  pieceStatus,
+  previewOutcome,
+  refusalOf,
+  statusOf,
+} from './_social-series.js';
 import './social-acct.css';
 import './social-series.css';
 
@@ -47,6 +59,7 @@ function Pieces({ series, state }) {
         {list.rows.map((p) => {
           const status = pieceStatus(p, fmt);
           const sources = (Array.isArray(p.sources) ? p.sources : []).map((s) => s.site || s.title).filter(Boolean);
+          const figures = figuresOf(p);
           return (
             <li key={p.id} data-piece={p.id} data-status={p.status}>
               <span className="ss-words">
@@ -57,6 +70,12 @@ function Pieces({ series, state }) {
                 </span>
                 {status.detail && <span className="muted">{status.detail}</span>}
                 {sources.length > 0 && <span className="muted">Source: {sources.join(', ')}</span>}
+                {figures.length > 0 && (
+                  <span className="muted" data-series="piece-figures">
+                    Figures:{' '}
+                    {figures.map((f) => `${f.figure} from ${f.sources.length ? f.sources.join(', ') : NO_FIGURE_SOURCE}`).join('; ')}
+                  </span>
+                )}
               </span>
               <Badge tone={status.tone} status={p.status}>
                 {status.label}
@@ -184,6 +203,18 @@ function NextPiece({ series, state, onClose }) {
                         · {s.site}
                         {s.published_at && <> · {fmt.date(s.published_at)}</>}
                       </span>
+                    </li>
+                  ))}
+                </ul>
+              </Part>
+            )}
+            {figuresOf(piece).length > 0 && (
+              <Part title={figuresOf(piece).length === 1 ? 'Where its figure comes from' : 'Where each figure comes from'}>
+                <ul data-series="next-figures">
+                  {figuresOf(piece).map((f) => (
+                    <li key={f.figure}>
+                      <strong>{f.figure}</strong>
+                      <span className="muted"> · {f.sources.length ? f.sources.join(', ') : NO_FIGURE_SOURCE}</span>
                     </li>
                   ))}
                 </ul>
