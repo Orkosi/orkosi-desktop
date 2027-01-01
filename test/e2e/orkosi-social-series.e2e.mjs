@@ -76,7 +76,9 @@ test('Social: a series from its form to its first words', { timeout: 240000 }, a
       await modal.getByRole('textbox', { name: /^Subject/ }).inputValue(),
       'How the morning queue at a small cafe is kept short',
     );
-    await modal.locator('[data-series="cost-lines"] [data-medium="video"]').getByText('15 seconds').waitFor();
+    // the length starts on what the plan renders, and the longer ones are said under the plan that renders them
+    await modal.locator('[data-series="cost-lines"] [data-medium="video"]').getByText('10 seconds').waitFor();
+    assert.equal(await modal.locator('[data-series="length-plan"]').innerText(), '30, 45 and 60 seconds: from the Enterprise plan.');
     assert.match(await modal.locator('[data-cost="week"]').innerText(), /\d/);
     asked('POST /marketing/social/series/estimate');
     assert.deepEqual(

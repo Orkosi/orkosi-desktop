@@ -139,7 +139,13 @@ const boardOf = (state) => ({
   accounts: state.ssAccounts,
   options: {
     media: MEDIA,
-    lengths_seconds: [15, 30, 45, 60],
+    lengths_seconds: [10, 15, 30, 45, 60],
+    // the plan of this workspace renders a video of 15 seconds at most; the longer ones are another plan's
+    lengths: [10, 15, 30, 45, 60].map((seconds) =>
+      seconds <= 15
+        ? { seconds, blocked: null, plan: null }
+        : { seconds, blocked: 'Your plan makes videos of up to 15 seconds.', plan: 'Enterprise' },
+    ),
     languages: [
       { code: 'en', label: 'English' },
       { code: 'pt', label: 'Portuguese' },
