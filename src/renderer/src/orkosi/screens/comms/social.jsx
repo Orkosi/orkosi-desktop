@@ -1,6 +1,6 @@
 /**
- * social.jsx: Social. Writing posts for the connected accounts, the month they go out in, what they did, who talks
- * about the business, what happens by itself, and the accounts.
+ * social.jsx: Social. Writing posts for the connected accounts, the month they go out in, the series that make
+ * pieces on a schedule, what they did, who talks about the business, what happens by itself, and the accounts.
  * Routes (`/marketing/social`): GET /accounts and /platforms for what every tab needs, GET /posts for the count; the
  * sections name their own (`_social-*.jsx`).
  */
@@ -15,8 +15,9 @@ import { Calendar, PostList } from './_social-posts.jsx';
 import { PostPage } from './_social-post.jsx';
 import { Analytics, Mentions } from './_social-numbers.jsx';
 import { Automations, SocialSettings } from './_social-settings.jsx';
+import { Series } from './_social-series.jsx';
 
-const TABS = ['compose', 'calendar', 'posts', 'analytics', 'mentions', 'automations', 'settings', 'accounts'];
+const TABS = ['compose', 'calendar', 'posts', 'series', 'analytics', 'mentions', 'automations', 'settings', 'accounts'];
 /** The tabs that plan what goes out: the autopilot's strip stands over them. */
 const PLANNING = ['compose', 'calendar', 'posts', 'automations'];
 /** What each tab looks like while the accounts are read: the shape of what is coming, not one spinner for all. */
@@ -70,6 +71,7 @@ export default function Social() {
           { id: 'compose', label: 'Compose' },
           { id: 'calendar', label: 'Calendar' },
           { id: 'posts', label: 'Posts', count: totalOf(posts.data) },
+          { id: 'series', label: 'Series' },
           { id: 'analytics', label: 'Analytics' },
           { id: 'mentions', label: 'Mentions' },
           { id: 'automations', label: 'Automations' },
@@ -82,7 +84,8 @@ export default function Social() {
       {tab === 'calendar' && <Calendar onOpen={(p) => setOpen(p.id)} onNew={(day) => write({ day })} />}
       {tab === 'posts' && <PostList onOpen={(p) => setOpen(p.id)} onNew={() => write()} onChanged={() => posts.reload(true)} />}
       {tab === 'accounts' && <SocialAccounts onChanged={() => state.reload(true)} />}
-      {tab !== 'calendar' && tab !== 'posts' && tab !== 'accounts' && (
+      {tab === 'series' && <Series onChanged={() => posts.reload(true)} onConnect={() => setTab('accounts')} />}
+      {tab !== 'calendar' && tab !== 'posts' && tab !== 'accounts' && tab !== 'series' && (
         <Load state={state} skeleton={WAITING[tab]}>
           {() => (
             <>
