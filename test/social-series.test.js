@@ -146,6 +146,14 @@ test('the setup starts from the form or the saved series, and sends what the own
     [kept.subject, kept.weekdays, kept.mode, kept.weekly_ceiling_credits, kept.enabled],
     ['How a small cafe keeps its queue short', [1], 'publish', '105', true],
   );
+  // what a piece carries of the brand: the logo off until asked for, the end card on until switched off
+  assert.deepEqual([fresh.brand_logo, fresh.end_card, body.brand_logo, body.end_card], [false, true, false, true]);
+  const branded = m.draftOf(form(), state(), series({ brand_logo: true, end_card: false }));
+  assert.deepEqual([branded.brand_logo, branded.end_card], [true, false]);
+  const sent = m.bodyOf('harbor-cafe', branded, form(), state());
+  assert.deepEqual([sent.brand_logo, sent.end_card], [true, false]);
+  // neither changes a price, so neither asks for the cost again
+  assert.equal(m.estimateKey(fresh), m.estimateKey({ ...fresh, brand_logo: true, end_card: false }));
   assert.notEqual(m.estimateKey(fresh), m.estimateKey({ ...fresh, media: ['video'] }));
   assert.equal(m.estimateKey(fresh), m.estimateKey({ ...fresh, subject: 'other words' }));
 });
