@@ -218,6 +218,9 @@ export function draftOf(form, state, series = null) {
     // what a piece carries of the brand: the logo is off until asked for, a video ends on the brand until switched off
     brand_logo: s.brand_logo === true,
     end_card: s.end_card !== false,
+    // two choices of the series, both off until asked for: the headline set on a picture, a music bed under a narrated video
+    picture_headline: s.picture_headline === true,
+    music: s.music || '',
     language: s.language || '',
     picture_style: s.picture_style || '',
     account_ids: Array.isArray(s.account_ids) ? s.account_ids : [],
@@ -268,19 +271,31 @@ export function bodyOf(productSlug, draft, form, state, { withForm = true, withE
     voice: draft.voice,
     brand_logo: draft.brand_logo === true,
     end_card: draft.end_card !== false,
+    picture_headline: draft.picture_headline === true,
     language: draft.language || null,
     picture_style: draft.picture_style.trim() || null,
     account_ids: draft.account_ids.length ? draft.account_ids : null,
     mode: draft.mode,
     weekly_ceiling_credits: whole(draft.weekly_ceiling_credits),
   };
+  // the music bed is sent only where the server offers a list of them
+  if (Array.isArray(state?.options?.music)) body.music = draft.media.includes('video') && draft.music ? draft.music : null;
   if (withEnabled) body.enabled = draft.enabled;
   return body;
 }
 
 /** The part of a draft the estimate depends on, as one string: the estimate is asked again when it changes. */
 export const estimateKey = (draft) =>
-  JSON.stringify([draft.media, draft.every_days, draft.weekdays, draft.length_seconds, draft.captions, draft.voice, draft.language]);
+  JSON.stringify([
+    draft.media,
+    draft.every_days,
+    draft.weekdays,
+    draft.length_seconds,
+    draft.captions,
+    draft.voice,
+    draft.language,
+    draft.music,
+  ]);
 
 /** The accounts of the product as the setup lists them, each with the sentence of why it takes nothing, if so. */
 export function accountsOf(state, media) {
@@ -354,14 +369,30 @@ const PIECE = Object.freeze({
 /** What became of a piece, and of its post: `{ label, tone, detail }`. */
 export function pieceStatus(piece, f = PLAIN) {
   const known = PIECE[piece.status] || { label: String(piece.status || ''), tone: 'muted' };
-  const post = piece.post;
-  if (piece.status !== 'made' || !post) return { ...known, detail: piece.reason || null };
+  if (piece.status !== 'made' || !piece.post) return { ...known, detail: piece.reason || null };
+  return postStatus(piece.post, f);
+}
+
+function postStatus(post, f) {
   if (post.status === 'removed') return { label: 'Post removed', tone: 'muted', detail: null };
   if (post.status === 'published') return { label: 'Posted', tone: 'ok', detail: post.published_at ? f.time(post.published_at) : null };
   if (post.status === 'failed') return { label: 'Post failed', tone: 'bad', detail: null };
   if (post.waiting_for_approval)
     return { label: 'Waits for approval', tone: 'warn', detail: post.scheduled_at ? `For ${f.time(post.scheduled_at)}` : null };
   return { label: 'Scheduled', tone: 'info', detail: post.scheduled_at ? f.time(post.scheduled_at) : null };
+}
+
+/** Every post of a made piece, one a network, with what became of each. */
+export function postsOf(piece, f = PLAIN) {
+  if (piece.status !== 'made') return [];
+  const posts = Array.isArray(piece.posts) && piece.posts.length ? piece.posts : piece.post ? [piece.post] : [];
+  return posts.map((p) => ({ id: p.id, network: p.network || null, ...postStatus(p, f) }));
+}
+
+/** What a piece made, for its thumbnail: the first picture or clip of its post. */
+export function madeOf(piece) {
+  const first = (piece.post && Array.isArray(piece.post.media) ? piece.post.media : [])[0];
+  return first && first.url ? { url: String(first.url), video: first.type === 'video' } : null;
 }
 
 /** The words of a preview that was not written: the server's own sentence, under a title of the screen. */

@@ -61,6 +61,23 @@ test('Social: a series from its form to its first words', { timeout: 240000 }, a
     await kept.locator('[data-piece="70"]').getByText('No page that can be named supports it.').waitFor();
     await kept.locator('[data-piece="71"]').getByText('Source: museum.example').waitFor();
     await kept.locator('[data-piece="71"]').getByText('Figures: 1652 from museum.example (undated)').waitFor();
+    // the subjects a run tried and gave up on are said under the piece that was not made
+    await kept.locator('[data-piece="70"]').getByText('Also tried: Coffee rations of the navy; The galley stove.').waitFor();
+    // a piece on two networks: its picture, and each post with what became of it
+    const twice = kept.locator('[data-piece="72"]');
+    await twice.getByRole('button', { name: 'Open the picture of this piece' }).locator('img').waitFor();
+    assert.equal(await twice.locator('[data-series="piece-posts"] [data-post]').count(), 2);
+    await twice.locator('[data-post="502"]').getByText('Posted').waitFor();
+    await twice
+      .locator('[data-post="502"]')
+      .getByText(/^Instagram/)
+      .waitFor();
+    await twice.locator('[data-post="503"]').getByText('Scheduled').waitFor();
+    await twice
+      .locator('[data-post="503"]')
+      .getByText(/^TikTok/)
+      .waitFor();
+    assert.equal(await kept.locator('[data-piece="71"] [data-series="piece-made"]').count(), 0, 'no picture where the post holds none');
     asked('GET /marketing/social/series/31/pieces');
     await look('series-pieces');
     await kept.locator('[data-series="pieces-toggle"]').click();
@@ -98,6 +115,12 @@ test('Social: a series from its form to its first words', { timeout: 240000 }, a
     await modal.getByText('What is said, lettered as it is said, in the typeface and colours of your brand kit.').waitFor();
     await logo.check({ force: true });
     await endCard.uncheck({ force: true });
+    // a narrated video can carry a music bed of the list, none until one is picked; the headline switch is for a picture
+    const music = modal.getByRole('combobox', { name: 'Music under a narrated video' });
+    assert.equal(await music.inputValue(), '');
+    assert.deepEqual(await music.locator('option').allInnerTexts(), ['No music', 'Made for your brand, $0.08 a video', 'Calm piano']);
+    assert.equal(await brand.getByRole('switch', { name: /^The headline on the picture/ }).count(), 0);
+    await music.selectOption('calm-piano');
     await brand.scrollIntoViewIfNeeded();
     await look('series-brand');
     await modal.getByRole('button', { name: 'Save series, off' }).click();
@@ -123,6 +146,7 @@ test('Social: a series from its form to its first words', { timeout: 240000 }, a
       ],
       [true, false],
     );
+    assert.equal(await modal.getByRole('combobox', { name: 'Music under a narrated video' }).inputValue(), 'calm-piano');
     await look('series-refused');
     await modal.locator('[data-account="22"]').getByRole('checkbox').check();
     await modal.locator('[data-series="ceiling-suggested"]').click();
