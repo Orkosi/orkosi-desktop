@@ -260,7 +260,7 @@ export function SeriesDialog({ form, series, refused, state, onClose, onSaved, o
                 checked={draft.captions}
                 disabled={busy}
                 label="Captions on the video"
-                hint="What is said, lettered as it is said."
+                hint="What is said, lettered as it is said, in the typeface and colours of your brand kit."
                 onChange={(on) => set('captions', on)}
               />
               <Toggle
@@ -272,6 +272,27 @@ export function SeriesDialog({ form, series, refused, state, onClose, onSaved, o
               />
             </div>
           )}
+          <div className="ok-field" data-series="brand">
+            <span className="ok-field-label">Your brand on a piece</span>
+            <div className="ss-two">
+              <Toggle
+                checked={draft.brand_logo}
+                disabled={busy}
+                label="Your logo on it"
+                hint="The logo of your brand kit, set in a corner of a picture, a story or a narrated video. Never drawn by a model."
+                onChange={(on) => set('brand_logo', on)}
+              />
+              {filmed && (
+                <Toggle
+                  checked={draft.end_card}
+                  disabled={busy}
+                  label="A video ends on your brand"
+                  hint="It closes on your logo, name and tagline. That is part of the length you chose, not added to it."
+                  onChange={(on) => set('end_card', on)}
+                />
+              )}
+            </div>
+          </div>
           <Line
             label="Picture style"
             hint="Optional. Left empty, the pictures follow the picture style, colours and typeface of your brand kit."

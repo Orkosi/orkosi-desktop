@@ -90,6 +90,16 @@ test('Social: a series from its form to its first words', { timeout: 240000 }, a
       'nothing is saved while the cost is read',
     );
     await look('series-setup');
+    // what a piece carries of the brand: the logo is off until asked for, a video ends on the brand until switched off
+    const brand = modal.locator('[data-series="brand"]');
+    const logo = brand.getByRole('switch', { name: /^Your logo on it/ });
+    const endCard = brand.getByRole('switch', { name: /^A video ends on your brand/ });
+    assert.deepEqual([await logo.isChecked(), await endCard.isChecked()], [false, true]);
+    await modal.getByText('What is said, lettered as it is said, in the typeface and colours of your brand kit.').waitFor();
+    await logo.check({ force: true });
+    await endCard.uncheck({ force: true });
+    await brand.scrollIntoViewIfNeeded();
+    await look('series-brand');
     await modal.getByRole('button', { name: 'Save series, off' }).click();
     const made = board.locator('[data-series-card="32"]');
     await made.getByText('Tip of the trade').first().waitFor();
@@ -105,6 +115,14 @@ test('Social: a series from its form to its first words', { timeout: 240000 }, a
       'SERIES_CEILING',
     ]);
     asked('PATCH /marketing/social/series/32');
+    // the saved series came back with the two switches as they were set
+    assert.deepEqual(
+      [
+        await modal.getByRole('switch', { name: /^Your logo on it/ }).isChecked(),
+        await modal.getByRole('switch', { name: /^A video ends on your brand/ }).isChecked(),
+      ],
+      [true, false],
+    );
     await look('series-refused');
     await modal.locator('[data-account="22"]').getByRole('checkbox').check();
     await modal.locator('[data-series="ceiling-suggested"]').click();

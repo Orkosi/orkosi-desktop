@@ -215,6 +215,9 @@ export function draftOf(form, state, series = null) {
     length_seconds: String(s.length_seconds || first || ''),
     captions: s.captions !== false,
     voice: s.voice !== false,
+    // what a piece carries of the brand: the logo is off until asked for, a video ends on the brand until switched off
+    brand_logo: s.brand_logo === true,
+    end_card: s.end_card !== false,
     language: s.language || '',
     picture_style: s.picture_style || '',
     account_ids: Array.isArray(s.account_ids) ? s.account_ids : [],
@@ -263,6 +266,8 @@ export function bodyOf(productSlug, draft, form, state, { withForm = true, withE
     length_seconds: filmedIn(draft.media, state) ? whole(draft.length_seconds) : null,
     captions: draft.captions,
     voice: draft.voice,
+    brand_logo: draft.brand_logo === true,
+    end_card: draft.end_card !== false,
     language: draft.language || null,
     picture_style: draft.picture_style.trim() || null,
     account_ids: draft.account_ids.length ? draft.account_ids : null,
