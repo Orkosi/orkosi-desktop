@@ -19,6 +19,11 @@ const CATEGORY = { saas: 'saas', informational: 'agency', shopify: 'ecommerce' }
 
 /** The answers of a start: what the review shows and lets the person change. */
 export const answersOf = (from = {}) => ({
+  country: '',
+  language: '',
+  goals: ['hosting'],
+  preset: '',
+  layout: '',
   name: '',
   tagline: '',
   description: '',
@@ -38,8 +43,78 @@ export const answersOf = (from = {}) => ({
   ...from,
 });
 
+export const GOALS = {
+  hosting: 'Website and hosting',
+  seo: 'SEO',
+  blog: 'Blog',
+  social: 'Social media',
+  ads: 'Ads',
+  email: 'Email',
+  phone: 'Phone',
+  radar: 'Brand radar',
+};
+export const LANGUAGES = {
+  en: 'English',
+  pt: 'European Portuguese (pt-PT)',
+  es: 'Spanish',
+  fr: 'French',
+  de: 'German',
+  it: 'Italian',
+  nl: 'Dutch',
+};
+
+export const marketOf = (a, catalogue) => {
+  const rows = catalogue?.markets || [];
+  return rows.find((row) => row.code === a.country) || rows.find((row) => row.code === catalogue?.default_market) || rows[0];
+};
+
+// Keep automatic defaults distinct from an explicit language choice, even when both currently read English.
+export function reviewed(a, catalogue) {
+  const market = marketOf(a, catalogue);
+  const country = a.country || (!a.importId && market?.code);
+  const language = a.language || (!a.importId && market?.locale);
+  return {
+    ...a,
+    explicitLanguage: Boolean(a.language),
+    ...(country && { country, countrySource: a.country ? 'user' : 'default' }),
+    ...(language && { language, languageSource: a.language || a.country ? 'user' : 'suggested' }),
+  };
+}
+
+export function presetPatch(row, from) {
+  return {
+    preset: row?.slug || '',
+    mode: row?.mode || undefined,
+    primary: hexOr(row?.palette?.primary, from.primary),
+    accent: hexOr(row?.palette?.accent, from.accent),
+    headingFont: row?.typography?.display || from.headingFont,
+    bodyFont: row?.typography?.body || from.bodyFont,
+  };
+}
+export function layoutFacts(a) {
+  return {
+    product_type: a.type,
+    name: clip(a.name, 60),
+    description: clip(a.description, 400),
+    category: clip(a.category, 40),
+    look_family: a.preset || undefined,
+    ...(!a.importId && { brief: clip(a.description, 4000) }),
+  };
+}
+
 /** The answers under the names Orkosi keeps them by. */
 export const stateOf = (a, completed = false) => ({
+  ...(a.country && { country: a.country, country_source: a.countrySource || 'user' }),
+  ...(a.language && {
+    site_locale: a.language,
+    site_locale_source: a.languageSource || 'user',
+    site_locale_explicit: a.explicitLanguage ?? true,
+  }),
+  ...(a.preset && { brand_preset: a.preset, brand_mode: a.mode, brand_look_source: 'user' }),
+  ...(a.layout && { landing_template: a.layout, landing_template_source: 'user' }),
+  ...(!a.importId && a.description.trim() && { wizard_brief: { text: clip(a.description, 4000) } }),
+  plan_features: a.goals,
+  features_done: true,
   brand_name: clip(a.name, 60),
   tagline: clip(a.tagline, 120),
   brand_color: a.primary,
@@ -76,6 +151,8 @@ export const launchOf = (a, draftId) => ({
   brand_id: a.brandId || undefined,
   features: ['auth'],
   brand: {
+    ...(a.language && a.languageSource !== 'suggested' && { site_locale: a.language }),
+    ...(a.preset && { preset: a.preset, mode: a.mode, look_source: 'user' }),
     palette: [
       { name: 'Primary', hex: a.primary, role: 'primary brand color' },
       { name: 'Accent', hex: a.accent, role: 'accent / highlights' },
