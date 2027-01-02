@@ -707,10 +707,13 @@ function registerIpc(ctx) {
     triggers.forget(id); // and what was to run there on an event
     return workspaces.list();
   });
-  handle('ws:add-folder', async (product) => {
-    const picked = await dialog.showOpenDialog(main.win, { title: 'Open a folder', properties: ['openDirectory'] });
+  handle('ws:add-folder', async (product, options) => {
+    const picked = await dialog.showOpenDialog(main.win, {
+      title: options?.newIdea ? 'Choose an empty folder' : 'Open a folder',
+      properties: options?.newIdea ? ['openDirectory', 'createDirectory'] : ['openDirectory'],
+    });
     if (picked.canceled || !picked.filePaths[0]) return null;
-    return workspaces.addFolder(picked.filePaths[0], product);
+    return workspaces.addFolder(picked.filePaths[0], product, options);
   });
   // ── a folder on another computer, through the person's own ssh (remote.js) ───────────────────────────────────
   const remote = createRemote({

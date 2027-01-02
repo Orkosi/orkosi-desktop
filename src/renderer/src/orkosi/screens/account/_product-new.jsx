@@ -1,15 +1,16 @@
 /**
- * _product-new.jsx — a new product: from one sentence, or from a website that already exists. Both end on the same
- * review (_product-review.jsx), where it is started.
+ * _product-new.jsx — a new product: from one sentence, or from a website that already exists. Hosted products end at the
+ * review. A local idea stays in the renderer and starts as an unsent message in an unassigned folder.
  *
  *   POST /api/onboarding/wizard/from-description    { description } → { data: { tags, idea: { title, summary } } }
  *   POST /api/onboarding/wizard/identity            { idea, tags, field: 'all' } → { data: { identity: { names, tagline, category, target_audience } } }
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api, itemOf } from '../../api.js';
 import { useOrkosi } from '../../context.js';
 import { Field, Icon, Page, Panel, useAct, useLoad } from '../../kit.jsx';
 import { call } from '../../../desktop.js';
+import { openLocalIdea } from '../../../bus.js';
 import { FromSite } from './_product-site.jsx';
 import { Review } from './_product-review.jsx';
 import { DESCRIPTION, answersOf, clip } from './_products.js';
@@ -49,7 +50,7 @@ export function NewProduct({ start, kinds, brands, onBack }) {
           <button type="button" className="ac-door" onClick={() => setWay('idea')}>
             <Icon name="sparkles" size={20} />
             <strong>Describe it in one sentence</strong>
-            <span className="muted">Orkosi proposes a name and a look, then builds it.</span>
+            <span className="muted">Start with Orkosi or work in a folder on this computer.</span>
           </button>
           <button type="button" className="ac-door" onClick={() => setWay('site')}>
             <Icon name="globe" size={20} />
@@ -91,8 +92,19 @@ function Sentence({ onReady }) {
   const { run, busy } = useAct();
   const [text, setText] = useState('');
   const words = text.trim();
+  const [local, setLocal] = useState(false);
+  const submitting = useRef(false);
   const go = () =>
     run(async () => {
+      // Never create a hosted product and then try to take its already queued tasks.
+      if (local) {
+        const tools = await call('tools:detect');
+        if (!tools.agents.some((tool) => tool.installed))
+          throw new Error('No coding tool was found. Check your tools in Settings before choosing a folder.');
+        const folder = await call('ws:add-folder', '', { newIdea: true });
+        if (folder) openLocalIdea(folder, words);
+        return;
+      }
       const read = itemOf(await api.post('/onboarding/wizard/from-description', { description: words }, undefined, { slow: true }));
       if (!read) return;
       const idea = clip(read.idea?.summary || read.idea?.title || words, 600);
@@ -123,9 +135,26 @@ function Sentence({ onReady }) {
         className="ac-stack"
         onSubmit={(e) => {
           e.preventDefault();
-          go();
+          if (submitting.current || words.length < DESCRIPTION.min) return;
+          submitting.current = true;
+          go().finally(() => {
+            submitting.current = false;
+          });
         }}
       >
+        <div className="ac-bar" role="group" aria-label="Where to build">
+          <button type="button" className="btn" aria-pressed={!local} disabled={busy} onClick={() => setLocal(false)}>
+            <Icon name="cloud" /> Orkosi cloud
+          </button>
+          <button type="button" className="btn" aria-pressed={local} disabled={busy} onClick={() => setLocal(true)}>
+            <Icon name="folder" /> This computer
+          </button>
+        </div>
+        <p className="muted">
+          {local
+            ? 'Choose a new empty folder. Review your idea before sending it to your own coding tool. No hosted product or Orkosi task is created.'
+            : 'Orkosi suggests a name and design. You review the cost before starting a hosted build.'}
+        </p>
         <Field label="In your own words" hint="What it is and who it is for. One sentence is enough.">
           <textarea
             className="input"
@@ -140,7 +169,8 @@ function Sentence({ onReady }) {
         </Field>
         <div className="row end">
           <button type="submit" className="btn btn-primary" disabled={busy || words.length < DESCRIPTION.min}>
-            {busy && <Icon name="loader-circle" className="spin" />} {busy ? 'Thinking of a name' : 'Continue'}
+            {busy && <Icon name="loader-circle" className="spin" />}{' '}
+            {local ? 'Choose an empty folder' : busy ? 'Thinking of a name' : 'Continue'}
           </button>
         </div>
       </form>
