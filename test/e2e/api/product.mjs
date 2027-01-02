@@ -115,6 +115,8 @@ export const seed = () => ({
     },
   ],
   pdRun: null,
+  // the first-tasks block of the product's first landing page (null: the landing page is there)
+  pdFirstLanding: null,
   pdSocial: [
     {
       id: 16,
@@ -197,6 +199,14 @@ const E = `${A}/editor`;
 const LR = '/apps/:id/launch-readiness';
 
 export const routes = {
+  // the state of the first landing page, and the press that builds one that was never built
+  'GET /apps/:id/first-landing': ({ state }) => ({
+    data: { first_tasks: state.pdFirstLanding || { items: [{ key: 'landing_page', state: 'done', task_id: 31 }] }, launch_brand: null },
+  }),
+  'POST /apps/:id/first-landing/build': ({ state }) => {
+    state.pdFirstLanding = { items: [{ key: 'landing_page', state: 'queued', task_id: 77 }] };
+    return { data: { task_id: 77 } };
+  },
   // (the environments, their deployments, the promotion, the reset and the gates are answered by hosting.mjs, the one
   // home of those routes)
 
