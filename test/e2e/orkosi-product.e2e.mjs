@@ -59,6 +59,44 @@ test('Product, Connections and Files as screens of the app', { timeout: 110000 }
     await press('Resume');
     await says('Production is live');
 
+    // ── preview before the first landing page: Development never shows or links the starter page ────────────────
+    const { state } = run.standIn.api;
+    const development = async () => {
+      // (the page reads the state when it opens)
+      await run.open('g-editor', 'environments');
+      await run.open('g-editor', 'preview');
+      await tab('Development');
+    };
+    state.pdFirstLanding = { items: [{ key: 'landing_page', state: 'working', task_id: 31 }] };
+    await development();
+    await says("We're building your landing page");
+    assert.equal(await place.getByRole('button', { name: 'Open the site in the browser' }).count(), 0);
+    assert.equal(
+      await place.getByText('harbor-cafe.dev.orkosi.app', { exact: false }).count(),
+      0,
+      'the address of the test copy is not shown',
+    );
+    assert.equal(await place.locator('.pd-shot').count(), 0, 'no picture of the starter page');
+    await place.getByRole('button', { name: 'See the task', exact: true }).waitFor();
+    await run.shot('preview-landing-being-built');
+    state.pdFirstLanding = { items: [{ key: 'landing_page', state: 'stopped', task_id: 31 }], landing_not_built: true };
+    await development();
+    await says('Your landing page has not been built yet.');
+    await says('Your address shows a holding page in your brand until it is.');
+    assert.equal(await place.locator('.pd-shot').count(), 0);
+    await run.shot('preview-landing-not-built');
+    await press('Build the landing page');
+    await says("We're building your landing page");
+    asked(/POST .*\/first-landing\/build/);
+    // (Production keeps its picture and its address: it answers the holding page in the product's brand)
+    await tab('Production');
+    await place.locator('.pd-shot').first().waitFor();
+    await place.getByRole('button', { name: 'Open the site in the browser' }).waitFor();
+    // (with its landing page there, Development is shown as before)
+    state.pdFirstLanding = null;
+    await development();
+    await place.locator('.pd-shot').first().waitFor();
+
     // ── environments: publish, look at a deploy, go back to it ──────────────────────────────────────────────────
     await run.open('g-editor', 'environments');
     await press('Publish 1 change');

@@ -6,15 +6,23 @@
  *   GET  /api/customer-apps/:app/editor/project                           whether the project has a page at all
  *   POST /api/customer-apps/:app/hosting/environments/:env/pause|resume   (dev, prod)
  *   GET  /api/customer-apps/:app/site-shot?url=…&version=…&viewport=…     a picture of the site as it is now
+ *   GET  /api/apps/:app/first-landing                                     the state of the first landing page
+ *   POST /api/apps/:app/first-landing/build                               build a landing page that was never built
+ *
+ * Until a new product's first landing page is there, Development is still the template's starter page. It is never
+ * shown or linked here: the tab says the page is being built, what its task needs, or that it was never built, with
+ * the one press that builds it (_first-landing.js, the website's own decision and words). Production keeps its
+ * picture: the address answers the holding page in the product's brand.
  *   and the routes of the template: _template.jsx
  */
 import { useState } from 'react';
-import { api, itemOf } from '../../api.js';
+import { api, itemOf, seg } from '../../api.js';
 import { useOrkosi } from '../../context.js';
-import { Badge, Copy, Empty, Facts, Icon, Load, Out, Page, Panel, Picture, Tabs, fmt, useLoad } from '../../kit.jsx';
+import { Badge, Copy, Empty, Facts, Icon, Load, Out, Page, Panel, Picture, Tabs, fmt, useAct, useLoad } from '../../kit.jsx';
 import { DeployBadge, addressOf, appPath, bare, commitTitle, envWords, openOut, triggerWords, withApp } from './_parts.jsx';
 import { PauseButton } from './_environment.jsx';
 import { TemplatePanel } from './_template.jsx';
+import { firstLandingWords } from './_first-landing.js';
 
 /** The site as it looks now, on a computer or a phone. A site that cannot be photographed says so in its place. */
 function SitePicture({ app, env, name }) {
@@ -52,9 +60,40 @@ function SitePicture({ app, env, name }) {
   );
 }
 
-function Environment({ app, env, label, noPage, reload }) {
+/**
+ * What stands in place of the test copy until the first landing page is there: the words of its state and its one
+ * action (the task, the credits, or the press that files the landing page's task again: no form to fill).
+ */
+function FirstLanding({ app, words, onBuilt }) {
+  const { go } = useOrkosi();
+  const { run, busy } = useAct();
+  const press = async () => {
+    if (words.action === 'credits') return go('credits');
+    if (words.action === 'task') return go('tasks', words.taskId ? { task: Number(words.taskId) } : undefined);
+    const out = itemOf(await run(() => api.post(`/apps/${seg(app.id)}/first-landing/build`), 'Your landing page is queued.'));
+    if (out) onBuilt();
+  };
+  return (
+    <Panel title="The site now">
+      <Empty
+        icon="hammer"
+        title={words.title}
+        action={
+          <button type="button" className={words.action === 'build' ? 'btn btn-primary' : 'btn'} disabled={busy} onClick={press}>
+            {words.label}
+          </button>
+        }
+      >
+        {words.text}
+      </Empty>
+    </Panel>
+  );
+}
+
+function Environment({ app, env, label, noPage, reload, held = false }) {
   const words = envWords(env, label);
-  const url = addressOf(env);
+  // (held: the test copy is still the starter page, so its address is neither shown nor opened)
+  const url = held ? null : addressOf(env);
   const last = env?.current_deployment;
   return (
     <Panel label={label}>
@@ -102,6 +141,9 @@ function Preview({ app }) {
   const hosting = useLoad(() => api.get(`${appPath(app)}/hosting`).then(itemOf), [app.id], { every: 30000 });
   const project = useLoad(() => api.get(`${appPath(app)}/editor/project`).then(itemOf), [app.id]);
   const noPage = project.data?.project?.has_page === false;
+  // (a server that does not know the route yet answers a refusal: nothing is held, the tab is as it was)
+  const first = useLoad(() => api.get(`/apps/${seg(app.id)}/first-landing`).then(itemOf), [app.id], { every: 30000 });
+  const held = which === 'dev' && !noPage ? firstLandingWords(first.data?.first_tasks) : null;
   return (
     <Page
       hint={
@@ -138,8 +180,12 @@ function Preview({ app }) {
                   { id: 'dev', label: 'Development' },
                 ]}
               />
-              <Environment app={app} env={env} label={label} noPage={noPage} reload={hosting.reload} />
-              {env?.status === 'running' && env.url && !noPage && <SitePicture app={app} env={env} name={product.name} />}
+              <Environment app={app} env={env} label={label} noPage={noPage} reload={hosting.reload} held={Boolean(held)} />
+              {held ? (
+                <FirstLanding app={app} words={held} onBuilt={() => first.reload(true)} />
+              ) : (
+                env?.status === 'running' && env.url && !noPage && <SitePicture app={app} env={env} name={product.name} />
+              )}
             </>
           );
         }}
